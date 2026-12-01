@@ -5,11 +5,11 @@ packages:
   - 'docs-portal'
 
 catalog:
-  '@types/node': '^26.6.6'
-  '@typescript-eslint/eslint-plugin': '^8.73.0'
-  '@typescript-eslint/parser': '^8.73.0'
+  '@types/node': '^26.6.11'
+  '@typescript-eslint/eslint-plugin': '^8.74.0'
+  '@typescript-eslint/parser': '^8.74.0'
   eslint: '^10.15.0'
-  eslint-config-prettier: '^10.1.8'
+  eslint-config-prettier: '^10.1.9'
   globals: '^17.14.0'
   lit: '^3.3.3'
   prettier: '^3.10.1'
