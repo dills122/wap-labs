@@ -123,7 +123,10 @@ error text. Form serialization checks the encoded aggregate incrementally before
 The runtime decoder is built into this crate and pinned as
 `lowband-wml13-wbxml/0.3.0`; it does not require a sidecar binary or FFI
 dependency. WBXML parsing remains transport-owned, and the engine receives
-only normalized textual WML plus the original bytes as metadata.
+only normalized textual WML plus the original bytes as metadata. Pending attribute names and
+values share the 2 MiB decoded-output limit with XML already written. The decoder checks
+expanded UTF-8 lengths before allocating or appending attribute fragments and writes XML
+escapes directly to the bounded output. Exceeding the limit returns `WBXML_DECODE_FAILED`.
 
 The native connectionless WSP profile advertises `Encoding-Version: 1.3` as a compact
 version-value. The local Kannel image carries a narrow connectionless-path patch so Kannel accepts
