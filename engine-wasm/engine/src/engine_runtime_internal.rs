@@ -407,6 +407,7 @@ impl WmlEngine {
                 edit.input_name
             ))
         } else if !edit.draft_value.is_empty() && !mask.accepts(&edit.draft_value) {
+            self.last_runtime_failure = Some(RuntimeFailure::input_format_rejected());
             Some(format!(
                 "Input '{}' rejected: value does not conform to format mask",
                 edit.input_name

@@ -232,7 +232,9 @@ export interface WmlEngineCommon {
   // explicit navigation to the already-active card; resets with newcontext.
   historyPushSequence(): number;
   // Stable code and safe copy for a failed or low-memory-recovered WML task.
-  // Technical details remain in bounded diagnostics and traces.
+  // WML_INPUT_FORMAT_REJECTED identifies an unsuccessful nonempty input mask
+  // commit. focusedInputEditName identifies the field retained for correction.
+  // Its safe message excludes the draft. Editing or cancelling clears the failure.
   lastRuntimeFailureCode(): string | undefined;
   lastRuntimeFailureMessage(): string | undefined;
   deckLanguage(): string | undefined;

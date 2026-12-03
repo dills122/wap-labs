@@ -374,14 +374,17 @@ fn invalid_masked_input_blocks_task_without_navigation_side_effects() {
         .expect("begin input edit should succeed");
     assert!(engine.set_focused_input_edit_draft("12ab".to_string()));
 
-    let accept_action = engine
-        .active_do_action_internal("accept")
-        .expect("active card")
-        .expect("accept action should exist");
+    let frame = engine.render_frame().expect("render accept affordance");
     let err = engine
-        .execute_card_task_action(&accept_action)
+        .handle_input(crate::EngineInputEvent::ActivateAction {
+            frame_id: frame.frame_id,
+            action_id: "do:accept".to_string(),
+        })
         .expect_err("invalid draft must block the task");
-
+    assert_eq!(
+        engine.last_runtime_failure_code().as_deref(),
+        Some("WML_INPUT_FORMAT_REJECTED")
+    );
     assert_eq!(
         err,
         "Input 'pin' rejected: value does not conform to format mask"

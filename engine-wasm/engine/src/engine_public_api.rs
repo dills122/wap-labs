@@ -863,6 +863,7 @@ impl WmlEngine {
         else {
             return false;
         };
+        self.last_runtime_failure = None;
         let max_len = self.input_max_len_on_active_card(&control_id);
         let draft = truncate_to_chars(&value, max_len);
         let recording = self.debug_recorder.is_some();
@@ -897,6 +898,7 @@ impl WmlEngine {
 
     /// Cancel active focused-input edit session.
     pub fn cancel_focused_input_edit(&mut self) -> bool {
+        self.last_runtime_failure = None;
         self.cancel_active_input_edit_with_debug()
     }
 

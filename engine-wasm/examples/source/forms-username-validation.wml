@@ -1,0 +1,18 @@
+<!--
+label: Username validation
+work-items: A5-04
+spec-items: WML-R-019
+description: Register and Login require a username in the Basic Latin repertoire.
+goal: Explain a rejected username while the field remains editable.
+testing-ac:
+- Type café and move down or submit. Verify the username stays focused and the rejection is announced.
+- Remove the accent and move down to the PIN.
+-->
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN"
+  "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="register" title="Register">
+  <do type="accept"><go method="post" href="/register"><postfield name="username" value="$(username)"/></go></do>
+  <p>User: <input name="username" title="User" format="*M" emptyok="false"/></p>
+  <p>PIN: <input name="pin" type="password" format="4N"/></p>
+</card></wml>

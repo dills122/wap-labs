@@ -519,7 +519,7 @@ function parseExpectation(value, filename, location) {
   const expectation = requireRecord(value, filename, location);
   validateKeys(
     expectation,
-    new Set(['state', 'traceKinds', 'session', 'statusIncludes', 'liveAnnouncement', 'render', 'frame']),
+    new Set(['state', 'traceKinds', 'session', 'statusIncludes', 'postCount', 'liveAnnouncement', 'render', 'frame']),
     filename,
     location
   );
@@ -539,6 +539,12 @@ function parseExpectation(value, filename, location) {
   }
   if (expectation.session !== undefined) {
     parsed.session = parseExpectedSession(expectation.session, filename, `${location}.session`);
+  }
+  if (expectation.postCount !== undefined) {
+    if (!Number.isSafeInteger(expectation.postCount) || expectation.postCount < 0) {
+      throw new Error(`${filename}: ${location}.postCount must be a nonnegative integer`);
+    }
+    parsed.postCount = expectation.postCount;
   }
   if (expectation.liveAnnouncement !== undefined) {
     parsed.liveAnnouncement = requireString(expectation.liveAnnouncement, filename, `${location}.liveAnnouncement`);
@@ -926,6 +932,7 @@ export interface StoryExpectation {
   state: StoryStateExpectation;
   traceKinds?: string[];
   session?: StorySessionExpectation;
+  postCount?: number;
   statusIncludes?: string;
   liveAnnouncement?: string;
   render?: { textIncludes?: string[]; textAtRows?: { row: number; text: string }[] };

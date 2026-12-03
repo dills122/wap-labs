@@ -315,7 +315,8 @@ impl WmlEngine {
             .is_err_and(|error| is_context_memory_error(error))
         {
             if result.is_err() {
-                self.last_runtime_failure = Some(RuntimeFailure::task_failed());
+                self.last_runtime_failure
+                    .get_or_insert_with(RuntimeFailure::task_failed);
             }
             return result;
         }
@@ -332,7 +333,8 @@ impl WmlEngine {
             .is_err_and(|error| is_context_memory_error(error))
         {
             if retry.is_err() {
-                self.last_runtime_failure = Some(RuntimeFailure::task_failed());
+                self.last_runtime_failure
+                    .get_or_insert_with(RuntimeFailure::task_failed);
             }
             return retry;
         }

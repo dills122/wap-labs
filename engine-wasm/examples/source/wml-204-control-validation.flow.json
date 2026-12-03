@@ -96,7 +96,7 @@
               "focusedInputEditValue": "ab"
             },
             "traceKinds": ["INPUT_EDIT_START", "INPUT_EDIT_REJECT"],
-            "statusIncludes": "value does not conform to format mask"
+            "statusIncludes": "Pin: Characters not allowed in this field."
           }
         },
         {

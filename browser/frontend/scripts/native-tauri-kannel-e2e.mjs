@@ -90,7 +90,7 @@ if (cliOptions?.mode === 'list') {
         infrastructure,
         provider: createSeleniumProvider(),
         selector: By.css,
-        keys: { Enter: Key.ENTER, ArrowDown: Key.ARROW_DOWN },
+        keys: { Enter: Key.ENTER, ArrowDown: Key.ARROW_DOWN, Backspace: Key.BACK_SPACE },
         infrastructureSecrets: [requiredEnvironment('KANNEL_ADMIN_PASSWORD')],
         timeoutMs,
         scenarioTimeoutMs,

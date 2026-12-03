@@ -361,6 +361,11 @@ fn wml_fx_input_mask_commit_preserves_literals_and_rejection_is_atomic() {
         err,
         "Input 'Phone' rejected: value does not conform to format mask"
     );
+
+    assert_eq!(
+        engine.last_runtime_failure_code().as_deref(),
+        Some("WML_INPUT_FORMAT_REJECTED")
+    );
     assert_eq!(
         engine.get_var("Phone".to_string()),
         Some("12345-123".to_string())
@@ -374,6 +379,7 @@ fn wml_fx_input_mask_commit_preserves_literals_and_rejection_is_atomic() {
         .any(|line| line.contains("href=input:Phone:text=[Phone: 54321987]")));
 
     assert!(engine.set_focused_input_edit_draft("54321-987".to_string()));
+    assert_eq!(engine.last_runtime_failure_code(), None);
     assert!(engine
         .commit_focused_input_edit()
         .expect("corrected value should commit"));

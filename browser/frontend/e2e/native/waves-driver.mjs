@@ -88,6 +88,13 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
   }
 
   const find = (name) => driver.findElement(selector(name));
+  const sendViewportKeys = async (value) => {
+    const viewport = await find(SELECTORS.viewport);
+    const target = await driver.executeScript(
+      'arguments[0].focus(); return document.activeElement;', viewport
+    );
+    await target.sendKeys(value);
+  };
   const readText = async (element) =>
     driver.executeScript('return arguments[0].textContent ?? "";', element);
   const compactVisibleText = (value) => value.replace(/\s+/g, '');
@@ -268,7 +275,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
 
     async pressKeyboardKey(key) {
       const value = keys[key] ?? key;
-      await (await find(SELECTORS.viewport)).sendKeys(value);
+      await sendViewportKeys(value);
     },
 
     async goBack() {
@@ -310,7 +317,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       if (typeof value !== 'string') {
         throw new Error('Waves text input must be a string');
       }
-      await (await find(SELECTORS.viewport)).sendKeys(value);
+      await sendViewportKeys(value);
     },
 
     async typeFinalCharacterAndSubmitInOneTask(finalCharacter, submission) {

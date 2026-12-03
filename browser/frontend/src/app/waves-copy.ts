@@ -327,9 +327,18 @@ const locale = {
 
 export const WAVES_COPY = locale;
 
-export const runtimeFailureCopy = (code: string | undefined): string | undefined =>
-  code === 'WML_CONTEXT_RESET'
+export const runtimeFailureCopy = (
+  code: string | undefined,
+  field?: string
+): string | undefined => {
+  if (code === 'WML_INPUT_FORMAT_REJECTED') {
+    return field
+      ? `${field}: Characters not allowed in this field.`
+      : 'Characters not allowed in this field.';
+  }
+  return code === 'WML_CONTEXT_RESET'
     ? WAVES_COPY.errors.runtimeContextReset
     : code === 'WML_TASK_FAILED'
       ? WAVES_COPY.errors.runtimeTaskFailed
       : undefined;
+};

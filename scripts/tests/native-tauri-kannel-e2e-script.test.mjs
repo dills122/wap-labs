@@ -147,7 +147,7 @@ test('native E2E cache records exact Tauri crate provenance without unsupported 
 });
 
 test('native E2E maps semantic keyboard names to WebDriver key codes', () => {
-  assert.match(runnerSource, /keys: \{ Enter: Key\.ENTER, ArrowDown: Key\.ARROW_DOWN \}/);
+  assert.match(runnerSource, /keys: \{ Enter: Key\.ENTER, ArrowDown: Key\.ARROW_DOWN, Backspace: Key\.BACK_SPACE \}/);
 });
 
 test('native E2E publishes an always-present advisory gate', () => {

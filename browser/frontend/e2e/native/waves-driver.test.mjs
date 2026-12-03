@@ -105,6 +105,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase } = {}) {
     async executeScript(script, ...arguments_) {
       calls.push(['script', script, ...arguments_]);
       if (script.includes('return window.__wavesNativeStopTiming?.elapsedMs')) return 42;
+      if (script.includes('return document.activeElement')) return arguments_[0];
       if (script.includes('shadowRoot')) return statusText;
       if (script.includes('textContent')) return 'Rendered deck text';
       return '';

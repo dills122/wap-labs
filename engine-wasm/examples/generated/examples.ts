@@ -50,6 +50,7 @@ export interface StoryExpectation {
   state: StoryStateExpectation;
   traceKinds?: string[];
   session?: StorySessionExpectation;
+  postCount?: number;
   statusIncludes?: string;
   liveAnnouncement?: string;
   render?: { textIncludes?: string[]; textAtRows?: { row: number; text: string }[] };
@@ -2568,7 +2569,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditValue": "AHMEDxéz😀",
                 "externalNavigationIntent": null
               },
-              "statusIncludes": "does not conform to format mask"
+              "statusIncludes": "username: Characters not allowed in this field."
             }
           }
         ]
@@ -2714,6 +2715,123 @@ export const EXAMPLES: HostExample[] = [
       }
     ],
     "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml><card id=\"form\" title=\"Unicode form\">\n  <do type=\"accept\"><go method=\"post\" href=\"/echo\"><postfield name=\"sample\" value=\"$(sample)\"/></go></do>\n  <p>Sample: <input name=\"sample\" format=\"x\\é\\😀\"/></p>\n</card></wml>\n"
+  },
+  {
+    "key": "formsUsernameValidation",
+    "label": "Username validation",
+    "description": "Register and Login require a username in the Basic Latin repertoire.",
+    "goal": "Explain a rejected username while the field remains editable.",
+    "workItems": [
+      "A5-04"
+    ],
+    "specItems": [
+      "WML-R-019"
+    ],
+    "testingAc": [
+      "Type café and move down or submit. Verify the username stays focused and the rejection is announced.",
+      "Remove the accent and move down to the PIN."
+    ],
+    "flows": [
+      {
+        "id": "explain-rejected-username",
+        "title": "Reject an accented username before leaving the field or sending a POST",
+        "target": "waves-browser",
+        "secretBearing": true,
+        "setup": {
+          "runMode": "network"
+        },
+        "workItems": [
+          "A5-04"
+        ],
+        "specItems": [
+          "WML-R-019"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "register",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "type-text",
+              "text": "café"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditName": "username"
+              },
+              "render": {
+                "textIncludes": [
+                  "café"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "focusedLinkIndex": 0,
+                "focusedInputEditName": "username",
+                "focusedInputEditValue": "café",
+                "externalNavigationIntent": null
+              },
+              "session": {
+                "navigationStatus": "loaded"
+              },
+              "postCount": 0,
+              "liveAnnouncement": "Error: username: Characters not allowed in this field.",
+              "statusIncludes": "username: Characters not allowed in this field."
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register",
+                "focusedLinkIndex": 0,
+                "externalNavigationIntent": null
+              },
+              "postCount": 0,
+              "liveAnnouncement": "Error: username: Characters not allowed in this field."
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Backspace"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "caf"
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "focusedLinkIndex": 1,
+                "focusedInputEditName": null
+              },
+              "postCount": 0
+            }
+          }
+        ]
+      }
+    ],
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml><card id=\"register\" title=\"Register\">\n  <do type=\"accept\"><go method=\"post\" href=\"/register\"><postfield name=\"username\" value=\"$(username)\"/></go></do>\n  <p>User: <input name=\"username\" title=\"User\" format=\"*M\" emptyok=\"false\"/></p>\n  <p>PIN: <input name=\"pin\" type=\"password\" format=\"4N\"/></p>\n</card></wml>\n"
   },
   {
     "key": "historyBackProcessOrder",
@@ -5715,7 +5833,7 @@ export const EXAMPLES: HostExample[] = [
                 "INPUT_EDIT_START",
                 "INPUT_EDIT_REJECT"
               ],
-              "statusIncludes": "value does not conform to format mask"
+              "statusIncludes": "Pin: Characters not allowed in this field."
             }
           },
           {

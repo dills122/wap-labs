@@ -36,7 +36,7 @@ function fixture() {
     },
     async liveAnnouncementMatches(expected) {
       calls.push(['announcement', expected]);
-      return expected === 'Editing private input.';
+      return ['Editing private input.', 'Error: username: Characters not allowed in this field.'].includes(expected);
     },
     async waitForStatus(value) {
       calls.push(['status', value]);
@@ -167,14 +167,14 @@ test('ordinary registration uses WebDriver Enter after the full masked PIN', asy
   await AUTHENTICATION_SCENARIOS[1].run(context);
   const edits = calls.filter(([kind]) => kind === 'type').slice(1);
   assert.ok(edits.map(([, value]) => value).join('') === context.testData.pin);
-  assert.ok(calls.filter(([kind]) => kind === 'announcement').length === edits.length);
+  assert.ok(calls.filter(([kind, value]) => kind === 'announcement' && value === 'Editing private input.').length === edits.length);
   assert.ok(calls.some((entry) => entry[0] === 'key' && entry[1] === 'Enter'));
   assert.ok(!calls.some((entry) => entry[0] === 'burst'));
 });
 
 test('ordinary registration rejects a non-neutral live announcement before submission', async () => {
   const { calls, context } = fixture();
-  context.waves.liveAnnouncementMatches = async () => false;
+  context.waves.liveAnnouncementMatches = async (message) => message.startsWith('Error: username:');
   await assert.rejects(AUTHENTICATION_SCENARIOS[1].run(context), /neutral live announcement/);
   assert.ok(!calls.some(([kind, value]) => kind === 'key' && value === 'Enter'));
 });

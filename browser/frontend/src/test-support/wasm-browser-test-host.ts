@@ -10,6 +10,7 @@ import type {
 } from './browser-test-host-options';
 
 export interface BrowserTestHostDiagnostics {
+  postCount(): number;
   delayedCommandCounts(): Partial<Record<BrowserTestDelayableCommand, number>>;
   traceEntries(): EngineTraceEntry[];
 }
@@ -24,7 +25,8 @@ export const createWasmBrowserTestHost = async (
 ): Promise<BrowserTestHost> => {
   await init();
   const engine = new WmlEngine() as unknown as WmlEngineWasm;
-  const fetchDeck = createDeterministicFixtureFetch();
+  let postCount = 0;
+  const fetchFixture = createDeterministicFixtureFetch();
   const applicationState = new MemoryApplicationStateStore();
 
   const snapshot = (): EngineRuntimeSnapshot => ({
@@ -80,7 +82,10 @@ export const createWasmBrowserTestHost = async (
     applicationStateSave: ({ state }) => applicationState.save(state),
     applicationStateReset: () => applicationState.reset(),
     applicationStateClearComponent: ({ component }) => applicationState.clear(component),
-    fetchDeck,
+    fetchDeck: (request) => {
+      if (request.method?.toUpperCase() === 'POST') postCount++;
+      return fetchFixture(request);
+    },
     cancelFetch: async () => false,
     engineLoadDeck: async ({ wmlXml }) => {
       engine.loadDeck(wmlXml);
@@ -249,6 +254,7 @@ export const createWasmBrowserTestHost = async (
   return {
     client,
     diagnostics: {
+      postCount: () => postCount,
       delayedCommandCounts: () => ({ ...delayedCommandCounts }),
       traceEntries: () => engine.traceEntries().map((entry) => ({ ...entry }))
     }

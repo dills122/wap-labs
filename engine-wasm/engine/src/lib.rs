@@ -202,6 +202,7 @@ struct SelectEditState {
     draft_index: usize,
 }
 
+const INPUT_FORMAT_REJECTED_CODE: &str = "WML_INPUT_FORMAT_REJECTED";
 const RUNTIME_TASK_FAILED_CODE: &str = "WML_TASK_FAILED";
 const RUNTIME_TASK_FAILED_MESSAGE: &str = "The requested page action could not be completed.";
 const RUNTIME_CONTEXT_RESET_CODE: &str = "WML_CONTEXT_RESET";
@@ -215,6 +216,13 @@ struct RuntimeFailure {
 }
 
 impl RuntimeFailure {
+    fn input_format_rejected() -> Self {
+        Self {
+            code: INPUT_FORMAT_REJECTED_CODE.to_string(),
+            message: "Characters not allowed in this field.".to_string(),
+        }
+    }
+
     fn task_failed() -> Self {
         Self {
             code: RUNTIME_TASK_FAILED_CODE.to_string(),

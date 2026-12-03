@@ -87,6 +87,11 @@ boundaries instead return the rolled-back frame with `lastRuntimeFailureCode` an
 `lastRuntimeFailureMessage` fields. The browser maps only the recognized stable codes to
 host-owned copy and never displays an arbitrary technical message from those fields.
 
+When a nonempty input draft fails its format mask on focus movement or keyboard submission,
+the engine publishes `WML_INPUT_FORMAT_REJECTED` on the same failure surface. Native and WASM
+retain the focused field and draft for correction. Waves names the field in its visible status
+and live announcement. Editing or cancelling the draft clears the rejection.
+
 When the configured variable-store limit is exhausted, the engine first clears its owned history
 and retries. If that is insufficient, it resets the browser context to the documented empty state,
 increments `browserContextEpoch` so the host clears request history, retries once, and publishes

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "example": "formsUsernameValidation",
+  "flows": [{
+    "id": "explain-rejected-username",
+    "title": "Reject an accented username before leaving the field or sending a POST",
+    "target": "waves-browser",
+    "secretBearing": true,
+    "setup": { "runMode": "network" },
+    "workItems": ["A5-04"],
+    "specItems": ["WML-R-019"],
+    "initial": { "state": { "activeCardId": "register", "focusedLinkIndex": 0 } },
+    "steps": [
+      {
+        "action": { "type": "type-text", "text": "café" },
+        "expect": { "state": { "focusedInputEditName": "username" }, "render": { "textIncludes": ["café"] } }
+      },
+      {
+        "action": { "type": "keyboard", "key": "ArrowDown" },
+        "expect": {
+          "state": { "focusedLinkIndex": 0, "focusedInputEditName": "username", "focusedInputEditValue": "café", "externalNavigationIntent": null },
+          "statusIncludes": "username: Characters not allowed in this field.",
+          "liveAnnouncement": "Error: username: Characters not allowed in this field.",
+          "session": { "navigationStatus": "loaded" }, "postCount": 0
+        }
+      },
+      {
+        "action": { "type": "keyboard", "key": "Enter" },
+        "expect": {
+          "state": { "activeCardId": "register", "focusedLinkIndex": 0, "externalNavigationIntent": null },
+          "liveAnnouncement": "Error: username: Characters not allowed in this field.", "postCount": 0
+        }
+      },
+      {
+        "action": { "type": "keyboard", "key": "Backspace" },
+        "expect": { "state": { "focusedInputEditValue": "caf" } }
+      },
+      {
+        "action": { "type": "keyboard", "key": "ArrowDown" },
+        "expect": { "state": { "focusedLinkIndex": 1, "focusedInputEditName": null }, "postCount": 0 }
+      }
+    ]
+  }]
+}
