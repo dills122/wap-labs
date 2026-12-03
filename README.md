@@ -238,6 +238,10 @@ pnpm --dir docs-portal run check
 pnpm --dir docs-portal run build
 ```
 
+Rust lint, test, and fixture targets skip locally if Cargo is missing. With a nonempty `CI`
+variable they require Cargo. Both Rust coverage targets always require Cargo and
+`cargo-llvm-cov` (install with `cargo install cargo-llvm-cov`).
+
 See the [local verification contract](docs/ci/LOCAL_VERIFICATION.md) for profile selection,
 prerequisites, and checks that remain GitHub-hosted or environment-dependent.
 

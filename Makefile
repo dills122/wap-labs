@@ -106,13 +106,17 @@ lint-rust:
 	@$(MAKE) lint-rust-engine
 	@$(MAKE) lint-rust-transport
 
+# Rust lint and test targets can skip locally when Cargo is unavailable.
+check-cargo = set -e; if ! command -v cargo >/dev/null 2>&1; then \
+	if [ -n "$${CI:-}" ]; then echo "FAIL: cargo required for $@" >&2; exit 1; fi; \
+	echo "skip: cargo not found ($@)"; exit 0; \
+fi
+
 lint-rust-engine:
-	@if command -v cargo >/dev/null 2>&1; then \
-		echo "==> cargo fmt --check (engine-wasm/engine)"; \
-		cd engine-wasm/engine && cargo fmt --check; \
-	else \
-		echo "skip: cargo not found (engine-wasm lint)"; \
-	fi
+	@$(check-cargo); \
+	cd engine-wasm/engine; \
+	echo "==> cargo fmt --check (engine-wasm/engine)"; \
+	cargo fmt --check
 
 lint-tofu:
 	@if ! command -v tofu >/dev/null 2>&1; then \
@@ -171,74 +175,44 @@ test-rust:
 	@$(MAKE) test-rust-transport
 
 test-rust-engine:
-	@if command -v cargo >/dev/null 2>&1; then \
-		echo "==> cargo test (engine-wasm/engine)"; \
-		cd engine-wasm/engine && cargo test; \
-	else \
-		echo "skip: cargo not found (engine-wasm tests)"; \
-	fi
+	@$(check-cargo); \
+	cd engine-wasm/engine; \
+	echo "==> cargo test (engine-wasm/engine)"; \
+	cargo test
 
 coverage-rust:
 	@$(MAKE) coverage-rust-engine
 	@$(MAKE) coverage-rust-transport
 
 coverage-rust-engine:
-	@if command -v cargo >/dev/null 2>&1; then \
-		if (cd engine-wasm/engine && cargo llvm-cov --version >/dev/null 2>&1); then \
-			echo "==> cargo llvm-cov --summary-only --fail-under-lines $(RUST_COVERAGE_MIN) --fail-under-functions $(RUST_FUNCTION_COVERAGE_MIN) (engine-wasm/engine)"; \
-			cd engine-wasm/engine && cargo llvm-cov --all-features --summary-only --fail-under-lines $(RUST_COVERAGE_MIN) --fail-under-functions $(RUST_FUNCTION_COVERAGE_MIN); \
-		else \
-			echo "skip: cargo-llvm-cov is not installed"; \
-			echo "install with: cargo install cargo-llvm-cov"; \
-			exit 1; \
-		fi; \
-	else \
-		echo "skip: cargo not found (engine-wasm coverage)"; \
-		exit 1; \
-	fi
+	@echo "==> cargo llvm-cov --summary-only --fail-under-lines $(RUST_COVERAGE_MIN) --fail-under-functions $(RUST_FUNCTION_COVERAGE_MIN) (engine-wasm/engine)"
+	@cd engine-wasm/engine && cargo llvm-cov --all-features --summary-only --fail-under-lines $(RUST_COVERAGE_MIN) --fail-under-functions $(RUST_FUNCTION_COVERAGE_MIN)
 
 lint-rust-transport:
-	@if command -v cargo >/dev/null 2>&1; then \
-		echo "==> cargo fmt --check (transport-rust)"; \
-		(cd transport-rust && cargo fmt --check); \
-		echo "==> cargo clippy --all-targets --all-features -- -D warnings (transport-rust)"; \
-		(cd transport-rust && cargo clippy --all-targets --all-features -- -D warnings); \
-	else \
-		echo "skip: cargo not found (transport-rust lint)"; \
-	fi
+	@$(check-cargo); \
+	cd transport-rust; \
+	echo "==> cargo fmt --check (transport-rust)"; \
+	cargo fmt --check; \
+	echo "==> cargo clippy --all-targets --all-features -- -D warnings (transport-rust)"; \
+	cargo clippy --all-targets --all-features -- -D warnings
 
 test-rust-transport:
-	@if command -v cargo >/dev/null 2>&1; then \
-		echo "==> cargo test -- --test-threads=1 (transport-rust)"; \
-		cd transport-rust && RUST_TEST_THREADS=1 cargo test -- --test-threads=1; \
-	else \
-		echo "skip: cargo not found (transport-rust tests)"; \
-	fi
+	@$(check-cargo); \
+	cd transport-rust; \
+	echo "==> cargo test -- --test-threads=1 (transport-rust)"; \
+	RUST_TEST_THREADS=1 cargo test -- --test-threads=1
 
 test-transport-fixtures:
-	@if command -v cargo >/dev/null 2>&1; then \
-		echo "==> cargo test --test fixture_harness (transport-rust)"; \
-		(cd transport-rust && cargo test --test fixture_harness -- --test-threads=1); \
-		echo "==> cargo test transport_fixture_mapped_ (transport-rust)"; \
-		(cd transport-rust && cargo test transport_fixture_mapped_ -- --test-threads=1); \
-	else \
-		echo "skip: cargo not found (transport fixture tests)"; \
-	fi
+	@$(check-cargo); \
+	cd transport-rust; \
+	echo "==> cargo test --test fixture_harness (transport-rust)"; \
+	cargo test --test fixture_harness -- --test-threads=1; \
+	echo "==> cargo test transport_fixture_mapped_ (transport-rust)"; \
+	cargo test transport_fixture_mapped_ -- --test-threads=1
 
 coverage-rust-transport:
-	@if command -v cargo >/dev/null 2>&1; then \
-		if (cd transport-rust && cargo llvm-cov --version >/dev/null 2>&1); then \
-			echo "==> cargo llvm-cov --summary-only --fail-under-lines 85 --fail-under-functions 84 (transport-rust)"; \
-			cd transport-rust && RUST_TEST_THREADS=1 cargo llvm-cov --all-features --summary-only --fail-under-lines 85 --fail-under-functions 84 -- --test-threads=1; \
-		else \
-			echo "skip: cargo-llvm-cov is not installed"; \
-			echo "install with: cargo install cargo-llvm-cov"; \
-			exit 1; \
-		fi; \
-	else \
-		echo "skip: cargo not found (transport-rust coverage)"; \
-		exit 1; \
-	fi
+	@echo "==> cargo llvm-cov --summary-only --fail-under-lines 85 --fail-under-functions 84 (transport-rust)"
+	@cd transport-rust && RUST_TEST_THREADS=1 cargo llvm-cov --all-features --summary-only --fail-under-lines 85 --fail-under-functions 84 -- --test-threads=1
 
 lint-node:
 	@if ! command -v pnpm >/dev/null 2>&1; then \
