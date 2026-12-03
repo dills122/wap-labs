@@ -53,6 +53,8 @@ const locale = {
     currentSessionSummary: 'Current session summary',
     transportSummary: 'Transport summary',
     runtimeSummary: 'Runtime summary',
+    timelineExportReason:
+      'Export is available when the timeline contains both action and state events.',
     timelineDescription: 'Ordered host and engine events for the current session.',
     sourceDescription: 'Load a raw WML deck into the current browser session.',
     health: 'Health',

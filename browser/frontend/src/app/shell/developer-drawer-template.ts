@@ -136,10 +136,12 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
                 <p>${WAVES_COPY.shell.timelineDescription}</p>
               </div>
               <div class="developer-tools-inline-actions">
-                ${actionButton('btn-export-timeline', 'export-timeline', WAVES_COPY.shell.exportTimeline)}
+                <button id="btn-export-timeline" class="btn developer-tools-action" type="button"
+                  data-devtools-action="export-timeline" disabled aria-describedby="timeline-export-reason">${WAVES_COPY.shell.exportTimeline}</button>
                 ${actionButton('btn-clear-timeline', 'clear-timeline', WAVES_COPY.shell.clearTimeline)}
               </div>
             </div>
+            <p id="timeline-export-reason">${WAVES_COPY.shell.timelineExportReason}</p>
             <pre id="timeline" tabindex="0"></pre>
           </section>
 

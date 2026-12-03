@@ -134,7 +134,7 @@ describe('keyboard reachability of host-chrome actions', () => {
     expectFocusable('#btn-clear-intent');
 
     document.querySelector<HTMLButtonElement>('#devtools-tab-timeline')?.click();
-    expectFocusable('#btn-export-timeline');
+    expect(document.querySelector<HTMLButtonElement>('#btn-export-timeline')?.disabled).toBe(true);
     expectFocusable('#btn-clear-timeline');
 
     document.querySelector<HTMLButtonElement>('#devtools-tab-source')?.click();

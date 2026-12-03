@@ -15,6 +15,11 @@ client. `browser-story.html` is a separate test-only entry that uses the same co
 and DOM shell with a WASM-backed host client. Only that entry installs
 `window.__WAVENAV_STORY_EVIDENCE__`; production builds do not expose the observation bridge.
 
+Timeline Export becomes available when the retained history contains both action and state events.
+Clear or rolling eviction can temporarily disable it. After building the WASM package, run
+`node --test browser/frontend/e2e/web/timeline-export.test.mjs` from the repository root to check
+the control and its downloaded JSON in Chromium.
+
 Current backend harness commands are available in Tauri (`src-tauri/src/lib.rs`) for
 frontend integration:
 
