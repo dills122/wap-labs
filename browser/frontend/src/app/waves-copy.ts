@@ -287,6 +287,7 @@ const locale = {
       `Developer tools window could not open. ${message}`,
     developerToolsInspectorStateFailed: 'Inspector state could not be sent to the detached window.',
     keyboard: (key: string) => `Keyboard: ${key}`,
+    privateInputEdit: 'Editing private input.',
     keyboardBackEngine: 'Keyboard: back (engine history)',
     keyboardBackBrowser: 'Keyboard: back (browser history)',
     keyboardBackNone: 'Keyboard: no back history',

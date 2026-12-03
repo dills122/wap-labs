@@ -81,7 +81,7 @@ export class KeyboardIntentRouter {
           await this.deps.runAction('keyboard-control-edit', async () => {
             const handled = await this.deps.applyFocusedControlEditKey(event.key);
             if (handled !== 'unhandled') {
-              this.deps.setStatus(WAVES_COPY.status.keyboard(event.key));
+              this.setEditStatus(handled, event.key);
             }
           })();
         });
@@ -126,7 +126,7 @@ export class KeyboardIntentRouter {
           if (this.shouldRouteKeyToControlEdit(event)) {
             const handled = await this.deps.applyFocusedControlEditKey(event.key);
             if (handled !== 'unhandled') {
-              this.deps.setStatus(WAVES_COPY.status.keyboard(event.key));
+              this.setEditStatus(handled, event.key);
               return;
             }
           }
@@ -142,6 +142,14 @@ export class KeyboardIntentRouter {
       });
     }
   };
+
+  private setEditStatus(disposition: ControlEditDisposition, key: string): void {
+    this.deps.setStatus(
+      disposition === 'handled-private'
+        ? WAVES_COPY.status.privateInputEdit
+        : WAVES_COPY.status.keyboard(key)
+    );
+  }
 
   private enqueueAction(action: () => Promise<void>): Promise<void> {
     // Flip the in-flight flag synchronously, before any await, so

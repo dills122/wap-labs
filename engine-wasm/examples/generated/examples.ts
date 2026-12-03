@@ -51,6 +51,7 @@ export interface StoryExpectation {
   traceKinds?: string[];
   session?: StorySessionExpectation;
   statusIncludes?: string;
+  liveAnnouncement?: string;
   render?: { textIncludes?: string[]; textAtRows?: { row: number; text: string }[] };
   frame?: {
     contractVersion: number;
@@ -96,6 +97,7 @@ export interface StoryStep {
 }
 
 export interface ExecutableStoryFlow {
+  secretBearing?: boolean;
   id: string;
   title: string;
   target: 'host-sample' | 'waves-browser';
@@ -2017,6 +2019,7 @@ export const EXAMPLES: HostExample[] = [
         "id": "waves-text-edit-and-local-submit-intent",
         "title": "Waves commits text and password edits into a captured local POST intent",
         "target": "waves-browser",
+        "secretBearing": true,
         "setup": {
           "runMode": "local"
         },
@@ -2058,6 +2061,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditName": "username",
                 "focusedInputEditValue": "AHMEDBOB"
               },
+              "liveAnnouncement": "Keyboard: B",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB"
@@ -2085,6 +2089,30 @@ export const EXAMPLES: HostExample[] = [
           {
             "action": {
               "type": "type-text",
+              "text": "8"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "8"
+              },
+              "liveAnnouncement": "Editing private input."
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Backspace"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": ""
+              },
+              "liveAnnouncement": "Editing private input."
+            }
+          },
+          {
+            "action": {
+              "type": "type-text",
               "text": "42"
             },
             "expect": {
@@ -2093,6 +2121,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditName": "pin",
                 "focusedInputEditValue": "42"
               },
+              "liveAnnouncement": "Editing private input.",
               "render": {
                 "textIncludes": [
                   "**"
@@ -2161,6 +2190,7 @@ export const EXAMPLES: HostExample[] = [
         "id": "waves-delayed-draft-softkey-submit",
         "title": "Waves preserves the final delayed PIN draft before an immediate Select softkey submit",
         "target": "waves-browser",
+        "secretBearing": true,
         "setup": {
           "runMode": "local",
           "commandDelaysMs": {
@@ -2205,6 +2235,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditName": "username",
                 "focusedInputEditValue": "AHMEDBOB"
               },
+              "liveAnnouncement": "Keyboard: B",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB"
@@ -2232,6 +2263,30 @@ export const EXAMPLES: HostExample[] = [
           {
             "action": {
               "type": "type-text",
+              "text": "8"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "8"
+              },
+              "liveAnnouncement": "Editing private input."
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Backspace"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": ""
+              },
+              "liveAnnouncement": "Editing private input."
+            }
+          },
+          {
+            "action": {
+              "type": "type-text",
               "text": "4"
             },
             "expect": {
@@ -2240,6 +2295,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditName": "pin",
                 "focusedInputEditValue": "4"
               },
+              "liveAnnouncement": "Editing private input.",
               "render": {
                 "textIncludes": [
                   "*"
@@ -2317,6 +2373,7 @@ export const EXAMPLES: HostExample[] = [
         "id": "waves-delayed-draft-keyboard-submit",
         "title": "Waves serializes rapid keyboard editing, focus movement, and form submission",
         "target": "waves-browser",
+        "secretBearing": true,
         "setup": {
           "runMode": "local",
           "commandDelaysMs": {

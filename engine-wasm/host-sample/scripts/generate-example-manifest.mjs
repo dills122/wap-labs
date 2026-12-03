@@ -518,7 +518,7 @@ function parseExpectation(value, filename, location) {
   const expectation = requireRecord(value, filename, location);
   validateKeys(
     expectation,
-    new Set(['state', 'traceKinds', 'session', 'statusIncludes', 'render', 'frame']),
+    new Set(['state', 'traceKinds', 'session', 'statusIncludes', 'liveAnnouncement', 'render', 'frame']),
     filename,
     location
   );
@@ -538,6 +538,9 @@ function parseExpectation(value, filename, location) {
   }
   if (expectation.session !== undefined) {
     parsed.session = parseExpectedSession(expectation.session, filename, `${location}.session`);
+  }
+  if (expectation.liveAnnouncement !== undefined) {
+    parsed.liveAnnouncement = requireString(expectation.liveAnnouncement, filename, `${location}.liveAnnouncement`);
   }
   if (expectation.statusIncludes !== undefined) {
     parsed.statusIncludes = requireString(
@@ -750,7 +753,7 @@ export function parseExecutableFlow(source, filename, expectedExampleKey) {
     const flow = requireRecord(rawFlow, filename, location);
     validateKeys(
       flow,
-      new Set(['id', 'title', 'target', 'setup', 'workItems', 'specItems', 'initial', 'steps']),
+      new Set(['id', 'title', 'target', 'setup', 'secretBearing', 'workItems', 'specItems', 'initial', 'steps']),
       filename,
       location
     );
@@ -766,6 +769,9 @@ export function parseExecutableFlow(source, filename, expectedExampleKey) {
     const target = flow.target ?? 'host-sample';
     if (!STORY_TARGETS.has(target)) {
       throw new Error(`${filename}: ${location}.target must be host-sample or waves-browser`);
+    }
+    if (flow.secretBearing !== undefined && typeof flow.secretBearing !== 'boolean') {
+      throw new Error(`${filename}: ${location}.secretBearing must be boolean`);
     }
     const setup = parseStorySetup(flow.setup, target, filename, `${location}.setup`);
     const workItems = validateIdList(flow.workItems, filename, `${location}.workItems`);
@@ -783,7 +789,7 @@ export function parseExecutableFlow(source, filename, expectedExampleKey) {
         expect: parseExpectation(step.expect, filename, `${stepLocation}.expect`)
       };
     });
-    return { id, title, target, ...(setup ? { setup } : {}), workItems, specItems, initial, steps };
+    return { id, title, target, ...(flow.secretBearing ? { secretBearing: true } : {}), ...(setup ? { setup } : {}), workItems, specItems, initial, steps };
   });
 
   return { version: 1, example, flows };
@@ -920,6 +926,7 @@ export interface StoryExpectation {
   traceKinds?: string[];
   session?: StorySessionExpectation;
   statusIncludes?: string;
+  liveAnnouncement?: string;
   render?: { textIncludes?: string[]; textAtRows?: { row: number; text: string }[] };
   frame?: {
     contractVersion: number;
@@ -965,6 +972,7 @@ export interface StoryStep {
 }
 
 export interface ExecutableStoryFlow {
+  secretBearing?: boolean;
   id: string;
   title: string;
   target: 'host-sample' | 'waves-browser';

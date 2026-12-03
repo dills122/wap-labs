@@ -506,6 +506,7 @@ impl WmlEngine {
                 FocusTarget::Input { control_id, name } => EngineSelectionState::Input {
                     control_id: control_id.to_owned(),
                     name: name.to_owned(),
+                    private_input: self.debug_input_reason(control_id, name).is_some(),
                     editing: self
                         .active_input_edit
                         .as_ref()

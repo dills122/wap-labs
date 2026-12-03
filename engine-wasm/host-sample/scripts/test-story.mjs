@@ -192,6 +192,12 @@ async function assertExpectationEventually(page, expectation, label) {
     evidence = await collectEvidence(page);
     try {
       assertStoryExpectation(evidence, expectation, label);
+      if (expectation.liveAnnouncement !== undefined) {
+        const matches = await page.locator('#live-announcer').evaluate(
+          (element, expected) => element.textContent === expected, expectation.liveAnnouncement
+        );
+        if (!matches) throw new Error(`${label}: live announcement matched: false`);
+      }
       return evidence;
     } catch (error) {
       lastError = error;
@@ -255,7 +261,8 @@ async function runStory(browser, baseUrl, story, artifactRoot) {
   const storyDir = path.join(artifactRoot, storyName);
   const browserSignals = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+  const privateForm = story.flow.secretBearing;
+  if (!privateForm) await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   const page = await context.newPage();
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') {
@@ -303,7 +310,7 @@ async function runStory(browser, baseUrl, story, artifactRoot) {
       story.flow.initial,
       `${storyName} initial`
     );
-    result.steps.push({ index: 0, phase: 'initial', evidence: deterministicEvidence(evidence) });
+    result.steps.push({ index: 0, phase: 'initial', evidence: privateForm ? { matched: true } : deterministicEvidence(evidence) });
 
     for (const [index, step] of story.flow.steps.entries()) {
       await applyAction(page, step.action, target);
@@ -321,14 +328,15 @@ async function runStory(browser, baseUrl, story, artifactRoot) {
       }
       result.steps.push({
         index: index + 1,
-        action: step.action,
-        evidence: deterministicEvidence(evidence)
+        action: privateForm ? step.action.type : step.action,
+        evidence: privateForm ? { matched: true } : deterministicEvidence(evidence)
       });
     }
 
     assertConfiguredCommandDelaysExercised(evidence, story.flow.setup, storyName);
 
     if (browserSignals.length > 0) {
+      if (privateForm) throw new Error('Unexpected browser diagnostic');
       throw new Error(
         `${storyName}: browser emitted unexpected diagnostics: ${browserSignals
           .map((signal) => `[${signal.type}] ${signal.text}`)
@@ -336,11 +344,18 @@ async function runStory(browser, baseUrl, story, artifactRoot) {
       );
     }
 
-    await context.tracing.stop();
+    if (!privateForm) await context.tracing.stop();
     console.log(`PASS ${storyName}`);
     return result;
   } catch (error) {
     result.status = 'failed';
+    if (privateForm) {
+      result.error = /live announcement matched: false$/.test(error.message)
+        ? 'live announcement matched: false'
+        : 'form story expectations met: false';
+      console.error(`FAIL ${storyName}: ${result.error}`);
+      return result;
+    }
     result.error = error.message ?? String(error);
     result.browserSignals = browserSignals;
     await mkdir(storyDir, { recursive: true });

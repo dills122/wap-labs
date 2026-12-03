@@ -353,6 +353,13 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       }, canvas), { description: 'gateway home canvas paint' });
     },
 
+    async liveAnnouncementMatches(expected) {
+      return driver.executeScript(
+        'return document.querySelector("#live-announcer")?.textContent === arguments[0];',
+        expected
+      );
+    },
+
     async waitForStatus(expected) {
       const status = await find(SELECTORS.status);
       const text = await waitForStatusText(expected);

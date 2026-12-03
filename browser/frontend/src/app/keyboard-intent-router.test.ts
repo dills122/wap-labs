@@ -55,6 +55,20 @@ const createDeps = (
 };
 
 describe('KeyboardIntentRouter', () => {
+  it('reports the same neutral status for each private edit, including Backspace', async () => {
+    const deps = createDeps({ applyFocusedControlEditKey: async () => 'handled-private' });
+    const router = new KeyboardIntentRouter(deps);
+    const keys = ['8', '3', 'Backspace'];
+    for (const key of keys) router.handleWindowKeydown(new KeyboardEvent('keydown', { key }));
+    await router.whenIdle();
+
+    expect(deps.setStatus.mock.calls.length === keys.length).toBe(true);
+    expect(deps.setStatus.mock.calls.every(([value]) => value === 'Editing private input.')).toBe(
+      true
+    );
+    expect(deps.navigateBackWithFallback).not.toHaveBeenCalled();
+  });
+
   it('publishes busy and idle around the complete serialized action queue', async () => {
     let releaseAction!: () => void;
     const heldAction = new Promise<void>((resolve) => {

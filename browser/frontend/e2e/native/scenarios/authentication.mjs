@@ -32,7 +32,18 @@ async function prepareForm(context, kind) {
 
 async function typePIN(context, pin, { deterministic, submitWith }) {
   const prefix = deterministic ? pin.slice(0, -1) : pin;
-  await context.waves.typeText(prefix);
+  if (!deterministic && submitWith === 'enter') {
+    for (const [index, character] of [...prefix].entries()) {
+      await context.waves.typeText(character);
+      await context.waves.waitForDeckText('*'.repeat(index + 1));
+      assert.ok(
+        await context.waves.liveAnnouncementMatches('Editing private input.'),
+        'private edits must have a neutral live announcement'
+      );
+    }
+  } else {
+    await context.waves.typeText(prefix);
+  }
   const masked = await context.waves.waitForDeckText('*'.repeat(prefix.length));
   assert.ok(!masked.includes(pin), 'PIN plaintext must not appear in the visible deck');
   if (deterministic) {

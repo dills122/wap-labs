@@ -397,6 +397,8 @@ pub enum EngineSelectionState {
         #[serde(rename = "controlId")]
         control_id: String,
         name: String,
+        #[serde(rename = "privateInput")]
+        private_input: bool,
         editing: bool,
     },
     Select {

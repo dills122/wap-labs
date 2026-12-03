@@ -1,6 +1,6 @@
 import type { EngineFrame, EngineRuntimeSnapshot } from '../../../contracts/engine';
 
-export type ControlEditDisposition = 'unhandled' | 'handled' | 'handled-stop';
+export type ControlEditDisposition = 'unhandled' | 'handled' | 'handled-private' | 'handled-stop';
 
 export interface FocusedControlEditHost {
   getSnapshot(): EngineRuntimeSnapshot | null;
@@ -97,14 +97,19 @@ export class FocusedControlEditController {
     }
 
     snapshot = frame.snapshot;
+    const selection = frame.presentation.selection;
+    // Only a classified public input can echo a printable edit.
+    const privateEdit =
+      (key.length === 1 || key === 'Backspace') &&
+      (selection.type !== 'input' || selection.privateInput !== false);
     this.applyInteractiveFrame(frame);
     this.host.recordTimeline('keyboard-input-edit-state', {
-      key,
+      ...(privateEdit ? {} : { key }),
       handled: true,
       focusedInputEditName: snapshot.focusedInputEditName ?? null,
       focusedLinkIndex: snapshot.focusedLinkIndex
     });
-    return 'handled';
+    return privateEdit ? 'handled-private' : 'handled';
   }
 
   private async applyFocusedSelectEditKey(

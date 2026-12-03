@@ -157,7 +157,7 @@ export type EngineHitRegion = { x: number, y: number, width: number, height: num
 
 export type EngineFocusState = { index: number, focusId: string, targetKind: EngineFocusTargetKind, };
 
-export type EngineSelectionState = { "type": "none" } | { "type": "input", controlId: string, name: string, editing: boolean, } | { "type": "select", controlId: string, editing: boolean, value?: string, };
+export type EngineSelectionState = { "type": "none" } | { "type": "input", controlId: string, name: string, privateInput: boolean, editing: boolean, } | { "type": "select", controlId: string, editing: boolean, value?: string, };
 
 export type EngineAffordanceSource = "focused-link" | "focused-input" | "focused-select" | "card-do" | "template-do" | "history";
 
