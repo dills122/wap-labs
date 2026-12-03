@@ -1,7 +1,8 @@
 # Engine-Host Frame Interface Migration Plan
 
-Status: planning-ready  
-Last updated: 2026-03-03
+Status: migration design. The [engine-host frame work items](ENGINE_HOST_FRAME_WORK_ITEMS.md) track implementation.
+
+Last updated: 2026-12-03
 
 ## Purpose
 
@@ -27,7 +28,10 @@ Out of scope:
 - broad runtime feature expansion unrelated to interface migration
 - GPU renderer implementation (only compatibility posture)
 
-## Current Baseline (Observed)
+## HISTORICAL baseline
+
+As of 2026-12-03, the Tauri viewport paints to Canvas2D from the transitional
+draw list (`frame.render`). The HTML-string viewport below describes the earlier host.
 
 1. Engine already emits structured draw commands (`RenderList`, `DrawCmd::Text|Link`).
 2. WASM host sample already consumes draw commands and paints to Canvas2D.
