@@ -9,6 +9,11 @@ It requires `version`, followed by optional `encoding` and `standalone` fields i
 A misplaced or malformed declaration rejects the load with one malformed XML diagnostic and
 preserves the active deck. A syntactically valid version other than `1.0` is invalid for WML.
 
+## Focused select editing
+
+During an active edit, `moveFocusedSelectEdit(delta)` wraps the draft selection through
+the options for every signed 32-bit delta. Zero and whole cycles preserve the draft selection.
+
 ## Canonical Docs
 
 Use these as the current source of truth:
