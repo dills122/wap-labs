@@ -30,9 +30,13 @@ use wavenav_engine::WmlEngine;
 const CLAUSE_LEDGER_SOURCE: &str = include_str!(
     "../../spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
 );
-const WML_203_CANONICAL_TEXT_DECK: &str =
-    include_str!("../../engine-wasm/examples/source/wml-203-wbxml-parity.wml");
 const WML_203_WDP_CASE: &str = "selected_cdpd_wbxml_unitdata_round_trip";
+
+fn wml_203_canonical_text_deck() -> &'static str {
+    let source = include_str!("../../engine-wasm/examples/source/wml-203-wbxml-parity.wml");
+    let (_, deck) = source.split_once("-->").expect("example metadata");
+    deck.trim_start()
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1509,7 +1513,7 @@ fn wml_203_reconstructed_wdp_sdu_matches_text_engine_behavior() {
     let mut text_engine = WmlEngine::new();
     text_engine
         .load_deck_context(
-            WML_203_CANONICAL_TEXT_DECK,
+            wml_203_canonical_text_deck(),
             &deck_input.base_url,
             "text/vnd.wap.wml",
             None,
@@ -1567,7 +1571,7 @@ fn invalid_wmlc_fixture_decodes_but_engine_rejects_without_replacing_deck() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck_context(
-            WML_203_CANONICAL_TEXT_DECK,
+            wml_203_canonical_text_deck(),
             "http://example.test/",
             "text/vnd.wap.wml",
             None,
