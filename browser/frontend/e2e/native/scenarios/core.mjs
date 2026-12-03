@@ -37,6 +37,7 @@ const transport = Object.freeze({
     context.observe({ phase: 'deck-ready', address: await context.waves.readSanitizedAddress() });
     assert.match(text, /Open Menu/);
     await context.waves.waitForAddress('wap://localhost/');
+    await context.waves.waitForCanvasPaint();
     pass(
       context,
       'gateway deck render',

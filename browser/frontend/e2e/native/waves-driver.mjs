@@ -334,6 +334,25 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       }, { description: `deck text ${JSON.stringify(expected)}` });
     },
 
+    async waitForCanvasPaint() {
+      const canvas = await find('#viewport canvas.viewport-canvas');
+      await waitUntil(() => driver.executeScript((surface) => {
+        const width = Math.min(surface.width, 256);
+        const height = Math.min(surface.height, 128);
+        const context = surface.getContext('2d');
+        if (!context || !width || !height) return false;
+        // The renderer clears the backing to transparent before drawing text.
+        // Require both ink and background, allowing for antialiased glyphs.
+        const { data } = context.getImageData(0, 0, width, height);
+        let ink = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] >= 32) ink++;
+        }
+        const fraction = ink / (width * height);
+        return fraction >= 0.001 && fraction < 1;
+      }, canvas), { description: 'gateway home canvas paint' });
+    },
+
     async waitForStatus(expected) {
       const status = await find(SELECTORS.status);
       const text = await waitForStatusText(expected);

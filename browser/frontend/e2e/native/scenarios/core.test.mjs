@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { isSafeAssertionName } from '../evidence-publisher.mjs';
+import { createWavesDriver } from '../waves-driver.mjs';
 import { CORE_SCENARIOS } from './core.mjs';
 
 function fixture(overrides = {}) {
@@ -106,8 +107,42 @@ test('boot scenario proves the production native shell reaches network mode', as
   assert.equal(assertions[0].name, 'native startup');
 });
 
+// Execute the WebDriver pixel probe against a synthetic backing buffer. All
+// other gateway observations, including the accessibility mirror, are healthy.
+function gatewayCanvasFixture(data) {
+  const canvas = {
+    width: 100,
+    height: 100,
+    getContext: () => ({ getImageData: () => ({ data }) })
+  };
+  const driver = {
+    findElement: async (selector) => {
+      assert.equal(selector, '#viewport canvas.viewport-canvas');
+      return canvas;
+    },
+    executeScript: async (probe, element) => probe(element)
+  };
+  const { waitForCanvasPaint } = createWavesDriver({
+    driver,
+    selector: (value) => value,
+    waitUntil: async (condition) => {
+      if (!(await condition())) throw new Error('canvas stayed blank');
+    }
+  });
+  return fixture({ waitForCanvasPaint });
+}
+
+test('gateway smoke rejects a blank canvas even when the deck text and address match', async () => {
+  const { context, assertions } = gatewayCanvasFixture(new Uint8ClampedArray(100 * 100 * 4));
+  await assert.rejects(CORE_SCENARIOS[1].run(context), /canvas stayed blank/);
+  assert.deepEqual(assertions, []);
+});
+
 test('transport scenario loads the canonical logical WAP address and visible deck', async () => {
-  const { calls, context, assertions } = fixture();
+  const pixels = new Uint8ClampedArray(100 * 100 * 4);
+  // One row of partially opaque ink on the transparent backing.
+  for (let i = 100; i < 200; i++) pixels[i * 4 + 3] = 128;
+  const { calls, context, assertions } = gatewayCanvasFixture(pixels);
   await CORE_SCENARIOS[1].run(context);
   assert.deepEqual(
     calls.filter(([kind]) => ['open', 'deck', 'address'].includes(kind)),
