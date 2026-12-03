@@ -75,8 +75,7 @@ fn wml_307_rejects_invalid_xml_characters() {
 }
 
 pub(crate) fn text_decks() -> [(&'static str, String); 4] {
-    let (_, deck) = TEXT_EXAMPLE.split_once("-->").expect("example metadata");
-    let deck = deck.trim_start_matches('\n');
+    let deck = example_wml(TEXT_EXAMPLE);
     let ascii = deck
         .replace("encoding=\"UTF-8\"", "encoding=\"US-ASCII\"")
         .replace("Café", "Caf&#233;");

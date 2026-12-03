@@ -1600,9 +1600,9 @@ mod tests {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn wml_fx_table_legacy_linked_text_separators_waves_deck() {
-        let mut engine = load_strict_deck(include_str!(
+        let mut engine = load_strict_deck(crate::engine_tests::example_wml(include_str!(
             "../../../examples/source/wml-201-table-legacy-linked-text-separators.wml"
-        ));
+        )));
         let paragraph = strict_paragraph(r##"Red Fox <a href="#next">End</a> Up Skyline"##);
         assert_eq!(draw(&engine), draw(&paragraph));
         let frame = engine.render_output().unwrap().presentation;
@@ -1835,9 +1835,9 @@ mod tests {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn wml_fx_table_legacy_vdata_separators_waves_deck() {
-        let mut engine = load_strict_deck(include_str!(
+        let mut engine = load_strict_deck(crate::engine_tests::example_wml(include_str!(
             "../../../examples/source/wml-201-table-legacy-vdata-separators.wml"
-        ));
+        )));
         assert_eq!(engine.active_card_id().as_deref(), Ok("main"));
         assert_eq!(draw(&engine)[0]["text"], "Show table");
         engine.handle_key("enter".into()).unwrap();
@@ -1856,15 +1856,17 @@ mod tests {
     fn wml_fx_table_legacy_merge_separators_waves_deck() {
         for (source, baseline, first_row, second_row) in [
             (
-                include_str!("../../../examples/source/wml-201-table-legacy-merge-separators.wml"),
+                crate::engine_tests::example_wml(include_str!(
+                    "../../../examples/source/wml-201-table-legacy-merge-separators.wml"
+                )),
                 "RedFoxEndSilverMoon",
                 "Red Fox End Silver",
                 "Moon",
             ),
             (
-                include_str!(
+                crate::engine_tests::example_wml(include_str!(
                     "../../../examples/source/wml-201-table-legacy-multiword-separators.wml"
-                ),
+                )),
                 "Red FoxEndUpSunset",
                 "Red Fox End Up",
                 "Sunset",
@@ -1894,8 +1896,9 @@ mod tests {
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn wml_fx_table_combined_verification() {
         // WAP-191_104-WML §11.8.5 applies all three row rules within one table.
-        let source =
-            include_str!("../../../examples/source/wml-201-table-combined-verification.wml");
+        let source = crate::engine_tests::example_wml(include_str!(
+            "../../../examples/source/wml-201-table-combined-verification.wml"
+        ));
         let load = |source: &str| {
             let mut engine = load_strict_deck(source);
             engine.set_viewport_cols(18).unwrap();
@@ -2231,7 +2234,9 @@ mod tests {
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn wml_fx_table_short_row_padding() {
         // WAP-191_104-WML §11.8.5: missing cells act like appended empty td elements.
-        let source = include_str!("../../../examples/source/wml-201-table-short-row-padding.wml");
+        let source = crate::engine_tests::example_wml(include_str!(
+            "../../../examples/source/wml-201-table-short-row-padding.wml"
+        ));
         let mut engine = load_strict_deck(source);
         let mut explicit =
             load_strict_deck(&source.replacen("</td></tr>", "</td><td/><td/></tr>", 1));
@@ -2450,8 +2455,10 @@ mod tests {
         }
         // A variable may make a previously eligible grid too wide.
         assert_table_legacy(
-            &include_str!("../../../examples/source/wml-201-table-short-row-padding.wml")
-                .replace(">Short<", ">$(word)<"),
+            &crate::engine_tests::example_wml(include_str!(
+                "../../../examples/source/wml-201-table-short-row-padding.wml"
+            ))
+            .replace(">Short<", ">$(word)<"),
             "123456789",
             "overwide expanded content",
         );
@@ -2493,9 +2500,9 @@ mod tests {
     fn wml_fx_table_exact_columns() {
         // WAP-191_104-WML §11.8.5: each authored cell in these balanced rows
         // occupies its own declared column, with shared starts across rows.
-        let mut engine = load_strict_deck(include_str!(
+        let mut engine = load_strict_deck(crate::engine_tests::example_wml(include_str!(
             "../../../examples/source/wml-201-table-exact-columns.wml"
-        ));
+        )));
         let expected = serde_json::json!([
             {"type": "link", "x": 0, "y": 0, "text": "Before", "href": "#main", "focused": true},
             {"type": "text", "x": 0, "y": 2, "text": "Single"},
@@ -3852,9 +3859,9 @@ mod tests {
             (0, 1, 8, 1)
         );
 
-        let mut example = load_strict_deck(include_str!(
+        let mut example = load_strict_deck(crate::engine_tests::example_wml(include_str!(
             "../../../examples/source/wml-201-paragraph-empty-ignored.wml"
-        ));
+        )));
         for (value, visible) in [
             ("", false),
             (" \t\n ", false),
@@ -3966,9 +3973,9 @@ mod tests {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn wml_fx_paragraph_nonbreaking_space() {
-        let mut example = load_strict_deck(include_str!(
+        let mut example = load_strict_deck(crate::engine_tests::example_wml(include_str!(
             "../../../examples/source/wml-201-inline-nonbreaking-space.wml"
-        ));
+        )));
         assert_eq!(
             draw(&example),
             serde_json::json!([

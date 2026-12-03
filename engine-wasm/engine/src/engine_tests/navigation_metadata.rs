@@ -766,7 +766,7 @@ fn select_control_renders_first_option_by_default() {
 fn wml_204_control_validation_simulator_example_loads_and_renders() {
     let mut engine = WmlEngine::new();
     engine
-        .load_deck(WML_204_CONTROL_VALIDATION_EXAMPLE)
+        .load_deck(example_wml(WML_204_CONTROL_VALIDATION_EXAMPLE))
         .expect("WML-204 simulator example should load");
 
     assert_eq!(engine.active_card_id().expect("active card"), "controls");

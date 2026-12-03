@@ -185,6 +185,7 @@ export interface ScriptHostCapabilities {
 // lives in the two target interfaces below.
 export interface WmlEngineCommon {
   // Accepts decoded WML text and shares character-reference behavior across targets.
+  // A misplaced or syntactically invalid XML declaration yields WML_MALFORMED_XML.
   loadDeck(xml: string): void;
   // A rejected load preserves prior runtime state and publishes one diagnostic.
   // A successful load replaces this list with ordered ignored/recoverable warnings.

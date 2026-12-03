@@ -22,7 +22,7 @@ pub(crate) fn frame_text(frame: &EnginePresentationFrame) -> Vec<&str> {
 fn wml_308_input_title_is_resolved_for_frames_without_changing_edit_identity() {
     let mut engine = WmlEngine::new();
     engine
-        .load_deck_context(EXAMPLE, URL, CONTENT_TYPE, None)
+        .load_deck_context(example_wml(EXAMPLE), URL, CONTENT_TYPE, None)
         .expect("strict input-title deck should load");
 
     let initial = engine.render_output().expect("initial input frame");

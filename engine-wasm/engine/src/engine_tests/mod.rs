@@ -12,6 +12,12 @@ use crate::runtime::node::{InlineNode, Node, ParagraphMode};
 use crate::wavescript::value::ScriptValue;
 use crate::wavescript::vm::VmTrap;
 
+// The example manifest removes the leading authoring metadata before delivery.
+pub(crate) fn example_wml(source: &str) -> &str {
+    let (_, deck) = source.split_once("-->").expect("example metadata");
+    deck.trim_start()
+}
+
 const SAMPLE: &str = r##"
     <wml>
       <card id="home">

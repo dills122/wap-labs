@@ -499,3 +499,51 @@ fn wml_204_invalid_control_variable_references_reject_load_atomically() {
         );
     }
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn strict_xml_declaration_rejections_preserve_active_deck() {
+    const CONTENT_TYPE: &str = "text/vnd.wap.wml; validation=strict";
+    let mut engine = WmlEngine::new();
+    let stable = strict_wml("<wml><card id='stable'/></wml>");
+    engine
+        .load_deck_context(&stable, "http://local.test/stable.wml", CONTENT_TYPE, None)
+        .unwrap();
+    assert!(engine.last_wml_load_diagnostics().is_empty());
+
+    let replacement = strict_wml("<wml><card id='replacement'/></wml>");
+    let (_, body) = replacement.split_once("?>").unwrap();
+
+    for declaration in [
+        "<!--comment--><?xml version='1.0'?>",
+        "<?xml version='1.0' version='1.0'?>",
+        "<?xml version='1.0' extra='yes'?>",
+        " <?xml version='1.0'?>",
+        "<?before?><?xml version='1.0'?>",
+        "<?xml version='1.0' standalone='yes' encoding='UTF-8'?>",
+        "<?xml version='1.0' encoding='8bit'?>",
+        "<?xml version='1.0' standalone='true'?>",
+        "<?xml version='1.0'encoding='UTF-8'?>",
+        "<?xml version='abc'?>",
+        "<?XML version='1.0'?>",
+    ] {
+        let result = engine.load_deck_context(
+            &format!("{declaration}{body}"),
+            "http://local.test/new.wml",
+            CONTENT_TYPE,
+            None,
+        );
+        let message = result.expect_err(declaration);
+        let diagnostics = engine.last_wml_load_diagnostics();
+        assert_eq!(diagnostics.len(), 1, "{declaration}");
+        assert_diagnostic(
+            &diagnostics[0],
+            WmlLoadDiagnosticClassLiteral::Malformed,
+            WmlLoadDiagnosticCodeLiteral::MalformedXml,
+            WmlLoadDiagnosticOutcomeLiteral::Rejected,
+        );
+        assert_eq!(diagnostics[0].message, message);
+        assert_eq!(engine.active_card_id().as_deref(), Ok("stable"));
+        assert_eq!(engine.base_url(), "http://local.test/stable.wml");
+    }
+}

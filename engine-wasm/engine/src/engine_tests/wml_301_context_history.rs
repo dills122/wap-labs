@@ -71,7 +71,7 @@ fn wml_301_history_push_sequence_covers_key_action_and_timer_duplicate_accesses(
 fn wml_301_card_table_boundaries_render_at_card_edges_and_survive_navigation() {
     let mut engine = WmlEngine::new();
     engine
-        .load_deck(CARD_TABLE_BOUNDARIES)
+        .load_deck(example_wml(CARD_TABLE_BOUNDARIES))
         .expect("source-derived card/table fixture should load");
 
     assert_eq!(
