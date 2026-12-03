@@ -6,7 +6,7 @@ import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { startVitePreview } from './vite-preview-harness.mjs';
 
-test('Quick Harness diagnostics preserve navigation chronology and protect the copied target', async (t) => {
+async function openHarness(t) {
   const root = path.resolve(import.meta.dirname, '..');
   const outDir = await mkdtemp(path.join(tmpdir(), 'wavenav-diagnostics-'));
   t.after(() => rm(outDir, { recursive: true, force: true }));
@@ -22,6 +22,20 @@ test('Quick Harness diagnostics preserve navigation chronology and protect the c
   const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] });
   await page.goto(baseUrl);
   await expect(page.locator('#status')).toContainText('Loaded example');
+  return page;
+}
+
+async function downloadLog(page, selector, button, format) {
+  await page.locator(selector).selectOption(format);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: button }).click();
+  const download = await pending;
+  assert.equal(path.extname(download.suggestedFilename()), '.' + format);
+  return readFile(await download.path(), 'utf8');
+}
+
+test('Quick Harness diagnostics preserve navigation chronology and protect the copied target', async (t) => {
+  const page = await openHarness(t);
   const marker = 'SAMPLE-CONTROL';
   const route = 'https://example.test/path';
   const target = `${route}?token=${marker}`;
@@ -63,14 +77,75 @@ test('Quick Harness diagnostics preserve navigation chronology and protect the c
     ['trace', '#trace-export-format', 'Export Engine Trace', traceOrder]
   ]) {
     for (const format of ['txt', 'json']) {
-      await page.locator(selector).selectOption(format);
-      const pending = page.waitForEvent('download');
-      await page.getByRole('button', { name: button }).click();
-      const download = await pending;
-      assert.equal(path.extname(download.suggestedFilename()), '.' + format);
-      const contents = await readFile(await download.path(), 'utf8');
+      const contents = await downloadLog(page, selector, button, format);
       check(`${name}.${format}`, contents, order);
     }
   }
   assert.deepEqual(leaks, [], 'diagnostics containing the synthetic URL token');
+});
+
+test('each example retains its newest 2,000 events and reports loss in the panel and downloads', async (t) => {
+  const page = await openHarness(t);
+  const select = page.locator('#example-select');
+  const original = await select.inputValue();
+  const panel = page.locator('#event-log');
+
+  async function capture(format) {
+    const rendered = await panel.innerText();
+    const contents = await downloadLog(
+      page,
+      '#event-log-export-format',
+      'Export Current Example Log',
+      format
+    );
+    return { rendered, contents, format };
+  }
+
+  await page.locator('#press-up').evaluate((button) => {
+    for (let i = 0; i < 2003; i++) button.click();
+  });
+  const overflow = await panel.innerText();
+  await select.selectOption({ index: 1 });
+  const other = await select.inputValue();
+  const otherTxt = await capture('txt');
+  const otherJson = await capture('json');
+  await select.selectOption(original);
+  const originalTxt = await capture('txt');
+  const originalJson = await capture('json');
+
+  const lines = (text) => text.split('\n').filter((line) => /^\d+ /.test(line));
+  const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  function checkPanel(rendered, sequences, dropped) {
+    const events = lines(rendered);
+    assert.equal(events.length, sequences.length, 'retained event count in rendered panel');
+    assert.deepEqual(
+      events.map((line) => parseInt(line, 10)),
+      sequences
+    );
+    if (dropped) assert.ok(rendered.includes(`Dropped entries: ${dropped}\n`));
+    return events;
+  }
+  function checkExport({ rendered, contents, format }, key, sequences, dropped) {
+    const events = checkPanel(rendered, sequences, dropped);
+    if (format === 'json') {
+      const data = JSON.parse(contents);
+      assert.equal(data.exampleKey, key);
+      assert.equal(data.droppedCount, dropped);
+      assert.deepEqual(data.events, events);
+    } else {
+      assert.ok(contents.includes(`exampleKey: ${key}\n`));
+      assert.ok(contents.includes(`droppedCount: ${dropped}\n`));
+      assert.deepEqual(lines(contents), events);
+    }
+  }
+  checkPanel(overflow, range(6, 2005), 5);
+  checkExport(otherTxt, other, range(2006, 2007), 0);
+  checkExport(otherJson, other, range(2006, 2008), 0);
+  checkExport(originalTxt, original, [...range(8, 2005), 2010, 2011], 7);
+  checkExport(originalJson, original, [...range(9, 2005), 2010, 2011, 2012], 8);
+
+  await page.locator('#clear-event-log').click();
+  await expect(panel).toHaveText('No events yet for this example.');
+  await page.locator('#press-down').click();
+  checkExport(await capture('json'), original, [2014], 0);
 });
