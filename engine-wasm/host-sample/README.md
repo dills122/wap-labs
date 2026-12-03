@@ -12,7 +12,12 @@ It provides:
 6. Intent actions (`Clear Intent`, `Copy Intent URL`)
 7. Per-example event tracker timeline for flow/actions during testing
 8. Collapsible metadata/editor/event-log sections (state persists during page session)
-9. Export current example event log to a text file for debugging artifacts
+9. Export the current example event log as TXT or JSON
+
+Each example retains its newest 2,000 events in chronological order. When older events are
+evicted, the Event Tracker shows how many were dropped. Both export formats include
+`droppedCount`, including zero. Switching examples preserves each log and its count. Clearing
+the current log resets its count. Sequence numbers continue across examples and clears.
 
 Example management:
 

@@ -9,8 +9,21 @@ export interface EventLogExport {
   payload: string;
 }
 
+const ENTRY_LIMIT = 2_000;
+
+interface ExampleHistory {
+  lines: string[];
+  droppedCount: number;
+}
+
+function orderedLines({ lines, droppedCount }: ExampleHistory): string[] {
+  const oldest = droppedCount % ENTRY_LIMIT;
+  return oldest === 0 ? lines : lines.slice(oldest).concat(lines.slice(0, oldest));
+}
+
 export class ExampleEventLog {
-  private readonly logs = new Map<string, string[]>();
+  private readonly logs = new Map<string, ExampleHistory>();
+  private readonly lossMarker = document.createTextNode('');
   private sequence = 1;
   private activeExampleKey: string;
   private readonly output: HTMLPreElement;
@@ -33,29 +46,51 @@ export class ExampleEventLog {
     const line = `${String(this.sequence).padStart(4, '0')} ${timestamp} | ${action}${summary ? ` | ${summary}` : ''}`;
     this.sequence += 1;
 
-    const items = this.logs.get(this.activeExampleKey) ?? [];
-    items.push(line);
-    this.logs.set(this.activeExampleKey, items);
-    this.output.textContent = items.join('\n');
+    let history = this.logs.get(this.activeExampleKey);
+    if (!history) {
+      history = { lines: [], droppedCount: 0 };
+      this.logs.set(this.activeExampleKey, history);
+      this.output.replaceChildren(this.lossMarker);
+    }
+    if (history.lines.length === ENTRY_LIMIT) {
+      history.lines[history.droppedCount % ENTRY_LIMIT] = line;
+      history.droppedCount++;
+      this.lossMarker.nextSibling?.remove();
+      this.updateLossMarker(history.droppedCount);
+    } else {
+      history.lines.push(line);
+    }
+    this.output.append(line + '\n');
   }
 
   clearActive(): void {
-    this.logs.set(this.activeExampleKey, []);
+    this.logs.delete(this.activeExampleKey);
     this.renderActive();
   }
 
+  private updateLossMarker(droppedCount: number): void {
+    this.lossMarker.data = droppedCount ? `Dropped entries: ${droppedCount}\n` : '';
+  }
+
   renderActive(): void {
-    const items = this.logs.get(this.activeExampleKey) ?? [];
-    this.output.textContent =
-      items.length > 0 ? items.join('\n') : 'No events yet for this example.';
+    const history = this.logs.get(this.activeExampleKey);
+    this.updateLossMarker(history?.droppedCount ?? 0);
+    if (!history) {
+      this.output.textContent = 'No events yet for this example.';
+      return;
+    }
+    this.output.replaceChildren(
+      this.lossMarker,
+      ...orderedLines(history).map((line) => line + '\n')
+    );
   }
 
   exportActive(format: EventLogExportFormat): EventLogExport | null {
-    const events = this.logs.get(this.activeExampleKey) ?? [];
-    if (events.length === 0) {
+    const history = this.logs.get(this.activeExampleKey);
+    if (!history) {
       return null;
     }
-
+    const events = orderedLines(history);
     const exportedAt = new Date().toISOString();
     if (format === 'json') {
       return {
@@ -65,6 +100,7 @@ export class ExampleEventLog {
           {
             exampleKey: this.activeExampleKey,
             exportedAt,
+            droppedCount: history.droppedCount,
             events
           },
           null,
@@ -79,6 +115,7 @@ export class ExampleEventLog {
       payload: [
         `exampleKey: ${this.activeExampleKey}`,
         `exportedAt: ${exportedAt}`,
+        `droppedCount: ${history.droppedCount}`,
         '',
         ...events
       ].join('\n')
