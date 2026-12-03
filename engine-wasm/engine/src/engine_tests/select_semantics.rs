@@ -608,3 +608,33 @@ fn wml_fx_option_onpick_failure_is_deterministic_after_committing_user_state() {
         Some("2".to_string())
     );
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn select_movement_wraps_across_the_full_signed_delta_range() {
+    for count in 1..=3 {
+        let options = (0..count)
+            .map(|i| format!(r#"<option value="{i}">{i}</option>"#))
+            .collect::<String>();
+        let mut engine = WmlEngine::new();
+        engine
+            .load_deck(&format!(
+                r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="home"><p><select name="pick" ivalue="{count}">{options}</select></p></card></wml>"#
+            ))
+            .unwrap();
+        for delta in [i32::MIN, i32::MAX, 0, -1, count * 2, -count * 2] {
+            assert!(engine.begin_focused_select_edit().unwrap());
+            // Reduce the delta first so the oracle never adds a large offset.
+            let expected = (count - 1 + delta.rem_euclid(count)) % count;
+            assert!(engine.move_focused_select_edit(delta));
+            assert_eq!(
+                engine.focused_select_edit_value(),
+                Some(expected.to_string()),
+                "count {count}, delta {delta}"
+            );
+            assert!(engine.cancel_focused_select_edit());
+        }
+    }
+}

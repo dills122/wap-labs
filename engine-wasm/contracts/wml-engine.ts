@@ -245,6 +245,7 @@ export interface WmlEngineCommon {
   focusedInputEditName(): string | undefined;
   focusedInputEditValue(): string | undefined;
   beginFocusedSelectEdit(): boolean;
+  /** Move by a signed 32-bit option count, wrapping in either direction. */
   moveFocusedSelectEdit(delta: number): boolean;
   commitFocusedSelectEdit(): boolean;
   cancelFocusedSelectEdit(): boolean;

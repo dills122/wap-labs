@@ -1356,9 +1356,8 @@ fn truncate_to_chars(value: &str, max_len: Option<usize>) -> String {
 }
 
 fn wrap_select_index(current: usize, delta: i32, len: usize) -> usize {
-    let len = len.max(1) as i32;
-    let current = current as i32;
-    let next = (current + delta).rem_euclid(len);
+    let len = len.max(1) as i64;
+    let next = (current as i64 + i64::from(delta)).rem_euclid(len);
     next as usize
 }
 
