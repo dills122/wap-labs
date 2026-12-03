@@ -10,6 +10,7 @@ export interface WavesStoryEvidence {
   session: ReturnType<BrowserApplication['presenter']['getSessionState']>;
   render: ReturnType<BrowserApplication['presenter']['getRenderList']>;
   testHost: {
+    postCount: number;
     delayedCommandCounts: ReturnType<BrowserTestHostDiagnostics['delayedCommandCounts']>;
   };
 }
@@ -35,6 +36,7 @@ export const installWavesStoryObservationBridge = (
       session: application.presenter.getSessionState(),
       render: application.presenter.getRenderList(),
       testHost: {
+        postCount: diagnostics.postCount(),
         delayedCommandCounts: diagnostics.delayedCommandCounts()
       }
     })

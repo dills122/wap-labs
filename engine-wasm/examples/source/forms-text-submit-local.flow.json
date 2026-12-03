@@ -373,7 +373,7 @@
               "focusedInputEditValue": "AHMEDxéz😀",
               "externalNavigationIntent": null
             },
-            "statusIncludes": "does not conform to format mask"
+            "statusIncludes": "username: Characters not allowed in this field."
           }
         }
       ]

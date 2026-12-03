@@ -528,7 +528,7 @@ export class BrowserPresenter {
       return;
     }
     this.announcedRuntimeFailureCode = code;
-    const message = runtimeFailureCopy(code);
+    const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (message) {
       this.showToast(message, 'error');
     }

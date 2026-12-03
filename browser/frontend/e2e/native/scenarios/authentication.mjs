@@ -22,7 +22,13 @@ async function prepareForm(context, kind) {
   await context.waves.waitForDeckText(kind === 'register' ? 'Create account' : 'Enter username');
   context.observe({ phase: 'deck-ready', address: await context.waves.readSanitizedAddress() });
   await context.waves.focusViewport();
-  await context.waves.typeText(username);
+  await context.waves.typeText(`${username}é`);
+  await context.waves.waitForDeckText(`${username}é`);
+  await context.waves.pressKeyboardKey('ArrowDown');
+  const rejection = 'Error: username: Characters not allowed in this field.';
+  await context.waves.waitForStatus(rejection);
+  assert.ok(await context.waves.liveAnnouncementMatches(rejection), 'username rejection must be announced');
+  await context.waves.pressKeyboardKey('Backspace');
   await context.waves.waitForDeckText(username);
   await context.waves.pressKeyboardKey('ArrowDown');
   await context.waves.waitForStatus('Keyboard: down');

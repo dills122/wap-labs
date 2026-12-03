@@ -99,6 +99,9 @@ export function assertStoryExpectation(evidence, expectation, label) {
       assert.deepEqual(actual, expected, `${label}: session.${key}`);
     }
   }
+  if (expectation.postCount !== undefined) {
+    assert.equal(evidence.testHost?.postCount, expectation.postCount, `${label}: POST count`);
+  }
   if (expectation.statusIncludes) {
     assert.match(
       evidence.status ?? '',

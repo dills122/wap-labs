@@ -1160,7 +1160,10 @@ export class BrowserController {
       );
     }
     this.timerRuntime.applySnapshot(snapshot);
-    const runtimeFailureMessage = runtimeFailureCopy(snapshot.lastRuntimeFailureCode);
+    const runtimeFailureMessage = runtimeFailureCopy(
+      snapshot.lastRuntimeFailureCode,
+      snapshot.focusedInputEditName
+    );
     if (runtimeFailureMessage) {
       this.presenter.setStatus(WAVES_COPY.status.error(runtimeFailureMessage));
     }

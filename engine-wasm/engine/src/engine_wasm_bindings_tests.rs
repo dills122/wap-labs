@@ -2045,6 +2045,11 @@ fn wasm_wml_204_input_mask_rejection_matches_native_state() {
         err,
         "Input 'Pin' rejected: value does not conform to format mask"
     );
+
+    assert_eq!(
+        engine.last_runtime_failure_code_wasm().as_deref(),
+        Some("WML_INPUT_FORMAT_REJECTED")
+    );
     assert_eq!(
         engine.focused_input_edit_name_wasm(),
         Some("Pin".to_string())

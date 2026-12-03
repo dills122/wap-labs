@@ -793,6 +793,34 @@ fn wml_306_tauri_frame_surfaces_safe_task_failure_after_atomic_rollback() {
 }
 
 #[test]
+fn accented_username_rejection_is_returned_in_the_native_input_frame() {
+    let mut engine = frame_test_engine(
+        r#"<wml><card id="login"><p><input name="username" format="*M"/><input name="pin"/></p></card></wml>"#,
+    );
+    engine.begin_focused_input_edit().unwrap();
+    assert!(engine.set_focused_input_edit_draft("café".into()));
+    let frame = apply_handle_input_frame(
+        &mut engine,
+        HandleInputRequest {
+            event: EngineInputEvent::Key {
+                key: wavenav_engine::EngineInputKey::Down,
+            },
+        },
+    )
+    .expect("the renderer receives the rejected draft and field name");
+    assert_eq!(
+        frame.snapshot.last_runtime_failure_code.as_deref(),
+        Some("WML_INPUT_FORMAT_REJECTED")
+    );
+    assert_eq!(
+        frame.snapshot.focused_input_edit_name.as_deref(),
+        Some("username")
+    );
+    assert_eq!(frame.snapshot.focused_link_index, 0);
+    assert!(frame.snapshot.external_navigation_intent.is_none());
+}
+
+#[test]
 fn tauri_apply_accept_noop_refresh_prev_and_error_paths_are_deterministic() {
     let mut engine = WmlEngine::new();
     apply_load_deck_context(
