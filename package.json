@@ -16,7 +16,7 @@
     "wap-compliance:regenerate": "node spec-processing/scripts/generate-wap-effective-spec.mjs && node spec-processing/scripts/generate-wap-knowledge-graph.mjs",
     "wap-compliance:check": "node --test spec-processing/scripts/generate-wap-effective-spec.test.mjs scripts/tests/check-active-compliance-facts.test.mjs scripts/tests/check-wap-compliance-program.test.mjs && node spec-processing/scripts/check-wap-effective-spec.mjs && node scripts/check-wap-selected-normative-clauses.mjs && node scripts/check-wap-conformance-ledger.mjs && node scripts/check-wap-delta-register.mjs && node scripts/check-wap-transport-conformance-ledgers.mjs && node scripts/check-wap-compliance-program.mjs && node scripts/check-active-compliance-facts.mjs && node scripts/check-requirement-status-drift.mjs && node scripts/check-wap-knowledge-graph.mjs",
     "docling:check": "node --test spec-processing/scripts/tests/docling-provenance.test.mjs && ./spec-processing/scripts/generate-docling-provenance.sh --check && ./spec-processing/scripts/check-docling-cleaned-quality.sh --strict",
-    "docs:check": "node --test scripts/tests/check-active-doc-links.test.mjs && node scripts/check-active-doc-links.mjs && node scripts/check-wbp-14-evidence.mjs",
+    "docs:check": "node --test scripts/tests/check-active-doc-links.test.mjs scripts/tests/check-ticket-file-references.test.mjs && node scripts/check-active-doc-links.mjs && node scripts/check-ticket-file-references.mjs && node scripts/check-wbp-14-evidence.mjs",
     "evidence:desktop:check": "node scripts/check-wbp-14-evidence.mjs",
     "docling:provenance:generate": "./spec-processing/scripts/generate-docling-provenance.sh --write",
     "wap-graph:generate": "node spec-processing/scripts/generate-wap-knowledge-graph.mjs",

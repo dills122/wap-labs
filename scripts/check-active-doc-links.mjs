@@ -27,7 +27,7 @@ export function isActiveDocPath(relativePath) {
   return !/(?:^|[_-])\d{4}-\d{2}(?:-\d{2})?(?:[_-]|\.md$)/i.test(basename);
 }
 
-function walkMarkdownFiles(root, relativePath) {
+export function walkMarkdownFiles(root, relativePath) {
   const absolutePath = path.join(root, relativePath);
   if (!fs.existsSync(absolutePath)) {
     return [];
