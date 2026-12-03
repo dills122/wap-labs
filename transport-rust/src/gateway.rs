@@ -13,6 +13,7 @@ pub(crate) fn build_gateway_request(
     headers: &HashMap<String, String>,
 ) -> Result<(String, HashMap<String, String>), String> {
     build_gateway_request_with_endpoint(original_url, method, headers, None)
+        .map(|(url, headers)| (url.into(), headers))
 }
 
 pub(crate) fn build_gateway_request_with_endpoint(
@@ -20,7 +21,7 @@ pub(crate) fn build_gateway_request_with_endpoint(
     method: &str,
     headers: &HashMap<String, String>,
     configured_base: Option<&str>,
-) -> Result<(String, HashMap<String, String>), String> {
+) -> Result<(Url, HashMap<String, String>), String> {
     let parsed = Url::parse(original_url).map_err(|err| format!("invalid wap url: {err}"))?;
     if !matches!(parsed.scheme(), "wap" | "waps") {
         return Err(format!(
@@ -52,5 +53,5 @@ pub(crate) fn build_gateway_request_with_endpoint(
         .entry("X-Wap-Target-Url".to_string())
         .or_insert_with(|| original_url.to_string());
 
-    Ok((request_url.to_string(), merged_headers))
+    Ok((request_url, merged_headers))
 }
