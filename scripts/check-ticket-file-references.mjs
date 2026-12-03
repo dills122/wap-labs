@@ -1,102 +1,103 @@
 #!/usr/bin/env node
-// Checks that every path cited in a MAINTENANCE_WORK_ITEMS.md ticket's
-// `Files:` list still resolves in the repo tree. Scoped deliberately to that
-// one structured field (not free-form prose elsewhere in the doc) to keep
-// false positives near zero -- see docs/agents/AGENT_STANDARDS.md's Backlog
-// Lifecycle Policy and this repo's own M1-15/M1-24 stale-path incident.
-
 import fs from 'node:fs';
 import path from 'node:path';
+import { walkMarkdownFiles } from './check-active-doc-links.mjs';
 
-const root = process.cwd();
-const docRelPath = 'docs/waves/MAINTENANCE_WORK_ITEMS.md';
-const docPath = path.join(root, docRelPath);
+// Completed Files lists are immutable (Backlog Lifecycle Policy). Each exception
+// identifies one historical citation and the repository path that now provides it.
+const integration = 'docs/waves/WORK_ITEMS.md';
+const maintenance = 'docs/waves/MAINTENANCE_WORK_ITEMS.md';
+const app = 'browser/frontend/src/app/navigation-state';
+const successors = [
+  ['docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md', 'F1-03', `${app}.test.ts`, `${app}.frame.test.ts`],
+  [integration, 'R0-02', `${app}.test.ts`, `${app}.history.test.ts`],
+  [
+    integration,
+    'T0-18',
+    'transport-rust/src/network/wtp/state_machine.rs',
+    'transport-rust/src/network/wtp/retransmission.rs'
+  ],
+  [
+    integration,
+    'T0-27',
+    'transport-rust/src/network/native_fetch.rs',
+    'transport-rust/src/native_fetch.rs'
+  ],
+  // M1-24 records the M1-15 test module split.
+  [
+    maintenance,
+    'M1-15',
+    'engine-wasm/engine/src/engine_tests.rs',
+    'engine-wasm/engine/src/engine_tests/navigation_metadata.rs'
+  ],
+  // M1-08 uses sibling-relative shorthand on a multi-path bullet.
+  [
+    maintenance,
+    'M1-08',
+    'engine_runtime_internal/*',
+    'engine-wasm/engine/src/engine_runtime_internal/*'
+  ],
+  [
+    'docs/waves/USABILITY_RESILIENCE_BACKLOG.md',
+    'U4',
+    'browser/frontend/src/components/surface-panel.ts',
+    'browser/frontend/src/components/primitives/surface-panel.ts'
+  ]
+];
 
-const source = fs.readFileSync(docPath, 'utf8');
-
-const ticketRegex = /^### (M1-\d+)\s+.*$/gm;
-const tickets = [...source.matchAll(ticketRegex)].map((match, index, all) => {
-  const start = match.index;
-  const end = index + 1 < all.length ? all[index + 1].index : source.length;
-  return { id: match[1], body: source.slice(start, end) };
-});
-
-if (tickets.length === 0) {
-  console.error(`Unable to parse any M1-* tickets from ${docRelPath}`);
-  process.exit(1);
+function resolves(root, reference) {
+  if (path.isAbsolute(reference) || reference.split('/').includes('..')) return false;
+  if (reference.includes('*')) return fs.globSync(reference, { cwd: root }).length > 0;
+  return fs.existsSync(path.join(root, reference));
 }
 
-const filesFieldRegex = /\d+\.\s+`Files`:\n((?:- .+\n?)+)/;
-
-function extractPathCandidate(bulletLine) {
-  const firstBacktick = bulletLine.match(/`([^`]+)`/);
-  if (!firstBacktick) {
-    return null;
-  }
-  const candidate = firstBacktick[1].trim();
-  // Only treat it as a path if it looks like one -- avoids false positives on
-  // non-path backtick spans that could otherwise leak into this field.
-  if (!candidate.includes('/') && !candidate.includes('.')) {
-    return null;
-  }
-  return candidate;
-}
-
-function pathExists(candidate) {
-  // A trailing `/*` denotes "this directory generally", not a literal
-  // filename -- resolve it as a directory-existence check instead of trying
-  // to glob-match, which would always miss.
-  const target = candidate.endsWith('/*') ? candidate.slice(0, -2) : candidate;
-  return fs.existsSync(path.join(root, target));
-}
-
-// A ticket whose stale Files reference is already tracked by an additive
-// corrective follow-up (Backlog Lifecycle Policy: `done` tickets are never
-// edited in place) shouldn't fail this check forever -- that would make the
-// check permanently red for a known, already-resolved-elsewhere gap. Treat
-// any ticket named in another ticket's `Depends On` field as acknowledged.
-const dependsOnRegex = /`Depends On`:\s*`(M1-\d+)`/g;
-const acknowledgedStaleTickets = new Set(
-  [...source.matchAll(dependsOnRegex)].map((match) => match[1])
-);
-
-const failures = [];
-let checkedCount = 0;
-
-for (const ticket of tickets) {
-  const match = ticket.body.match(filesFieldRegex);
-  if (!match) {
-    continue;
-  }
-  const bulletLines = match[1].split('\n').filter((line) => line.trim().startsWith('- '));
-  for (const bulletLine of bulletLines) {
-    const candidate = extractPathCandidate(bulletLine);
-    if (!candidate) {
-      continue;
+export function checkTicketFileReferences(root) {
+  const failures = [];
+  let checked = 0;
+  for (const board of walkMarkdownFiles(root, 'docs')) {
+    let ticket;
+    let inFiles = false;
+    let done = false;
+    const lines = fs.readFileSync(path.join(root, board), 'utf8').split(/\r?\n/);
+    for (const [index, line] of lines.entries()) {
+      if (/^#{1,6}\s/.test(line)) {
+        ticket = line.match(/^#{1,6}\s+([A-Z][A-Z\d-]*\d[A-Z]?)\b/)?.[1];
+        done = false;
+      }
+      if (!ticket || !line.trim()) continue;
+      if (/^\s*\d+\.\s+`Status`:\s*`done`\s*$/.test(line)) done = true;
+      if (/^\s*\d+\.\s+`Files`:\s*$/.test(line)) {
+        inFiles = true;
+        continue;
+      }
+      if (!/^\s*-\s/.test(line)) inFiles = false;
+      if (!inFiles) continue;
+      // Parenthesized annotations name symbols or ticket IDs, not file entries.
+      const entries = line.split(/\s+\(/, 1)[0];
+      for (const [, reference] of entries.matchAll(/`([^`]+)`/g)) {
+        checked++;
+        if (resolves(root, reference)) continue;
+        const successor =
+          done &&
+          successors.find(
+            ([file, id, old]) => file === board && id === ticket && old === reference
+          )?.[3];
+        if (successor && resolves(root, successor)) continue;
+        const detail = successor ? ` (missing successor: ${successor})` : '';
+        failures.push(`${board}:${index + 1}: ${ticket}: missing ${reference}${detail}`);
+      }
     }
-    checkedCount += 1;
-    if (pathExists(candidate)) {
-      continue;
-    }
-    if (acknowledgedStaleTickets.has(ticket.id)) {
-      continue;
-    }
-    failures.push(`${ticket.id}: Files entry does not resolve: \`${candidate}\``);
   }
+  if (!checked) failures.push('No ticket Files references found under docs/');
+  return { checked, failures };
 }
 
-if (failures.length) {
-  console.error(`Stale ticket file reference check failed (${docRelPath}).`);
-  for (const failure of failures) {
-    console.error(`- ${failure}`);
+if (import.meta.main) {
+  const { checked, failures } = checkTicketFileReferences(process.cwd());
+  if (failures.length) {
+    console.error(failures.join('\n'));
+    process.exitCode = 1;
+  } else {
+    console.log(`Ticket file references OK (${checked} paths checked)`);
   }
-  console.error(
-    'Per the Backlog Lifecycle Policy, do not edit a `done` ticket\'s Files list directly --' +
-      ' add an additive corrective follow-up ticket (see M1-24 for the precedent).'
-  );
-  process.exit(1);
 }
-
-console.log(
-  `Ticket file reference check OK (${tickets.length} tickets, ${checkedCount} paths checked)`
-);

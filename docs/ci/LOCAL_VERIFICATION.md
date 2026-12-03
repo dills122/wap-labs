@@ -4,7 +4,9 @@ The canonical local verification family is exposed through root `pnpm` scripts a
 targets:
 
 For documentation-only iteration, `pnpm docs:check` validates active Markdown file targets and
-GitHub-style anchors without contacting the network. The change/full verification profiles invoke
+GitHub-style anchors, and checks paths and globs in ticket `Files` lists under `docs/`.
+For an immutable completed ticket, record its board, ticket ID, historical path and live successor
+in `scripts/check-ticket-file-references.mjs`. The change/full verification profiles invoke
 the same check through the always-on workspace-quality lane.
 
 | Profile  | Command                               | Contract                                                                                                                                                                                                                                                                       |

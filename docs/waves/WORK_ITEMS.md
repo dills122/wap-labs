@@ -3182,7 +3182,8 @@ Reference:
 
 - `transport-rust/tests/fixtures/transport/*`
 - `engine-wasm/engine/tests/fixtures/*`
-- `browser/frontend/src/app/navigation-state.test.ts`
+- `browser/frontend/src/app/navigation-state.history.test.ts`
+- `browser/frontend/src/app/navigation-state.external-intent.test.ts`
 - `browser/src-tauri/src/lib.rs`
 - `docs/waves/SPEC_TEST_COVERAGE.md`
 
