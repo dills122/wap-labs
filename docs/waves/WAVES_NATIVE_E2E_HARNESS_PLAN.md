@@ -20,7 +20,13 @@ The harness must exercise the real application boundary rather than replace the 
 transport with test doubles. It complements the faster unit, contract, engine, and ordinary-browser
 story suites; it does not replace them.
 
-## Current Stack and Evidence
+## HISTORICAL stack and coverage at adoption
+
+Correction (2026-12-03). The Linux harness now implements four
+[native authentication scenarios](../../browser/frontend/e2e/native/scenarios/authentication.mjs),
+including registration and login submission. The [readiness scorecard](TRANSPORT_E2E_READINESS_SCORECARD.md)
+keeps G9 at 0.5 pending authoritative Linux runs, mutation sensitivity, stability samples, and
+ruleset promotion.
 
 Versions detected from the repository at plan adoption:
 
@@ -30,7 +36,7 @@ Versions detected from the repository at plan adoption:
 - Selenium `4.46.0`
 - CI-pinned `tauri-driver` `2.0.6`
 
-The current native pilot is implemented by:
+At adoption, the native pilot used:
 
 - [`browser/frontend/scripts/native-tauri-kannel-e2e.mjs`](../../browser/frontend/scripts/native-tauri-kannel-e2e.mjs)
 - [`scripts/native-tauri-kannel-e2e.sh`](../../scripts/native-tauri-kannel-e2e.sh)
@@ -63,9 +69,9 @@ Kannel -> Go WML origin
 response deck -> Canvas render + accessible text projection
 ```
 
-Existing coverage includes native startup, gateway deck rendering, card and external navigation,
+At adoption, coverage included native startup, gateway deck rendering, card and external navigation,
 static examples, input/select rendering, a duplicate-request bound, invalid-URL failure, and
-recovery. It does not submit the native login or registration forms.
+recovery. The pilot did not yet submit the native login or registration forms.
 
 ## Research Basis
 

@@ -25,7 +25,7 @@ permit browser work to infer unfinished engine or transport behavior.
 | Capability                                  | Authoritative plan or backlog                                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Class C sequence and adoption gates         | [WAP 1.2.1 planning baseline](WAP_1_2_1_PLANNING_BASELINE.md)                                                   |
-| Frame, Canvas, hit regions, typed input     | [engine-host frame plan](ENGINE_HOST_FRAME_MIGRATION_PLAN.md) and [work items](ENGINE_HOST_FRAME_WORK_ITEMS.md) |
+| Frame, Canvas, hit regions, typed input     | [engine-host frame work items](ENGINE_HOST_FRAME_WORK_ITEMS.md)                                               |
 | Welcome, help, tours, tutorials             | [user onboarding plan](USER_ONBOARDING_EXPERIENCE_PLAN.md)                                                      |
 | Read-only runtime observation               | [engine debug connector plan](ENGINE_DEBUG_CONNECTOR_PLAN.md)                                                   |
 | Existing host usability follow-ups          | [usability and resilience backlog](USABILITY_RESILIENCE_BACKLOG.md)                                             |
@@ -609,7 +609,11 @@ The browser-side uplift is MVP-complete when:
 9. Native/WASM parity, browser stories, and real Tauri/Kannel evidence are green.
 10. No browser code has assumed responsibility assigned to the engine or transport layers.
 
-## Current Phase 1 Checkpoint and Next Authorization Gate
+## HISTORICAL Phase 1 checkpoint and authorization gate
+
+Correction (2026-12-03). The [engine-host frame work items](ENGINE_HOST_FRAME_WORK_ITEMS.md) record completion of
+F2 click, scroll, and softkey routing. The WBP-07 renderer performance gate and broader WBP-09
+semantic accessibility work remain open.
 
 `WBP-00` through `WBP-05` are implemented on current `main`: `#348` carries the adoption/baseline
 and shell-integration evidence, while `#344`, `#346`, `#347`, and `#356` carry the visual,
@@ -629,8 +633,8 @@ WML-302 made no host-contract edit, and D0-01 settled the additive `EngineDebug*
 merge sequence. WBP-06 and F0-01 through F0-03 close the canonical frame/input contract, additive
 APIs, host projection, WML-309 presentation clauses, and CI drift gates without renaming or folding
 debug DTOs into frame/input types. F1-01 through F1-03 now complete the host-sample and Canvas
-renderer cutover plus deterministic committed-frame navigation publication. F2 pointer/scroll and
-softkey input remain dependency-ordered follow-ups.
+renderer cutover plus deterministic committed-frame navigation publication. At that checkpoint, F2 pointer/scroll and
+softkey input were still planned.
 
 `WBP-02A` is complete as the additive, browser-only native-host-chrome follow-up. It did not reopen
 the completed `WBP-01`/`WBP-02` history or itself activate `WBP-06`; the later F0 contract tranche

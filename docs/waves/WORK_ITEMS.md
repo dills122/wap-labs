@@ -215,7 +215,12 @@ closure must not be inferred from that tranche or from WBP-14 evidence.
 
 ### Desktop Browser Product Lane
 
-The `Authentic Core, Modern Console` direction is adopted. Current status is:
+The `Authentic Core, Modern Console` direction is adopted. For current frame migration status, see
+the [engine-host frame work items](ENGINE_HOST_FRAME_WORK_ITEMS.md).
+
+**HISTORICAL frame adoption notes (2026-12-03).** The WBP-06 entry and sequencing notes below
+record what was still ahead at F0 closeout. The board now records F0 through F2 as done.
+F3 layout/paint separation and parity work and F4 legacy removal remain open.
 
 | Slice     | Status        | Direct evidence / next gate                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -243,8 +248,8 @@ prerequisites, additive D0-01 debug namespace, and sequencing rule were preserve
 4. `D0-01` remains the separate `EngineDebug*` surface; WBP-06 owns the ordinary frame/input
    namespace and does not consume debug payloads.
 
-F1 renderer cutover, F2 hit-region/pointer/scroll expansion, F3 layout/paint separation, and F4
-legacy removal remain ordered follow-ups. D0-01 remains completed history, not a rendering API.
+At F0 closeout, the ordered follow-ups were F1 renderer cutover, F2 hit-region/pointer/scroll
+expansion, F3 layout/paint separation, and F4 legacy removal. D0-01 remains completed history, not a rendering API.
 
 ### WBP-02A Native host-chrome default
 
