@@ -190,3 +190,5 @@ make dev-wavenav-host
 - This harness is intended for rapid engine regression testing.
 - External deck fetch/navigation should be handled by the future transport-host integration loop.
 - On GitHub Pages deploy, this app is published under `/simulator/`.
+
+The event log and engine trace mask sensitive URL query values in the panel and both download formats. Copy Intent URL copies the original navigation target. After building the WASM package, run `pnpm test:diagnostics` in this directory to exercise these controls with Chromium.

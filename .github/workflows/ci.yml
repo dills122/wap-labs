@@ -408,6 +408,9 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --dir engine-wasm/host-sample exec playwright install --with-deps chromium
 
+      - name: Quick Harness diagnostic downloads and clipboard
+        run: pnpm --dir engine-wasm/host-sample run test:diagnostics
+
       - name: Host-sample executable stories
         run: pnpm test:story host-sample
 

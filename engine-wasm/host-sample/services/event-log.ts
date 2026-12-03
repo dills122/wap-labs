@@ -1,3 +1,4 @@
+import { projectDiagnosticUrl } from '../../../browser/frontend/src/app/diagnostic-projection';
 import type { EngineSnapshot } from '../renderer';
 
 export type EventLogExportFormat = 'txt' | 'json';
@@ -27,7 +28,7 @@ export class ExampleEventLog {
   append(action: string, snapshot?: EngineSnapshot): void {
     const timestamp = new Date().toLocaleTimeString('en-CA', { hour12: false });
     const summary = snapshot
-      ? `activeCardId=${snapshot.activeCardId} focus=${snapshot.focusedLinkIndex} intent=${snapshot.externalNavigationIntent ?? '(none)'}`
+      ? `activeCardId=${snapshot.activeCardId} focus=${snapshot.focusedLinkIndex} intent=${projectDiagnosticUrl(snapshot.externalNavigationIntent) ?? '(none)'}`
       : '';
     const line = `${String(this.sequence).padStart(4, '0')} ${timestamp} | ${action}${summary ? ` | ${summary}` : ''}`;
     this.sequence += 1;

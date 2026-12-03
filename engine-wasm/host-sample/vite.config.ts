@@ -9,8 +9,12 @@ export default defineConfig({
   base: './',
   server: {
     fs: {
-      // Allow importing wasm-pack output from ../pkg.
-      allow: [path.resolve(dirname, '..')]
+      // The harness uses the engine package and the browser diagnostic URL policy.
+      allow: [
+        path.resolve(dirname, '..'),
+        path.resolve(dirname, '../../browser/contracts'),
+        path.resolve(dirname, '../../browser/frontend/src/app/diagnostic-projection.ts')
+      ]
     }
   }
 });
