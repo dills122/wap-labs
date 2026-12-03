@@ -1,3 +1,4 @@
+import { projectDiagnosticUrl } from '../../browser/frontend/src/app/diagnostic-projection';
 import init, { WmlEngine } from '../pkg/wavenav_engine.js';
 import type {
   EngineInputEvent,
@@ -305,7 +306,12 @@ export async function bootWmlEngine(canvas: HTMLCanvasElement, xml: string): Pro
       return engine.lastScriptRequiresRefresh();
     },
     traceEntries() {
-      return engine.traceEntries();
+      return engine.traceEntries().map((entry) => ({
+        ...entry,
+        detail:
+          entry.kind === 'ACTION_EXTERNAL' ? projectDiagnosticUrl(entry.detail)! : entry.detail,
+        external_navigation_intent: projectDiagnosticUrl(entry.external_navigation_intent)
+      }));
     },
     clearTraceEntries() {
       engine.clearTraceEntries();
