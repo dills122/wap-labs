@@ -89,8 +89,9 @@ All nine selected Class C family increments are complete at SCR level:
 - 95 effective WMLScript Libraries rows are extracted after adding optional
   `WMLSSL-C-095`; `WMLScriptLibs:MCF` selects 80 mandatory interpreter rows;
 - the selected libraries audit is 0 implemented, 21 partial, and 59 missing,
-  with direct normative identifier/verifier tests linked to 7 rows. Separate WMLS-504 fixtures cover the six
-  signature and behavior clauses for Lang.abs, Lang.min and Lang.max;
+  with direct normative identifier/verifier tests linked to 7 rows. Those tests do
+  not establish standard-library execution behavior. Separate WMLS-504 fixtures cover
+  the six signature and behavior clauses for Lang.abs, Lang.min and Lang.max;
 - all 80 selected WMLScript Libraries rows expand into 211 required anchored
   clauses covering shared rules, identifiers, signatures, outcomes, errors,
   and host-visible effects;

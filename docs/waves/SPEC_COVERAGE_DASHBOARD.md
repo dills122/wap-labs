@@ -86,7 +86,8 @@ Status: Active
   - 95 rows and 80 selected Class C interpreter rows
   - selected audit: 0 implemented, 21 partial, 59 missing
   - direct structural test evidence: 29/121 selected rows, including 7 library
-    identifier/verifier rows. Separate execution evidence covers six Lang signature/behavior clauses
+    identifier/verifier rows; this does not establish standard-library execution.
+    Separate execution evidence covers six Lang signature/behavior clauses.
 
 3. WAE user-agent behavior and media framework
 - Doc: `docs/waves/WAE_SPEC_TRACEABILITY.md`
