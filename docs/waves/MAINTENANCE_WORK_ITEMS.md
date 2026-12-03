@@ -394,6 +394,18 @@ Completed maintenance tickets are archived in:
   `docs/ci/CI_MAINTENANCE.md`; warm-run timing remains a post-PR evidence update rather than an
   assumed result.
 
+### M1-28 Retire the engine public-loader unit-test fixture rewrite (ENG-02)
+
+1. `Status`: `todo`
+2. Slice 2: migrate remaining forms, option/onpick and navigation decks in
+   `engine_tests/{select_semantics,navigation_metadata,wml_301_context_history}.rs`
+   and their WASM binding cases. Keep synthetic empty-select state tests explicit.
+3. Slice 3: migrate remaining event, script, debug and render fixtures that enter
+   the public text loader, including negative cases that need a valid prologue
+   to reach the intended rejection. Check both native and Node WASM suites.
+4. Accept when the suites pass with `test_compatibility_wml_input` and its
+   public-loader call removed. Keep strict-text and tokenized input coverage.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`

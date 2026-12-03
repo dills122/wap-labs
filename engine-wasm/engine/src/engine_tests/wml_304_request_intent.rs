@@ -17,18 +17,18 @@ fn wml_304_get_intent_preserves_order_without_claiming_query_merge() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck_context(
-            r##"
-            <wml>
-              <card id="home">
-                <do type="accept">
-                  <go href="search?existing=1">
-                    <postfield name="first" value="$(One)"/>
-                    <postfield name="second" value="two"/>
-                  </go>
-                </do>
-              </card>
-            </wml>
-            "##,
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home">
+    <do type="accept">
+      <go href="search?existing=1">
+        <postfield name="first" value="$(One)"/>
+        <postfield name="second" value="two"/>
+      </go>
+    </do>
+  </card>
+</wml>"##,
             "https://example.test/decks/home.wml",
             "text/vnd.wap.wml",
             None,
@@ -71,21 +71,21 @@ fn wml_304_post_intent_carries_request_attributes_without_constructing_multipart
     let mut engine = WmlEngine::new();
     engine
         .load_deck_context(
-            r##"
-            <wml>
-              <card id="home">
-                <do type="accept">
-                  <go href="/deck.wml#next" method="post" sendreferer="true"
-                      cache-control="no-cache" enctype="multipart/form-data"
-                      accept-charset="utf-8 iso-8859-1">
-                    <postfield name="alpha" value="A"/>
-                    <postfield name="beta" value="B"/>
-                  </go>
-                </do>
-              </card>
-              <card id="next"/>
-            </wml>
-            "##,
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home">
+    <do type="accept">
+      <go href="/deck.wml#next" method="post" sendreferer="true"
+          cache-control="no-cache" enctype="multipart/form-data"
+          accept-charset="utf-8 iso-8859-1">
+        <postfield name="alpha" value="A"/>
+        <postfield name="beta" value="B"/>
+      </go>
+    </do>
+  </card>
+  <card id="next"/>
+</wml>"##,
             "https://example.test/deck.wml#home",
             "text/vnd.wap.wml",
             None,
@@ -125,20 +125,20 @@ fn wml_304_same_deck_postfields_are_suppressed_unless_no_cache_requests_reload()
     let mut engine = WmlEngine::new();
     engine
         .load_deck_context(
-            r##"
-            <wml>
-              <card id="home">
-                <do type="accept">
-                  <go href="#next" method="post">
-                    <postfield name="ignored" value="yes"/>
-                  </go>
-                </do>
-              </card>
-              <card id="next">
-                <do type="accept"><go href="#home" cache-control="no-cache"/></do>
-              </card>
-            </wml>
-            "##,
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home">
+    <do type="accept">
+      <go href="#next" method="post">
+        <postfield name="ignored" value="yes"/>
+      </go>
+    </do>
+  </card>
+  <card id="next">
+    <do type="accept"><go href="#home" cache-control="no-cache"/></do>
+  </card>
+</wml>"##,
             "https://example.test/deck.wml#home",
             "text/vnd.wap.wml",
             None,
@@ -167,7 +167,9 @@ fn wml_304_native_request_policy_serialization_is_stable() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck_context(
-            r##"<wml><card id="home"><do type="accept"><go href="/submit" method="post"
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="home"><do type="accept"><go href="/submit" method="post"
               sendreferer="true" accept-charset="utf-8"><postfield name="x" value="1"/></go>
               </do></card></wml>"##,
             "https://example.test/deck.wml",

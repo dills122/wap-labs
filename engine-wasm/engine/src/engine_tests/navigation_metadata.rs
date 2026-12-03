@@ -557,18 +557,18 @@ fn wml_fx_input_password_display_conceals_entry_and_preserves_variable() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"
-            <wml>
-              <card id="form">
-                <input
-                  name="PhonePin"
-                  type="password"
-                  value="12345-123"
-                  format="NNNNN\-3N"
-                />
-              </card>
-            </wml>
-            "#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="form"><p>
+    <input
+      name="PhonePin"
+      type="password"
+      value="12345-123"
+      format="NNNNN\-3N"
+    />
+  </p></card>
+</wml>"#,
         )
         .expect("deck should load");
 
@@ -619,21 +619,21 @@ fn wml_204_input_vdata_conversions_preserve_source_variable() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r##"
-            <wml>
-              <card id="start"><a href="#form">Form</a></card>
-              <card id="form">
-                <input name="DefaultNoesc" value="$(Raw)"/>
-                <input name="ExplicitNoesc" value="$(Raw:noesc)"/>
-                <input name="Escaped" value="$(Raw:escape)"/>
-                <input name="Unescaped" value="$(Encoded:unesc)"/>
-                <input name="EntityFirst" value="&#36;(Raw:escape)"/>
-                <input name="LiteralDollar" value="$$(Raw)"/>
-                <input name="Undefined" value="pre$(Missing)post"/>
-                <input name="CaseSensitive" value="$(raw)"/>
-              </card>
-            </wml>
-            "##,
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="start"><p><a href="#form">Form</a></p></card>
+  <card id="form"><p>
+    <input name="DefaultNoesc" value="$(Raw)"/>
+    <input name="ExplicitNoesc" value="$(Raw:noesc)"/>
+    <input name="Escaped" value="$(Raw:escape)"/>
+    <input name="Unescaped" value="$(Encoded:unesc)"/>
+    <input name="EntityFirst" value="&#36;(Raw:escape)"/>
+    <input name="LiteralDollar" value="$$(Raw)"/>
+    <input name="Undefined" value="pre$(Missing)post"/>
+    <input name="CaseSensitive" value="$(raw)"/>
+  </p></card>
+</wml>"##,
         )
         .expect("deck should load");
     let raw = "A B/C?D=E&F";
@@ -689,7 +689,9 @@ fn wml_204_input_vdata_preserves_exact_cdata() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"<wml><card id="form"><input name="Exact" value="  leading  middle   trailing  "/></card></wml>"#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="form"><p><input name="Exact" value="  leading  middle   trailing  "/></p></card></wml>"#,
         )
         .expect("deck should load");
 
@@ -704,12 +706,12 @@ fn wml_204_same_name_inputs_keep_independent_control_state() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"
-            <wml><card id="home">
-              <input name="Shared" value="first"/>
-              <input name="Shared" value="second"/>
-            </card></wml>
-            "#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="home"><p>
+  <input name="Shared" value="first"/>
+  <input name="Shared" value="second"/>
+</p></card></wml>"#,
         )
         .expect("deck should load");
     engine.set_viewport_cols(80).expect("valid viewport");
