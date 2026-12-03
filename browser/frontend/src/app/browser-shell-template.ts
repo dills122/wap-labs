@@ -191,6 +191,13 @@ export const mountBrowserShell = (
       utilityRailPanelEl.open = !utilityRailPanelEl.open;
       syncInspectorPresentation();
     });
+    const inspectorTab =
+      developerToolsRootEl.querySelector<HTMLButtonElement>('#devtools-tab-inspector');
+    inspectorTab?.addEventListener('click', () => {
+      utilityRailPanelEl.open = true;
+      syncInspectorPresentation();
+      inspectorTab.focus();
+    });
     utilityRailPanelEl.addEventListener('toggle', syncInspectorPresentation);
     syncInspectorPresentation();
   }

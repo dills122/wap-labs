@@ -64,8 +64,9 @@ Implemented now:
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state
 - Debug-only raw WML paste path (`Load Raw WML (Debug)` under debug section)
-- Collapsed developer tools drawer routed through the shared Inspector command for
-  session/transport/snapshot/timeline panels
+- The Developer Tools toolbar button toggles the drawer. The Inspector menu command and shortcut
+  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) open the drawer and focus the Inspector tab.
+  Choose **Start Inspector** to start recording.
 - Native engine harness commands in `src-tauri/src/lib.rs`:
   - `engine_load_deck`
   - `engine_load_deck_context`

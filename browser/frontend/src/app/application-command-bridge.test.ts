@@ -14,7 +14,8 @@ const mountCommandControls = (): void => {
     <select id="run-mode"><option value="local">Local</option><option value="network" selected>Network</option></select>
     <select id="local-example"><option>Example</option></select>
     <button id="btn-reload">Reload</button>
-    <button id="btn-inspector">Inspector</button>
+    <button id="btn-inspector">Developer Tools</button>
+    <button id="devtools-tab-inspector" role="tab">Inspector</button>
     <button id="btn-welcome-toggle">Help</button>
   `;
 };
@@ -26,7 +27,7 @@ afterEach(() => {
 describe('application command bridge', () => {
   it.each([
     ['app.reload', '#btn-reload', { key: 'r', ctrlKey: true }],
-    ['app.inspector', '#btn-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
+    ['app.inspector', '#devtools-tab-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
     ['app.help', '#btn-welcome-toggle', { key: 'F1' }]
   ] as const)(
     'routes %s controls, shortcuts, and native menus through one observable path',

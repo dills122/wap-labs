@@ -70,6 +70,11 @@ describe('application command registry', () => {
     const macLocation = new KeyboardEvent('keydown', { key: 'l', metaKey: true });
     const linuxLocation = new KeyboardEvent('keydown', { key: 'l', ctrlKey: true });
     const macInspector = new KeyboardEvent('keydown', { key: 'i', metaKey: true, altKey: true });
+    const linuxInspector = new KeyboardEvent('keydown', {
+      key: 'i',
+      ctrlKey: true,
+      shiftKey: true
+    });
     const linuxHelp = new KeyboardEvent('keydown', { key: 'F1' });
 
     expect(
@@ -80,6 +85,9 @@ describe('application command registry', () => {
     ).toBe('app.focus-location');
     expect(
       resolveApplicationShortcut(macInspector, 'macos', registry.projectedCommands())?.command.id
+    ).toBe('app.inspector');
+    expect(
+      resolveApplicationShortcut(linuxInspector, 'linux', registry.projectedCommands())?.command.id
     ).toBe('app.inspector');
     expect(
       resolveApplicationShortcut(linuxHelp, 'linux', registry.projectedCommands())?.command.id
