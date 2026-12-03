@@ -623,15 +623,6 @@ body.developer-tools-window textarea {
   min-height: 0;
 }
 
-.developer-tools-window
-  :where(.btn, .host-control, .developer-tools-tab, summary, [tabindex]):focus-visible {
-  outline: var(--rule-strong) solid var(--focus-ring-color);
-  outline-offset: 2px;
-  box-shadow:
-    0 0 0 2px var(--focus-ring-outer-color),
-    0 0 0 5px var(--focus-ring-color);
-}
-
 .developer-tools-window .developer-tools-toolbar {
   padding: var(--space-sm) var(--space-md);
 }

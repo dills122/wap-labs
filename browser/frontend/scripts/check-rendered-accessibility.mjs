@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import axe from 'axe-core';
+import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
 import { build, preview } from 'vite';
 
 const execFileAsync = promisify(execFile);
@@ -89,7 +90,7 @@ const assertDeveloperToolsPanelContainment = async (
       })
     : null;
   const evidence = [];
-  for (const tabId of ['overview', 'transport', 'runtime', 'inspector', 'timeline', 'source']) {
+  for (const tabId of panelNames) {
     await activateDeveloperToolsTab(page, tabId);
     const metrics = await page.locator(`#devtools-panel-${tabId}`).evaluate((panel) => {
       const panelRect = panel.getBoundingClientRect();
@@ -379,7 +380,7 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   };
 };
 
-const assertRecoveryActionsVisible = async (page, name) => {
+const assertRecoveryActionsVisible = async (page, name, checkFocus) => {
   const recoveryLayout = await page.evaluate(() => {
     const bar = document.querySelector('#navigation-phase-bar');
     const recovery = document.querySelector('#navigation-recovery');
@@ -398,9 +399,12 @@ const assertRecoveryActionsVisible = async (page, name) => {
         bottom: rect.bottom
       };
     });
-    bar.hidden = true;
-    recovery.hidden = true;
     return { buttons, width: innerWidth, height: innerHeight };
+  });
+  const focusEvidence = checkFocus ? await checkFocus() : null;
+  await page.evaluate(() => {
+    document.querySelector('#navigation-phase-bar').hidden = true;
+    document.querySelector('#navigation-recovery').hidden = true;
   });
   for (const button of recoveryLayout.buttons) {
     assert.ok(
@@ -416,6 +420,7 @@ const assertRecoveryActionsVisible = async (page, name) => {
       `${name}: recovery action ${button.id} remains vertically visible`
     );
   }
+  return focusEvidence;
 };
 
 const captureResponsiveVisual = async (page, width) => {
@@ -481,6 +486,16 @@ const auditDetachedDeveloperTools = async (page, width) => {
   );
   assert.deepEqual(violations, [], `${width}px detached developer tools: rendered axe audit`);
 
+  await openAllDisclosures(page);
+  const focusEvidence = {};
+  for (const panel of panelNames) {
+    await activateDeveloperToolsTab(page, panel);
+    focusEvidence[panel] = await checkKeyboard(
+      page,
+      width + 'px detached ' + panel,
+      toolsOrder(panel, true)
+    );
+  }
   const panels = await assertDeveloperToolsPanelContainment(
     page,
     `${width}px detached developer tools`
@@ -498,7 +513,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
   );
   const screenshot = `developer-tools-${width}px.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
-  return { width, ...layout, panels, screenshot };
+  return { width, ...layout, panels, focusEvidence, screenshot };
 };
 
 const resolveBaseRevision = async () => {
@@ -517,7 +532,9 @@ const resolveBaseRevision = async () => {
 };
 
 const auditRenderedPage = async (page, name, windowEvidence) => {
-  await assertRecoveryActionsVisible(page, `${name} at 200%`);
+  const recovery = await assertRecoveryActionsVisible(page, name + ' at 200%', () =>
+    checkKeyboard(page, name + ' recovery', shellOrder({ panel: 'overview', recovery: true }))
+  );
   await page.addScriptTag({ content: axe.source });
   const axeResults = await page.evaluate(async () => window.axe.run(document));
   const violations = axeResults.violations.map((violation) => ({
@@ -657,40 +674,11 @@ const auditRenderedPage = async (page, name, windowEvidence) => {
     );
   }
 
-  await page.evaluate(() => {
-    document.body.tabIndex = -1;
-    document.body.focus();
-  });
-  const focusEvidence = [];
-  for (let index = 0; index < 50; index += 1) {
-    await page.keyboard.press('Tab');
-    const focused = await page.evaluate(() => {
-      const element = document.activeElement;
-      if (!(element instanceof HTMLElement) || !element.id) {
-        return null;
-      }
-      element.scrollIntoView({ block: 'center', inline: 'nearest' });
-      const style = getComputedStyle(element);
-      return {
-        id: element.id,
-        focusVisible: element.matches(':focus-visible'),
-        outlineStyle: style.outlineStyle,
-        outlineWidth: Number.parseFloat(style.outlineWidth),
-        outlineColor: style.outlineColor,
-        outlineOffset: Number.parseFloat(style.outlineOffset),
-        boxShadow: style.boxShadow
-      };
-    });
-    if (!focused || focusEvidence.some((entry) => entry.id === focused.id)) {
-      break;
-    }
-    assert.equal(focused.focusVisible, true, `${name}: #${focused.id} matches :focus-visible`);
-    assert.notEqual(focused.outlineStyle, 'none', `${name}: #${focused.id} has an outline`);
-    assert.ok(focused.outlineWidth >= 2, `${name}: #${focused.id} outline is at least 2px`);
-    focusEvidence.push(focused);
-  }
-  assert.ok(focusEvidence.length > 10, `${name}: keyboard focus evidence covers host controls`);
-
+  const focusEvidence = { recovery };
+  const check = async (state, options) => {
+    focusEvidence[state] = await checkKeyboard(page, name + ' ' + state, shellOrder(options));
+  };
+  await check('welcome-overview', { panel: 'overview' });
   await page.locator('#btn-reload').focus();
   await page.evaluate(() => {
     window.scrollTo(0, 0);
@@ -699,6 +687,18 @@ const auditRenderedPage = async (page, name, windowEvidence) => {
   });
   const screenshot = `${name}-window-200-percent.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
+
+  await page.locator('#btn-inspector').click();
+  await check('welcome', {});
+  await page.locator('#btn-mode-network').click();
+  await check('network-handset', { network: true, stage: 'handset' });
+  await page.locator('#btn-mode-local').click();
+  await check('handset', { stage: 'handset' });
+  await page.locator('#btn-inspector').click();
+  for (const panel of panelNames) {
+    await activateDeveloperToolsTab(page, panel);
+    await check('handset-' + panel, { stage: 'handset', panel });
+  }
 
   return {
     physicalWindow: windowEvidence.physical,
@@ -807,6 +807,7 @@ try {
       reducedMotion: 'reduce'
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
     let tracing = false;
     try {
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
@@ -851,11 +852,11 @@ try {
     browser.version()
   ]);
   const result = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     workItem: 'WBP-05A',
     capturedAt: new Date().toISOString(),
     baseRevision,
-    sourceState: 'feature working tree including WBP-05A changes',
+    sourceState: 'working tree used for the rendered accessibility check',
     path: 'production-built Waves browser-story entry with real WaveNav WASM and deterministic local fixture fetch',
     zoomModel:
       '200% browser zoom modeled as half-sized CSS viewport with deviceScaleFactor 2 at each configured physical window size',

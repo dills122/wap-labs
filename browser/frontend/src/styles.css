@@ -363,22 +363,13 @@ select {
   background: var(--host-accent-soft);
 }
 
-#app :where(.btn, .host-control, .mode-segment, .status-input, summary):focus-visible,
-#app [tabindex]:focus-visible {
+:is(#app, #developer-tools-app) :focus-visible {
   outline: var(--rule-strong) solid var(--focus-ring-color);
   outline-offset: 2px;
   box-shadow:
     0 0 0 2px var(--focus-ring-outer-color),
     0 0 0 5px var(--focus-ring-color);
-}
-
-#app .host-control:focus-visible,
-#app .status-input:focus-visible {
-  outline: var(--rule-strong) solid var(--focus-ring-color);
-  outline-offset: 2px;
-  box-shadow:
-    0 0 0 2px var(--focus-ring-outer-color),
-    0 0 0 5px var(--focus-ring-color);
+  transition-property: transform, opacity;
 }
 
 .history-control:focus-within,

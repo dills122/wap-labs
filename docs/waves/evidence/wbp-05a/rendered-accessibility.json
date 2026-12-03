@@ -1,19 +1,2755 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "workItem": "WBP-05A",
-  "capturedAt": "2026-07-26T13:55:33.100Z",
-  "baseRevision": "7c8216d8778628fdea21d5deeab6e3f8b0207a85",
-  "sourceState": "feature working tree including WBP-05A changes",
+  "capturedAt": "2026-12-03T16:21:35.908Z",
+  "baseRevision": "052766b4347179ed7ad73558aab1a4048f4a0d49",
+  "sourceState": "working tree used for the rendered accessibility check",
   "path": "production-built Waves browser-story entry with real WaveNav WASM and deterministic local fixture fetch",
   "zoomModel": "200% browser zoom modeled as half-sized CSS viewport with deviceScaleFactor 2 at each configured physical window size",
   "environment": {
     "platform": "darwin",
-    "release": "25.5.0",
+    "release": "25.6.0",
     "architecture": "arm64",
-    "node": "v22.22.1",
-    "chromium": "151.0.7922.34",
+    "node": "v26.13.1",
+    "chromium": "159.0.8154.6",
     "headless": true,
     "reducedMotion": true
+  },
+  "responsiveEvidence": {
+    "320": {
+      "cssViewport": {
+        "width": 320,
+        "height": 900
+      },
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "clickableText": [
+        {
+          "id": "btn-back",
+          "text": "‹\n        Back",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-reload",
+          "text": "↻\n        Reload",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-load-local",
+          "text": "Load",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 53,
+          "clientWidth": 53
+        },
+        {
+          "id": "btn-mode-local",
+          "text": "Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 73,
+          "clientWidth": 73
+        },
+        {
+          "id": "btn-mode-network",
+          "text": "Network",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 66,
+          "clientWidth": 66
+        },
+        {
+          "id": "btn-library",
+          "text": "Library",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 152,
+          "clientWidth": 152
+        },
+        {
+          "id": "btn-preferences",
+          "text": "Preferences",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 151,
+          "clientWidth": 151
+        },
+        {
+          "id": "btn-inspector",
+          "text": "Developer Tools",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 37,
+          "clientWidth": 37
+        },
+        {
+          "id": "btn-welcome-toggle",
+          "text": "Welcome",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 62,
+          "clientWidth": 62
+        },
+        {
+          "id": "btn-start-tour",
+          "text": "Take the Tour",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 104,
+          "clientWidth": 104
+        },
+        {
+          "id": "btn-try-local-examples",
+          "text": "Try Local Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 138,
+          "clientWidth": 138
+        },
+        {
+          "id": "btn-connect-network",
+          "text": "Connect to a WAP Server",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 172,
+          "clientWidth": 172
+        }
+      ],
+      "handsetControls": [
+        {
+          "id": "btn-up",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-enter",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-down",
+          "left": 0,
+          "right": 0
+        }
+      ],
+      "screenshot": "responsive-320px.png"
+    },
+    "375": {
+      "cssViewport": {
+        "width": 375,
+        "height": 900
+      },
+      "scrollWidth": 375,
+      "horizontalOverflow": false,
+      "clickableText": [
+        {
+          "id": "btn-back",
+          "text": "‹\n        Back",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-reload",
+          "text": "↻\n        Reload",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-load-local",
+          "text": "Load",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 53,
+          "clientWidth": 53
+        },
+        {
+          "id": "btn-mode-local",
+          "text": "Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 73,
+          "clientWidth": 73
+        },
+        {
+          "id": "btn-mode-network",
+          "text": "Network",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 66,
+          "clientWidth": 66
+        },
+        {
+          "id": "btn-library",
+          "text": "Library",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 180,
+          "clientWidth": 180
+        },
+        {
+          "id": "btn-preferences",
+          "text": "Preferences",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 179,
+          "clientWidth": 179
+        },
+        {
+          "id": "btn-inspector",
+          "text": "Developer Tools",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 37,
+          "clientWidth": 37
+        },
+        {
+          "id": "btn-welcome-toggle",
+          "text": "Welcome",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 62,
+          "clientWidth": 62
+        },
+        {
+          "id": "btn-start-tour",
+          "text": "Take the Tour",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 104,
+          "clientWidth": 104
+        },
+        {
+          "id": "btn-try-local-examples",
+          "text": "Try Local Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 138,
+          "clientWidth": 138
+        },
+        {
+          "id": "btn-connect-network",
+          "text": "Connect to a WAP Server",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 172,
+          "clientWidth": 172
+        }
+      ],
+      "handsetControls": [
+        {
+          "id": "btn-up",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-enter",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-down",
+          "left": 0,
+          "right": 0
+        }
+      ],
+      "screenshot": "responsive-375px.png"
+    },
+    "414": {
+      "cssViewport": {
+        "width": 414,
+        "height": 900
+      },
+      "scrollWidth": 414,
+      "horizontalOverflow": false,
+      "clickableText": [
+        {
+          "id": "btn-back",
+          "text": "‹\n        Back",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-reload",
+          "text": "↻\n        Reload",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-load-local",
+          "text": "Load",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 53,
+          "clientWidth": 53
+        },
+        {
+          "id": "btn-mode-local",
+          "text": "Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 73,
+          "clientWidth": 73
+        },
+        {
+          "id": "btn-mode-network",
+          "text": "Network",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 66,
+          "clientWidth": 66
+        },
+        {
+          "id": "btn-library",
+          "text": "Library",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 199,
+          "clientWidth": 199
+        },
+        {
+          "id": "btn-preferences",
+          "text": "Preferences",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 198,
+          "clientWidth": 198
+        },
+        {
+          "id": "btn-inspector",
+          "text": "Developer Tools",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 37,
+          "clientWidth": 37
+        },
+        {
+          "id": "btn-welcome-toggle",
+          "text": "Welcome",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 62,
+          "clientWidth": 62
+        },
+        {
+          "id": "btn-start-tour",
+          "text": "Take the Tour",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 104,
+          "clientWidth": 104
+        },
+        {
+          "id": "btn-try-local-examples",
+          "text": "Try Local Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 138,
+          "clientWidth": 138
+        },
+        {
+          "id": "btn-connect-network",
+          "text": "Connect to a WAP Server",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 172,
+          "clientWidth": 172
+        }
+      ],
+      "handsetControls": [
+        {
+          "id": "btn-up",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-enter",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-down",
+          "left": 0,
+          "right": 0
+        }
+      ],
+      "screenshot": "responsive-414px.png"
+    },
+    "768": {
+      "cssViewport": {
+        "width": 768,
+        "height": 900
+      },
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "clickableText": [
+        {
+          "id": "btn-back",
+          "text": "‹\n        Back",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-reload",
+          "text": "↻\n        Reload",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 34,
+          "clientWidth": 34
+        },
+        {
+          "id": "btn-load-local",
+          "text": "Load",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 53,
+          "clientWidth": 53
+        },
+        {
+          "id": "btn-mode-local",
+          "text": "Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 81,
+          "clientWidth": 81
+        },
+        {
+          "id": "btn-mode-network",
+          "text": "Network",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 74,
+          "clientWidth": 74
+        },
+        {
+          "id": "btn-library",
+          "text": "Library",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 66,
+          "clientWidth": 66
+        },
+        {
+          "id": "btn-preferences",
+          "text": "Preferences",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 96,
+          "clientWidth": 96
+        },
+        {
+          "id": "btn-inspector",
+          "text": "Developer Tools",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 37,
+          "clientWidth": 37
+        },
+        {
+          "id": "btn-welcome-toggle",
+          "text": "Welcome",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 62,
+          "clientWidth": 62
+        },
+        {
+          "id": "btn-start-tour",
+          "text": "Take the Tour",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 104,
+          "clientWidth": 104
+        },
+        {
+          "id": "btn-try-local-examples",
+          "text": "Try Local Examples",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 138,
+          "clientWidth": 138
+        },
+        {
+          "id": "btn-connect-network",
+          "text": "Connect to a WAP Server",
+          "whiteSpace": "nowrap",
+          "scrollWidth": 172,
+          "clientWidth": 172
+        }
+      ],
+      "handsetControls": [
+        {
+          "id": "btn-up",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-enter",
+          "left": 0,
+          "right": 0
+        },
+        {
+          "id": "btn-down",
+          "left": 0,
+          "right": 0
+        }
+      ],
+      "screenshot": "responsive-768px.png"
+    }
+  },
+  "developerToolsEvidence": {
+    "320": {
+      "width": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "panels": [
+        {
+          "id": "devtools-panel-overview",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 491,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "session-state",
+              "clientWidth": 286,
+              "scrollWidth": 286
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "#local-example-notes",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        },
+        {
+          "id": "devtools-panel-transport",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 491,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "transport-response",
+              "clientWidth": 286,
+              "scrollWidth": 286
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        },
+        {
+          "id": "devtools-panel-runtime",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 491,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-clear-intent",
+              "left": 16,
+              "right": 304
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "snapshot",
+              "clientWidth": 286,
+              "scrollWidth": 286
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        },
+        {
+          "id": "devtools-panel-inspector",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 1079,
+          "maximumScrollTop": 588,
+          "actions": [
+            {
+              "id": "btn-engine-debug-start",
+              "left": 16,
+              "right": 189.078125
+            },
+            {
+              "id": "btn-engine-debug-stop",
+              "left": 193.078125,
+              "right": 304
+            },
+            {
+              "id": "btn-engine-debug-snapshot",
+              "left": 16,
+              "right": 165.9375
+            },
+            {
+              "id": "btn-engine-debug-export",
+              "left": 169.9375,
+              "right": 304
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "",
+              "clientWidth": 286,
+              "scrollWidth": 286
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "DIV.engine-debug-inspector",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure engine-debug-snapshot",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 288,
+              "scrollWidth": 294,
+              "left": 16,
+              "right": 304,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        },
+        {
+          "id": "devtools-panel-timeline",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 491,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-export-timeline",
+              "left": 16,
+              "right": 161.875
+            },
+            {
+              "id": "btn-clear-timeline",
+              "left": 165.875,
+              "right": 304
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "timeline",
+              "clientWidth": 286,
+              "scrollWidth": 286
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        },
+        {
+          "id": "devtools-panel-source",
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "clientHeight": 491,
+          "scrollHeight": 584,
+          "maximumScrollTop": 93,
+          "actions": [
+            {
+              "id": "btn-load-context",
+              "left": 16,
+              "right": 304
+            }
+          ],
+          "preformatted": [],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 320
+          }
+        }
+      ],
+      "focusEvidence": {
+        "overview": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "transport": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#transport-response",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "runtime": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-intent",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "inspector": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-engine-debug-start",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-group",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-query",
+              "treatment": 0
+            },
+            {
+              "selector": ".engine-debug-snapshot > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "[data-engine-debug-snapshot]",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "timeline": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-export-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#timeline",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "source": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#base-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#wml-input",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-context",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        }
+      },
+      "screenshot": "developer-tools-320px.png"
+    },
+    "720": {
+      "width": 720,
+      "scrollWidth": 720,
+      "horizontalOverflow": false,
+      "panels": [
+        {
+          "id": "devtools-panel-overview",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "session-state",
+              "clientWidth": 686,
+              "scrollWidth": 686
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "#local-example-notes",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        },
+        {
+          "id": "devtools-panel-transport",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "transport-response",
+              "clientWidth": 686,
+              "scrollWidth": 686
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        },
+        {
+          "id": "devtools-panel-runtime",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-clear-intent",
+              "left": 554.96875,
+              "right": 704
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "snapshot",
+              "clientWidth": 686,
+              "scrollWidth": 686
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        },
+        {
+          "id": "devtools-panel-inspector",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 611,
+          "maximumScrollTop": 115,
+          "actions": [
+            {
+              "id": "btn-engine-debug-start",
+              "left": 529.375,
+              "right": 645.765625
+            },
+            {
+              "id": "btn-engine-debug-stop",
+              "left": 649.765625,
+              "right": 704
+            },
+            {
+              "id": "btn-engine-debug-snapshot",
+              "left": 449.140625,
+              "right": 582.5
+            },
+            {
+              "id": "btn-engine-debug-export",
+              "left": 586.5,
+              "right": 703.984375
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "",
+              "clientWidth": 686,
+              "scrollWidth": 686
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "DIV.engine-debug-inspector",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure engine-debug-snapshot",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 688,
+              "scrollWidth": 694,
+              "left": 16,
+              "right": 704,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        },
+        {
+          "id": "devtools-panel-timeline",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-export-timeline",
+              "left": 467.609375,
+              "right": 587.6875
+            },
+            {
+              "id": "btn-clear-timeline",
+              "left": 591.6875,
+              "right": 704
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "timeline",
+              "clientWidth": 686,
+              "scrollWidth": 686
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        },
+        {
+          "id": "devtools-panel-source",
+          "clientWidth": 720,
+          "scrollWidth": 720,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-load-context",
+              "left": 584.953125,
+              "right": 704
+            }
+          ],
+          "preformatted": [],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 720
+          }
+        }
+      ],
+      "focusEvidence": {
+        "overview": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "transport": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#transport-response",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "runtime": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-intent",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "inspector": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-engine-debug-start",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-group",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-query",
+              "treatment": 0
+            },
+            {
+              "selector": ".engine-debug-snapshot > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "[data-engine-debug-snapshot]",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "timeline": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-export-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#timeline",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "source": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#base-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#wml-input",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-context",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        }
+      },
+      "screenshot": "developer-tools-720px.png"
+    },
+    "960": {
+      "width": 960,
+      "scrollWidth": 960,
+      "horizontalOverflow": false,
+      "panels": [
+        {
+          "id": "devtools-panel-overview",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "session-state",
+              "clientWidth": 926,
+              "scrollWidth": 926
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "#local-example-notes",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        },
+        {
+          "id": "devtools-panel-transport",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "transport-response",
+              "clientWidth": 926,
+              "scrollWidth": 926
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        },
+        {
+          "id": "devtools-panel-runtime",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-clear-intent",
+              "left": 794.96875,
+              "right": 944
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "snapshot",
+              "clientWidth": 926,
+              "scrollWidth": 926
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        },
+        {
+          "id": "devtools-panel-inspector",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 611,
+          "maximumScrollTop": 115,
+          "actions": [
+            {
+              "id": "btn-engine-debug-start",
+              "left": 769.375,
+              "right": 885.765625
+            },
+            {
+              "id": "btn-engine-debug-stop",
+              "left": 889.765625,
+              "right": 944
+            },
+            {
+              "id": "btn-engine-debug-snapshot",
+              "left": 689.15625,
+              "right": 822.515625
+            },
+            {
+              "id": "btn-engine-debug-export",
+              "left": 826.515625,
+              "right": 944
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "",
+              "clientWidth": 926,
+              "scrollWidth": 926
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "DIV.engine-debug-inspector",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure engine-debug-snapshot",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 928,
+              "scrollWidth": 934,
+              "left": 16,
+              "right": 944,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        },
+        {
+          "id": "devtools-panel-timeline",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-export-timeline",
+              "left": 707.609375,
+              "right": 827.6875
+            },
+            {
+              "id": "btn-clear-timeline",
+              "left": 831.6875,
+              "right": 944
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "timeline",
+              "clientWidth": 926,
+              "scrollWidth": 926
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        },
+        {
+          "id": "devtools-panel-source",
+          "clientWidth": 960,
+          "scrollWidth": 960,
+          "clientHeight": 496,
+          "scrollHeight": 496,
+          "maximumScrollTop": 0,
+          "actions": [
+            {
+              "id": "btn-load-context",
+              "left": 824.953125,
+              "right": 944
+            }
+          ],
+          "preformatted": [],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 0,
+            "right": 960
+          }
+        }
+      ],
+      "focusEvidence": {
+        "overview": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "transport": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#transport-response",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "runtime": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-intent",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "inspector": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-engine-debug-start",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-group",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-query",
+              "treatment": 0
+            },
+            {
+              "selector": ".engine-debug-snapshot > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "[data-engine-debug-snapshot]",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "timeline": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-export-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#timeline",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        },
+        "source": {
+          "stops": [
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#base-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#wml-input",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-context",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-health"
+        }
+      },
+      "screenshot": "developer-tools-960px.png"
+    }
+  },
+  "visualEvidenceAt100Percent": {
+    "default": {
+      "physicalWindow": {
+        "width": 1024,
+        "height": 768
+      },
+      "cssViewportAt100Percent": {
+        "width": 1024,
+        "height": 768
+      },
+      "scrollWidth": 1024,
+      "screenshot": "default-window-100-percent.png",
+      "handsetScreenshot": "default-handset-window-100-percent.png",
+      "developerToolsScreenshot": "default-developer-tools-window-100-percent.png",
+      "developerToolsCommandFeedback": {
+        "health": "Health: completed.",
+        "render": "Rendered current card."
+      },
+      "developerToolsPanels": [
+        {
+          "id": "devtools-panel-overview",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 756,
+          "maximumScrollTop": 396,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "session-state",
+              "clientWidth": 403,
+              "scrollWidth": 403
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "#local-example-notes",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SPAN.",
+              "clientWidth": 314,
+              "scrollWidth": 338,
+              "left": 680.171875,
+              "right": 994.53125,
+              "overflowX": "hidden",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        },
+        {
+          "id": "devtools-panel-transport",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 360,
+          "maximumScrollTop": 0,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "transport-response",
+              "clientWidth": 403,
+              "scrollWidth": 403
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        },
+        {
+          "id": "devtools-panel-runtime",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 450,
+          "maximumScrollTop": 90,
+          "actions": [
+            {
+              "id": "btn-clear-intent",
+              "left": 606.921875,
+              "right": 1012
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "snapshot",
+              "clientWidth": 403,
+              "scrollWidth": 403
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "STRONG.",
+              "clientWidth": 191,
+              "scrollWidth": 238,
+              "left": 821.453125,
+              "right": 1012,
+              "overflowX": "hidden",
+              "whiteSpace": "nowrap"
+            }
+          ],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        },
+        {
+          "id": "devtools-panel-inspector",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 999,
+          "maximumScrollTop": 639,
+          "actions": [
+            {
+              "id": "btn-engine-debug-start",
+              "left": 606.921875,
+              "right": 807.453125
+            },
+            {
+              "id": "btn-engine-debug-stop",
+              "left": 811.453125,
+              "right": 1012
+            },
+            {
+              "id": "btn-engine-debug-snapshot",
+              "left": 606.921875,
+              "right": 807.453125
+            },
+            {
+              "id": "btn-engine-debug-export",
+              "left": 811.453125,
+              "right": 1012
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "",
+              "clientWidth": 403,
+              "scrollWidth": 403
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "DIV.engine-debug-inspector",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure engine-debug-snapshot",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 405,
+              "scrollWidth": 411,
+              "left": 606.921875,
+              "right": 1012,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        },
+        {
+          "id": "devtools-panel-timeline",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 3454,
+          "maximumScrollTop": 3094,
+          "actions": [
+            {
+              "id": "btn-export-timeline",
+              "left": 606.921875,
+              "right": 807.453125
+            },
+            {
+              "id": "btn-clear-timeline",
+              "left": 811.453125,
+              "right": 1012
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "timeline",
+              "clientWidth": 403,
+              "scrollWidth": 403
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        },
+        {
+          "id": "devtools-panel-source",
+          "clientWidth": 429,
+          "scrollWidth": 429,
+          "clientHeight": 360,
+          "scrollHeight": 576,
+          "maximumScrollTop": 216,
+          "actions": [
+            {
+              "id": "btn-load-context",
+              "left": 606.921875,
+              "right": 1012
+            }
+          ],
+          "preformatted": [],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 594.921875,
+            "right": 1024
+          }
+        }
+      ]
+    },
+    "minimum": {
+      "physicalWindow": {
+        "width": 880,
+        "height": 640
+      },
+      "cssViewportAt100Percent": {
+        "width": 880,
+        "height": 640
+      },
+      "scrollWidth": 880,
+      "screenshot": "minimum-window-100-percent.png",
+      "handsetScreenshot": "minimum-handset-window-100-percent.png",
+      "developerToolsScreenshot": "minimum-developer-tools-window-100-percent.png",
+      "developerToolsCommandFeedback": null,
+      "developerToolsPanels": [
+        {
+          "id": "devtools-panel-overview",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 789,
+          "maximumScrollTop": 557,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "session-state",
+              "clientWidth": 357,
+              "scrollWidth": 357
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "#local-example-notes",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SPAN.",
+              "clientWidth": 268,
+              "scrollWidth": 338,
+              "left": 582.25,
+              "right": 850.53125,
+              "overflowX": "hidden",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        },
+        {
+          "id": "devtools-panel-transport",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 241,
+          "maximumScrollTop": 9,
+          "actions": [],
+          "preformatted": [
+            {
+              "id": "transport-response",
+              "clientWidth": 357,
+              "scrollWidth": 357
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        },
+        {
+          "id": "devtools-panel-runtime",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 466,
+          "maximumScrollTop": 234,
+          "actions": [
+            {
+              "id": "btn-clear-intent",
+              "left": 509,
+              "right": 868
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "snapshot",
+              "clientWidth": 357,
+              "scrollWidth": 357
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "STRONG.",
+              "clientWidth": 168,
+              "scrollWidth": 238,
+              "left": 700.5,
+              "right": 868,
+              "overflowX": "hidden",
+              "whiteSpace": "nowrap"
+            }
+          ],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        },
+        {
+          "id": "devtools-panel-inspector",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 999,
+          "maximumScrollTop": 767,
+          "actions": [
+            {
+              "id": "btn-engine-debug-start",
+              "left": 509,
+              "right": 686.5
+            },
+            {
+              "id": "btn-engine-debug-stop",
+              "left": 690.5,
+              "right": 868
+            },
+            {
+              "id": "btn-engine-debug-snapshot",
+              "left": 509,
+              "right": 686.5
+            },
+            {
+              "id": "btn-engine-debug-export",
+              "left": 690.5,
+              "right": 868
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "",
+              "clientWidth": 357,
+              "scrollWidth": 357
+            }
+          ],
+          "wideDescendants": [
+            {
+              "selector": "DIV.engine-debug-inspector",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "OPTION.",
+              "clientWidth": 0,
+              "scrollWidth": 0,
+              "left": 0,
+              "right": 0,
+              "overflowX": "visible",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "selector": "DETAILS.developer-tools-disclosure engine-debug-snapshot",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            },
+            {
+              "selector": "SUMMARY.",
+              "clientWidth": 359,
+              "scrollWidth": 365,
+              "left": 509,
+              "right": 868,
+              "overflowX": "visible",
+              "whiteSpace": "normal"
+            }
+          ],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        },
+        {
+          "id": "devtools-panel-timeline",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 3074,
+          "maximumScrollTop": 2842,
+          "actions": [
+            {
+              "id": "btn-export-timeline",
+              "left": 509,
+              "right": 686.5
+            },
+            {
+              "id": "btn-clear-timeline",
+              "left": 690.5,
+              "right": 868
+            }
+          ],
+          "preformatted": [
+            {
+              "id": "timeline",
+              "clientWidth": 357,
+              "scrollWidth": 357
+            }
+          ],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        },
+        {
+          "id": "devtools-panel-source",
+          "clientWidth": 383,
+          "scrollWidth": 383,
+          "clientHeight": 232,
+          "scrollHeight": 576,
+          "maximumScrollTop": 344,
+          "actions": [
+            {
+              "id": "btn-load-context",
+              "left": 509,
+              "right": 868
+            }
+          ],
+          "preformatted": [],
+          "wideDescendants": [],
+          "workspace": {
+            "left": 497,
+            "right": 880
+          }
+        }
+      ]
+    }
   },
   "windowEvidence": {
     "default": {
@@ -32,233 +2768,257 @@
         },
         "document": {
           "scrollWidth": 512,
-          "scrollHeight": 2487,
+          "scrollHeight": 384,
           "horizontalOverflow": false
         },
         "actions": [
           {
-            "id": "btn-reload",
+            "id": "btn-back",
             "tag": "button",
-            "width": 235,
-            "height": 25,
-            "left": 259,
-            "right": 494
+            "width": 34,
+            "height": 44,
+            "left": 8,
+            "right": 42
           },
           {
-            "id": "run-mode",
-            "tag": "select",
-            "width": 476,
-            "height": 24,
-            "left": 18,
-            "right": 494
+            "id": "btn-reload",
+            "tag": "button",
+            "width": 35,
+            "height": 44,
+            "left": 42,
+            "right": 77
           },
           {
             "id": "local-example",
             "tag": "select",
-            "width": 476,
-            "height": 24,
-            "left": 18,
-            "right": 494
+            "width": 442.23,
+            "height": 44,
+            "left": 8,
+            "right": 450.23
           },
           {
             "id": "btn-load-local",
             "tag": "button",
-            "width": 476,
-            "height": 25,
-            "left": 18,
-            "right": 494
+            "width": 52.77,
+            "height": 44,
+            "left": 451.23,
+            "right": 504
           },
           {
-            "id": "viewport",
-            "tag": "div",
-            "width": 424,
-            "height": 250,
-            "left": 44,
-            "right": 468
-          },
-          {
-            "id": "btn-up",
+            "id": "btn-mode-local",
             "tag": "button",
-            "width": 137.33,
-            "height": 25,
-            "left": 44,
-            "right": 181.33
+            "width": 80.88,
+            "height": 44,
+            "left": 300.98,
+            "right": 381.86
           },
           {
-            "id": "btn-enter",
+            "id": "btn-mode-network",
             "tag": "button",
-            "width": 137.33,
-            "height": 25,
-            "left": 187.33,
-            "right": 324.66
+            "width": 75.14,
+            "height": 44,
+            "left": 381.86,
+            "right": 457
           },
           {
-            "id": "btn-down",
+            "id": "btn-library",
             "tag": "button",
-            "width": 137.33,
-            "height": 25,
-            "left": 330.66,
-            "right": 467.98
+            "width": 66.13,
+            "height": 44,
+            "left": 294.14,
+            "right": 360.27
           },
           {
-            "id": "utility-rail-toggle",
-            "tag": "summary",
-            "width": 460,
-            "height": 27,
-            "left": 26,
-            "right": 486
+            "id": "btn-preferences",
+            "tag": "button",
+            "width": 96.73,
+            "height": 44,
+            "left": 360.27,
+            "right": 457
           },
           {
-            "id": "welcome-help-toggle",
-            "tag": "summary",
-            "width": 440,
-            "height": 27,
-            "left": 36,
-            "right": 476
+            "id": "btn-inspector",
+            "tag": "button",
+            "width": 39,
+            "height": 44,
+            "left": 465,
+            "right": 504
+          },
+          {
+            "id": "btn-welcome-toggle",
+            "tag": "button",
+            "width": 64.36,
+            "height": 26,
+            "left": 311.05,
+            "right": 375.41
           },
           {
             "id": "btn-start-tour",
             "tag": "button",
-            "width": 103.8,
-            "height": 25,
-            "left": 44,
-            "right": 147.8
+            "width": 105.63,
+            "height": 44,
+            "left": 36,
+            "right": 141.63
           },
           {
             "id": "btn-try-local-examples",
             "tag": "button",
-            "width": 140.56,
-            "height": 25,
-            "left": 153.8,
-            "right": 294.36
+            "width": 139.88,
+            "height": 44,
+            "left": 149.63,
+            "right": 289.5
           },
           {
             "id": "btn-connect-network",
             "tag": "button",
-            "width": 175.89,
-            "height": 25,
-            "left": 44,
-            "right": 219.89
+            "width": 174.45,
+            "height": 44,
+            "left": 297.5,
+            "right": 471.95
           },
           {
-            "id": "viewport-cols",
+            "id": "show-welcome-on-launch",
             "tag": "input",
-            "width": 444,
+            "width": 24,
             "height": 24,
-            "left": 34,
-            "right": 478
+            "left": 40,
+            "right": 64
           },
           {
-            "id": "handset-scale-select",
-            "tag": "select",
-            "width": 444,
-            "height": 24,
-            "left": 34,
-            "right": 478
-          },
-          {
-            "id": "local-example-notes-toggle",
+            "id": "utility-rail-toggle",
             "tag": "summary",
-            "width": 440,
-            "height": 27,
-            "left": 36,
-            "right": 476
-          },
-          {
-            "id": "dev-drawer-toggle",
-            "tag": "summary",
-            "width": 460,
-            "height": 27,
-            "left": 26,
-            "right": 486
+            "width": 512,
+            "height": 42,
+            "left": 0,
+            "right": 512
           },
           {
             "id": "btn-health",
             "tag": "button",
-            "width": 62.55,
-            "height": 25,
-            "left": 34,
-            "right": 96.55
+            "width": 242,
+            "height": 44,
+            "left": 12,
+            "right": 254
           },
           {
             "id": "btn-render",
             "tag": "button",
-            "width": 67.73,
-            "height": 25,
-            "left": 102.55,
-            "right": 170.28
+            "width": 242,
+            "height": 44,
+            "left": 258,
+            "right": 500
           },
           {
             "id": "btn-snapshot",
             "tag": "button",
-            "width": 80.33,
-            "height": 25,
-            "left": 176.28,
-            "right": 256.61
+            "width": 242,
+            "height": 44,
+            "left": 12,
+            "right": 254
           },
           {
-            "id": "btn-clear-intent",
+            "id": "btn-open-devtools-window",
             "tag": "button",
-            "width": 145.52,
-            "height": 25,
-            "left": 262.61,
-            "right": 408.13
+            "width": 242,
+            "height": 44,
+            "left": 258,
+            "right": 500
           },
           {
-            "id": "btn-export-timeline",
+            "id": "devtools-tab-overview",
             "tag": "button",
-            "width": 115.88,
-            "height": 25,
-            "left": 34,
-            "right": 149.88
+            "width": 170.66,
+            "height": 38,
+            "left": 0,
+            "right": 170.66
           },
           {
-            "id": "btn-clear-timeline",
+            "id": "devtools-tab-transport",
             "tag": "button",
-            "width": 109.2,
-            "height": 25,
-            "left": 155.88,
-            "right": 265.08
+            "width": 170.67,
+            "height": 38,
+            "left": 170.66,
+            "right": 341.33
           },
           {
-            "id": "debug-raw-mode-toggle",
+            "id": "devtools-tab-runtime",
+            "tag": "button",
+            "width": 170.67,
+            "height": 38,
+            "left": 341.33,
+            "right": 512
+          },
+          {
+            "id": "devtools-tab-inspector",
+            "tag": "button",
+            "width": 170.66,
+            "height": 38,
+            "left": 0,
+            "right": 170.66
+          },
+          {
+            "id": "devtools-tab-timeline",
+            "tag": "button",
+            "width": 170.67,
+            "height": 38,
+            "left": 170.66,
+            "right": 341.33
+          },
+          {
+            "id": "devtools-tab-source",
+            "tag": "button",
+            "width": 170.67,
+            "height": 38,
+            "left": 341.33,
+            "right": 512
+          },
+          {
+            "id": "devtools-panel-overview",
+            "tag": "section",
+            "width": 512,
+            "height": 24,
+            "left": 0,
+            "right": 512
+          },
+          {
+            "id": "local-example-notes-toggle",
             "tag": "summary",
-            "width": 444,
-            "height": 24,
-            "left": 34,
-            "right": 478
+            "width": 488,
+            "height": 38,
+            "left": 12,
+            "right": 500
           },
           {
-            "id": "base-url",
-            "tag": "input",
-            "width": 444,
-            "height": 24,
-            "left": 34,
-            "right": 478
+            "id": "",
+            "tag": "summary",
+            "width": 488,
+            "height": 38,
+            "left": 12,
+            "right": 500
           },
           {
-            "id": "wml-input",
-            "tag": "textarea",
-            "width": 444,
-            "height": 220,
-            "left": 34,
-            "right": 478
-          },
-          {
-            "id": "btn-load-context",
-            "tag": "button",
-            "width": 118.83,
-            "height": 25,
-            "left": 34,
-            "right": 152.83
-          },
-          {
-            "id": "timeline",
+            "id": "session-state",
             "tag": "pre",
-            "width": 444,
-            "height": 180,
-            "left": 34,
-            "right": 478
+            "width": 488,
+            "height": 216,
+            "left": 12,
+            "right": 500
+          },
+          {
+            "id": "viewport-cols",
+            "tag": "input",
+            "width": 56,
+            "height": 26,
+            "left": 269.91,
+            "right": 325.91
+          },
+          {
+            "id": "handset-scale-select",
+            "tag": "select",
+            "width": 68,
+            "height": 26,
+            "left": 428,
+            "right": 496
           }
         ],
         "liveChannels": [
@@ -267,265 +3027,1273 @@
             "role": "status",
             "ariaLive": "polite"
           }
-        ]
-      },
-      "focusEvidence": [
-        {
-          "id": "btn-reload",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "run-mode",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "local-example",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-load-local",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "viewport",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-up",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-enter",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-down",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "utility-rail-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "welcome-help-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-start-tour",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-try-local-examples",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-connect-network",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "viewport-cols",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "handset-scale-select",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "local-example-notes-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "dev-drawer-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-health",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-render",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-snapshot",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-clear-intent",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-export-timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-clear-timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "debug-raw-mode-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "base-url",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "wml-input",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-load-context",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
+        ],
+        "presentation": {
+          "nativeHost": "native",
+          "legacyHostClassCount": 0,
+          "hostFontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "lcdFontFamily": "\"Courier New\", Courier, monospace",
+          "lcdBackground": "oklch(0.9009 0.0633 119.32)",
+          "lcdForeground": "oklch(0.3179 0.0236 154.66)",
+          "focusedWmlBackground": "oklch(0.3179 0.0236 154.66)",
+          "focusedWmlForeground": "oklch(0.9009 0.0633 119.32)",
+          "canvasSurfaceCount": 1,
+          "legacyWmlDomCount": 0,
+          "focusRingColor": "oklch(26% .05 190.62)",
+          "focusRingOuterColor": "oklch(99.4% .002 190.62)",
+          "runningAnimationCount": 0
         }
-      ],
+      },
+      "focusEvidence": {
+        "recovery": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-retry",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-change-route",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-details",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-return",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "welcome-overview": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "welcome": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "network-handset": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#fetch-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-fetch-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-overview": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-transport": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#transport-response",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-runtime": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-intent",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-inspector": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-engine-debug-start",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-group",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-query",
+              "treatment": 0
+            },
+            {
+              "selector": ".engine-debug-snapshot > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "[data-engine-debug-snapshot]",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-timeline": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-export-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-source": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#base-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#wml-input",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-context",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        }
+      },
       "axe": {
         "violations": [],
-        "colorContrastPassNodes": 50,
+        "colorContrastPassNodes": 31,
         "targetSizePassNodes": 0
       },
       "screenshot": "default-window-200-percent.png"
@@ -546,233 +4314,257 @@
         },
         "document": {
           "scrollWidth": 440,
-          "scrollHeight": 2588,
+          "scrollHeight": 320,
           "horizontalOverflow": false
         },
         "actions": [
           {
-            "id": "btn-reload",
+            "id": "btn-back",
             "tag": "button",
-            "width": 199,
-            "height": 25,
-            "left": 223,
-            "right": 422
+            "width": 34,
+            "height": 44,
+            "left": 8,
+            "right": 42
           },
           {
-            "id": "run-mode",
-            "tag": "select",
-            "width": 404,
-            "height": 24,
-            "left": 18,
-            "right": 422
+            "id": "btn-reload",
+            "tag": "button",
+            "width": 35,
+            "height": 44,
+            "left": 42,
+            "right": 77
           },
           {
             "id": "local-example",
             "tag": "select",
-            "width": 404,
-            "height": 24,
-            "left": 18,
-            "right": 422
+            "width": 370.23,
+            "height": 44,
+            "left": 8,
+            "right": 378.23
           },
           {
             "id": "btn-load-local",
             "tag": "button",
-            "width": 404,
-            "height": 25,
-            "left": 18,
-            "right": 422
+            "width": 52.77,
+            "height": 44,
+            "left": 379.23,
+            "right": 432
           },
           {
-            "id": "viewport",
-            "tag": "div",
-            "width": 352,
-            "height": 250,
-            "left": 44,
-            "right": 396
-          },
-          {
-            "id": "btn-up",
+            "id": "btn-mode-local",
             "tag": "button",
-            "width": 113.33,
-            "height": 25,
-            "left": 44,
-            "right": 157.33
+            "width": 72.88,
+            "height": 44,
+            "left": 244.98,
+            "right": 317.86
           },
           {
-            "id": "btn-enter",
+            "id": "btn-mode-network",
             "tag": "button",
-            "width": 113.33,
-            "height": 25,
-            "left": 163.33,
-            "right": 276.66
+            "width": 67.14,
+            "height": 44,
+            "left": 317.86,
+            "right": 385
           },
           {
-            "id": "btn-down",
+            "id": "btn-library",
             "tag": "button",
-            "width": 113.34,
-            "height": 25,
-            "left": 282.66,
-            "right": 396
+            "width": 212,
+            "height": 44,
+            "left": 8,
+            "right": 220
           },
           {
-            "id": "utility-rail-toggle",
-            "tag": "summary",
-            "width": 388,
-            "height": 27,
-            "left": 26,
-            "right": 414
+            "id": "btn-preferences",
+            "tag": "button",
+            "width": 212,
+            "height": 44,
+            "left": 220,
+            "right": 432
           },
           {
-            "id": "welcome-help-toggle",
-            "tag": "summary",
-            "width": 368,
-            "height": 27,
-            "left": 36,
-            "right": 404
+            "id": "btn-inspector",
+            "tag": "button",
+            "width": 39,
+            "height": 44,
+            "left": 393,
+            "right": 432
+          },
+          {
+            "id": "btn-welcome-toggle",
+            "tag": "button",
+            "width": 64.36,
+            "height": 26,
+            "left": 243.05,
+            "right": 307.41
           },
           {
             "id": "btn-start-tour",
             "tag": "button",
-            "width": 103.8,
-            "height": 25,
-            "left": 44,
-            "right": 147.8
+            "width": 105.63,
+            "height": 44,
+            "left": 16,
+            "right": 121.63
           },
           {
             "id": "btn-try-local-examples",
             "tag": "button",
-            "width": 140.56,
-            "height": 25,
-            "left": 153.8,
-            "right": 294.36
+            "width": 139.88,
+            "height": 44,
+            "left": 129.63,
+            "right": 269.5
           },
           {
             "id": "btn-connect-network",
             "tag": "button",
-            "width": 175.89,
-            "height": 25,
-            "left": 44,
-            "right": 219.89
+            "width": 174.45,
+            "height": 44,
+            "left": 16,
+            "right": 190.45
           },
           {
-            "id": "viewport-cols",
+            "id": "show-welcome-on-launch",
             "tag": "input",
-            "width": 372,
+            "width": 24,
             "height": 24,
-            "left": 34,
-            "right": 406
+            "left": 20,
+            "right": 44
           },
           {
-            "id": "handset-scale-select",
-            "tag": "select",
-            "width": 372,
-            "height": 24,
-            "left": 34,
-            "right": 406
-          },
-          {
-            "id": "local-example-notes-toggle",
+            "id": "utility-rail-toggle",
             "tag": "summary",
-            "width": 368,
-            "height": 27,
-            "left": 36,
-            "right": 404
-          },
-          {
-            "id": "dev-drawer-toggle",
-            "tag": "summary",
-            "width": 388,
-            "height": 27,
-            "left": 26,
-            "right": 414
+            "width": 440,
+            "height": 42,
+            "left": 0,
+            "right": 440
           },
           {
             "id": "btn-health",
             "tag": "button",
-            "width": 62.55,
-            "height": 25,
-            "left": 34,
-            "right": 96.55
+            "width": 206,
+            "height": 44,
+            "left": 12,
+            "right": 218
           },
           {
             "id": "btn-render",
             "tag": "button",
-            "width": 67.73,
-            "height": 25,
-            "left": 102.55,
-            "right": 170.28
+            "width": 206,
+            "height": 44,
+            "left": 222,
+            "right": 428
           },
           {
             "id": "btn-snapshot",
             "tag": "button",
-            "width": 80.33,
-            "height": 25,
-            "left": 176.28,
-            "right": 256.61
+            "width": 206,
+            "height": 44,
+            "left": 12,
+            "right": 218
           },
           {
-            "id": "btn-clear-intent",
+            "id": "btn-open-devtools-window",
             "tag": "button",
-            "width": 145.52,
-            "height": 25,
-            "left": 34,
-            "right": 179.52
+            "width": 206,
+            "height": 44,
+            "left": 222,
+            "right": 428
           },
           {
-            "id": "btn-export-timeline",
+            "id": "devtools-tab-overview",
             "tag": "button",
-            "width": 115.88,
-            "height": 25,
-            "left": 185.52,
-            "right": 301.39
+            "width": 146.66,
+            "height": 38,
+            "left": 0,
+            "right": 146.66
           },
           {
-            "id": "btn-clear-timeline",
+            "id": "devtools-tab-transport",
             "tag": "button",
-            "width": 109.2,
-            "height": 25,
-            "left": 34,
-            "right": 143.2
+            "width": 146.67,
+            "height": 38,
+            "left": 146.66,
+            "right": 293.33
           },
           {
-            "id": "debug-raw-mode-toggle",
+            "id": "devtools-tab-runtime",
+            "tag": "button",
+            "width": 146.67,
+            "height": 38,
+            "left": 293.33,
+            "right": 440
+          },
+          {
+            "id": "devtools-tab-inspector",
+            "tag": "button",
+            "width": 146.66,
+            "height": 38,
+            "left": 0,
+            "right": 146.66
+          },
+          {
+            "id": "devtools-tab-timeline",
+            "tag": "button",
+            "width": 146.67,
+            "height": 38,
+            "left": 146.66,
+            "right": 293.33
+          },
+          {
+            "id": "devtools-tab-source",
+            "tag": "button",
+            "width": 146.67,
+            "height": 38,
+            "left": 293.33,
+            "right": 440
+          },
+          {
+            "id": "devtools-panel-overview",
+            "tag": "section",
+            "width": 440,
+            "height": 24,
+            "left": 0,
+            "right": 440
+          },
+          {
+            "id": "local-example-notes-toggle",
             "tag": "summary",
-            "width": 372,
-            "height": 24,
-            "left": 34,
-            "right": 406
+            "width": 416,
+            "height": 38,
+            "left": 12,
+            "right": 428
           },
           {
-            "id": "base-url",
-            "tag": "input",
-            "width": 372,
-            "height": 24,
-            "left": 34,
-            "right": 406
+            "id": "",
+            "tag": "summary",
+            "width": 416,
+            "height": 38,
+            "left": 12,
+            "right": 428
           },
           {
-            "id": "wml-input",
-            "tag": "textarea",
-            "width": 372,
-            "height": 220,
-            "left": 34,
-            "right": 406
-          },
-          {
-            "id": "btn-load-context",
-            "tag": "button",
-            "width": 118.83,
-            "height": 25,
-            "left": 34,
-            "right": 152.83
-          },
-          {
-            "id": "timeline",
+            "id": "session-state",
             "tag": "pre",
-            "width": 372,
-            "height": 180,
-            "left": 34,
-            "right": 406
+            "width": 416,
+            "height": 216,
+            "left": 12,
+            "right": 428
+          },
+          {
+            "id": "viewport-cols",
+            "tag": "input",
+            "width": 56,
+            "height": 26,
+            "left": 262.88,
+            "right": 318.88
+          },
+          {
+            "id": "handset-scale-select",
+            "tag": "select",
+            "width": 68,
+            "height": 26,
+            "left": 364,
+            "right": 432
           }
         ],
         "liveChannels": [
@@ -781,265 +4573,1273 @@
             "role": "status",
             "ariaLive": "polite"
           }
-        ]
-      },
-      "focusEvidence": [
-        {
-          "id": "btn-reload",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "run-mode",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "local-example",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-load-local",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "viewport",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-up",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-enter",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-down",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "utility-rail-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "welcome-help-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-start-tour",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-try-local-examples",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-connect-network",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "viewport-cols",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "handset-scale-select",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "local-example-notes-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "dev-drawer-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-health",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-render",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-snapshot",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-clear-intent",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-export-timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-clear-timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "debug-raw-mode-toggle",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "base-url",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "wml-input",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "btn-load-context",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
-        },
-        {
-          "id": "timeline",
-          "focusVisible": true,
-          "outlineStyle": "solid",
-          "outlineWidth": 2,
-          "outlineColor": "rgb(0, 0, 0)",
-          "outlineOffset": 2,
-          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 4px"
+        ],
+        "presentation": {
+          "nativeHost": "native",
+          "legacyHostClassCount": 0,
+          "hostFontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "lcdFontFamily": "\"Courier New\", Courier, monospace",
+          "lcdBackground": "oklch(0.9009 0.0633 119.32)",
+          "lcdForeground": "oklch(0.3179 0.0236 154.66)",
+          "focusedWmlBackground": "oklch(0.3179 0.0236 154.66)",
+          "focusedWmlForeground": "oklch(0.9009 0.0633 119.32)",
+          "canvasSurfaceCount": 1,
+          "legacyWmlDomCount": 0,
+          "focusRingColor": "oklch(26% .05 190.62)",
+          "focusRingOuterColor": "oklch(99.4% .002 190.62)",
+          "runningAnimationCount": 0
         }
-      ],
+      },
+      "focusEvidence": {
+        "recovery": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-retry",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-change-route",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-details",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-navigation-return",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "welcome-overview": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "welcome": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-start-tour",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-try-local-examples",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-connect-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#show-welcome-on-launch",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "network-handset": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#fetch-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-fetch-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-overview": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example-notes-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-overview .developer-tools-disclosure > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "#session-state",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-transport": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-transport",
+              "treatment": 0
+            },
+            {
+              "selector": "#transport-response",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-runtime": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-runtime",
+              "treatment": 0
+            },
+            {
+              "selector": "#snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-intent",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-inspector": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-engine-debug-start",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-group",
+              "treatment": 0
+            },
+            {
+              "selector": "#engine-debug-query",
+              "treatment": 0
+            },
+            {
+              "selector": ".engine-debug-snapshot > summary",
+              "treatment": 0
+            },
+            {
+              "selector": "[data-engine-debug-snapshot]",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-timeline": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-export-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-clear-timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#timeline",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        },
+        "handset-source": {
+          "stops": [
+            {
+              "selector": "#btn-back",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-reload",
+              "treatment": 0
+            },
+            {
+              "selector": "#local-example",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-local",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-mode-network",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-library",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-preferences",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-inspector",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-welcome-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-up",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-enter",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-down",
+              "treatment": 0
+            },
+            {
+              "selector": "#utility-rail-toggle",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-health",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-render",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-snapshot",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-open-devtools-window",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-tab-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#devtools-panel-source",
+              "treatment": 0
+            },
+            {
+              "selector": "#base-url",
+              "treatment": 0
+            },
+            {
+              "selector": "#wml-input",
+              "treatment": 0
+            },
+            {
+              "selector": "#btn-load-context",
+              "treatment": 0
+            },
+            {
+              "selector": "#viewport-cols",
+              "treatment": 0
+            },
+            {
+              "selector": "#handset-scale-select",
+              "treatment": 0
+            }
+          ],
+          "treatments": [
+            {
+              "focusVisible": true,
+              "outlineStyle": "solid",
+              "outlineWidth": 2,
+              "outlineOffset": 2,
+              "outlineColor": "oklch(0.26 0.05 190.62)",
+              "boxShadow": "oklch(0.994 0.002 190.62) 0px 0px 0px 2px, oklch(0.26 0.05 190.62) 0px 0px 0px 5px",
+              "adjacentColor": "oklch(0.994 0.002 190.62)",
+              "contrast": 14.944022211296694,
+              "ringToken": "oklch(0.26 0.05 190.62)",
+              "separationToken": "oklch(0.994 0.002 190.62)"
+            }
+          ],
+          "returnedTo": "#btn-back"
+        }
+      },
       "axe": {
         "violations": [],
-        "colorContrastPassNodes": 50,
+        "colorContrastPassNodes": 23,
         "targetSizePassNodes": 0
       },
       "screenshot": "minimum-window-200-percent.png"
