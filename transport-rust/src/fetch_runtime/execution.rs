@@ -17,6 +17,7 @@ use reqwest::{Client, ClientBuilder};
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
+use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
@@ -62,13 +63,12 @@ where
 
 pub(super) struct FetchExecutionPlan {
     pub(super) url: String,
-    pub(super) upstream_url: String,
+    pub(super) gateway: Option<url::Url>,
     pub(super) method: String,
     pub(super) outbound_headers: HashMap<String, String>,
     pub(super) request_body: Option<Vec<u8>>,
     pub(super) timeout_ms: u64,
     pub(super) attempts: u8,
-    pub(super) is_wap_scheme: bool,
     pub(super) request_id: Option<String>,
     pub(super) destination_policy: FetchDestinationPolicy,
     pub(super) cancellation: Option<FetchCancellationToken>,
@@ -88,8 +88,45 @@ impl fmt::Display for DestinationPolicyError {
 impl std::error::Error for DestinationPolicyError {}
 
 #[derive(Clone)]
+struct HttpDestinationPolicy {
+    destination: FetchDestinationPolicy,
+    gateway: Option<url::Url>,
+}
+
+impl HttpDestinationPolicy {
+    fn resolve(
+        &self,
+        host: &str,
+        lookup: impl FnOnce(
+            &str,
+            u16,
+            &FetchDestinationPolicy,
+        ) -> Result<Vec<SocketAddr>, FetchDestinationError>,
+    ) -> Result<Vec<SocketAddr>, FetchDestinationError> {
+        let policy = if self.gateway.as_ref().and_then(url::Url::host_str) == Some(host) {
+            &FetchDestinationPolicy::AllowPrivate
+        } else {
+            &self.destination
+        };
+        lookup(host, 0, policy)
+    }
+
+    fn validate_redirect(&self, target: &url::Url) -> Result<(), FetchDestinationError> {
+        if let Some(gateway) = &self.gateway {
+            if target.origin() != gateway.origin() {
+                return Err(FetchDestinationError::PolicyBlocked(
+                    "Gateway redirect blocked by fetch policy: different origin".to_owned(),
+                ));
+            }
+            return validate_fetch_destination(target, &FetchDestinationPolicy::AllowPrivate);
+        }
+        validate_fetch_destination(target, &self.destination)
+    }
+}
+
+#[derive(Clone)]
 struct PolicyDnsResolver {
-    destination_policy: FetchDestinationPolicy,
+    destination_policy: HttpDestinationPolicy,
 }
 
 impl Resolve for PolicyDnsResolver {
@@ -98,7 +135,7 @@ impl Resolve for PolicyDnsResolver {
         let destination_policy = self.destination_policy.clone();
         Box::pin(async move {
             let addresses = bounded_dns_lookup(dns_admission().clone(), move || {
-                resolve_fetch_destination_addresses(&host, 0, &destination_policy)
+                destination_policy.resolve(&host, resolve_fetch_destination_addresses)
             })
             .await?;
             Ok(Box::new(addresses.into_iter()) as Addrs)
@@ -108,18 +145,19 @@ impl Resolve for PolicyDnsResolver {
 
 fn http_client_builder(
     timeout_ms: u64,
-    destination_policy: FetchDestinationPolicy,
+    destination: FetchDestinationPolicy,
+    gateway: Option<url::Url>,
 ) -> ClientBuilder {
+    let destination_policy = HttpDestinationPolicy {
+        destination,
+        gateway,
+    };
     let redirect_destination_policy = destination_policy.clone();
-    // reqwest enables system-proxy discovery (HTTP_PROXY/HTTPS_PROXY/etc.) by
-    // default. When a proxy is in play, the proxy resolves the target host,
-    // not PolicyDnsResolver below -- so a PublicOnly request to a
-    // public-looking hostname can be silently routed to a private/loopback
-    // address via ambient proxy configuration, bypassing the destination
-    // check entirely. AllowPrivate (explicit dev/smoke opt-in, and the
-    // operator-configured gateway-bridged WAP upstream) has no destination
-    // check to bypass, so it's left alone.
-    let disable_implicit_proxy = matches!(destination_policy, FetchDestinationPolicy::PublicOnly);
+    // An ambient proxy resolves targets itself, bypassing our DNS checks.
+    let disable_implicit_proxy = matches!(
+        destination_policy.destination,
+        FetchDestinationPolicy::PublicOnly
+    );
     let mut builder = Client::builder()
         .timeout(Duration::from_millis(timeout_ms))
         .dns_resolver(Arc::new(PolicyDnsResolver { destination_policy }))
@@ -127,7 +165,7 @@ fn http_client_builder(
             if attempt.previous().len() >= MAX_HTTP_REDIRECTS {
                 return attempt.error(io::Error::other("too many redirects"));
             }
-            match validate_fetch_destination(attempt.url(), &redirect_destination_policy) {
+            match redirect_destination_policy.validate_redirect(attempt.url()) {
                 Ok(()) => attempt.follow(),
                 Err(error) => attempt.error(DestinationPolicyError(error)),
             }
@@ -183,19 +221,23 @@ fn finish_http_response(
 async fn execute_fetch_async(plan: FetchExecutionPlan) -> FetchDeckResponse {
     let FetchExecutionPlan {
         url,
-        upstream_url,
+        gateway,
         method,
         outbound_headers,
         request_body,
         timeout_ms,
         attempts,
-        is_wap_scheme,
         request_id,
         destination_policy,
         cancellation,
     } = plan;
     let request_url = url.clone();
-    let client = match http_client_builder(timeout_ms, destination_policy).build() {
+    let is_wap_scheme = gateway.is_some();
+    let upstream_url = gateway
+        .as_ref()
+        .map_or(url.as_str(), url::Url::as_str)
+        .to_owned();
+    let client = match http_client_builder(timeout_ms, destination_policy, gateway).build() {
         Ok(client) => client,
         Err(err) => {
             log_transport_event(
@@ -556,10 +598,66 @@ mod tests {
         }
     }
 
+    fn bridge_policy() -> HttpDestinationPolicy {
+        HttpDestinationPolicy {
+            destination: FetchDestinationPolicy::PublicOnly,
+            gateway: Some(url::Url::parse("http://gateway.test/first").unwrap()),
+        }
+    }
+
+    #[test]
+    fn bridge_redirect_stays_on_gateway_origin() {
+        let policy = bridge_policy();
+        let gateway = policy.gateway.as_ref().unwrap();
+        assert!(policy
+            .validate_redirect(&gateway.join("/next").unwrap())
+            .is_ok());
+        for target in [
+            "http://10.1.2.3/",
+            "http://127.0.0.1/",
+            "http://169.254.1.2/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://redirect.test/",
+            "http://gateway.test:81/",
+            "https://gateway.test/",
+        ] {
+            let result = policy.validate_redirect(&url::Url::parse(target).unwrap());
+            assert!(
+                matches!(result, Err(FetchDestinationError::PolicyBlocked(_))),
+                "{target}: {result:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn bridge_dns_limits_private_answers_to_gateway_host() {
+        use crate::fetch_policy::validate_resolved_destination_addresses;
+        let policy = bridge_policy();
+        let mixed = [
+            "8.8.8.8:80".parse().unwrap(),
+            "10.1.2.3:80".parse().unwrap(),
+        ];
+        let resolve_fixture = |host: &str| {
+            policy.resolve(host, |name, port, address_policy| {
+                assert_eq!((name, port), (host, 0));
+                validate_resolved_destination_addresses(&mixed, address_policy)?;
+                Ok(mixed.to_vec())
+            })
+        };
+
+        assert_eq!(resolve_fixture("gateway.test"), Ok(mixed.to_vec()));
+        assert_eq!(
+            resolve_fixture("redirect.test"),
+            Err(FetchDestinationError::blocked_resolved_address(
+                DestinationHostClass::Private
+            ))
+        );
+    }
+
     #[test]
     fn http_client_rejects_private_dns_answer() {
         let error = test_runtime().block_on(async {
-            let client = http_client_builder(1_000, FetchDestinationPolicy::PublicOnly)
+            let client = http_client_builder(1_000, FetchDestinationPolicy::PublicOnly, None)
                 .build()
                 .expect("build DNS policy test client");
             client
@@ -598,7 +696,7 @@ mod tests {
         });
 
         let error = test_runtime().block_on(async {
-            let client = http_client_builder(1_000, FetchDestinationPolicy::PublicOnly)
+            let client = http_client_builder(1_000, FetchDestinationPolicy::PublicOnly, None)
                 .resolve("public.test", listener_address)
                 .build()
                 .expect("build redirect test client");
@@ -681,10 +779,11 @@ mod tests {
             &format!("http://{fake_proxy_address}"),
             || {
                 test_runtime().block_on(async {
-                    let client = http_client_builder(1_000, FetchDestinationPolicy::PublicOnly)
-                        .resolve("public.test", direct_address)
-                        .build()
-                        .expect("build proxy-env test client");
+                    let client =
+                        http_client_builder(1_000, FetchDestinationPolicy::PublicOnly, None)
+                            .resolve("public.test", direct_address)
+                            .build()
+                            .expect("build proxy-env test client");
                     client
                         .get(format!("http://public.test:{}/", direct_address.port()))
                         .send()

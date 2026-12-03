@@ -13,8 +13,8 @@ use crate::responses::{
     cancelled_response, invalid_request_response, transport_unavailable_response,
 };
 use crate::{
-    FetchCancellationToken, FetchDeckRequest, FetchDeckResponse, FetchDestinationPolicy,
-    FetchRequestPolicy, FetchTransportOptions, FetchTransportProfile, MAX_URI_OCTETS,
+    FetchCancellationToken, FetchDeckRequest, FetchDeckResponse, FetchRequestPolicy,
+    FetchTransportOptions, FetchTransportProfile, MAX_URI_OCTETS,
 };
 use url::Url;
 
@@ -154,14 +154,13 @@ pub(crate) fn fetch_deck_in_process_impl(
     }
 
     let is_wap_scheme = matches!(parsed.scheme(), "wap" | "waps");
-    let mut upstream_url = url.clone();
     if let Some(id) = request_id.as_deref() {
         outbound_headers
             .entry("X-Request-Id".to_string())
             .or_insert_with(|| id.to_string());
     }
 
-    if is_wap_scheme {
+    let gateway = if is_wap_scheme {
         match build_gateway_request_with_endpoint(
             &url,
             &method,
@@ -169,8 +168,8 @@ pub(crate) fn fetch_deck_in_process_impl(
             gateway_endpoint.as_deref(),
         ) {
             Ok((gateway_url, headers)) => {
-                upstream_url = gateway_url;
                 outbound_headers = headers;
+                Some(gateway_url)
             }
             Err(err) => {
                 log_transport_event(
@@ -182,25 +181,20 @@ pub(crate) fn fetch_deck_in_process_impl(
                 return transport_unavailable_response(url, err, request_id.as_deref());
             }
         }
-    }
+    } else {
+        None
+    };
 
     execute_fetch(FetchExecutionPlan {
+        gateway,
         url,
-        upstream_url,
         method,
         outbound_headers,
         request_body,
         timeout_ms: timeout_ms.unwrap_or(5000).clamp(100, 30000),
         attempts,
-        is_wap_scheme,
         request_id,
-        destination_policy: if is_wap_scheme {
-            // The gateway URL is operator configuration, not a renderer-selected
-            // destination. The original WAP URL was validated above.
-            FetchDestinationPolicy::AllowPrivate
-        } else {
-            destination_policy
-        },
+        destination_policy,
         cancellation,
     })
 }

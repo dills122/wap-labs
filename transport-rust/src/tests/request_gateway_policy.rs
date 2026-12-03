@@ -19,7 +19,10 @@ fn explicit_gateway_bridge_endpoint_overrides_process_default() {
         Some("https://gateway.example/base"),
     )
     .expect("explicit gateway should build");
-    assert_eq!(gateway_url, "https://gateway.example/decks/home.wml?card=1");
+    assert_eq!(
+        gateway_url.as_str(),
+        "https://gateway.example/decks/home.wml?card=1"
+    );
     assert_eq!(
         headers.get("X-Wap-Target-Url").map(String::as_str),
         Some("wap://resource.example/decks/home.wml?card=1")
