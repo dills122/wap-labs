@@ -48,7 +48,7 @@ outline, 2px offset and single white 4px shadow describe the historical shell.
 
 ### Why the earlier captures reported 28 and 22
 
-The July capture included the handset and Welcome controls together, a run-mode select, Welcome,
+The 2026-07-26 capture used Node.js 22.22.1 and pnpm 10.23.0. It included the handset and Welcome controls together, a run-mode select, Welcome,
 drawer and raw-editor disclosure toggles, and the runtime, timeline and source actions in a single
 tab sequence. Today's shell switches between Welcome and the handset. It has separate Local and
 Network buttons, a Welcome toggle and launch preference, Back, Library, Preferences and Inspector

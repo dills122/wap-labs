@@ -358,9 +358,9 @@ presenter/history state.
 - Timeline production and exported diagnostic state retain at most 200 already-redacted entries,
   even if a caller requests a larger window. A 10,000-navigation simulation covers history,
   timeline, toast, and export bounds.
-- Issue `#450` remains a separate follow-up: this eviction policy preserves every entry it receives
+- At RSL-07 closeout, issue `#450` remained a separate follow-up: this eviction policy preserves every entry it receives
   (including duplicates) but does not repair same-card history identity lost across deck
-  replacement. Persistent/searchable history must continue to wait for that identity fix.
+  replacement. Persistent/searchable history was then waiting for that identity fix.
 
 ## Dispatch Order and Conflict Map
 
@@ -377,9 +377,11 @@ Completed diagnostic/UI-state sequence:
 1. `RSL-06` diagnostic and export redaction.
 2. `RSL-07` bounded toast/history state on the completed RSL-06 projection boundary.
 
-Issue `#450` history identity/cross-deck correctness remains required before persisted or searchable
-history.
+Update, 2026-12-03. [Issue #450](https://github.com/dills122/wap-labs/issues/450) is closed.
+`browser/frontend/src/app/navigation-state.history.test.ts` covers duplicate accesses and same-card
+history across deck replacement. Persistence and search remain a product/privacy decision
+(DEC-APP-03).
 
-Likely conflicts:
+Historical implementation overlap:
 
 - issue `#450` / WBP-11 / merged shell presentation: host-history and presenter surfaces

@@ -109,7 +109,8 @@ Required moves:
 
 ### Threshold B: credible browser E2E smoke (`>= 6.5 / 8.0`)
 
-Current status: `met`
+Current status: `met` on the historical eight-gate subset (`G1..G8`). The full browser score
+includes `G9` at `0.5` for a total of `8.5 / 9.0`.
 
 Required moves:
 

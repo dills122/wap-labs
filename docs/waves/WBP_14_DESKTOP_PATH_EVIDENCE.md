@@ -38,26 +38,29 @@ as a silent substitute for the other.
 | Startup and successful gateway navigation | complete        | Native production frontend reaches engine-ready and renders/navigates controlled WML 1.3 decks  | Add a startup budget before calling startup performance complete                                         |
 | Softkeys, keyboard, pointer, scrolling    | partial         | Unified input routing, engine frame/affordance, and deterministic scrolling fixture paths exist | Add native pointer/keyboard equivalence and text-entry/modifier coverage                                 |
 | Loading phases and ordinary recovery      | partial         | WBP-11 phases, stale-result tests, and basic native failure/recovery exist                       | Measure 100/200 ms budgets and exercise categorized failures natively                                   |
-| History                                   | partial         | Typed replayable POST history and request-shaped engine/browser evidence exist                  | Add native GET, POST, and Back replay cases                                                              |
-| Timeout and cancellation                  | complete/partial | `ERR-NATIVE-004` passed native timeout recovery; Kannel and direct HTTP cancellation scenarios passed in Linux CI | Extend native coverage to the remaining timeout and cancellation cases |
+| History                                   | partial         | Typed replayable POST history and request-shaped engine/browser evidence exist                  | Extend native history beyond the explicit Kannel POST/Back replay in `NAV-NATIVE-004`                                                              |
+| Timeout and cancellation                  | complete/partial | `ERR-NATIVE-004` passed native timeout recovery; Kannel and direct HTTP cancellation scenarios passed in Linux CI | Extend cancellation coverage beyond the recorded Stop, Back, replacement and stalled-body cases |
 | Invalid deck                              | complete        | `ERR-NATIVE-003` passed through native Tauri and Kannel, retaining the viewport and recovering to a valid deck | Keep the native gateway scenario in the smoke suite |
-| Script trap                               | missing         | `WMLS-501` decoder/verifier evidence exists                                                     | Add a native visible trap/recovery case; do not infer unfinished `WMLS-502` execution coverage           |
+| Script trap                               | missing         | `ERR-NATIVE-005` covers a missing-unit host-binding failure                                                     | Demonstrate network unit loading and recovery from a trap in executing bytecode           |
 | Crash recovery and safe session           | partial         | Fixture tests and an isolated packaged macOS relaunch cover marker, local/GET policy, POST exclusion, clean exit, and corrupt state | Measure packaged offer timing and validate remaining platforms                                               |
 | Diagnostics and bounded replay            | blocked         | Bounded sanitized Inspector projection exists                                                   | Implement `WBP-13` `.waves-session.json` import/replay and the 1,000-step memory gate                    |
 | Zoom/reflow                               | complete        | Production-built Chromium is green at both windows and effective 200 percent zoom               | Retain as fixture evidence; packaged platform checks remain separate                                     |
 | Screen reader                             | blocked         | Manual VoiceOver procedure is documented                                                        | Enable packaging and record the packaged macOS smoke result                                              |
 | Interaction latency and memory            | missing/blocked | No release-budget artifact yet                                                                  | Add repeatable native timings and memory observations after the WBP-13 replay path exists                |
 
-## Merged implementation contribution
+## Historical implementation checkpoint
 
 PRs `#541` through `#545` are included in the refreshed audit base. Their typed POST-history,
 deterministic scrolling, unified input, phase-aware recovery, and application-shell behavior
 strengthen fixture and manual-test coverage, but native desktop-path evidence is still required.
 In particular, merged PR `#544` supplies WBP-11 presentation/recovery behavior and timing targets;
 it does not supply the native timing and categorized-failure artifacts needed for closure. PR
-`#549` adds WBP-12 fixture evidence, moving crash recovery from blocked to partial; its packaged
-launch-after-crash observation remains open. The inventory therefore records 5 complete, 9
+`#549` adds WBP-12 fixture evidence, moving crash recovery from blocked to partial; at that checkpoint the packaged
+launch-after-crash observation was still open. The inventory therefore records 5 complete, 9
 partial, 2 missing, and 3 blocked scenarios.
+
+Update, 2026-12-03. The crash-recovery row now credits an isolated macOS release bundle.
+Packaged offer timing and other supported platforms remain outstanding.
 
 ## Compliance mapping posture
 
@@ -79,7 +82,7 @@ The direct HTTP Stop, Back, replacement, and stalled-body scenarios passed in [G
 
 ## Reproduce the current evidence
 
-With Node.js 22.22.1 and repository dependencies installed:
+Use the Node.js version in `.nvmrc`, the pnpm version in the root `package.json`, and the repository dependencies:
 
 ```bash
 pnpm evidence:desktop:check
@@ -93,9 +96,10 @@ On Linux with the pinned Tauri/WebDriver tools, Docker, and X11:
 xvfb-run -a make smoke-native-tauri-kannel-ui
 ```
 
-Rendered browser accessibility evidence is reproduced with:
+For rendered accessibility, build the web engine package first:
 
 ```bash
+(cd engine-wasm/engine && wasm-pack build --target web --out-dir ../pkg)
 pnpm --dir browser/frontend test:accessibility:rendered
 ```
 
@@ -106,9 +110,9 @@ The native workflow uploads screenshots, page source, environment, service logs,
 
 1. Preserve the merged phase-recovery slice and rerun stories, parity, rendered accessibility,
    and native success evidence for the combined browser before crediting new release evidence.
-2. Extend the controlled Kannel origin and native UI driver with timeout, actual cancellation,
-   invalid-deck, and script-trap cases. Each case must assert retained committed frame, categorized
-   status, correlation metadata, and successful recovery.
+2. Extend native input, scrolling, parity, loading-phase timing, cancellation, history and
+   categorized recovery coverage. Preserve the passing invalid-deck, timeout, cancellation and
+   explicit POST replay cases. Exercise recovery from a trap in executing bytecode.
 3. Extend the recorded macOS `WBP-12` packaged recovery observation with an offer-timing
    measurement and other supported platforms; fixture evidence does not substitute for those checks.
 4. Complete `WBP-13`, then record sanitized replay determinism and bounded 1,000-step memory

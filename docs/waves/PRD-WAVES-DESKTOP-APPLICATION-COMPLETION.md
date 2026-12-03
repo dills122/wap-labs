@@ -8,11 +8,11 @@ public WAP lab program
 
 ## 1. Summary
 
-Waves has a credible WAP/WML runtime, bounded transport/frame path, native shell and commands,
-versioned application-state foundation, local examples, Favorites domain, safe diagnostic
-projection, and bounded engine/host debug-session foundation. It does not yet provide the
-integrated organization, phase-aware recovery, or WAP-specific Inspector expected from a complete
-desktop application.
+As of 2026-12-03, the desktop shell includes Library and Preferences, sanitized Favorites
+import/export (#545), phase-aware recovery (#544), and the read-only Inspector (#536).
+The remaining desktop release gates include native recovery and latency evidence, packaged
+crash-recovery timing and platform coverage, and a packaged screen-reader check. See the
+[WBP-14 scenario inventory](wbp-14-desktop-evidence.json) for the evidence behind each gate.
 
 This plan turns Waves into a focused, single-session desktop WAP workbench. It prioritizes fast
 entry into useful WAP content, safe favorites and application state, truthful recovery, native
@@ -75,7 +75,7 @@ The foundations required for application-quality work now exist:
 These foundations make it possible to add application features without inventing parallel WML or
 transport behavior in the frontend.
 
-### 3.3 Current-state inventory
+### 3.3 Historical checkpoint inventory
 
 | Capability       | Implemented at the 2026-08-02 checkpoint                                                                                                                                     | Gap                                                                                                          |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -88,7 +88,7 @@ transport behavior in the frontend.
 | Onboarding       | Welcome/Help, tutorial deck, and migration of the isolated launch preference into versioned application state                                                                | Broader task progress and contextual onboarding remain later work                                            |
 | Public services  | Live exact-host public deployment, deterministic first-party origin, bounded positive probes, safe Favorites/service-catalog domain, and publication-state model             | Publication-governance reconciliation, guided entry, negative/operations evidence, and desktop release gates remain open |
 
-### 3.4 Current overlap and blockers
+### 3.4 Historical overlap and blockers
 
 At the synchronized `0028946e` baseline:
 
@@ -613,7 +613,7 @@ persisted history or expanded diagnostic export.
 
 ### 8.1 Entry gates
 
-Before feature UI begins:
+Historical entry gates before shell integration (see §8.6 for the subsequent merges):
 
 1. Use the merged PR `#502` shell as the integration baseline; do not fork a competing root shell.
 2. Keep one shell integration owner for root template, controller, copy, and global-style edits.
@@ -627,12 +627,12 @@ Before feature UI begins:
 1. F1 primary frame rendering and deterministic navigation publication are complete in PRs
    `#519`, `#520`, and `#526`.
 2. Cancellable/admission-controlled navigation, `WBP-11` phase-aware recovery presentation, and
-   `WBP-12` safe-session/crash recovery are complete; the packaged relaunch observation remains in
-   the WBP-14 release matrix.
+   `WBP-12` safe-session/crash recovery are complete; the isolated macOS packaged relaunch is recorded.
+   Packaged offer timing and other supported platforms remain in WBP-14.
 3. Versioned application state is complete in PR `#522`; safe projection, integrated settings,
-   window restore, and local/GET-safe recovery are integrated. User-facing import/export and the
-   packaged crash-relaunch observation remain.
-4. The safe Favorites/service-catalog domain is complete in PR `#517`; WAP Home/Library UI remains.
+   window restore, and local/GET-safe recovery are integrated.
+4. The safe Favorites/service-catalog domain is complete in PR `#517`; PR `#545` integrated the Library,
+   Preferences and sanitized Favorites import/export.
 5. Safe timeline/export projection is complete in PR `#532`; the D0-04 Inspector consumer and its
    separately versioned bounded engine capture are complete in PR `#536`.
 6. Shared native commands and platform shortcuts are complete in PR `#523`.
@@ -644,8 +644,8 @@ Before feature UI begins:
 
 - preserve the completed D0-02 through D0-04 read-only Inspector path while deferring external and
   mutable debugger capabilities;
-- add visible searchable history with explicit retention after `#450`;
-- complete Favorites import/export UX;
+- decide whether to persist searchable history and how long to retain sensitive request identity
+  (DEC-APP-03);
 - add broader Developer/Diagnostic preferences and redaction controls;
 - add the semantic frame accessibility adapter and optional reading view; and
 - promote native frontend E2E only after the scorecard's four-run/21-day gate passes.
@@ -679,10 +679,10 @@ Before feature UI begins:
 
 ### 8.6 First parallel-safe implementation batch
 
-Checkpoint at `6cf1682a`: `APP-STATE-01` (`#522`), `APP-FAV-01` (`#517`), `APP-CMD-01`
+Historical sequencing checkpoint at `6cf1682a`: `APP-STATE-01` (`#522`), `APP-FAV-01` (`#517`), `APP-CMD-01`
 (`#523`), APP-PRIV-01/RSL-06 (`#532`), and D0-01 through D0-03 (`#524`, `#531`) are implemented.
 `APP-SHELL-01` is unblocked but remains sequenced around D0-04 because both integrate the shared
-shell. The table is retained as the ownership map for completed and remaining slices.
+shell. The table and diagram record the original ownership and dependencies.
 
 | Slice                                              | Initial owner               | Sequence | Main output                                                                        | High-conflict surfaces                                            |
 | -------------------------------------------------- | --------------------------- | -------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -704,6 +704,13 @@ D0-02 --> D0-03 --> D0-04 (Phase B Inspector)
 #450  --> persisted/searchable history (Phase B)
 WBP-10 --> WBP-11 --> WBP-12 safe-session implementation --> packaged release matrix
 ```
+
+Update, 2026-12-03. APP-SHELL-01 merged in [#545](https://github.com/dills122/wap-labs/pull/545).
+`browser/frontend/src/app/library-preferences-controller.test.ts` covers Favorites actions,
+sanitized import/export, preference persistence and reset. [#450](https://github.com/dills122/wap-labs/issues/450)
+is closed. `browser/frontend/src/app/navigation-state.history.test.ts` covers duplicate accesses and
+same-card cross-deck round trips. Persistent searchable history still needs a retention and privacy
+decision. The packaged release checks are tracked in [WBP-14](WBP_14_DESKTOP_PATH_EVIDENCE.md).
 
 ### 8.7 Ticket-ready first-batch slices
 
@@ -894,7 +901,7 @@ The desktop application-completion pre-release is ready when:
 | ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `DEC-APP-01` | Native persistence backend                   | Host-managed app-data store behind `ApplicationStateStore`; choose official Tauri store vs. small atomic host adapter in a bounded spike | Atomicity, migration control, dependency policy, and browser-test parity need comparison |
 | `DEC-APP-02` | Safe restore default                         | Restore local content automatically; prompt before restoring a network GET after crash                                                   | Balances continuity with unexpected network activity/privacy                             |
-| `DEC-APP-03` | Persistent history in first pre-release      | Do not persist full history; ship Favorites plus safe last session first                                                                 | `#450` remains open and history carries sensitive request identity                       |
+| `DEC-APP-03` | Persistent history in first pre-release      | Do not persist full history; ship Favorites plus safe last session first                                                                 | Persisting sensitive request identity requires a retention and privacy decision                       |
 | `DEC-APP-04` | Bookmark profile context                     | Reserve optional `profileId` in schema but do not expose it until a second profile exists                                                | Avoids premature UI while preserving migration room                                      |
 | `DEC-APP-05` | Public service visibility before publication | Show only bundled content by default; optionally show disabled “Preview unavailable” entries                                             | The public deployment is private and publication-gated                                   |
 | `DEC-APP-06` | Engine debug enablement                      | Disabled by default; enable only while local Developer mode and Inspector session are active                                             | Preserves determinism, performance, and privacy                                          |
