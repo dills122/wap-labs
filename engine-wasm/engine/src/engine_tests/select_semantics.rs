@@ -638,3 +638,35 @@ fn select_movement_wraps_across_the_full_signed_delta_range() {
         }
     }
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn focused_select_edit_identity() {
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck(
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="home"><p>
+  <select name="City" iname="CityIndex"><option>A</option></select>
+  <select name="City"><option>B</option></select>
+  <select iname="Index"><option>C</option></select>
+  <select><option>D</option></select>
+  <select><option>E</option></select>
+</p></card></wml>"#,
+        )
+        .unwrap();
+
+    #[cfg(target_arch = "wasm32")]
+    let identity = WmlEngine::focused_select_edit_name_wasm;
+    #[cfg(not(target_arch = "wasm32"))]
+    let identity = WmlEngine::focused_select_edit_name;
+
+    for expected in ["City", "City#2", "Index", "select-1", "select-2"] {
+        assert_eq!(identity(&engine), None);
+        assert!(engine.begin_focused_select_edit().unwrap());
+        assert_eq!(identity(&engine).as_deref(), Some(expected));
+        assert!(engine.cancel_focused_select_edit());
+        engine.handle_key("down".into()).unwrap();
+    }
+}

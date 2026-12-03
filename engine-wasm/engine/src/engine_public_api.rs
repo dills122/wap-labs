@@ -959,7 +959,7 @@ impl WmlEngine {
             .map(|edit| edit.draft_value.clone())
     }
 
-    /// Return focused select name when edit session is active.
+    /// Return the card-local control ID of the select being edited, or `None` outside an edit.
     pub fn focused_select_edit_name(&self) -> Option<String> {
         self.active_select_edit
             .as_ref()

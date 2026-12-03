@@ -14,6 +14,12 @@ preserves the active deck. A syntactically valid version other than `1.0` is inv
 During an active edit, `moveFocusedSelectEdit(delta)` wraps the draft selection through
 the options for every signed 32-bit delta. Zero and whole cycles preserve the draft selection.
 
+`focusedSelectEditName()` returns the card-local control ID during an edit and
+`undefined` outside an edit (`None` in Rust). The ID uses the select’s `name`,
+falling back to `iname`. Selects with neither attribute receive IDs based on
+`select-1`, `select-2`, and so on in card order. Repeated bases gain a suffix:
+for example, two selects named `City` yield `City` and `City#2`.
+
 ## Canonical Docs
 
 Use these as the current source of truth:

@@ -249,6 +249,7 @@ export interface WmlEngineCommon {
   moveFocusedSelectEdit(delta: number): boolean;
   commitFocusedSelectEdit(): boolean;
   cancelFocusedSelectEdit(): boolean;
+  /** Card-local control ID of the select being edited, or undefined outside an edit. */
   focusedSelectEditName(): string | undefined;
   focusedSelectEditValue(): string | undefined;
   externalNavigationIntent(): string | undefined;
