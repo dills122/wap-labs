@@ -37,12 +37,14 @@ by default so ad-hoc/mutated corpus entries discovered by running the fuzzer loc
 don't get committed, but the `seed-*` naming convention is carved out and tracked
 deliberately):
 
-- `seed-nav-cycle-two-card.wml` — a 2-card deck whose `onenterforward` actions target
-  each other (and whose `onenterbackward` actions both use `<prev/>`), pinning the
-  unbounded-navigation-recursion crash class for permanent fuzz coverage.
-- `seed-deep-nesting-near-depth-limit.wml` — a WML fragment nested just past
-  `MAX_PARSE_TREE_DEPTH` (128, see `engine-wasm/engine/src/parser/wml_parser/mod.rs`),
-  pinning the parse-tree-depth-budget boundary for permanent fuzz coverage.
+- `seed-nav-cycle-two-card.wml` loads as WML 1.3 text on card `a`. Pressing Enter
+  follows its link to card `b`. Pressing Enter again follows the return link to `a`.
+- `seed-deep-nesting-near-depth-limit.wml` exceeds the XML tree nesting limit during
+  tree construction. The loader rejects it with an `invalid` nesting-depth diagnostic.
+
+From `engine-wasm/engine`, run `cargo test --test fuzz_corpus` to verify these
+expectations against the committed seeds. This preflight also runs with `cargo test`
+and uses the normal text loader without nightly Rust or libFuzzer.
 
 ## Target behavior
 
