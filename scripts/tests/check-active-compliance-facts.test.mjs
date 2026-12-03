@@ -30,6 +30,7 @@ function createFixture() {
     'docs/knowledge-graph/README.md',
     'docs/wml-engine/work-items.md',
     'docs/waves/SPEC_TEST_COVERAGE.md',
+    'docs/waves/WORK_ITEMS.md',
     'docs/waves/SPEC_COVERAGE_DASHBOARD.md',
     'docs/waves/WAP_1_2_1_PLANNING_BASELINE.md',
     'docs/waves/SOURCE_MATERIAL_MASTER_AUDIT.md',
@@ -174,3 +175,29 @@ test('active rollup guard rejects stale library and WML claims in published docu
     writeFileSync(file, original);
   }
 });
+
+for (const [document, staleClaim] of [
+  ['docs/waves/WORK_ITEMS.md', 'The selected profile has 762 planned clauses.'],
+  ['docs/waves/WORK_ITEMS.md', 'WML-201 has 175/175 direct WML-clause mapping.'],
+  [
+    'docs/waves/WML_191_FULL_STACK_COMPLIANCE_AUDIT.md',
+    'WML-201 maps all 175 selected WML clauses.'
+  ],
+  [
+    'docs/knowledge-graph/README.md',
+    'WML-201 has 178 direct clauses: 175 selected WML clauses plus 3 WAE composition clauses.'
+  ]
+]) {
+  test(`rejects stale copy alongside current totals in ${document}: ${staleClaim}`, (context) => {
+    const { clauses, fixtureRoot } = createFixture();
+    context.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+    const file = join(fixtureRoot, document);
+    const wml = clauses.families.find((family) => family.family === 'wml').clauseCount;
+    const current = `The profile has ${clauses.summary.clauseCount} planned clauses and ${wml} selected WML clauses.`;
+    writeFileSync(file, `${readFileSync(file, 'utf8')}\n${current}\n${staleClaim}\n`);
+
+    const result = runCheck(fixtureRoot);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(document), result.stderr);
+  });
+}

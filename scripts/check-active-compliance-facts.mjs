@@ -273,13 +273,39 @@ for (const [relativePath, fragments] of activeRollupFragments) {
 const derivedFact =
   `Machine-derived fact: WML-201 has ${wml201DirectCount} direct clauses: ` +
   `${wml201WmlCount} selected WML clauses plus ${wml201WaeCount} WAE composition clauses.`;
-for (const relativePath of [
+const derivedFactDocuments = [
   'docs/knowledge-graph/README.md',
   'docs/wml-engine/work-items.md',
   'spec-processing/source-manifests/README.md'
-]) {
+];
+for (const relativePath of derivedFactDocuments) {
   if (!normalizedDocument(relativePath).includes(derivedFact)) {
     failures.push(`${relativePath}: missing or stale WML-201 derived fact`);
+  }
+}
+
+// Check each occurrence so a correct rollup cannot mask a stale copy elsewhere.
+const clauseClaims = [
+  [/\b(\d+) planned clauses\b/gi, [selectedClauseCount]],
+  [/\b(\d+) selected WML clauses\b/gi, [wml201WmlCount]],
+  [/\b(\d+)\/(\d+) direct WML-clause mapping\b/gi, [wml201WmlCount, wml201WmlCount]],
+  [
+    /\bWML-201 has (\d+) direct clauses: (\d+) selected WML clauses plus (\d+) WAE composition clauses\b/gi,
+    [wml201DirectCount, wml201WmlCount, wml201WaeCount]
+  ]
+];
+for (const relativePath of [
+  ...activeRollupFragments.keys(),
+  ...derivedFactDocuments,
+  'docs/waves/WORK_ITEMS.md'
+]) {
+  const document = normalizedDocument(relativePath);
+  for (const [pattern, counts] of clauseClaims) {
+    for (const match of document.matchAll(pattern)) {
+      if (counts.some((count, index) => Number(match[index + 1]) !== count)) {
+        failures.push(`${relativePath}: stale clause count in "${match[0]}"`);
+      }
+    }
   }
 }
 

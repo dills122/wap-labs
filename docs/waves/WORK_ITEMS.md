@@ -98,13 +98,13 @@ complete, 9 partial, 2 missing, and 3 blocked evidence scenarios and prevents re
 being inferred from lower-level tests.
 
 The selected-profile source and planning lanes are complete. The active queue
-must now turn the 198 selected parent rows and 762 planned clauses into direct
-evidence.
+must now turn the selected parent rows and their [planned clauses](WAP_1_2_1_NORMATIVE_CLAUSE_LEDGER.md)
+into direct evidence.
 
 Current priority order is:
 
 1. Preserve `WML-201`'s completed 76-row SCR evidence projection and
-   175/175 direct WML-clause mapping.
+   [direct mapping of every selected WML clause](WAP_1_2_1_WML_SCR_LEDGER.md).
 2. Preserve completed `WML-202` referring-URI access, root-language, and
    card-context/grammar evidence and the completed mandatory `WML-204`
    vdata/HREF conversion and field/control validation gate. WML-202 is complete
@@ -2825,8 +2825,8 @@ Reference:
   `node scripts/check-wap-conformance-ledger.mjs`.
 - The exact sequence includes `WML-S-60..69`. The mandatory code audit records
   19 implemented, 14 partial, and 14 missing rows, with validated code/test
-  evidence for 33 rows. `WML-201` directly projects all 76 rows and maps all
-  175 selected WML clauses without treating gaps as implementation. Nested
+  evidence for 33 rows. `WML-201` directly projects all 76 rows and maps
+  [every selected WML clause](WAP_1_2_1_WML_SCR_LEDGER.md) without treating gaps as implementation. Nested
   clause, optional capability, and release-gate evidence remain, so this
   ticket is not done.
 
