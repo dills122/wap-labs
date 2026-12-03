@@ -78,7 +78,7 @@ export const createEngineDebugSessionController = ({
   let session: EngineDebugSession | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
-  let pollInFlight = false;
+  let pollingGeneration: number | undefined;
   let disposed = false;
 
   const emit = (): void => {
@@ -165,7 +165,7 @@ export const createEngineDebugSessionController = ({
   const poll = async (expectedGeneration: number): Promise<void> => {
     const activeSession = session;
     if (
-      pollInFlight ||
+      pollingGeneration === expectedGeneration ||
       !activeSession ||
       expectedGeneration !== generation ||
       !isVisible() ||
@@ -173,7 +173,7 @@ export const createEngineDebugSessionController = ({
     ) {
       return;
     }
-    pollInFlight = true;
+    pollingGeneration = expectedGeneration;
     const previousCursor = activeSession.cursor;
     try {
       const outcome = await client.poll(activeSession.sessionId, previousCursor, pollLimit());
@@ -190,7 +190,7 @@ export const createEngineDebugSessionController = ({
     } catch {
       await failSession('INTERNAL_ERROR', expectedGeneration);
     } finally {
-      pollInFlight = false;
+      if (pollingGeneration === expectedGeneration) pollingGeneration = undefined;
     }
   };
 
