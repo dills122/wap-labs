@@ -40,7 +40,7 @@ test('runner-dependent OpenTofu data paths are configured only after runner allo
 test('static validation runs pinned semantic workflow lint', () => {
   assert.match(
     staticWorkflow,
-    /uses: actions\/setup-go@[0-9a-f]{40} # v7\.0\.0[\s\S]*?go-version: '1\.25'/
+    /uses: actions\/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7\.1\.0\r?\n[\s\S]*?go-version: '1\.25'/
   );
   assert.match(
     staticWorkflow,
