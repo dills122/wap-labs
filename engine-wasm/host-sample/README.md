@@ -65,7 +65,7 @@ companion into `examples.ts`. A version 1 companion contains:
 - exact `workItems` and `specItems` mappings; the union across flows must match the WML metadata
 - an `initial` expectation and one or more action/expectation steps
 - actions: `key` (`up`, `down`, `enter`), `back`, `tick` (`100` or `1000` ms), and
-  `clear-intent`; Waves flows can also use real `keyboard` presses and `type-text`
+  `clear-intent`; Waves flows can also use real `keyboard` presses and `type-text` or Chromium `compose-text`
 - runtime state assertions including card/focus, focused input/select edit state, external intent
   and structured request policy, script outcome/refresh state, and `nextCardVar`
 - semantic `statusIncludes` assertions (including expected host error paths), plus Waves-only

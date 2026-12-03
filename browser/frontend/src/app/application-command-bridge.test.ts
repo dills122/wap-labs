@@ -141,6 +141,32 @@ describe('application command bridge', () => {
     window.removeEventListener('keydown', downstream);
   });
 
+  it.each([true, false])(
+    'uses WML edit state (%s) for shortcuts on the native input target',
+    async (editing) => {
+      mountCommandControls();
+      const editor = document.createElement('input');
+      editor.id = 'viewport-text-input';
+      document.body.append(editor);
+      editor.focus();
+      const reload = vi.fn();
+      document.querySelector('#btn-reload')?.addEventListener('click', reload);
+      const bridge = new ApplicationCommandBridge({
+        platform: 'linux',
+        isWmlEditing: () => editing
+      });
+      await bridge.bind();
+      try {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true })
+        );
+        expect(reload).toHaveBeenCalledTimes(editing ? 0 : 1);
+      } finally {
+        bridge.dispose();
+      }
+    }
+  );
+
   it('does not intercept shortcuts while a WML input or select edit is active', async () => {
     mountCommandControls();
     const reloadAction = vi.fn();

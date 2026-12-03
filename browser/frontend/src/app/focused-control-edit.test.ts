@@ -128,7 +128,8 @@ describe('FocusedControlEditController', () => {
     };
     const { host, recordTimeline } = createHost({ setFocusedInputEditDraft: async () => result });
     const controller = new FocusedControlEditController(host);
-    for (const key of ['8', 'Backspace']) {
+    expect(await controller.insertText('é😀')).toBe('handled-private');
+    for (const key of ['8', '😀', 'Backspace']) {
       expect((await controller.applyKey(key)) === 'handled-private').toBe(true);
     }
     expect(recordTimeline.mock.calls.every(([, details]) => !('key' in details))).toBe(true);

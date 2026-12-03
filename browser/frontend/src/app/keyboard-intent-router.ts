@@ -25,6 +25,7 @@ export interface KeyboardIntentRouterDependencies {
   // Toggles the dev drawer open/closed and returns the resulting open state.
   toggleDeveloperTools(): boolean;
   applyFocusedControlEditKey(key: string): Promise<ControlEditDisposition>;
+  insertFocusedText(text: string): Promise<ControlEditDisposition>;
   applyEngineKey(key: EngineKey): Promise<void>;
   navigateBackWithFallback(): Promise<'engine' | 'host' | 'none'>;
   interruptNavigationForBack?(): void;
@@ -64,7 +65,7 @@ export class KeyboardIntentRouter {
     });
 
   readonly handleWindowKeydown = (event: Event): void => {
-    if (!(event instanceof KeyboardEvent)) {
+    if (!(event instanceof KeyboardEvent) || event.isComposing || event.keyCode === 229) {
       return;
     }
     const intent = resolveKeyboardIntent(
@@ -143,6 +144,14 @@ export class KeyboardIntentRouter {
     }
   };
 
+  readonly insertText = (text: string): Promise<void> =>
+    this.enqueueAction(
+      this.deps.runAction('keyboard-control-edit', async () => {
+        const disposition = await this.deps.insertFocusedText(text);
+        if (disposition !== 'unhandled') this.setEditStatus(disposition, text);
+      })
+    );
+
   private setEditStatus(disposition: ControlEditDisposition, key: string): void {
     this.deps.setStatus(
       disposition === 'handled-private'
@@ -203,12 +212,12 @@ export class KeyboardIntentRouter {
     ) {
       return true;
     }
-    return event.key.length === 1;
+    return [...event.key].length === 1;
   }
 }
 
 const isHostControlTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof Element)) {
+  if (!(target instanceof Element) || target.id === 'viewport-text-input') {
     return false;
   }
   return Boolean(

@@ -309,6 +309,74 @@
           }
         }
       ]
+    },
+    {
+      "id": "default-mask-retains-unicode-draft",
+      "title": "Default mask keeps a rejected Unicode draft available for correction",
+      "target": "waves-browser",
+      "setup": {
+        "runMode": "local"
+      },
+      "workItems": [
+        "A5-04"
+      ],
+      "specItems": [
+        "WML-R-019"
+      ],
+      "secretBearing": true,
+      "initial": {
+        "state": {
+          "activeCardId": "login"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "type": "type-text",
+            "text": "xéz😀😀"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "AHMEDxéz😀😀"
+            },
+            "render": {
+              "textIncludes": [
+                "AHMEDxéz😀😀"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "keyboard",
+            "key": "Backspace"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "AHMEDxéz😀"
+            },
+            "render": {
+              "textIncludes": [
+                "AHMEDxéz😀"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "keyboard",
+            "key": "ArrowDown"
+          },
+          "expect": {
+            "state": {
+              "focusedLinkIndex": 0,
+              "focusedInputEditValue": "AHMEDxéz😀",
+              "externalNavigationIntent": null
+            },
+            "statusIncludes": "does not conform to format mask"
+          }
+        }
+      ]
     }
   ]
 }

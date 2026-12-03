@@ -43,6 +43,8 @@ export const handsetStageTemplate = () => `
           <div class="skeleton-line"></div>
           <div class="skeleton-hint">${WAVES_COPY.shell.firstRenderPending}</div>
         </div>
+        <input id="viewport-text-input" type="password" class="visually-hidden" tabindex="-1"
+          aria-label="${WAVES_COPY.shell.deckViewport}" autocomplete="off" />
         <div class="softkey-row" role="group" aria-label="Softkey navigation">
           <button id="btn-up" class="btn">${WAVES_COPY.shell.up}</button>
           <button id="btn-enter" class="btn">${WAVES_COPY.shell.select}</button>

@@ -70,7 +70,7 @@ export const isFocusedEditingTarget = (
   activeElement: Element | null = document.activeElement
 ): boolean => {
   const candidate = target instanceof Element ? target : activeElement;
-  if (!candidate) {
+  if (!candidate || candidate.id === 'viewport-text-input') {
     return false;
   }
   return Boolean(candidate.closest('input, select, textarea, [contenteditable="true"]'));

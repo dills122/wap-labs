@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "example": "formsUnicodePost",
+  "flows": [
+    {
+      "id": "unicode-post",
+      "title": "Submit composed and supplementary text as UTF-8",
+      "target": "waves-browser",
+      "setup": {
+        "runMode": "local"
+      },
+      "workItems": [
+        "A5-04"
+      ],
+      "specItems": [
+        "WML-R-019"
+      ],
+      "initial": {
+        "state": {
+          "activeCardId": "form"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "type": "type-text",
+            "text": "x"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "x"
+            },
+            "render": {
+              "textIncludes": [
+                "x"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "compose-text",
+            "text": "é😀"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "xé😀"
+            },
+            "render": {
+              "textIncludes": [
+                "xé😀"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "type-text",
+            "text": "😀"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "xé😀😀"
+            },
+            "render": {
+              "textIncludes": [
+                "xé😀😀"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "keyboard",
+            "key": "Backspace"
+          },
+          "expect": {
+            "state": {
+              "focusedInputEditValue": "xé😀"
+            },
+            "render": {
+              "textIncludes": [
+                "xé😀"
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "keyboard",
+            "key": "Enter"
+          },
+          "expect": {
+            "state": {
+              "externalNavigationIntent": "http://local.test/echo",
+              "externalNavigationRequestPolicy": {
+                "postContext": {
+                  "sameDeck": false,
+                  "contentType": "application/x-www-form-urlencoded",
+                  "payload": "sample=x%C3%A9%F0%9F%98%80"
+                },
+                "requestIntent": {
+                  "method": "post",
+                  "enctype": "application/x-www-form-urlencoded",
+                  "sendReferer": false,
+                  "sameDeck": false,
+                  "postFields": [
+                    {
+                      "name": "sample",
+                      "value": "xé😀"
+                    }
+                  ]
+                }
+              }
+            },
+            "render": {
+              "textIncludes": [
+                "xé😀"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

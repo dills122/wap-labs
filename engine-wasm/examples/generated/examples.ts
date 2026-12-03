@@ -79,7 +79,7 @@ export interface StoryExpectation {
 export type AtomicStoryAction =
   | { type: 'key'; key: 'up' | 'down' | 'enter' }
   | { type: 'keyboard'; key: 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Backspace' | 'Escape' }
-  | { type: 'type-text'; text: string }
+  | { type: 'type-text' | 'compose-text'; text: string }
   | { type: 'activate-action'; actionId: string }
   | { type: 'click'; x: number; y: number }
   | { type: 'scroll'; deltaRows: number }
@@ -2504,9 +2504,216 @@ export const EXAMPLES: HostExample[] = [
             }
           }
         ]
+      },
+      {
+        "id": "default-mask-retains-unicode-draft",
+        "title": "Default mask keeps a rejected Unicode draft available for correction",
+        "target": "waves-browser",
+        "secretBearing": true,
+        "setup": {
+          "runMode": "local"
+        },
+        "workItems": [
+          "A5-04"
+        ],
+        "specItems": [
+          "WML-R-019"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "login"
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "type-text",
+              "text": "xéz😀😀"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "AHMEDxéz😀😀"
+              },
+              "render": {
+                "textIncludes": [
+                  "AHMEDxéz😀😀"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Backspace"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "AHMEDxéz😀"
+              },
+              "render": {
+                "textIncludes": [
+                  "AHMEDxéz😀"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "focusedLinkIndex": 0,
+                "focusedInputEditValue": "AHMEDxéz😀",
+                "externalNavigationIntent": null
+              },
+              "statusIncludes": "does not conform to format mask"
+            }
+          }
+        ]
       }
     ],
     "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"login\" title=\"Local Login\">\n    <do type=\"accept\">\n      <go method=\"post\" href=\"/login\" sendreferer=\"true\">\n        <postfield name=\"username\" value=\"$(username)\"/>\n        <postfield name=\"pin\" value=\"$(pin)\"/>\n      </go>\n    </do>\n    <p>User: <input name=\"username\" value=\"AHMED\" type=\"text\"/></p>\n    <p>PIN: <input name=\"pin\" value=\"\" type=\"password\"/></p>\n  </card>\n</wml>\n"
+  },
+  {
+    "key": "formsUnicodePost",
+    "label": "Unicode form submission",
+    "description": "A non-secret field accepts an accented letter and an emoji as literal mask characters.",
+    "goal": "Preserve platform text commits through the rendered draft and encoded POST intent.",
+    "workItems": [
+      "A5-04"
+    ],
+    "specItems": [
+      "WML-R-019"
+    ],
+    "testingAc": [
+      "Enter xé😀, append another emoji, then press Backspace and submit.",
+      "Confirm the displayed value and the captured form payload."
+    ],
+    "flows": [
+      {
+        "id": "unicode-post",
+        "title": "Submit composed and supplementary text as UTF-8",
+        "target": "waves-browser",
+        "setup": {
+          "runMode": "local"
+        },
+        "workItems": [
+          "A5-04"
+        ],
+        "specItems": [
+          "WML-R-019"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "form"
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "type-text",
+              "text": "x"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "x"
+              },
+              "render": {
+                "textIncludes": [
+                  "x"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "compose-text",
+              "text": "é😀"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "xé😀"
+              },
+              "render": {
+                "textIncludes": [
+                  "xé😀"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "type-text",
+              "text": "😀"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "xé😀😀"
+              },
+              "render": {
+                "textIncludes": [
+                  "xé😀😀"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Backspace"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "xé😀"
+              },
+              "render": {
+                "textIncludes": [
+                  "xé😀"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "externalNavigationIntent": "http://local.test/echo",
+                "externalNavigationRequestPolicy": {
+                  "postContext": {
+                    "sameDeck": false,
+                    "contentType": "application/x-www-form-urlencoded",
+                    "payload": "sample=x%C3%A9%F0%9F%98%80"
+                  },
+                  "requestIntent": {
+                    "method": "post",
+                    "enctype": "application/x-www-form-urlencoded",
+                    "sendReferer": false,
+                    "sameDeck": false,
+                    "postFields": [
+                      {
+                        "name": "sample",
+                        "value": "xé😀"
+                      }
+                    ]
+                  }
+                }
+              },
+              "render": {
+                "textIncludes": [
+                  "xé😀"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml><card id=\"form\" title=\"Unicode form\">\n  <do type=\"accept\"><go method=\"post\" href=\"/echo\"><postfield name=\"sample\" value=\"$(sample)\"/></go></do>\n  <p>Sample: <input name=\"sample\" format=\"x\\é\\😀\"/></p>\n</card></wml>\n"
   },
   {
     "key": "historyBackProcessOrder",

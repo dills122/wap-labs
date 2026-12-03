@@ -34,6 +34,7 @@ const createDeps = (
   const base: KeyboardIntentRouterDependencies = {
     // Mirrors BrowserController's real `withAction`: run the action directly,
     // ignoring the action name (timeline recording is irrelevant here).
+    insertFocusedText: async () => 'unhandled',
     runAction: (_actionName, action) => action,
     toggleDeveloperTools,
     applyFocusedControlEditKey,
@@ -55,10 +56,16 @@ const createDeps = (
 };
 
 describe('KeyboardIntentRouter', () => {
+  it('announces a private composition commit without its contents', async () => {
+    const deps = createDeps({ insertFocusedText: async () => 'handled-private' });
+    await new KeyboardIntentRouter(deps).insertText('é😀');
+    expect(deps.setStatus.mock.calls).toEqual([['Editing private input.']]);
+  });
+
   it('reports the same neutral status for each private edit, including Backspace', async () => {
     const deps = createDeps({ applyFocusedControlEditKey: async () => 'handled-private' });
     const router = new KeyboardIntentRouter(deps);
-    const keys = ['8', '3', 'Backspace'];
+    const keys = ['8', '😀', 'Backspace'];
     for (const key of keys) router.handleWindowKeydown(new KeyboardEvent('keydown', { key }));
     await router.whenIdle();
 
