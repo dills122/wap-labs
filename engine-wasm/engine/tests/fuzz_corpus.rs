@@ -16,6 +16,30 @@ fn navigation_seed_completes_two_card_cycle() {
 }
 
 #[test]
+fn recursive_card_entry_seed_hits_dispatch_depth_guard() {
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck(include_str!(
+            "../fuzz/corpus/engine_wml_fuzzer/seed-nav-recursive-card-entry.wml"
+        ))
+        .expect("recursive-entry seed must load as text WML");
+    assert_eq!(engine.active_card_id().unwrap(), "home");
+
+    let err = engine
+        .handle_key("enter".into())
+        .expect_err("mutually forwarding cards must hit the bounded dispatch guard");
+    assert!(err.contains("dispatch depth exceeded"), "{err}");
+
+    // The failed navigation rolled back; the engine remains usable.
+    assert_eq!(engine.active_card_id().unwrap(), "home");
+    assert!(
+        engine.handle_key("enter".into()).is_err(),
+        "repeat attempt must fail the same bounded way"
+    );
+    assert_eq!(engine.active_card_id().unwrap(), "home");
+}
+
+#[test]
 fn depth_seed_reaches_xml_tree_depth_guard() {
     let mut engine = WmlEngine::new();
     engine

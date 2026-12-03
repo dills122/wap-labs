@@ -39,6 +39,11 @@ deliberately):
 
 - `seed-nav-cycle-two-card.wml` loads as WML 1.3 text on card `a`. Pressing Enter
   follows its link to card `b`. Pressing Enter again follows the return link to `a`.
+- `seed-nav-recursive-card-entry.wml` loads as WML 1.3 text with two cards whose
+  `onenterforward` actions target each other (and whose `onenterbackward` actions use
+  `<prev/>`). Pressing Enter on the start card's link hits the bounded
+  navigation-recursion guard (`MAX_NAV_DISPATCH_DEPTH`) and returns the
+  `dispatch depth exceeded` error, leaving the engine on the start card.
 - `seed-deep-nesting-near-depth-limit.wml` exceeds the XML tree nesting limit during
   tree construction. The loader rejects it with an `invalid` nesting-depth diagnostic.
 
