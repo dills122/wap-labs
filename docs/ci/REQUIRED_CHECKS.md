@@ -71,12 +71,16 @@ In **Settings > Rules > Rulesets > main**:
 The existing required contexts (`Repo Hygiene`, `Rust Engine`, `Rust Transport`, and
 `WaveNav Host Sample Build`) are not renamed by this change. Migrate without a deadlock:
 
-1. Let this workflow run once on a pull request so `CI Required Gate` and all three `Analyze (...)`
-   contexts exist.
-2. Add the current required contexts.
-3. Confirm the aggregate and security/CodeQL checks pass on that pull request.
-4. Remove the four legacy individual CI contexts from the ruleset. They are redundant once
-   `CI Required Gate` is required and would make future path-filter changes harder to manage.
+1. Keep the four legacy contexts and add both aggregates and all four Security contexts.
+2. Verify all ten requirements on a code PR and a docs-only PR. Check the expected GitHub
+   Actions source and distinguish an emitted, skipped job from a missing workflow.
+3. Hold the three CodeQL contexts until a stacked PR retargeted to `main` reports all three
+   on its existing head. CodeQL filters PRs by base branch and uses the default PR activity
+   types, which omit `edited`. PRs #709, #713, and #715 changed base before merging with
+   no CodeQL run on their final heads. A missing required check leaves the PR waiting.
+4. After workflow coverage for retargeting is fixed and verified, add the three CodeQL names
+   alongside the existing requirements. Verify the full set on a code PR and a path-filtered
+   PR before removing the four legacy contexts. The CI aggregate checks all four results.
 
 Do not require `Detect Changed Areas` or the individual conditional CI jobs in addition to the
 aggregate gate.
