@@ -2028,9 +2028,7 @@ fn wasm_wml_202_template_shadowing_matches_native_task_activation() {
 fn wasm_wml_204_input_mask_rejection_matches_native_state() {
     let mut engine = WmlEngine::wasm_new();
     engine
-        .load_deck_wasm(
-            r#"<wml><card id="home"><input name="Pin" value="1234" format="4N"/></card></wml>"#,
-        )
+        .load_deck_wasm(include_str!("../tests/fixtures/public_loader/pin.wml"))
         .expect("deck should load");
     assert!(engine.set_var_wasm("Pin".to_string(), "1234".to_string()));
     assert!(engine
@@ -2065,9 +2063,7 @@ fn wasm_wml_204_input_mask_rejection_matches_native_state() {
 fn wasm_wml_204_input_initialization_matches_native_state() {
     let mut engine = WmlEngine::wasm_new();
     engine
-        .load_deck_wasm(
-            r#"<wml><card id="home"><input name="Pin" value="1234" format="4N"/></card></wml>"#,
-        )
+        .load_deck_wasm(include_str!("../tests/fixtures/public_loader/pin.wml"))
         .expect("deck should load");
 
     assert_eq!(
@@ -2087,22 +2083,7 @@ fn wasm_wml_204_input_initialization_matches_native_state() {
 fn wasm_wml_204_input_vdata_maxlength_and_password_state_match_native() {
     let mut engine = WmlEngine::wasm_new();
     engine
-        .load_deck_wasm(
-            r#"
-              <wml>
-                <card id="home">
-                  <input name="DefaultPin" value="12345-123" format="NNNNN\-3N"/>
-                  <input
-                    name="Pin"
-                    value="$(DefaultPin)"
-                    type="password"
-                    format="NNNNN\-3N"
-                    maxlength="9"
-                  />
-                </card>
-              </wml>
-            "#,
-        )
+        .load_deck_wasm(include_str!("../tests/fixtures/public_loader/password.wml"))
         .expect("deck should load");
 
     assert_eq!(
@@ -2139,23 +2120,7 @@ fn wasm_wml_204_input_vdata_maxlength_and_password_state_match_native() {
 fn wasm_wml_204_select_initialization_and_commit_match_native_state() {
     let mut engine = WmlEngine::wasm_new();
     engine
-        .load_deck_wasm(
-            r#"
-              <wml>
-                <card id="home">
-                  <select
-                    name="Choices"
-                    iname="ChoiceIndexes"
-                    ivalue="2;2;8;1"
-                    multiple="true"
-                  >
-                    <option value="alpha">Alpha</option>
-                    <option value="beta">Beta</option>
-                  </select>
-                </card>
-              </wml>
-            "#,
-        )
+        .load_deck_wasm(include_str!("../tests/fixtures/public_loader/select.wml"))
         .expect("deck should load");
 
     assert_eq!(
@@ -2204,18 +2169,9 @@ fn wasm_empty_select_is_inert_and_non_empty_multi_select_still_edits() {
     assert_eq!(engine.focused_select_edit_name_wasm(), None);
 
     engine
-        .load_deck_wasm(
-            r#"
-              <wml>
-                <card id="home">
-                  <select name="Choices" multiple="true">
-                    <option value="alpha">Alpha</option>
-                    <option value="beta">Beta</option>
-                  </select>
-                </card>
-              </wml>
-            "#,
-        )
+        .load_deck_wasm(include_str!(
+            "../tests/fixtures/public_loader/unselected.wml"
+        ))
         .expect("non-empty multi-select deck should load");
     assert!(engine
         .begin_focused_select_edit_wasm()
@@ -2395,10 +2351,7 @@ fn wasm_wml_304_request_intent_matches_native_serialization() {
     let mut engine = WmlEngine::wasm_new();
     engine
         .load_deck_context_wasm(
-            r##"<wml><card id="home"><do type="accept"><go href="/submit" method="post"
-              sendreferer="true" cache-control="no-cache" accept-charset="utf-8">
-              <postfield name="first" value="1"/><postfield name="second" value="2"/>
-              </go></do></card></wml>"##,
+            include_str!("../tests/fixtures/public_loader/post.wml"),
             "https://example.test/deck.wml",
             "text/vnd.wap.wml",
             None,

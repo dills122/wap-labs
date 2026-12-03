@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home">
+    <do type="accept">
+      <go href="/submit" method="post" sendreferer="true" cache-control="no-cache" accept-charset="utf-8">
+        <postfield name="first" value="1"/>
+        <postfield name="second" value="2"/>
+      </go>
+    </do>
+  </card>
+</wml>

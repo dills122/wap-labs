@@ -114,23 +114,23 @@ fn wml_fx_select_value_and_ivalue_references_are_evaluated_before_assignment() {
 #[test]
 fn wml_204_control_initialization_interleaves_selects_and_inputs_in_document_order() {
     let mut engine = WmlEngine::new();
-    let xml = r#"
-        <wml>
-          <card id="start"><p>Start</p></card>
-          <card id="controls">
-            <select name="BeforeInput" value="$(Later)">
-              <option value="alpha">Alpha</option>
-              <option value="beta">Beta</option>
-            </select>
-            <input name="Later" value="beta"/>
-            <select name="Selected" value="beta">
-              <option value="alpha">Alpha</option>
-              <option value="beta">Beta</option>
-            </select>
-            <input name="Copied" value="$(Selected)"/>
-          </card>
-        </wml>
-        "#;
+    let xml = r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="start"><p>Start</p></card>
+  <card id="controls"><p>
+    <select name="BeforeInput" value="$(Later)">
+      <option value="alpha">Alpha</option>
+      <option value="beta">Beta</option>
+    </select>
+    <input name="Later" value="beta"/>
+    <select name="Selected" value="beta">
+      <option value="alpha">Alpha</option>
+      <option value="beta">Beta</option>
+    </select>
+    <input name="Copied" value="$(Selected)"/>
+  </p></card>
+</wml>"#;
 
     engine.load_deck(xml).expect("deck should load");
     engine
@@ -157,15 +157,15 @@ fn wml_204_absent_option_value_is_empty_while_label_remains_visible() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"
-            <wml>
-              <card id="home">
-                <select name="Choice" iname="ChoiceIndex" ivalue="1">
-                  <option>Visible label</option>
-                </select>
-              </card>
-            </wml>
-            "#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home"><p>
+    <select name="Choice" iname="ChoiceIndex" ivalue="1">
+      <option>Visible label</option>
+    </select>
+  </p></card>
+</wml>"#,
         )
         .expect("deck should load");
 
@@ -185,15 +185,15 @@ fn wml_204_option_vdata_preserves_exact_cdata() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"
-            <wml>
-              <card id="home">
-                <select name="ExactChoice" iname="ExactIndex" ivalue="1">
-                  <option value="  leading  middle   trailing  ">Exact label</option>
-                </select>
-              </card>
-            </wml>
-            "#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="home"><p>
+    <select name="ExactChoice" iname="ExactIndex" ivalue="1">
+      <option value="  leading  middle   trailing  ">Exact label</option>
+    </select>
+  </p></card>
+</wml>"#,
         )
         .expect("deck should load");
 
@@ -209,16 +209,16 @@ fn wml_204_option_vdata_defaults_to_noesc_and_href_defaults_to_escape() {
     let raw = "A B/C?D=E&F";
     engine
         .load_deck_context(
-            r##"
-            <wml>
-              <card id="start"><a href="#controls">Controls</a></card>
-              <card id="controls">
-                <select name="Choice">
-                  <option value="$(Raw)" onpick="/choose/$(Raw)">Choose raw value</option>
-                </select>
-              </card>
-            </wml>
-            "##,
+            r##"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+  <card id="start"><p><a href="#controls">Controls</a></p></card>
+  <card id="controls"><p>
+    <select name="Choice">
+      <option value="$(Raw)" onpick="/choose/$(Raw)">Choose raw value</option>
+    </select>
+  </p></card>
+</wml>"##,
             "https://example.test/deck.wml",
             "text/vnd.wap.wml",
             None,
@@ -249,16 +249,16 @@ fn wml_204_same_name_selects_keep_independent_control_state() {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r#"
-            <wml><card id="home">
-              <select name="Shared">
-                <option value="a1">A1</option><option value="a2">A2</option>
-              </select>
-              <select name="Shared">
-                <option value="b1">B1</option><option value="b2">B2</option>
-              </select>
-            </card></wml>
-            "#,
+            r#"<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml><card id="home"><p>
+  <select name="Shared">
+    <option value="a1">A1</option><option value="a2">A2</option>
+  </select>
+  <select name="Shared">
+    <option value="b1">B1</option><option value="b2">B2</option>
+  </select>
+</p></card></wml>"#,
         )
         .expect("deck should load");
     engine.set_viewport_cols(80).expect("valid viewport");
@@ -295,16 +295,9 @@ fn empty_select_has_no_selected_index_or_edit_session() {
 fn non_empty_unselected_multi_select_still_edits_first_option() {
     let mut engine = WmlEngine::new();
     engine
-        .load_deck(
-            r#"
-            <wml><card id="home">
-              <select name="Choices" multiple="true">
-                <option value="alpha">Alpha</option>
-                <option value="beta">Beta</option>
-              </select>
-            </card></wml>
-            "#,
-        )
+        .load_deck(include_str!(
+            "../../tests/fixtures/public_loader/unselected.wml"
+        ))
         .expect("multi-select deck should load");
 
     assert_eq!(
