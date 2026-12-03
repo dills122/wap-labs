@@ -689,7 +689,7 @@ Accept:
 | ID                 | Scenario                                              | Primary boundary                               |
 | ------------------ | ----------------------------------------------------- | ---------------------------------------------- |
 | `BOOT-NATIVE-001`  | Cold launch reaches network-ready state               | package/runtime -> frontend -> native engine   |
-| `TRN-NATIVE-001`   | Gateway home deck renders                             | transport -> Kannel -> WML origin              |
+| `TRN-NATIVE-001`   | Gateway home address, deck text, and canvas paint     | transport -> Kannel -> WML origin              |
 | `AUTH-NATIVE-001A` | Registration with same-task final character + Enter   | UI -> controller/IPC/engine -> correlated POST |
 | `AUTH-NATIVE-001B` | Registration with ordinary WebDriver Enter            | physical keyboard routing -> correlated POST   |
 | `AUTH-NATIVE-002A` | Login with same-task final character + Select handler | UI -> controller/IPC/engine -> correlated POST |
