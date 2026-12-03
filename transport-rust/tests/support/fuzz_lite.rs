@@ -76,11 +76,17 @@ pub fn check_mutations<T, E: std::fmt::Debug + PartialEq>(
         let mut rng = Xorshift64(0x9E3779B97F4A7C15);
         for iteration in 0..mutations_per_seed {
             let input = mutate(&mut rng, seed);
-            let error = decode(&input).err();
+            let decode_error = || {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode(&input).err()))
+                    .unwrap_or_else(|_| {
+                        panic!("{label} seed {seed_index}, mutation {iteration}: decoder panicked on {input:?}")
+                    })
+            };
+            let error = decode_error();
             if iteration < DEFAULT_MUTATIONS {
                 assert_eq!(
                     error,
-                    decode(&input).err(),
+                    decode_error(),
                     "{label} seed {seed_index}, mutation {iteration}"
                 );
             }
