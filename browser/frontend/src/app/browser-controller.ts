@@ -297,6 +297,7 @@ export class BrowserController {
         this.refs.devDrawerEl.open = open;
         return open;
       },
+      insertFocusedText: (text) => this.focusedControlEdit.insertText(text),
       applyFocusedControlEditKey: (key) => this.focusedControlEdit.applyKey(key),
       applyEngineKey: (key) => this.applyEngineKey(key),
       navigateBackWithFallback: () => this.navigateBackWithFallback(),
@@ -321,6 +322,7 @@ export class BrowserController {
       runAction: this.withAction,
       serializeEngineAction: (action) => this.keyboardIntentRouter.serializeEngineAction(action),
       interruptPendingNavigation: () => this.interruptPendingNavigation(),
+      insertText: this.keyboardIntentRouter.insertText,
       onWindowKeydown: this.keyboardIntentRouter.handleWindowKeydown,
       actions: {
         health: this.handleHealthClick,
@@ -1358,6 +1360,7 @@ export class BrowserController {
     this.committedFrame = frame;
     this.presenter.setSnapshot(frame.snapshot);
     this.presenter.drawRenderList(frame.render, { reset, reveal });
+    this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
   }
 
   private focusedLinkBounds(

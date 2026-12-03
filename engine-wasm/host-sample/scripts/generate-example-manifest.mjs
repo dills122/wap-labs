@@ -48,6 +48,7 @@ const ACTION_TYPES = new Set([
   'key',
   'keyboard',
   'type-text',
+  'compose-text',
   'activate-action',
   'click',
   'scroll',
@@ -620,7 +621,7 @@ function parseAction(value, filename, location, { allowSequence = true } = {}) {
     return { type: action.type, key: action.key };
   }
 
-  if (action.type === 'type-text') {
+  if (action.type === 'type-text' || action.type === 'compose-text') {
     const text = requireString(action.text, filename, `${location}.text`);
     if (action.key !== undefined || action.ms !== undefined) {
       throw new Error(`${filename}: ${location} type-text actions only accept type and text`);
@@ -954,7 +955,7 @@ export interface StoryExpectation {
 export type AtomicStoryAction =
   | { type: 'key'; key: 'up' | 'down' | 'enter' }
   | { type: 'keyboard'; key: 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Backspace' | 'Escape' }
-  | { type: 'type-text'; text: string }
+  | { type: 'type-text' | 'compose-text'; text: string }
   | { type: 'activate-action'; actionId: string }
   | { type: 'click'; x: number; y: number }
   | { type: 'scroll'; deltaRows: number }

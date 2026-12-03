@@ -42,20 +42,26 @@ export class FocusedControlEditController {
         return 'handled-stop';
       }
     }
-    return this.applyFocusedInputEditKey(initial, key);
+    return this.applyFocusedInputEditKey(initial, key, [...key].length === 1);
+  }
+
+  async insertText(text: string): Promise<ControlEditDisposition> {
+    const snapshot = this.host.getSnapshot() ?? (await this.host.loadSnapshot());
+    return this.applyFocusedInputEditKey(snapshot, text, true);
   }
 
   private async applyFocusedInputEditKey(
     initialSnapshot: EngineRuntimeSnapshot,
-    key: string
+    key: string,
+    isText: boolean
   ): Promise<ControlEditDisposition> {
     let snapshot = initialSnapshot;
-    if (!snapshot.focusedInputEditName && (key.length === 1 || key === 'Backspace')) {
+    if (!snapshot.focusedInputEditName && (isText || key === 'Backspace')) {
       snapshot = (await this.host.beginFocusedInputEdit()).snapshot;
     }
     if (!snapshot.focusedInputEditName) {
       this.host.recordTimeline('keyboard-input-edit-state', {
-        key,
+        ...(isText ? {} : { key }),
         handled: false,
         focusedInputEditName: null,
         focusedInputEditValue: null,
@@ -64,7 +70,7 @@ export class FocusedControlEditController {
       return 'unhandled';
     }
 
-    if (key === 'Enter') {
+    if (!isText && key === 'Enter') {
       this.host.recordTimeline('keyboard-input-edit-state', {
         key,
         handled: false,
@@ -76,13 +82,13 @@ export class FocusedControlEditController {
     }
 
     let frame: EngineFrame;
-    if (key === 'Escape') {
+    if (!isText && key === 'Escape') {
       frame = await this.host.cancelFocusedInputEdit();
-    } else if (key === 'Backspace') {
+    } else if (!isText && key === 'Backspace') {
       frame = await this.host.setFocusedInputEditDraft(
-        (snapshot.focusedInputEditValue ?? '').slice(0, -1)
+        [...(snapshot.focusedInputEditValue ?? '')].slice(0, -1).join('')
       );
-    } else if (key.length === 1) {
+    } else if (isText) {
       frame = await this.host.setFocusedInputEditDraft(
         `${snapshot.focusedInputEditValue ?? ''}${key}`
       );
@@ -100,7 +106,7 @@ export class FocusedControlEditController {
     const selection = frame.presentation.selection;
     // Only a classified public input can echo a printable edit.
     const privateEdit =
-      (key.length === 1 || key === 'Backspace') &&
+      (isText || key === 'Backspace') &&
       (selection.type !== 'input' || selection.privateInput !== false);
     this.applyInteractiveFrame(frame);
     this.host.recordTimeline('keyboard-input-edit-state', {

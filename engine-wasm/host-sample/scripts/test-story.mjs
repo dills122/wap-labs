@@ -156,6 +156,17 @@ async function applyAction(page, action, target) {
     await page.keyboard.press(action.key);
     return;
   }
+  if (action.type === 'compose-text') {
+    await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send('Input.imeSetComposition', { text: action.text, selectionStart: action.text.length, selectionEnd: action.text.length });
+      await session.send('Input.insertText', { text: action.text });
+    } finally {
+      await session.detach();
+    }
+    return;
+  }
   if (action.type === 'type-text') {
     await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
     await page.keyboard.type(action.text);
@@ -192,6 +203,12 @@ async function assertExpectationEventually(page, expectation, label) {
     evidence = await collectEvidence(page);
     try {
       assertStoryExpectation(evidence, expectation, label);
+      if (expectation.render?.textIncludes && await page.locator('[data-canvas-text-fallback]').count()) {
+        const text = await page.locator('[data-canvas-text-fallback]').textContent();
+        for (const expected of expectation.render.textIncludes) {
+          if (!text.replace(/\s+/g, ' ').includes(expected)) throw new Error(`${label}: viewport text mismatch`);
+        }
+      }
       if (expectation.liveAnnouncement !== undefined) {
         const matches = await page.locator('#live-announcer').evaluate(
           (element, expected) => element.textContent === expected, expectation.liveAnnouncement

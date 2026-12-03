@@ -106,6 +106,7 @@ const createDeps = (
     // directly, ignoring the action name and forwarding the event.
     runAction: (_actionName, action) => (event?: Event) => action(event),
     serializeEngineAction: (action) => action(),
+    insertText: vi.fn(),
     onWindowKeydown
   };
 };

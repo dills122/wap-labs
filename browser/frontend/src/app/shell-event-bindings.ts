@@ -1,4 +1,4 @@
-import type { EngineKey } from '../../../contracts/engine';
+import type { EngineFrame, EngineKey } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
 
 // M1-08 residual: extracted from BrowserController's bindListeners/
@@ -44,6 +44,7 @@ export interface ShellEventBindingsDependencies {
   ) => (event?: Event) => Promise<void>;
   serializeEngineAction(action: () => Promise<void>): Promise<void>;
   interruptPendingNavigation?(): void;
+  insertText(text: string): Promise<void>;
   onWindowKeydown: (event: Event) => void;
 }
 
@@ -51,6 +52,25 @@ export class ShellEventBindings {
   private readonly listenerCleanup: Array<() => void> = [];
 
   private bound = false;
+  private textInput: HTMLInputElement | null = null;
+  private inputFocused = false;
+
+  syncTextInputFocus(selection: EngineFrame['presentation']['selection']): void {
+    this.inputFocused = selection.type === 'input';
+    if (this.textInput && selection.type === 'input') {
+      this.textInput.type = selection.privateInput === false ? 'text' : 'password';
+      this.textInput.setAttribute('aria-label', selection.name);
+    }
+    this.focusDeckControl();
+  }
+
+  private focusDeckControl(): void {
+    const viewport = this.deps.refs.viewportEl;
+    if (this.inputFocused && document.activeElement === viewport)
+      this.textInput?.focus({ preventScroll: true });
+    if (!this.inputFocused && this.textInput && document.activeElement === this.textInput)
+      viewport.focus({ preventScroll: true });
+  }
 
   private backBtnEl: HTMLButtonElement | null = null;
 
@@ -156,6 +176,33 @@ export class ShellEventBindings {
     this.bindButton('#btn-export-timeline', runAction('export-timeline', actions.exportTimeline));
     this.bindButton('#btn-clear-timeline', runAction('clear-timeline', actions.clearTimeline));
 
+    const textInput = document.querySelector<HTMLInputElement>('#viewport-text-input');
+    this.textInput = textInput;
+    if (textInput) {
+      this.bindEvent(refs.viewportEl, 'focus', () => this.focusDeckControl());
+      this.bindEvent(textInput, 'beforeinput', (event) => {
+        if (
+          event instanceof InputEvent &&
+          event.inputType === 'insertText' &&
+          !event.isComposing &&
+          event.cancelable &&
+          event.data
+        ) {
+          event.preventDefault();
+          void this.deps.insertText(event.data);
+        }
+      });
+      this.bindEvent(textInput, 'compositionend', (event) => {
+        textInput.value = '';
+        if (event instanceof CompositionEvent && event.data) void this.deps.insertText(event.data);
+      });
+      this.bindEvent(textInput, 'input', (event) => {
+        if (!(event instanceof InputEvent) || event.isComposing) return;
+        const value = textInput.value;
+        textInput.value = '';
+        if (value && event.inputType !== 'insertFromComposition') void this.deps.insertText(value);
+      });
+    }
     this.bindEvent(window, 'keydown', this.deps.onWindowKeydown);
     this.bound = true;
   }
