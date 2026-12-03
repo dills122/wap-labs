@@ -25,13 +25,13 @@
         "sha256": "654284270a068b427ab05166247cb8e0644a99cf6af511f9b9c477d18ea36faa"
       },
       "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json": {
-        "sha256": "aa1cbe4f7e731ff6adeb78438ca4442682d9ee8200b99766e6effc518f98ced3"
+        "sha256": "5d39374d7aa5cf52c9cf337b1052d2c148428b8e98d4137740dbf6311c454e90"
       },
       "spec-processing/source-manifests/wap-1.2.1-successor-delta.json": {
         "sha256": "e48119ef604194dec808b6c7193c392b6d31a3e80760f07be93e7e083eb7c209"
       },
       "spec-processing/source-manifests/wap-1.2.1-wmlscript-scr.json": {
-        "sha256": "c7974dc4adf53825edd1ddaa263021757e1898f78b924f1a6527670d94ab6881"
+        "sha256": "40ea1300a51029d5bcd1f6a79997f0597d838d36b26d413ad50a14988d6e5d9a"
       }
     },
     "policy": "Canonical manifests remain authoritative; this graph and its Obsidian/context projections are generated views."
@@ -17422,7 +17422,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17434,7 +17434,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17487,7 +17487,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17499,7 +17499,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17552,7 +17552,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17564,7 +17564,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17617,7 +17617,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17629,7 +17629,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17682,7 +17682,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17694,7 +17694,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17747,7 +17747,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17759,7 +17759,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17812,7 +17812,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+        "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17824,7 +17824,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17877,7 +17877,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17889,7 +17889,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -17944,7 +17944,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_local_calls_argument_order_locals_and_returns in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -17956,7 +17956,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18011,7 +18011,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18023,7 +18023,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18078,7 +18078,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18090,7 +18090,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18145,7 +18145,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_the_effective_arithmetic_and_bitwise_instruction_matrices in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18157,7 +18157,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18212,7 +18212,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_the_effective_arithmetic_and_bitwise_instruction_matrices in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18224,7 +18224,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18279,7 +18279,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18291,7 +18291,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18346,7 +18346,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18358,7 +18358,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18413,7 +18413,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18425,7 +18425,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18480,7 +18480,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18492,7 +18492,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18547,7 +18547,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_local_calls_argument_order_locals_and_returns in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18559,7 +18559,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18614,7 +18614,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+        "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18626,7 +18626,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18681,7 +18681,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; opcode execution and remaining URL/access validity stay deferred.",
+        "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; the runtime executes verified local operations and three Lang functions. URL/access validity remains open.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18693,13 +18693,13 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "source_pinned_library_and_stack_dataflow_fixtures_are_deterministic",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct pre-execution library-domain, whole-function stack, return, reachability, and recovery evidence; execution semantics remain deferred."
+            "limitation": "Direct pre-execution library-domain, whole-function stack, return, reachability, and recovery evidence. The linked verifier tests establish structural coverage. Bounded execution is assessed separately in the WMLS-502 and WMLS-504 clause ledger."
           },
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",
@@ -18756,7 +18756,7 @@
         "reviewState": "source-extracted-class-c-applied-direct-test-linked",
         "implementationStatus": "partial",
         "evidenceState": "direct-test-linked",
-        "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; opcode execution and remaining URL/access validity stay deferred.",
+        "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; the runtime executes verified local operations and three Lang functions. URL/access validity remains open.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -18768,13 +18768,13 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "source_pinned_library_and_stack_dataflow_fixtures_are_deterministic",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct standard-library/function-index and reachable stack-validity evidence; remaining URL/access and execution behavior is deferred."
+            "limitation": "Direct standard-library/function-index and reachable stack-validity evidence; URL-call and access enforcement remain open."
           },
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "decodes_constant_pragma_function_and_instruction_pools",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+            "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
           },
           {
             "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",

@@ -270,7 +270,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-089** — Multi-byte integer format
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Multi-byte integer format (SCR §15.2.4)
@@ -278,7 +278,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-090** — Character encoding
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Character encoding (SCR §15.2.4)
@@ -286,7 +286,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-091** — Bytecode header
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Bytecode header (SCR §15.2.4)
@@ -294,7 +294,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-092** — Constant pool
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Constant pool (SCR §15.2.4)
@@ -302,7 +302,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-093** — Pragma pool
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Pragma pool (SCR §15.2.4)
@@ -310,7 +310,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-094** — Function pool
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Function pool (SCR §15.2.4)
@@ -318,7 +318,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-05`, `WMLS-501`
-  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.
+  - Assessment note: The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.
 - **WMLS-C-095** — Control-flow instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Control-flow instructions (SCR §15.2.5)
@@ -326,7 +326,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.
 - **WMLS-C-096** — Function-call instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Function-call instructions (SCR §15.2.5)
@@ -334,7 +334,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_local_calls_argument_order_locals_and_returns in wap_runtime.rs.
 - **WMLS-C-097** — Variable access and manipulation
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Variable access and manipulation (SCR §15.2.5)
@@ -342,7 +342,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.
 - **WMLS-C-098** — Access to constants
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Access to constants (SCR §15.2.5)
@@ -350,7 +350,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_short_byte_and_word_access_and_control_variants in wap_runtime.rs.
 - **WMLS-C-099** — Arithmetic instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Arithmetic instructions (SCR §15.2.5)
@@ -358,7 +358,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_the_effective_arithmetic_and_bitwise_instruction_matrices in wap_runtime.rs.
 - **WMLS-C-100** — Bitwise instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Bitwise instructions (SCR §15.2.5)
@@ -366,7 +366,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_the_effective_arithmetic_and_bitwise_instruction_matrices in wap_runtime.rs.
 - **WMLS-C-101** — Comparison instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Comparison instructions (SCR §15.2.5)
@@ -374,7 +374,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.
 - **WMLS-C-102** — Logical instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Logical instructions (SCR §15.2.5)
@@ -382,7 +382,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.
 - **WMLS-C-103** — Stack instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Stack instructions (SCR §15.2.5)
@@ -390,7 +390,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.
 - **WMLS-C-104** — Access to operand type
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Access to operand type (SCR §15.2.5)
@@ -398,7 +398,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.
 - **WMLS-C-105** — Function-return instructions
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Function-return instructions (SCR §15.2.5)
@@ -406,7 +406,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_local_calls_argument_order_locals_and_returns in wap_runtime.rs.
 - **WMLS-C-106** — Debug instruction
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Debug instruction (SCR §15.2.5)
@@ -414,7 +414,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`
-  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.
+  - Assessment note: The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_comparison_logical_stack_type_and_debug_instructions in wap_runtime.rs.
 - **WMLS-C-107** — Bytecode integrity verification
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Bytecode integrity verification (SCR §15.2.6)
@@ -422,7 +422,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::source_pinned_library_and_stack_dataflow_fixtures_are_deterministic` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-03`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`, `WMLS-503`
-  - Assessment note: The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; opcode execution and remaining URL/access validity stay deferred.
+  - Assessment note: The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; the runtime executes verified local operations and three Lang functions. URL/access validity remains open.
 - **WMLS-C-108** — Runtime validity checks
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Runtime validity checks (SCR §15.2.6)
@@ -430,7 +430,7 @@ Evidence commands:
   - Code: `engine-wasm/engine/src/wavescript/wap_decoder.rs#decode_wap_compilation_unit`
   - Tests: `engine-wasm/engine/src/wavescript/wap_decoder.rs::source_pinned_library_and_stack_dataflow_fixtures_are_deterministic` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/wavescript/wap_decoder.rs::decodes_constant_pragma_function_and_instruction_pools` (`cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder`), `engine-wasm/engine/src/engine_wasm_bindings_tests.rs::wasm_wmls_501_decoder_matches_native_fixture_and_failure_semantics` (`wasm-pack test --node engine-wasm/engine --features wasm-bindings`)
   - Work items: `W1-02`, `W1-03`, `W1-04`, `W1-05`, `WMLS-501`, `WMLS-502`, `WMLS-503`
-  - Assessment note: The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; opcode execution and remaining URL/access validity stay deferred.
+  - Assessment note: The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; the runtime executes verified local operations and three Lang functions. URL/access validity remains open.
 - **WMLS-C-110** — Fatal error handling
   - Actor/status/profile: `wmlscript-interpreter`; `mandatory`; `required-by-class-c-client-mcf`
   - Spec: `WAP-193_101-WMLScript` §Fatal error handling (SCR §15.2.6)

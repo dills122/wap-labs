@@ -50,7 +50,7 @@ tags:
   "reviewState": "source-extracted-class-c-applied-direct-test-linked",
   "implementationStatus": "partial",
   "evidenceState": "direct-test-linked",
-  "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow; execution semantics remain deferred.",
+  "assessmentNote": "The WAP-193 verifier recognizes this instruction family, validates applicable references, and includes its source stack effect in reachable whole-function dataflow. For bounded execution evidence see executes_the_effective_arithmetic_and_bitwise_instruction_matrices in wap_runtime.rs.",
   "implementationEvidence": [
     {
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -62,7 +62,7 @@ tags:
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
       "test": "decodes_constant_pragma_function_and_instruction_pools",
       "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-      "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+      "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
     },
     {
       "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",

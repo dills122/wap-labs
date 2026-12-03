@@ -83,14 +83,14 @@ All nine selected Class C family increments are complete at SCR level:
 - 112 effective WMLScript rows are extracted from the consolidated
   WAP-193_101 table; `WMLScript:MCF` selects 41 mandatory interpreter rows;
 - the selected WMLScript audit is 0 implemented, 32 partial, and 9 missing,
-  with direct structural WAP bytecode evidence linked to 21 rows;
+  with direct test evidence linked to 22 rows;
 - all 41 selected WMLScript language rows expand into 107 anchored clauses,
   with 105 required and two recommended behaviors;
 - 95 effective WMLScript Libraries rows are extracted after adding optional
   `WMLSSL-C-095`; `WMLScriptLibs:MCF` selects 80 mandatory interpreter rows;
 - the selected libraries audit is 0 implemented, 21 partial, and 59 missing,
-  with direct normative identifier/verifier tests linked to 7 rows. Those tests do
-  not establish standard-library execution behavior;
+  with direct normative identifier/verifier tests linked to 7 rows. Separate WMLS-504 fixtures cover the six
+  signature and behavior clauses for Lang.abs, Lang.min and Lang.max;
 - all 80 selected WMLScript Libraries rows expand into 211 required anchored
   clauses covering shared rules, identifiers, signatures, outcomes, errors,
   and host-visible effects;

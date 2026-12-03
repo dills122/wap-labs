@@ -81,27 +81,22 @@ two recommended.
   balanced loops, terminal and implicit returns, underflow, and the bounded overflow limit;
 - source-pinned byte-exact fixtures have native/WASM parity coverage, including recovery and
   serialized error/trace stability;
-- registered WAP units are fully decoded and verified before external name lookup; the bounded
-  executor returns the WAP `RETURN_ES` empty string and reports all other valid instructions as
-  deterministic typed unsupported-execution failures;
-- a small VM supports local call/return frames, integer addition, strings,
-  locals, a host-call boundary, and execution limits;
-- scalar values and one string-coercion helper exist;
-- fatal/non-fatal host-visible outcomes and recovery tests exist.
+- registration without manual entry-point PCs selects the strict path. It verifies the unit
+  before resolving an external function name. The WMLS-502 executor runs control flow,
+  constant and variable access, local calls with ordered arguments and empty-initialized
+  locals, explicit value and empty-string returns, and implicit empty-string returns;
+- arithmetic, bitwise, comparison, logical, type and conversion operations have direct runtime
+  tests, including non-fatal invalid results and step, stack, call-depth and allocation bounds;
+- library dispatch executes the WMLS-504 numeric subset (`Lang.abs`, `Lang.min`, `Lang.max`).
+  Other valid library calls and external URL-call instructions yield unsupported-execution errors.
 
-This is direct structural WAP-193 evidence, but it is not full WMLScript execution evidence:
+The bytecode tests in `engine-wasm/engine/src/wavescript/wap_runtime.rs` exercise these
+operations. Registered-unit and WASM parity tests cover the operator/conversion and Lang
+numeric fixtures. Manual entry-point PCs select a separate nine-opcode fixture VM.
 
-- the VM recognizes only nine project-specific opcodes;
-- the project-specific nine-opcode VM remains separate behind explicit manual-PC fixture metadata
-  and is not normative WAP-193 evidence;
-- only `RETURN_ES` is executable from a WAP unit; the other return form and opcode execution
-  semantics are not implemented;
-- verified standard-library identifiers and arities do not implement the corresponding library
-  functions;
-- URL-based external invocation, fragments, relative resolution, pragmas, and
-  access control are absent;
-- the complete conversion and chapter 12 error rules are not proven;
-- the fixture corpus is intentionally minimal and needs compiler-produced additions.
+URL-call resolution, pragma/access enforcement, optional integer-only behavior and the
+remaining chapter 12 error cases still need direct evidence. Structural acceptance of a
+library ID and arity proves only that reference check.
 
 ## Work closure
 
@@ -121,9 +116,9 @@ The additive B1 closure adds direct evidence to `WMLS-C-107`, `WMLS-C-108`, and 
 and source-linked partial evidence across the instruction-family rows without promoting a broad
 execution row to implemented. The exact machine-ledger assessments remain authoritative.
 
-The B2 baton is `WMLS-502`: add bounded WAP-193 operator/conversion execution on top of this
-verified CFG and stack model, preserve native/WASM outcomes and serialized traces, and leave
-standard-library behavior (`WMLS-504`) plus URL/access invocation (`WMLS-503`) in their own lanes.
+The WMLS-502 clause ledger records 47 of 59 mapped clauses as implemented, including three
+covered by WMLS-501 verification. The library ledger separately records six WMLS-504
+signature and behavior clauses. Parent assessments remain open.
 
 ## Enhancement policy
 
