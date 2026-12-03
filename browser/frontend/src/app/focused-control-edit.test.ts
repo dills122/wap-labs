@@ -28,14 +28,27 @@ const createHost = (
         focusedInputEditValue: 'A'
       })
     ),
-    setFocusedInputEditDraft: vi.fn(async () =>
-      frame({
+    setFocusedInputEditDraft: vi.fn(async () => {
+      const result = frame({
         activeCardId: 'home',
         focusedLinkIndex: 0,
         focusedInputEditName: 'username',
         focusedInputEditValue: 'AB'
-      })
-    ),
+      });
+      return {
+        ...result,
+        presentation: {
+          ...result.presentation,
+          selection: {
+            type: 'input' as const,
+            name: 'username',
+            controlId: 'username',
+            editing: true,
+            privateInput: false
+          }
+        }
+      };
+    }),
     commitFocusedInputEdit: vi.fn(async () => frame({ activeCardId: 'home', focusedLinkIndex: 0 })),
     cancelFocusedInputEdit: vi.fn(async () => frame({ activeCardId: 'home', focusedLinkIndex: 0 })),
     beginFocusedSelectEdit: vi.fn(async () =>
@@ -102,6 +115,23 @@ describe('FocusedControlEditController', () => {
         focusedInputEditValue: 'AB'
       })
     );
+  });
+
+  it('omits private keystrokes from input edit diagnostics', async () => {
+    const result = structuredClone(frame({ focusedInputEditName: 'access' }));
+    result.presentation.selection = {
+      type: 'input',
+      name: 'access',
+      controlId: 'control',
+      editing: true,
+      privateInput: true
+    };
+    const { host, recordTimeline } = createHost({ setFocusedInputEditDraft: async () => result });
+    const controller = new FocusedControlEditController(host);
+    for (const key of ['8', 'Backspace']) {
+      expect((await controller.applyKey(key)) === 'handled-private').toBe(true);
+    }
+    expect(recordTimeline.mock.calls.every(([, details]) => !('key' in details))).toBe(true);
   });
 
   it('appends to an active input draft without beginning a second edit session', async () => {

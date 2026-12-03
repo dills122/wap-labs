@@ -29,6 +29,8 @@ a content-derived `frameId`, profile and viewport-window identity, deck/card dis
 rows and segments, engine-owned focus hit regions, focus and non-secret selection state, ordered
 actionable affordances, and Back availability. Hit rectangles use unsigned logical
 column/row coordinates with half-open bounds: left/top are included and right/bottom are excluded.
+The input selection includes a `privateInput` boolean on native and WASM frames. Hosts use it
+to suppress keystroke details in announcements and diagnostics.
 Wrapped focusables expose one ordered rectangle per visible row chunk with the same action ID.
 `EngineInputEvent` accepts key input, frame-bound logical clicks, frame-bound action activation,
 and frame-bound signed row scrolling. Hosts return the current `frameId` with click coordinates,

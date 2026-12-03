@@ -6,6 +6,7 @@
       "id": "waves-text-edit-and-local-submit-intent",
       "title": "Waves commits text and password edits into a captured local POST intent",
       "target": "waves-browser",
+      "secretBearing": true,
       "setup": { "runMode": "local" },
       "workItems": ["A5-04", "A5-06"],
       "specItems": ["WML-R-019", "RQ-RMK-008"],
@@ -28,6 +29,7 @@
               "focusedInputEditName": "username",
               "focusedInputEditValue": "AHMEDBOB"
             },
+            "liveAnnouncement": "Keyboard: B",
             "render": { "textIncludes": ["AHMEDBOB"] }
           }
         },
@@ -43,6 +45,20 @@
           }
         },
         {
+          "action": { "type": "type-text", "text": "8" },
+          "expect": {
+            "state": { "focusedInputEditValue": "8" },
+            "liveAnnouncement": "Editing private input."
+          }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Backspace" },
+          "expect": {
+            "state": { "focusedInputEditValue": "" },
+            "liveAnnouncement": "Editing private input."
+          }
+        },
+        {
           "action": { "type": "type-text", "text": "42" },
           "expect": {
             "state": {
@@ -50,6 +66,7 @@
               "focusedInputEditName": "pin",
               "focusedInputEditValue": "42"
             },
+            "liveAnnouncement": "Editing private input.",
             "render": { "textIncludes": ["**"] }
           }
         },
@@ -96,6 +113,7 @@
       "id": "waves-delayed-draft-softkey-submit",
       "title": "Waves preserves the final delayed PIN draft before an immediate Select softkey submit",
       "target": "waves-browser",
+      "secretBearing": true,
       "setup": {
         "runMode": "local",
         "commandDelaysMs": { "engineSetFocusedInputEditDraftFrame": 200 }
@@ -121,6 +139,7 @@
               "focusedInputEditName": "username",
               "focusedInputEditValue": "AHMEDBOB"
             },
+            "liveAnnouncement": "Keyboard: B",
             "render": { "textIncludes": ["AHMEDBOB"] }
           }
         },
@@ -136,6 +155,20 @@
           }
         },
         {
+          "action": { "type": "type-text", "text": "8" },
+          "expect": {
+            "state": { "focusedInputEditValue": "8" },
+            "liveAnnouncement": "Editing private input."
+          }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Backspace" },
+          "expect": {
+            "state": { "focusedInputEditValue": "" },
+            "liveAnnouncement": "Editing private input."
+          }
+        },
+        {
           "action": { "type": "type-text", "text": "4" },
           "expect": {
             "state": {
@@ -143,6 +176,7 @@
               "focusedInputEditName": "pin",
               "focusedInputEditValue": "4"
             },
+            "liveAnnouncement": "Editing private input.",
             "render": { "textIncludes": ["*"] }
           }
         },
@@ -195,6 +229,7 @@
       "id": "waves-delayed-draft-keyboard-submit",
       "title": "Waves serializes rapid keyboard editing, focus movement, and form submission",
       "target": "waves-browser",
+      "secretBearing": true,
       "setup": {
         "runMode": "local",
         "commandDelaysMs": { "engineSetFocusedInputEditDraftFrame": 200 }

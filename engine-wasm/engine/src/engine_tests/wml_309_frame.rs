@@ -209,7 +209,11 @@ fn wml_309_selection_state_never_exposes_password_draft_values() {
     let frame = engine.render_frame().expect("password frame should render");
     assert!(matches!(
         frame.selection,
-        EngineSelectionState::Input { editing: true, .. }
+        EngineSelectionState::Input {
+            editing: true,
+            private_input: true,
+            ..
+        }
     ));
     let serialized = serde_json::to_string(&frame).expect("frame should serialize");
     assert!(!serialized.contains("1234"));

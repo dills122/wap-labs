@@ -195,6 +195,7 @@ export interface WmlEngineCommon {
   // available until the F1/F4 host cutover is complete. Input row text uses the
   // evaluated WML title, falling back to the name when it is empty or absent.
   // The input selection still identifies the variable by name.
+  /** Native and WASM input selections carry the engine-owned privateInput classification. */
   renderFrame(): EnginePresentationFrame;
   // Legacy compatibility surface retained until F4. Primary hosts translate
   // keyboard/control input into EngineInputEvent::Key and call handleInput().

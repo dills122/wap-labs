@@ -40,6 +40,19 @@ describe('navigation accessibility announcements', () => {
     expect(refs.toastEl.hasAttribute('role')).toBe(false);
   });
 
+  it('presents the private editing status on both the live and visual surfaces', async () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    registerBrowserComponents();
+    const refs = mountBrowserShell('http://example.test/start.wml', 'network');
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    presenter.setStatus(WAVES_COPY.status.privateInputEdit);
+    await refs.statusEl.updateComplete;
+    expect(refs.liveAnnouncerEl.textContent === 'Editing private input.').toBe(true);
+    const visible = refs.statusEl.shadowRoot?.querySelector('#status-root');
+    expect(visible?.textContent?.trim() === 'Editing private input.').toBe(true);
+    presenter.dispose();
+  });
+
   it('writes one loading announcement while retaining the visual status state', async () => {
     document.body.innerHTML = '<div id="app"></div>';
     registerBrowserComponents();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 
 export class NoExecutableCoverageError extends Error {}
 
@@ -82,7 +83,7 @@ export function assertStoryExpectation(evidence, expectation, label) {
   assert.ok(evidence.snapshot, `${label}: runtime snapshot is unavailable`);
   for (const [key, expected] of Object.entries(expectation.state)) {
     const actual = stripUndefinedFields(evidence.snapshot[key] ?? null);
-    assert.deepEqual(actual, expected, `${label}: snapshot.${key}`);
+    assert.ok(isDeepStrictEqual(actual, expected), `${label}: snapshot.${key} matched: false`);
   }
   if (expectation.traceKinds) {
     const actualKinds = evidence.traceEntries.map((entry) => entry.kind);

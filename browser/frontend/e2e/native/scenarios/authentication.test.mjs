@@ -34,6 +34,10 @@ function fixture() {
     async pressKeyboardKey(value) {
       calls.push(['key', value]);
     },
+    async liveAnnouncementMatches(expected) {
+      calls.push(['announcement', expected]);
+      return expected === 'Editing private input.';
+    },
     async waitForStatus(value) {
       calls.push(['status', value]);
       return { text: value, tone: 'neutral', displayed: true };
@@ -161,9 +165,18 @@ test('deterministic registration submits the final PIN digit and Enter in one ta
 test('ordinary registration uses WebDriver Enter after the full masked PIN', async () => {
   const { calls, context } = fixture();
   await AUTHENTICATION_SCENARIOS[1].run(context);
-  assert.ok(calls.some((entry) => entry[0] === 'type' && entry[1] === '4927'));
+  const edits = calls.filter(([kind]) => kind === 'type').slice(1);
+  assert.ok(edits.map(([, value]) => value).join('') === context.testData.pin);
+  assert.ok(calls.filter(([kind]) => kind === 'announcement').length === edits.length);
   assert.ok(calls.some((entry) => entry[0] === 'key' && entry[1] === 'Enter'));
   assert.ok(!calls.some((entry) => entry[0] === 'burst'));
+});
+
+test('ordinary registration rejects a non-neutral live announcement before submission', async () => {
+  const { calls, context } = fixture();
+  context.waves.liveAnnouncementMatches = async () => false;
+  await assert.rejects(AUTHENTICATION_SCENARIOS[1].run(context), /neutral live announcement/);
+  assert.ok(!calls.some(([kind, value]) => kind === 'key' && value === 'Enter'));
 });
 
 test('deterministic login seeds independently and submits final PIN digit with Select', async () => {

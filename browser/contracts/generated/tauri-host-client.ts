@@ -1591,6 +1591,7 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
           "type",
           "controlId",
           "name",
+          "privateInput",
           "editing"
         ],
         "properties": {
@@ -1603,6 +1604,9 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
           },
           "name": {
             "kind": "string"
+          },
+          "privateInput": {
+            "kind": "boolean"
           },
           "editing": {
             "kind": "boolean"
