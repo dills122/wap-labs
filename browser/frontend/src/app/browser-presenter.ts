@@ -579,8 +579,8 @@ export class BrowserPresenter {
     return JSON.stringify(payload, null, WAVES_CONFIG.timelineExportJsonIndent);
   }
 
-  exportTimeline(): void {
-    const blob = new Blob([this.serializeTimeline()], {
+  exportTimeline(contents = this.serializeTimeline()): void {
+    const blob = new Blob([contents], {
       type: 'application/json'
     });
     const url = URL.createObjectURL(blob);
@@ -622,7 +622,7 @@ export class BrowserPresenter {
       return;
     }
     const state = this.getDeveloperToolsState();
-    if (drawerOpen && this.refs.developerToolsRootEl) {
+    if (this.refs.developerToolsRootEl) {
       renderDeveloperToolsSummary(this.refs.developerToolsRootEl, state);
     }
     if (drawerOpen && this.sessionStateDirty) {

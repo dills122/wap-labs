@@ -709,13 +709,16 @@ export class BrowserController {
     if (this.presenter.timelineLength() === 0) {
       throw new Error(WAVES_COPY.status.noTimelineToExport);
     }
+    // Capture the visible window before the export action can evict its oldest entry.
+    const contents = this.presenter.serializeTimeline();
+    this.presenter.recordTimeline('export-timeline', 'start');
     if (isTauri()) {
-      if (!(await saveTimelineFile(this.presenter.serializeTimeline()))) {
+      if (!(await saveTimelineFile(contents))) {
         this.presenter.setStatus(WAVES_COPY.status.timelineExportCancelled);
         return;
       }
     } else {
-      this.presenter.exportTimeline();
+      this.presenter.exportTimeline(contents);
     }
     this.presenter.setStatus(WAVES_COPY.status.exportedTimeline);
     this.presenter.showToast(WAVES_COPY.status.exportedTimeline, 'ok', WAVES_CONFIG.toastTtlMs);
@@ -1063,7 +1066,7 @@ export class BrowserController {
   private withAction =
     (actionName: string, action: (event?: Event) => Promise<void>) =>
     async (event?: Event): Promise<void> => {
-      this.presenter.recordTimeline(actionName, 'start');
+      if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
       try {
         await action(event);
         this.presenter.recordTimeline(actionName, 'ok');

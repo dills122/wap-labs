@@ -36,7 +36,8 @@ export function toolsOrder(panel, detached = false) {
     ...(detached ? [] : ['#btn-open-devtools-window']),
     `#devtools-tab-${panel}`,
     `#devtools-panel-${panel}`,
-    ...panels[panel]
+    // The standalone detached fixture has no host chronology.
+    ...panels[panel].filter((selector) => !detached || selector !== '#btn-export-timeline')
   ];
 }
 

@@ -3,7 +3,7 @@ import type {
   DiagnosticSessionState,
   DiagnosticTransportResponse
 } from './diagnostic-projection';
-import type { TimelineEntry } from './timeline';
+import { hasMixedTimelineChronology, type TimelineEntry } from './timeline';
 
 export interface DeveloperToolsDocumentState {
   coverage: string;
@@ -51,6 +51,14 @@ const transportDuration = (response: DiagnosticTransportResponse | null): string
 
 export const renderDeveloperToolsSummary = (root: ParentNode, state: DeveloperToolsState): void => {
   const { sessionState, runtimeSnapshot, transportResponse, timeline, document } = state;
+  const button = root.querySelector<HTMLButtonElement>('#btn-export-timeline');
+  const reason = root.querySelector<HTMLElement>('#timeline-export-reason');
+  if (button && reason) {
+    button.disabled = !hasMixedTimelineChronology(timeline);
+    reason.hidden = !button.disabled;
+    if (button.disabled) button.setAttribute('aria-describedby', reason.id);
+    else button.removeAttribute('aria-describedby');
+  }
   setText(root, '#developer-tools-host-status', state.hostStatus);
   setText(
     root,

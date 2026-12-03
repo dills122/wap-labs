@@ -93,11 +93,7 @@ export const buildTimelineExport = (
   }))
 });
 
-export const validateTimelineExport = (payload: { timeline?: unknown }): void => {
-  const timeline = payload.timeline;
-  if (!Array.isArray(timeline) || timeline.length === 0) {
-    throw new Error(WAVES_COPY.errors.timelineRequiresEvent);
-  }
+export const hasMixedTimelineChronology = (timeline: readonly unknown[]): boolean => {
   const hasState = timeline.some(
     (entry) =>
       typeof entry === 'object' &&
@@ -112,7 +108,15 @@ export const validateTimelineExport = (payload: { timeline?: unknown }): void =>
       'phase' in entry &&
       (entry as { phase: string }).phase !== 'state'
   );
-  if (!hasState || !hasAction) {
+  return hasState && hasAction;
+};
+
+export const validateTimelineExport = (payload: { timeline?: unknown }): void => {
+  const timeline = payload.timeline;
+  if (!Array.isArray(timeline) || timeline.length === 0) {
+    throw new Error(WAVES_COPY.errors.timelineRequiresEvent);
+  }
+  if (!hasMixedTimelineChronology(timeline)) {
     throw new Error(WAVES_COPY.errors.timelineRequiresChronology);
   }
 };

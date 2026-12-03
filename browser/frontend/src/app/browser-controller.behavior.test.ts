@@ -283,6 +283,7 @@ describe('BrowserController behavior coverage', () => {
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const controller = new BrowserController(createHostClient() as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
+    presenter.recordTimeline('snapshot', 'ok');
     const exportButton = document.querySelector<HTMLButtonElement>('#btn-export-timeline');
     exportButton?.click();
     await flushAsyncWork();
@@ -308,6 +309,7 @@ describe('BrowserController behavior coverage', () => {
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const controller = new BrowserController(createHostClient() as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
+    presenter.recordTimeline('snapshot', 'ok');
     document.querySelector<HTMLButtonElement>('#btn-export-timeline')?.click();
     await flushAsyncWork();
     expect(refs.statusMessages.at(-1)).toBe(WAVES_COPY.status.error('Unable to save timeline.'));
