@@ -215,8 +215,9 @@ Triggers and classification:
 
 Prerequisites and artifacts:
 
-- Uses the repository Node 22 and pnpm lockfile, stable Rust, pinned `wasm-pack` 0.13.1, and the
-  Playwright-lockfile Chromium version.
+- Use Node.js from `.nvmrc` (26.13.1), pnpm from the root `package.json` (12.21.0), stable Rust,
+  `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium version. Before running the browser
+  checks, run `wasm-pack build --target web --out-dir ../pkg` from `engine-wasm/engine`.
 - Rendered accessibility failures upload JSON, screenshots, and Playwright traces when a page was
   available. The dedicated failure artifact is retained for 14 days.
 - Baseline runs always attempt to upload the JSON and screenshots produced before completion for

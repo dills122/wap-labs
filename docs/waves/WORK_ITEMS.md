@@ -192,11 +192,17 @@ host-history state on the shared presenter/history surface.
 
 Issue `#450`, typed POST replay, F2-02/F2-03, WBP-11 phase recovery, and APP-SHELL-01 are merged on
 the stabilized browser foundation. Keep WBP-10's remaining transport-metadata delta separate from
-the completed WBP-11 presentation. WBP-12 now has deterministic implementation evidence, while its
-packaged crash-relaunch observation remains open. Close WBP-14 in evidence order: native timeout,
-cancellation, invalid-deck, and script-trap coverage; packaged WBP-12 crash-relaunch evidence;
-WBP-13 replay/memory; and packaged screen-reader and latency evidence. The bounded WMLS-502
-executor is evidenced by its own engine/fixture/parity/story path; broader parent/remaining-clause
+the completed WBP-11 presentation.
+
+As of 2026-12-03, WBP-14 credits native invalid-deck and timeout
+recovery, Kannel and direct HTTP cancellation cases, explicit Kannel POST replay, and an isolated
+packaged macOS crash relaunch. Of 19 scenarios, 5 are complete. The 9 partial rows still need
+input/scroll and parity evidence, loading-phase timing, broader cancellation, history and
+categorized recovery, and packaged offer timing and platform coverage. Native bytecode-trap
+recovery and interaction latency are missing. Sanitized replay, its memory bound, and packaged
+VoiceOver evidence are blocked.
+
+The bounded WMLS-502 executor is evidenced by its own engine/fixture/parity/story path; broader parent/remaining-clause
 closure must not be inferred from that tranche or from WBP-14 evidence.
 
 ### WML-203A Legacy local-example standalone-document migration
@@ -233,7 +239,7 @@ F3 layout/paint separation and parity work and F4 legacy removal remain open.
 | `WBP-05`  | `done`        | `#356` added the mounted-shell accessibility audit, keyboard-reachability coverage, visible focus treatment, 24 CSS-pixel button floor, and a deliberately minimal viewport name without creating a WML DOM model. The later additive `WBP-05A` follow-up closed the single-announcement and rendered-evidence gap without reopening this history.                                                                             |
 | `WBP-06`  | `done`        | F0-01 through F0-03 add the engine-owned versioned presentation frame, logical affordances, frame-bound typed input, generated native/WASM/Tauri projections, WML-309 evidence, and CI drift coverage while retaining legacy render/key compatibility and the separate `EngineDebug*` namespace. Canvas/CSS, physical softkey placement, hit regions, pointer/scroll input, and WBP-02B remain later work.                     |
 | `WBP-12`  | `done`        | The existing atomic v1 state boundary now persists only bounded committed local/GET sessions, debounced window state, settings, and Favorites; native clean exit clears the crash marker, local recovery is automatic, network GET recovery requires confirmation, and unsafe POST/credential state is removed. Deterministic frontend/Rust evidence is green; the packaged relaunch observation remains explicitly in WBP-14. |
-| `WBP-14`  | `in-progress` | The machine-checked desktop-path audit distinguishes fixture, native-gateway, and packaged-manual evidence. The native success/recovery pilot and WBP-12 fixture policy are real, but timeout, cancellation, invalid deck, script trap, packaged crash relaunch, WBP-13 replay/memory, latency, and packaged screen-reader closure remain explicit.                                                                            |
+| `WBP-14`  | `in-progress` | The machine-checked desktop-path audit distinguishes fixture, native-gateway, and packaged-manual evidence. See the [scenario inventory](wbp-14-desktop-evidence.json) for remaining native and packaged checks, including bytecode traps, interaction latency, replay/memory and VoiceOver.                                                                            |
 
 Phase 1 implementation is complete; the original seams remain documented in
 `WAVES_BROWSER_BASELINE.md` for maintenance history. WBP-06/F0 is now complete after the declared
@@ -1867,7 +1873,7 @@ Completed `B0` through `B3` tickets are archived in:
 
 ### A5-08 Native Tauri/Kannel E2E harness and PR-signal promotion
 
-1. `Status`: `in_progress`
+1. `Status`: `in-progress`
 2. `Depends On`: `T0-26`, `T0-29`, `A5-07`
 3. `Owner`: `browser`, `transport-rust`, `WML origin`, `CI`; live ruleset changes require the
    repository administrator acting as CI owner
