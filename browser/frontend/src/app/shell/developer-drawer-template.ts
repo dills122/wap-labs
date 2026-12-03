@@ -71,7 +71,7 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
           <section id="devtools-panel-overview" class="developer-tools-panel" role="tabpanel" aria-labelledby="devtools-tab-overview" tabindex="0">
             <div class="developer-tools-summary" aria-label="${WAVES_COPY.shell.currentSessionSummary}">
               <div><span>${WAVES_COPY.shell.mode}</span><strong data-devtools-value="run-mode">—</strong></div>
-              <div><span>${WAVES_COPY.shell.navigation}</span><strong data-devtools-value="navigation-status">—</strong></div>
+              <div><span>${WAVES_COPY.shell.navigation}</span><strong data-devtools-value="navigation-status" tabindex="-1">—</strong></div>
               <div><span>${WAVES_COPY.shell.activeCard}</span><strong data-devtools-value="active-card">—</strong></div>
               <div><span>${WAVES_COPY.shell.events}</span><strong data-devtools-value="event-count">0</strong></div>
             </div>

@@ -1958,8 +1958,10 @@ it('switches Go to Stop only while a network fetch is cancellable', async () => 
   await flushAsyncWork();
 });
 
-it('retries a categorized failure and keeps the committed frame visible', async () => {
-  const refs = createRefs();
+it('shows Details repeatedly before retrying a categorized failure exactly once', async () => {
+  document.body.innerHTML = '<div id="app"></div>';
+  const refs = mountBrowserShell('', 'local');
+  refs.statusEl.setStatus = vi.fn();
   const presenter = new BrowserPresenter(refs, initialSession, 20);
   const hostClient = createHostClient();
   const controller = new BrowserController(hostClient as never, presenter, refs);
@@ -2001,6 +2003,15 @@ it('retries a categorized failure and keeps the committed frame visible', async 
   ).toMatch(/^Request waves-navigation-\d+-1$/);
   expect(presenter.getRenderList()).toEqual(committedRender);
 
+  for (let activation = 0; activation < 2; activation++) {
+    document.querySelector<HTMLButtonElement>('#btn-navigation-details')?.click();
+    await flushAsyncWork();
+    expect(refs.devDrawerEl.open).toBe(true);
+    expect(document.activeElement?.getAttribute('data-devtools-value')).toBe('navigation-status');
+    expect(document.activeElement?.textContent).toBe('error');
+    expect(presenter.getRenderList()).toEqual(committedRender);
+  }
+  expect(hostClient.fetchDeck).toHaveBeenCalledTimes(1);
   document.querySelector<HTMLButtonElement>('#btn-navigation-retry')?.click();
   await flushAsyncWork();
 

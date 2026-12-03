@@ -247,10 +247,7 @@ export class BrowserPresenter {
       '#navigation-correlation-id',
       WAVES_COPY.navigation.correlation(context.requestId)
     );
-    const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
-    if (recovery) {
-      recovery.hidden = true;
-    }
+    this.setNavigationRecoveryVisible(bar, false);
   }
 
   showNavigationFailure(
@@ -275,10 +272,7 @@ export class BrowserPresenter {
       WAVES_COPY.navigation.failureTitle(context.layer, context.category)
     );
     this.setPhaseBarText('#navigation-error-message', message);
-    const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
-    if (recovery) {
-      recovery.hidden = false;
-    }
+    this.setNavigationRecoveryVisible(bar, true);
     const returnButton = bar.querySelector<HTMLButtonElement>('#btn-navigation-return');
     if (returnButton) {
       returnButton.hidden = !canReturn;
@@ -292,9 +286,22 @@ export class BrowserPresenter {
     }
     bar.hidden = true;
     bar.dataset.navigationState = 'idle';
+    this.setNavigationRecoveryVisible(bar, false);
+  }
+
+  private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
-    if (recovery) {
-      recovery.hidden = true;
+    if (recovery) recovery.hidden = !visible;
+    const status = this.refs.developerToolsRootEl?.querySelector(
+      '[data-devtools-value="navigation-status"]'
+    );
+    if (visible) {
+      status?.setAttribute(
+        'aria-describedby',
+        'navigation-error-title navigation-error-message navigation-correlation-id'
+      );
+    } else {
+      status?.removeAttribute('aria-describedby');
     }
   }
 

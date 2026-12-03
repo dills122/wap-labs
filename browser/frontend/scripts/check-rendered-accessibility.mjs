@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import axe from 'axe-core';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
 import { build, preview } from 'vite';
@@ -61,6 +61,70 @@ const waitForReady = async (page) => {
     { timeout: 10_000 }
   );
 };
+
+async function checkNavigationDetails(browser, baseUrl) {
+  for (const startTab of ['inspector', null, 'source']) {
+    for (const input of ['keyboard', 'pointer']) {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(10_000);
+      try {
+        await page.goto(browserStoryUrl(baseUrl));
+        await waitForReady(page);
+        await page.locator('#btn-mode-network').click();
+        const viewport = page.locator('#viewport');
+        const deck = await viewport.innerText();
+        assert.ok(deck.trim(), 'prior deck has visible content');
+        const toggle = page.locator('#btn-inspector');
+        if (startTab) {
+          await toggle.click();
+          await page.locator(`#devtools-tab-${startTab}`).click();
+        }
+
+        const address = page.locator('#fetch-url');
+        await address.fill('http://fixtures.test/examples/unregistered.wml');
+        await page.locator('#btn-fetch-url').click();
+        const details = page.locator('#btn-navigation-details');
+        const requestId = await page.locator('#navigation-correlation-id').innerText();
+        const diagnosis = page.locator('[data-devtools-value="navigation-status"]');
+        for (let activation = 1; activation <= 2; activation++) {
+          if (input === 'keyboard') await details.press('Enter');
+          else await details.click();
+          assert.equal(
+            await toggle.getAttribute('aria-expanded'),
+            'true',
+            `Details from ${startTab ?? 'closed'} by ${input} #${activation} keeps tools open`
+          );
+          await expect(diagnosis).toBeVisible();
+          await expect(diagnosis).toHaveText('error');
+          await expect(diagnosis).toHaveAccessibleDescription(/INVALID_REQUEST/);
+          await expect(diagnosis).toHaveAccessibleDescription(new RegExp(requestId));
+          assert.ok(await diagnosis.evaluate((el) => el.matches(':focus')));
+          assert.equal(await viewport.innerText(), deck);
+        }
+        const responseCount = () =>
+          page
+            .locator('#timeline')
+            .evaluate(
+              (el) =>
+                JSON.parse(el.textContent).filter((entry) => entry.action === 'fetch-deck-response')
+                  .length
+            );
+        const originalCount = await responseCount();
+        await page.locator('#btn-navigation-retry').click();
+        await expect(page.locator('#navigation-correlation-id')).not.toHaveText(requestId);
+        await expect.poll(responseCount).toBe(originalCount + 1);
+        await page.locator('#btn-navigation-change-route').click();
+        assert.ok(await address.evaluate((el) => el.matches(':focus')));
+        await page.locator('#btn-navigation-return').click();
+        await details.waitFor({ state: 'hidden' });
+        assert.ok(await viewport.evaluate((el) => el.matches(':focus')));
+        assert.equal(await viewport.innerText(), deck);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+}
 
 const openAllDisclosures = async (page) => {
   await page.evaluate(() => {
@@ -747,6 +811,7 @@ try {
   }
 
   browser = await chromium.launch({ headless: true });
+  await checkNavigationDetails(browser, baseUrl);
   const responsiveEvidence = {};
   for (const width of hallmarkResponsiveWidths) {
     const context = await browser.newContext({

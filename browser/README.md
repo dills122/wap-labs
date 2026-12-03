@@ -58,7 +58,8 @@ Implemented now:
 - Phase-aware network lifecycle presentation (`Preparing`, `Connecting`, route-supported `Gateway`,
   `Decode`, `Deck`, and `Card`) with correlation IDs and categorized recovery actions
 - Go/Stop reflects actual cancellability; failed navigation preserves the previous committed frame
-  and offers exact-request Retry, Change route, Details, and Return without engine-authored error UI
+  and offers exact-request Retry, Change route, Details, and Return without engine-authored error UI.
+  Details opens Developer Tools to Overview and focuses the navigation status, including when the drawer is already open
 - External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state

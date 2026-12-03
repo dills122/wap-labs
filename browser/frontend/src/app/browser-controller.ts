@@ -640,7 +640,12 @@ export class BrowserController {
   };
 
   private readonly handleShowNavigationDetailsClick = async (): Promise<void> => {
-    document.querySelector<HTMLButtonElement>('#btn-inspector')?.click();
+    if (!this.refs.utilityRailPanelEl?.open) {
+      document.querySelector<HTMLButtonElement>('#btn-inspector')?.click();
+    }
+    const workspace = this.refs.developerToolsRootEl;
+    workspace?.querySelector<HTMLButtonElement>('#devtools-tab-overview')?.click();
+    workspace?.querySelector<HTMLElement>('[data-devtools-value="navigation-status"]')?.focus();
   };
 
   private readonly handleReturnFromNavigationErrorClick = async (): Promise<void> => {
