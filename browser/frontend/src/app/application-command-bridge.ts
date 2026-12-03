@@ -22,7 +22,7 @@ const CONTROL_COMMANDS = {
   'app.add-favorite': '#btn-add-favorite',
   'app.library': '#btn-library',
   'app.preferences': '#btn-preferences',
-  'app.inspector': '#btn-inspector',
+  'app.inspector': '#devtools-tab-inspector',
   'app.help': '#btn-welcome-toggle',
   'app.import-favorites': '#btn-import-favorites',
   'app.export-favorites': '#btn-export-favorites'

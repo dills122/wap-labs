@@ -812,6 +812,39 @@ try {
 
   browser = await chromium.launch({ headless: true });
   await checkNavigationDetails(browser, baseUrl);
+  const shortcutPage = await browser.newPage();
+  try {
+    await shortcutPage.goto(new URL('browser-story.html', baseUrl).href);
+    await waitForReady(shortcutPage);
+    const shortcut = await shortcutPage.evaluate(() =>
+      /Mac/i.test(navigator.platform) ? 'Meta+Alt+i' : 'Control+Shift+i'
+    );
+    const tab = shortcutPage.getByRole('tab', { name: 'Inspector', exact: true });
+    for (const from of ['closed drawer', 'Runtime tab']) {
+      if (from === 'Runtime tab') {
+        await shortcutPage.getByRole('tab', { name: 'Runtime' }).click();
+      } else {
+        assert.equal(
+          await shortcutPage.locator('#btn-inspector').getAttribute('aria-expanded'),
+          'false'
+        );
+      }
+      await shortcutPage.locator('#viewport').focus();
+      await shortcutPage.keyboard.press(shortcut);
+      assert.equal(await tab.getAttribute('aria-selected'), 'true', from);
+      assert.ok(await tab.evaluate((el) => el === document.activeElement), from);
+      assert.ok(await shortcutPage.getByRole('tabpanel', { name: 'Inspector' }).isVisible(), from);
+      assert.equal(
+        await shortcutPage.locator('[data-engine-debug-value="status"]').innerText(),
+        'Off',
+        from
+      );
+      assert.ok(await shortcutPage.locator('#btn-engine-debug-start').isEnabled(), from);
+      assert.ok(await shortcutPage.locator('#btn-engine-debug-stop').isDisabled(), from);
+    }
+  } finally {
+    await shortcutPage.close();
+  }
   const responsiveEvidence = {};
   for (const width of hallmarkResponsiveWidths) {
     const context = await browser.newContext({
