@@ -296,6 +296,33 @@ impl TokenRegistry {
     }
 }
 
+struct AttributeBudget {
+    remaining: usize,
+    limit: usize,
+}
+
+impl AttributeBudget {
+    fn charge(&mut self, bytes: usize) -> Result<(), String> {
+        self.remaining = self
+            .remaining
+            .checked_sub(bytes)
+            .ok_or_else(|| output_limit_error(self.limit))?;
+        Ok(())
+    }
+
+    fn charge_text(&mut self, charset: Charset, bytes: &[u8]) -> Result<(), String> {
+        self.charge(bytes.len())?;
+        if matches!(charset, Charset::Latin1) {
+            self.charge(bytes.iter().filter(|byte| !byte.is_ascii()).count())?;
+        }
+        Ok(())
+    }
+}
+
+fn output_limit_error(limit: usize) -> String {
+    format!("output exceeds {limit}-byte limit")
+}
+
 struct Decoder<'a> {
     bytes: &'a [u8],
     position: usize,
@@ -384,10 +411,7 @@ impl<'a> Decoder<'a> {
             ));
         }
         if self.output.len() > self.max_output_bytes {
-            return Err(format!(
-                "output exceeds {}-byte limit",
-                self.max_output_bytes
-            ));
+            return Err(output_limit_error(self.max_output_bytes));
         }
         Ok(DecodedWbxmlDocument {
             kind: self.kind,
@@ -432,7 +456,7 @@ impl<'a> Decoder<'a> {
         self.position = table_end;
 
         let kind = if let Some(index) = public_id_index {
-            let identifier = decode_table_string(charset, string_table, index)?;
+            let identifier = decode_table_string(charset, string_table, index, None)?;
             match identifier.as_str() {
                 WML_1_3_PUBLIC_ID_TEXT => Some(WbxmlDocumentKind::Wml13),
                 SI_1_0_PUBLIC_ID_TEXT => Some(WbxmlDocumentKind::ServiceIndication10),
@@ -485,7 +509,7 @@ impl<'a> Decoder<'a> {
         let (name, has_attributes, has_content) = match token {
             LITERAL | LITERAL_C | LITERAL_A | LITERAL_AC => {
                 let index = self.read_mb_u_int32("literal tag string-table index")?;
-                let name = self.table_string(index)?;
+                let name = self.table_string(index, None)?;
                 validate_xml_name(&name)?;
                 (
                     name,
@@ -565,6 +589,10 @@ impl<'a> Decoder<'a> {
     ) -> Result<Vec<(String, String)>, String> {
         let registry = self.kind.registry();
         let mut attributes = Vec::new();
+        let mut budget = AttributeBudget {
+            remaining: self.max_output_bytes - self.output.len(),
+            limit: self.max_output_bytes,
+        };
         loop {
             self.consume_page_switches(ParserState::Attribute)?;
             match self.peek() {
@@ -576,10 +604,13 @@ impl<'a> Decoder<'a> {
                 Some(_) => {}
             }
 
+            if element.is_some() {
+                budget.charge(4)?; // Space, equals sign, and both quotes.
+            }
             let token = self.read_byte("attribute-start token")?;
             let (name, mut value) = if token == LITERAL {
                 let index = self.read_mb_u_int32("literal attribute string-table index")?;
-                let name = self.table_string(index)?;
+                let name = self.table_string(index, Some(&mut budget))?;
                 validate_xml_name(&name)?;
                 (name, String::new())
             } else {
@@ -598,6 +629,7 @@ impl<'a> Decoder<'a> {
                             self.attribute_page.index()
                         )
                     })?;
+                budget.charge(name.len() + prefix.len())?;
                 (name.to_string(), prefix.to_string())
             };
 
@@ -626,7 +658,9 @@ impl<'a> Decoder<'a> {
                             return Err("OPAQUE must be the entire SI date value".to_string());
                         }
                         self.position += 1;
-                        value = decode_si_opaque_date(self.read_opaque()?)
+                        let payload = self.read_opaque()?;
+                        budget.charge(20)?; // YYYY-MM-DDThh:mm:ssZ
+                        value = decode_si_opaque_date(payload)
                             .map_err(|error| format!("SI {name} date: {error}"))?;
                         self.consume_page_switches(ParserState::Attribute)?;
                         if self.peek().is_some_and(|next| {
@@ -637,7 +671,7 @@ impl<'a> Decoder<'a> {
                         break;
                     }
                     Some(_) => {
-                        self.decode_attribute_value(&mut value)?;
+                        self.decode_attribute_value(&mut value, &mut budget)?;
                         has_value_token = true;
                     }
                     None => return Err("truncated attribute value; END is missing".to_string()),
@@ -647,26 +681,34 @@ impl<'a> Decoder<'a> {
         }
     }
 
-    fn decode_attribute_value(&mut self, value: &mut String) -> Result<(), String> {
+    fn decode_attribute_value(
+        &mut self,
+        value: &mut String,
+        budget: &mut AttributeBudget,
+    ) -> Result<(), String> {
         let token = self.read_byte("attribute-value token")?;
         match token {
-            STR_I => value.push_str(&self.read_term_string("inline attribute string")?),
+            STR_I => {
+                value.push_str(&self.read_term_string("inline attribute string", Some(budget))?)
+            }
             STR_T => {
                 let index = self.read_mb_u_int32("attribute string-table index")?;
-                value.push_str(&self.table_string(index)?);
+                value.push_str(&self.table_string(index, Some(budget))?);
             }
             ENTITY => {
                 let entity = self.read_mb_u_int32("attribute entity")?;
-                value.push(decode_entity(entity)?);
+                let character = decode_entity(entity)?;
+                budget.charge(character.len_utf8())?;
+                value.push(character);
             }
             EXT_I_0 | EXT_I_1 | EXT_I_2 => {
-                let name = self.read_term_string("inline variable name")?;
-                value.push_str(&variable_reference(self.kind, token, &name)?);
+                let name = self.read_term_string("inline variable name", Some(budget))?;
+                value.push_str(&variable_reference(self.kind, token, &name, Some(budget))?);
             }
             EXT_T_0 | EXT_T_1 | EXT_T_2 => {
                 let index = self.read_mb_u_int32("variable string-table index")?;
-                let name = self.table_string(index)?;
-                value.push_str(&variable_reference(self.kind, token, &name)?);
+                let name = self.table_string(index, Some(budget))?;
+                value.push_str(&variable_reference(self.kind, token, &name, Some(budget))?);
             }
             EXT_0 | EXT_1 | EXT_2 => {
                 return Err(format!(
@@ -694,6 +736,7 @@ impl<'a> Decoder<'a> {
                             self.attribute_page.index()
                         )
                     })?;
+                budget.charge(fragment.len())?;
                 value.push_str(fragment);
             }
             _ => {
@@ -715,13 +758,13 @@ impl<'a> Decoder<'a> {
                 Some(SWITCH_PAGE) => self.consume_page_switches(ParserState::Tag)?,
                 Some(STR_I) => {
                     self.position += 1;
-                    let text = self.read_term_string("inline content string")?;
+                    let text = self.read_term_string("inline content string", None)?;
                     self.push_escaped(&text, false)?;
                 }
                 Some(STR_T) => {
                     self.position += 1;
                     let index = self.read_mb_u_int32("content string-table index")?;
-                    let text = self.table_string(index)?;
+                    let text = self.table_string(index, None)?;
                     self.push_escaped(&text, false)?;
                 }
                 Some(ENTITY) => {
@@ -733,15 +776,15 @@ impl<'a> Decoder<'a> {
                 }
                 Some(EXT_I_0 | EXT_I_1 | EXT_I_2) => {
                     let token = self.read_byte("inline extension token")?;
-                    let name = self.read_term_string("inline variable name")?;
-                    let reference = variable_reference(self.kind, token, &name)?;
+                    let name = self.read_term_string("inline variable name", None)?;
+                    let reference = variable_reference(self.kind, token, &name, None)?;
                     self.push_escaped(&reference, false)?;
                 }
                 Some(EXT_T_0 | EXT_T_1 | EXT_T_2) => {
                     let token = self.read_byte("table extension token")?;
                     let index = self.read_mb_u_int32("variable string-table index")?;
-                    let name = self.table_string(index)?;
-                    let reference = variable_reference(self.kind, token, &name)?;
+                    let name = self.table_string(index, None)?;
+                    let reference = variable_reference(self.kind, token, &name, None)?;
                     self.push_escaped(&reference, false)?;
                 }
                 Some(EXT_0 | EXT_1 | EXT_2) => {
@@ -845,22 +888,25 @@ impl<'a> Decoder<'a> {
     }
 
     fn push_escaped(&mut self, value: &str, attribute: bool) -> Result<(), String> {
-        let mut escaped = String::with_capacity(value.len());
-        for character in value.chars() {
-            match character {
-                '&' => escaped.push_str("&amp;"),
-                '<' => escaped.push_str("&lt;"),
-                '>' => escaped.push_str("&gt;"),
-                '"' if attribute => escaped.push_str("&quot;"),
-                '\'' if attribute => escaped.push_str("&apos;"),
+        let mut start = 0;
+        for (index, character) in value.char_indices() {
+            let replacement = match character {
+                '&' => "&amp;",
+                '<' => "&lt;",
+                '>' => "&gt;",
+                '"' if attribute => "&quot;",
+                '\'' if attribute => "&apos;",
                 // XML attribute normalization would turn literal whitespace into spaces.
-                '\t' if attribute => escaped.push_str("&#9;"),
-                '\n' if attribute => escaped.push_str("&#10;"),
-                '\r' if attribute => escaped.push_str("&#13;"),
-                _ => escaped.push(character),
-            }
+                '\t' if attribute => "&#9;",
+                '\n' if attribute => "&#10;",
+                '\r' if attribute => "&#13;",
+                _ => continue,
+            };
+            self.push_output(&value[start..index])?;
+            self.push_output(replacement)?;
+            start = index + character.len_utf8();
         }
-        self.push_output(&escaped)
+        self.push_output(&value[start..])
     }
 
     fn push_output(&mut self, value: &str) -> Result<(), String> {
@@ -870,20 +916,25 @@ impl<'a> Decoder<'a> {
             .checked_add(value.len())
             .ok_or_else(|| "decoded output length overflows address space".to_string())?;
         if next_length > self.max_output_bytes {
-            return Err(format!(
-                "output exceeds {}-byte limit",
-                self.max_output_bytes
-            ));
+            return Err(output_limit_error(self.max_output_bytes));
         }
         self.output.push_str(value);
         Ok(())
     }
 
-    fn table_string(&self, index: u32) -> Result<String, String> {
-        decode_table_string(self.charset, self.string_table, index)
+    fn table_string(
+        &self,
+        index: u32,
+        budget: Option<&mut AttributeBudget>,
+    ) -> Result<String, String> {
+        decode_table_string(self.charset, self.string_table, index, budget)
     }
 
-    fn read_term_string(&mut self, label: &str) -> Result<String, String> {
+    fn read_term_string(
+        &mut self,
+        label: &str,
+        budget: Option<&mut AttributeBudget>,
+    ) -> Result<String, String> {
         let start = self.position;
         let relative_end = self.bytes[start..]
             .iter()
@@ -891,8 +942,12 @@ impl<'a> Decoder<'a> {
             .ok_or_else(|| format!("unterminated {label} at byte {start}"))?;
         let end = start + relative_end;
         self.position = end + 1;
+        let bytes = &self.bytes[start..end];
+        if let Some(budget) = budget {
+            budget.charge_text(self.charset, bytes)?;
+        }
         self.charset
-            .decode(&self.bytes[start..end])
+            .decode(bytes)
             .map_err(|error| format!("{label}: {error}"))
     }
 
@@ -965,6 +1020,7 @@ fn decode_table_string(
     charset: Charset,
     string_table: &[u8],
     index: u32,
+    budget: Option<&mut AttributeBudget>,
 ) -> Result<String, String> {
     let start = usize::try_from(index)
         .map_err(|_| format!("string-table offset {index} does not fit address space"))?;
@@ -978,8 +1034,12 @@ fn decode_table_string(
         .iter()
         .position(|byte| *byte == 0)
         .ok_or_else(|| format!("string-table string at offset {index} is unterminated"))?;
+    let bytes = &string_table[start..start + relative_end];
+    if let Some(budget) = budget {
+        budget.charge_text(charset, bytes)?;
+    }
     charset
-        .decode(&string_table[start..start + relative_end])
+        .decode(bytes)
         .map_err(|error| format!("string-table string at offset {index}: {error}"))
 }
 
@@ -1365,7 +1425,12 @@ fn wml13_default_attributes(tag: &str) -> &'static [(&'static str, &'static str)
     }
 }
 
-fn variable_reference(kind: WbxmlDocumentKind, token: u8, name: &str) -> Result<String, String> {
+fn variable_reference(
+    kind: WbxmlDocumentKind,
+    token: u8,
+    name: &str,
+    budget: Option<&mut AttributeBudget>,
+) -> Result<String, String> {
     if kind != WbxmlDocumentKind::Wml13 {
         return Err(format!(
             "{} extension token 0x{token:02x} is unsupported",
@@ -1387,6 +1452,9 @@ fn variable_reference(kind: WbxmlDocumentKind, token: u8, name: &str) -> Result<
         EXT_I_2 | EXT_T_2 => "",
         _ => return Err(format!("token 0x{token:02x} is not a WML variable token")),
     };
+    if let Some(budget) = budget {
+        budget.charge(3 + conversion.len())?;
+    }
     Ok(format!("$({name}{conversion})"))
 }
 
@@ -1434,6 +1502,47 @@ fn decode_error(detail: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pending_attributes(bytes: &[u8], limit: usize) -> Result<Vec<(String, String)>, String> {
+        Decoder {
+            bytes,
+            position: 0,
+            charset: Charset::Latin1,
+            string_table: &[],
+            tag_page: CodePage::ZERO,
+            attribute_page: CodePage::ZERO,
+            output: "<p".into(),
+            max_output_bytes: limit,
+            external_charset: None,
+            kind: WbxmlDocumentKind::Wml13,
+        }
+        .decode_attributes(Some("p"))
+    }
+
+    #[test]
+    fn pending_attribute_value_counts_decoded_bytes() {
+        // <p id="éé" occupies twelve UTF-8 bytes before the tag closes.
+        let bytes = [0x55, STR_I, 0xe9, 0xe9, 0, END];
+        assert_eq!(
+            pending_attributes(&bytes, 11).unwrap_err(),
+            "output exceeds 11-byte limit"
+        );
+        assert_eq!(
+            pending_attributes(&bytes, 12).unwrap(),
+            [("id".into(), "éé".into())]
+        );
+    }
+
+    #[test]
+    fn pending_attributes_share_the_remaining_output_budget() {
+        // <p id="" name="" multiple="true" occupies 32 bytes.
+        let bytes = [0x55, 0x21, 0x20, END];
+        assert_eq!(
+            pending_attributes(&bytes, 31).unwrap_err(),
+            "output exceeds 31-byte limit"
+        );
+        assert_eq!(pending_attributes(&bytes, 32).unwrap().len(), 3);
+    }
 
     #[test]
     fn wml13_registry_classifies_all_256_pages_per_code_space() {
