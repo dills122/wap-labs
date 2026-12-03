@@ -2,6 +2,7 @@ name: CodeQL
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [main]
   push:
     branches: [main]
@@ -15,11 +16,13 @@ permissions:
   security-events: write
 
 concurrency:
-  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  # A title or body edit must not cancel an in-flight analysis.
+  group: codeql-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('edit-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
