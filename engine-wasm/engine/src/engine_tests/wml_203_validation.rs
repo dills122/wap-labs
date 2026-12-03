@@ -44,7 +44,7 @@ fn wml_203_text_requires_xml_and_doctype_prologue_components() {
 
 #[test]
 fn wml_203_full_selected_dtd_family_loads_and_renders() {
-    let engine = load_strict(WML_203_DTD_FAMILY)
+    let engine = load_strict(example_wml(WML_203_DTD_FAMILY))
         .expect("the source-derived selected WML 1.3 family should load");
 
     assert_eq!(engine.active_card_id().as_deref(), Ok("main"));
@@ -59,7 +59,8 @@ fn wml_203_full_selected_dtd_family_loads_and_renders() {
 
 #[test]
 fn wml_203_text_and_normalized_wbxml_share_selected_dtd_validation() {
-    let text_engine = load_strict(WML_203_DTD_FAMILY).expect("strict text should load");
+    let text_engine =
+        load_strict(example_wml(WML_203_DTD_FAMILY)).expect("strict text should load");
     let tokenized_xml = WML_203_DTD_FAMILY
         .split_once("<wml")
         .map(|(_, body)| format!("<wml{body}"))

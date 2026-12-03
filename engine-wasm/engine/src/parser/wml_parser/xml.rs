@@ -58,6 +58,7 @@ pub(super) fn parse_xml_document(xml: &str) -> Result<XmlDocument, WmlLoadDiagno
     let mut has_xml_declaration = false;
 
     loop {
+        let event_start = reader.buffer_position();
         match reader.read_event() {
             Ok(Event::Decl(declaration)) => {
                 if has_xml_declaration {
@@ -70,16 +71,12 @@ pub(super) fn parse_xml_document(xml: &str) -> Result<XmlDocument, WmlLoadDiagno
                         "Malformed XML: XML declaration must precede the DOCTYPE and root element",
                     ));
                 }
-                let version = declaration.version().map_err(|err| {
-                    WmlLoadDiagnostic::malformed(format!(
-                        "Malformed XML: XML declaration version is invalid: {err}"
-                    ))
-                })?;
-                if version.as_ref() != "1.0" {
-                    return Err(WmlLoadDiagnostic::invalid(
-                        "Invalid WML prologue: XML declaration version must be '1.0'",
+                if event_start != 0 {
+                    return Err(WmlLoadDiagnostic::malformed(
+                        "Malformed XML: XML declaration must be first",
                     ));
                 }
+                validate_declaration(&declaration)?;
                 has_xml_declaration = true;
             }
             Ok(Event::Start(start)) => {
@@ -144,6 +141,9 @@ pub(super) fn parse_xml_document(xml: &str) -> Result<XmlDocument, WmlLoadDiagno
                 };
                 attach_node(&mut stack, &mut root, XmlNode::Element(element))?;
             }
+            Ok(Event::PI(pi)) if pi.target().eq_ignore_ascii_case("xml") => {
+                return Err(malformed_declaration());
+            }
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(err) => return Err(map_reader_error(err)),
@@ -161,6 +161,60 @@ pub(super) fn parse_xml_document(xml: &str) -> Result<XmlDocument, WmlLoadDiagno
         document_type,
         has_xml_declaration,
     })
+}
+
+fn malformed_declaration() -> WmlLoadDiagnostic {
+    WmlLoadDiagnostic::malformed("Malformed XML: invalid XML declaration")
+}
+
+// XML 1.0 productions [23], [24], [32] and [80]. quick-xml exposes the
+// declaration text but its field accessors do not enforce the full grammar.
+fn validate_declaration(raw: &str) -> Result<(), WmlLoadDiagnostic> {
+    const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+    let mut rest = raw.strip_prefix("xml").ok_or_else(malformed_declaration)?;
+    let mut field = |name: &str| -> Result<Option<&str>, WmlLoadDiagnostic> {
+        let spaced = rest.trim_start_matches(SPACE);
+        let Some(after_name) = spaced.strip_prefix(name) else {
+            return Ok(None);
+        };
+        if spaced.len() == rest.len() {
+            return Err(malformed_declaration());
+        }
+        let quoted = after_name
+            .trim_start_matches(SPACE)
+            .strip_prefix('=')
+            .ok_or_else(malformed_declaration)?
+            .trim_start_matches(SPACE);
+        let (value, trailing) = split_quoted(quoted).ok_or_else(malformed_declaration)?;
+        rest = trailing;
+        Ok(Some(value))
+    };
+    let version = field("version")?.ok_or_else(malformed_declaration)?;
+    if !version
+        .strip_prefix("1.")
+        .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(malformed_declaration());
+    }
+    if let Some(encoding) = field("encoding")? {
+        let mut bytes = encoding.bytes();
+        if !bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
+            || !bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        {
+            return Err(malformed_declaration());
+        }
+    }
+    if !matches!(field("standalone")?, None | Some("yes" | "no"))
+        || !rest.trim_start_matches(SPACE).is_empty()
+    {
+        return Err(malformed_declaration());
+    }
+    if version != "1.0" {
+        return Err(WmlLoadDiagnostic::invalid(
+            "Invalid WML prologue: XML declaration version must be '1.0'",
+        ));
+    }
+    Ok(())
 }
 
 fn map_reader_error(err: XmlError) -> WmlLoadDiagnostic {
@@ -231,7 +285,10 @@ fn take_word(value: &str) -> Option<(&str, &str)> {
 }
 
 fn take_quoted(value: &str) -> Option<(&str, &str)> {
-    let value = value.trim_start();
+    split_quoted(value.trim_start())
+}
+
+fn split_quoted(value: &str) -> Option<(&str, &str)> {
     let quote = value.chars().next()?;
     if !matches!(quote, '\'' | '"') {
         return None;

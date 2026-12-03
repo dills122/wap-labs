@@ -2,6 +2,13 @@
 
 Purpose: implementation-ready documentation for a maintainable WaveNav WASM WML engine based on WML 1.1 semantics.
 
+## Text-deck declarations
+
+On native and WASM, the XML declaration must be the first item after an optional UTF-8 BOM.
+It requires `version`, followed by optional `encoding` and `standalone` fields in that order.
+A misplaced or malformed declaration rejects the load with one malformed XML diagnostic and
+preserves the active deck. A syntactically valid version other than `1.0` is invalid for WML.
+
 ## Canonical Docs
 
 Use these as the current source of truth:

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine_tests::example_wml;
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_test::*;
@@ -540,7 +541,7 @@ fn wasm_wml_203_strict_prologue_and_selected_dtd_family_match_native_behavior() 
 
     engine
         .load_deck_context_wasm(
-            WML_203_DTD_FAMILY,
+            example_wml(WML_203_DTD_FAMILY),
             "http://example.test/apps/wml-203.wml",
             "text/vnd.wap.wml; validation=strict",
             None,
@@ -766,7 +767,7 @@ fn wasm_wml_301_duplicate_same_card_access_advances_history_push_sequence() {
 fn wasm_wml_301_card_table_boundaries_match_native_render_and_navigation() {
     let mut engine = WmlEngine::wasm_new();
     engine
-        .load_deck_wasm(WML_301_CARD_TABLE_BOUNDARIES)
+        .load_deck_wasm(example_wml(WML_301_CARD_TABLE_BOUNDARIES))
         .expect("source-derived table fixture should load through WASM");
 
     assert_eq!(
@@ -1089,7 +1090,9 @@ fn wasm_wml_303_prev_override_exposes_empty_history_to_host_fallback() {
 
 #[wasm_bindgen_test]
 fn wasm_wml_fx_paragraph_nonbreaking_space() {
-    let plain = include_str!("../../examples/source/wml-201-inline-nonbreaking-space.wml");
+    let plain = example_wml(include_str!(
+        "../../examples/source/wml-201-inline-nonbreaking-space.wml"
+    ));
     let anchor = plain.replace(
         r##"Red&nbsp;<a href="#next">Fox</a>"##,
         r##"Red$(space)<anchor>Fox<go href="#next"/></anchor>"##,
@@ -1183,7 +1186,9 @@ fn wasm_wml_fx_paragraph_nonbreaking_space_preserves_preformatted_labels() {
 
 #[wasm_bindgen_test]
 fn wasm_wml_201_anchor_tasks_match_native_frames_and_state() {
-    let deck = include_str!("../../examples/source/wml-201-anchor-tasks.wml");
+    let deck = example_wml(include_str!(
+        "../../examples/source/wml-201-anchor-tasks.wml"
+    ));
     let mut native = WmlEngine::new();
     native.load_deck(deck).expect("native WML 1.3 deck");
     let mut wasm = WmlEngine::wasm_new();
@@ -1246,10 +1251,10 @@ fn wasm_wml_308_input_title_frames_match_native_before_and_after_title_updates()
 
     let mut native = WmlEngine::new();
     native
-        .load_deck_context(EXAMPLE, URL, CONTENT_TYPE, None)
+        .load_deck_context(example_wml(EXAMPLE), URL, CONTENT_TYPE, None)
         .expect("native title deck should load");
     let mut wasm = WmlEngine::wasm_new();
-    wasm.load_deck_context_wasm(EXAMPLE, URL, CONTENT_TYPE, None, None)
+    wasm.load_deck_context_wasm(example_wml(EXAMPLE), URL, CONTENT_TYPE, None, None)
         .expect("WASM title deck should load");
 
     for (caption, expected) in [("City", "[City: Oslo]"), ("District", "[District: Oslo]")] {
