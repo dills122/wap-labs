@@ -22,7 +22,12 @@ export const DIAGNOSTIC_PROJECTION_LIMITS = {
 const REDACTED_QUERY_VALUE = '[redacted]';
 const INVALID_URL = '[invalid-url]';
 
-const SENSITIVE_QUERY_NAMES = new Set<string>(APPLICATION_STATE_SENSITIVE_QUERY_KEYS);
+const compactQueryName = (name: string): string => name.replace(/[_-]/g, '').toLowerCase();
+const SENSITIVE_QUERY_NAMES = new Set(APPLICATION_STATE_SENSITIVE_QUERY_KEYS.map(compactQueryName));
+
+const MAX_SENSITIVE_NAME_LENGTH = Math.max(
+  ...Array.from(SENSITIVE_QUERY_NAMES, (name) => name.length)
+);
 
 const RUN_MODES = new Set<RunMode>(['local', 'network']);
 const NAVIGATION_STATUSES = new Set<HostSessionState['navigationStatus']>([
@@ -154,19 +159,19 @@ const bounded = (value: string, limit: number): string =>
   value.length <= limit ? value : `${value.slice(0, Math.max(0, limit - 1))}…`;
 
 const isSensitiveQueryToken = (value: string): boolean => {
-  if (SENSITIVE_QUERY_NAMES.has(value)) {
-    return true;
-  }
-  for (const sensitiveName of SENSITIVE_QUERY_NAMES) {
-    if (value.endsWith(`_${sensitiveName}`) || value.endsWith(`-${sensitiveName}`)) {
-      return true;
-    }
+  const words = value.replace(/([a-z0-9])([A-Z])/g, '$1_$2').split(/[_-]/);
+  // Match only at word boundaries so names like "tokenizer" and "monkey" stay visible.
+  let suffix = '';
+  for (const word of words.reverse()) {
+    suffix = word.toLowerCase() + suffix;
+    if (suffix.length > MAX_SENSITIVE_NAME_LENGTH) break;
+    if (SENSITIVE_QUERY_NAMES.has(suffix)) return true;
   }
   return false;
 };
 
 const isSensitiveQueryName = (name: string): boolean => {
-  const normalized = name.trim().toLowerCase();
+  const normalized = name.trim();
   if (isSensitiveQueryToken(normalized)) return true;
   const bracketSegments = Array.from(normalized.matchAll(/\[([^\]]+)\]/g), (match) => match[1]);
   if (bracketSegments.length > 0) {
@@ -189,12 +194,13 @@ export const projectDiagnosticUrl = (value: string | undefined): string | undefi
     const url = new URL(trimmed, 'http://waves.invalid');
     url.username = '';
     url.password = '';
+    url.hash = '';
     const redactedQuery = new URLSearchParams();
     for (const [name, queryValue] of url.searchParams) {
       redactedQuery.append(name, isSensitiveQueryName(name) ? REDACTED_QUERY_VALUE : queryValue);
     }
     url.search = redactedQuery.toString();
-    const projected = absolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
+    const projected = absolute ? url.toString() : `${url.pathname}${url.search}`;
     return bounded(projected, DIAGNOSTIC_PROJECTION_LIMITS.urlLength);
   } catch {
     return INVALID_URL;

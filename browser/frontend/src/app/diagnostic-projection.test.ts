@@ -75,7 +75,7 @@ describe('diagnostic projection', () => {
       history: [
         {
           url: 'https://example.test/form',
-          requestedUrl: 'https://example.test/form?token=typed-post-secret',
+          requestedUrl: 'https://example.test/form?accessToken=typed-post-secret#replay-card',
           method: 'POST',
           headers: {
             Authorization: 'authorization-secret',
@@ -110,6 +110,12 @@ describe('diagnostic projection', () => {
     expect(serialized).not.toContain('Proxy-Authorization');
     expect(projected.hasError).toBe(true);
     expect(projected.historyLength).toBe(1);
+    expect(projected.currentHistoryEntry?.requestedUrl).toBe(
+      'https://example.test/form?accessToken=%5Bredacted%5D'
+    );
+    expect(session.history?.[0]?.requestedUrl).toBe(
+      'https://example.test/form?accessToken=typed-post-secret#replay-card'
+    );
     expect(projected.currentHistoryEntry?.headers).toEqual({
       count: 4,
       contentType: 'application/x-www-form-urlencoded'

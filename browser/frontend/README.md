@@ -50,7 +50,12 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - key driving (`up`, `down`, `enter`)
 - render output viewport
 - runtime snapshot panel
-- deterministic event timeline panel + JSON export path for bug triage artifacts
+- deterministic event timeline panel + JSON export path for bug triage artifacts. The
+  `allowlist-v1` diagnostic URL projection omits userinfo and all fragments (including WML
+  card anchors). It masks sensitive query values across case, camel, snake and kebab spellings
+  and preserves ordinary query values. Navigation and replay use the original URL.
+  Run `node --test browser/frontend/e2e/diagnostic-url.test.mjs` from the repository root
+  with the WaveNav WASM package built and Playwright Chromium installed.
 - developer-panel serialization is gated behind the drawer being open to avoid hot-path churn
 - startup probe, navigation, and host fetch paths have been reduced to avoid unnecessary UI blocking
 
