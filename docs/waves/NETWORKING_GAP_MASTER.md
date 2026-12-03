@@ -1,7 +1,6 @@
 # Networking Gap Master (Consolidated)
 
 Status: active
-Updated: 2026-03-05
 
 This document consolidates prior networking gap docs into one execution-oriented reference.
 
@@ -13,36 +12,36 @@ Supersedes:
 
 ## Scope
 
-WAP protocol-native transport closure for:
+The active `wap-net-core` profile selects WDP over UDP/IPv4, ICMP for WCMP,
+and connectionless WSP. For native desktop fetches, GET and POST use the
+connectionless executor. See the [layer definition](networking-layer-definition.md),
+[selected Class C obligations](WAP_1_2_1_TRANSPORT_SCR_LEDGERS.md#selected-class-c-transport-path),
+and [native fetch implementation](../../transport-rust/src/native_fetch.rs).
 
-- WDP
-- WTP
-- WSP
-- WTLS (phase-gated, default disabled)
+## P0 blockers for the active profile
 
-## P0 Blockers
+The [profile decision record](NETWORK_PROFILE_DECISION_RECORD.md#rollback-criteria)
+defines when to roll back to `gateway-bridged`. Treat these regressions as blockers:
 
-1. WTP reliability core (`RQ-TRN-005..009`, `RQ-TRN-016`)
-- Missing: deterministic retransmission policy, duplicate/TID window handling, NACK hold-off profile behavior.
-- Ticket lane: `T0-18`
+- The selected GET/POST/REPLY replay fails.
+- A browser or engine boundary contract check fails.
+- A cross-layer transport/runtime host-flow fixture regresses.
 
-2. WDP datagram/UDP contract (`RQ-TRN-001..004`)
-- Missing: concrete protocol-native datagram trait as ingress boundary, deterministic malformed/MTU/SAR profile behavior.
-- Ticket lane: `T0-19`
+The completed [T0-19 WDP datagram and UDP mapping slice](WORK_ITEMS.md)
+([port-mapping tests](../../transport-rust/src/network/wdp/tests.rs))
+and [WSP registry and unknown-token slice](WORK_ITEMS.md#t0-20-wsp-header-registry-completion-and-unknown-token-policy)
+provide baseline evidence for the active profile.
 
-3. WSP registry and unknown-token behavior (`RQ-TRN-014`, `RQ-TRN-018`)
-- Missing: full assigned-number coverage in active profile with deterministic unknown-token/page policy.
-- Ticket lane: `T0-20`
+The [WTP reliability slice](WORK_ITEMS.md#t0-18-wtp-retransmissionnack-hold-off-policy-extraction-and-implementation)
+covers retransmission and NACK hold-off in [module tests](../../transport-rust/src/network/wtp/retransmission.rs).
+Connection-oriented WSP/WTP is dormant on the desktop fetch path. Activating
+that service requires a separate extension-profile decision.
 
-## P1 Critical Next
+## Completed promotion gates
 
-1. WTLS phase boundary (`RQ-SEC-004`, `RQ-SEC-005`)
-- Explicit no-op vs minimal-active mode; no implicit activation.
-- Ticket lane: `T0-21`
-
-2. Replay/interop promotion gates (`RQ-TRN-005..019`)
-- CONNECT/GET/REPLY + retransmit/duplicate fixture corpus required for profile promotion.
-- Ticket lane: `T0-22`
+See the [WTLS phase boundary](WORK_ITEMS.md#t0-21-wtls-phase-boundary-and-minimal-handshake-reliability-lane)
+and [interop replay harness](WORK_ITEMS.md#t0-22-networking-interop-replay-harness-and-golden-event-corpus)
+for the security posture and replay evidence used for core promotion.
 
 ## P2 Hardening
 
@@ -79,10 +78,6 @@ Execution sources:
 
 ## Promotion gate rule
 
-Promotion from `gateway-bridged` to `wap-net-core` required:
-
-1. `T0-18`, `T0-19`, `T0-20`, `T0-22` are green.
-2. `T0-21` posture is explicit and default-safe.
-3. profile gates in `docs/waves/networking-migration-readiness-checklist.md` are satisfied.
-
-This promotion gate is now satisfied; future networking gap work targets `wap-net-ext` depth and any regression-triggered rollback conditions.
+The [promotion gates](NETWORK_PROFILE_DECISION_RECORD.md#promotion-gates)
+record the satisfied core promotion and the evidence required to maintain it.
+Broader `wap-net-ext` capabilities require a separate promotion decision.

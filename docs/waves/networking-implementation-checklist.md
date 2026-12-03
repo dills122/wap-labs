@@ -42,15 +42,10 @@ Traceability requirement:
    `docs/waves/SPEC_TEST_COVERAGE.md`; direct normative evidence must be
    distinguished from provisional project-authored tests.
 
-## 3) Immediate implementation checklist
+## 3) Implementation and acceptance checklist
 
-Execution priority override (`2026-03-08` refresh):
-
-1. `T0-27` native connectionless desktop fetch path
-2. `T0-28` browser host mode selection + fallback
-3. `T0-29` native Kannel smoke evidence gate
-4. `M1-16` payload guardrails
-5. after `T0-27..T0-29`, prioritize cross-lane runtime/compliance work over broader transport breadth
+Use the [work-items board](WORK_ITEMS.md) for current sequencing. The checks
+below describe the acceptance criteria for each networking layer.
 
 ### F0: Foundation and policy
 
