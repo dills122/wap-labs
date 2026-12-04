@@ -625,7 +625,10 @@ html[data-high-contrast='true'] {
 
 .welcome-empty-state {
   width: min(100%, 35rem);
-  align-self: center;
+  /* Auto margins center only while the panel fits; when taller than the row it
+     starts at the top and scrolls instead of overflowing under the header. */
+  align-self: start;
+  margin-block: auto;
   padding: var(--space-lg);
   color: var(--host-text);
 }
