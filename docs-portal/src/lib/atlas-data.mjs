@@ -620,3 +620,99 @@ function sortRecord(record) {
 function compareStrings(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
+
+const overviewLayers = [
+  { owner: 'engine-wasm', name: 'WaveNav engine' },
+  { owner: 'transport-rust', name: 'Lowband transport' },
+  { owner: 'browser', name: 'Waves host' },
+  { owner: 'gateway-kannel', name: 'Kannel gateway' }
+];
+
+export function coveragePercent(count, total) {
+  return total ? new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 }).format(count / total) : 'Not measured';
+}
+
+export function overviewHeadlines({ total, implemented, verified }) {
+  if (implemented > 0 && implemented === verified) {
+    return [{ label: 'Clauses implemented with recorded test evidence', count: implemented, total }];
+  }
+  return [
+    { label: 'Clauses implemented', count: implemented, total },
+    { label: 'Clauses verified', count: verified, total }
+  ];
+}
+
+function hasText(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function summarizeClauses(clauses, directEvidenceIds) {
+  const implemented = clauses.filter(clause => clause.mapping.clauseImplementationStatus === 'implemented');
+  const verified = implemented.filter(({ id, fixturePlan }) =>
+    fixturePlan?.status === 'implemented' &&
+    ([fixturePlan.evidence?.testPath, fixturePlan.evidence?.command].every(hasText) || directEvidenceIds.has(id))
+  );
+  return { total: clauses.length, implemented: implemented.length, verified: verified.length };
+}
+
+export function overviewCoverage(selectedFamilies, strictFamilies) {
+  const directEvidenceIds = new Set(selectedFamilies.flatMap(({ directEvidence }) =>
+    hasText(directEvidence?.testPath) && directEvidence.commands?.some(hasText)
+      ? directEvidence.implementedClauseIds : []
+  ));
+  const summarize = clauses => summarizeClauses(clauses, directEvidenceIds);
+  const all = selectedFamilies.flatMap(family => family.clauses);
+  const layers = overviewLayers.map(({ owner, name }) => {
+    const owned = clause => clause.mapping.ownerLayers.includes(owner);
+    const families = strictFamilies.flatMap(spec => {
+      const family = selectedFamilies.find(entry => entry.family === spec.family);
+      const clauses = family?.clauses.filter(owned) ?? [];
+      if (!clauses.length && !spec.ownerLayers.includes(owner)) return [];
+      return [{ id: spec.family, profile: spec.targetDisposition, ...summarize(clauses) }];
+    });
+    const parents = selectedFamilies.flatMap(family => family.parents).filter(parent => parent.ownerLayers.includes(owner));
+    const partial = parents.filter(parent => parent.implementationStatus === 'partial').length;
+    const missing = parents.filter(parent => parent.implementationStatus === 'missing').length;
+    return { owner, name, families, partial, missing, ...summarize(all.filter(owned)) };
+  });
+  return {
+    overall: summarize(all),
+    families: selectedFamilies.map(family => ({ id: family.family, ...summarize(family.clauses) })),
+    layers
+  };
+}
+
+export function nativeSmokeCount(scenarios) {
+  const smoke = scenarios?.filter(scenario => scenario.suite === 'smoke');
+  return smoke?.length || null;
+}
+
+export function desktopCoverage(inventory) {
+  if (!inventory?.scenarios?.length) return null;
+  const counts = { complete: 0, partial: 0, missing: 0, blocked: 0 };
+  for (const { status } of inventory.scenarios) {
+    if (!Object.hasOwn(counts, status)) return null;
+    counts[status]++;
+  }
+  return { ...counts, total: inventory.scenarios.length };
+}
+
+export async function openBugCount(priority, request = fetch) {
+  const query = `repo:dills122/wap-labs is:issue is:open label:"type:bug" label:"priority:${priority}"`;
+  const url = new URL('https://api.github.com/search/issues');
+  url.searchParams.set('q', query);
+  url.searchParams.set('per_page', '1');
+  const link = 'https://github.com/dills122/wap-labs/issues?q=' + encodeURIComponent(query);
+  try {
+    const response = await request(url, { signal: AbortSignal.timeout(4000) });
+    if (response.ok) {
+      const result = await response.json();
+      if (result.incomplete_results === false && Number.isSafeInteger(result.total_count) && result.total_count >= 0) {
+        return { priority, link, count: result.total_count, asOf: new Date().toISOString() };
+      }
+    }
+  } catch {
+    // Pages must still build when GitHub is unavailable or the anonymous quota is exhausted.
+  }
+  return { priority, link, count: null, asOf: null };
+}
