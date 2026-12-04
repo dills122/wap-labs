@@ -7,7 +7,7 @@ goal: Verify engine-owned text form state commits deterministically and local mo
 testing-ac:
 - Load the example in Waves local mode and confirm activeCardId starts at login.
 - Press Enter on the username field, type a new value, and press Enter to commit.
-- Move to the PIN field, type digits, and confirm the viewport masks the committed value.
+- Click handset Down to select PIN, then type four digits without refocusing the LCD and confirm four masked characters appear.
 - Submit the card and confirm Waves reports a captured external intent instead of performing a fetch.
 - With delayed host draft updates, submit immediately after typing and confirm both keyboard Enter and the Select softkey preserve the exact username and PIN payload.
 -->
