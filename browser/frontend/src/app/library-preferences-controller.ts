@@ -20,6 +20,7 @@ import { applyHostAccessibility, type HostAccessibility } from './host-accessibi
 import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-control';
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
+import { SHOW_VIEWPORT_EVENT } from './host-view';
 
 export interface LibraryPreferencesControllerOptions {
   store?: ApplicationStateStore;
@@ -139,6 +140,8 @@ export class LibraryPreferencesController {
       .querySelector('#utility-rail-panel')
       ?.removeEventListener('click', this.revealToolsTab, true);
     this.document.removeEventListener('keydown', this.handleKeydown, true);
+    this.document.removeEventListener(SHOW_VIEWPORT_EVENT, this.showViewport);
+    this.document.querySelector('#btn-inspector')?.removeEventListener('click', this.showViewport);
   }
 
   commandHandlers(): Partial<Record<ApplicationCommandId, () => void>> {
@@ -190,6 +193,11 @@ export class LibraryPreferencesController {
         void this.run(this.savePreferences);
       }
     );
+    for (const type of ['input', 'change']) {
+      required<HTMLFormElement>(this.document, '#preferences-form').addEventListener(type, () =>
+        this.setSaveStatus('')
+      );
+    }
     required<HTMLButtonElement>(this.document, '#btn-reset-preferences').addEventListener(
       'click',
       () => void this.run(this.resetPreferences)
@@ -209,6 +217,8 @@ export class LibraryPreferencesController {
       .querySelector('#utility-rail-panel')
       ?.addEventListener('click', this.revealToolsTab, true);
     this.document.addEventListener('keydown', this.handleKeydown, true);
+    this.document.addEventListener(SHOW_VIEWPORT_EVENT, this.showViewport);
+    this.document.querySelector('#btn-inspector')?.addEventListener('click', this.showViewport);
   }
 
   private readonly run = async (action: () => Promise<void>): Promise<void> => {
@@ -260,6 +270,10 @@ export class LibraryPreferencesController {
     }
   }
 
+  // Opening the viewport (or Developer Tools) from Library/Preferences
+  // leaves those surfaces; focus stays with the control that was used.
+  private readonly showViewport = (): void => this.closeSurfaces(false);
+
   private readonly revealToolsTab = (event: Event): void => {
     if (!(event.target instanceof Element) || !event.target.closest('[role="tab"]')) return;
     if (
@@ -285,6 +299,7 @@ export class LibraryPreferencesController {
       'false'
     );
     this.hideResetConfirmation();
+    this.setSaveStatus('');
     if (restoreFocus) this.opener?.focus();
   }
 
@@ -295,6 +310,13 @@ export class LibraryPreferencesController {
     const preferences = required<HTMLElement>(this.document, '#preferences-surface');
     if (library.hidden && preferences.hidden) return;
     event.preventDefault();
+    const confirmation = required<HTMLElement>(this.document, '#reset-all-confirmation');
+    if (!confirmation.hidden) {
+      // First Escape only dismisses the destructive confirmation.
+      this.hideResetConfirmation();
+      required<HTMLButtonElement>(this.document, '#btn-request-reset-all').focus();
+      return;
+    }
     this.closeSurfaces();
   };
 
@@ -551,6 +573,7 @@ export class LibraryPreferencesController {
     this.renderPreferences();
     this.applyPresentationPreferences();
     this.options.notify('Preferences saved.');
+    this.setSaveStatus('Preferences saved.');
   };
 
   private readonly resetPreferences = async (): Promise<void> => {
@@ -560,6 +583,11 @@ export class LibraryPreferencesController {
     this.applyPresentationPreferences();
     this.options.notify('Preferences reset to defaults.');
   };
+
+  // Visible confirmation next to Save; the status bar hides non-error status.
+  private setSaveStatus(message: string): void {
+    required<HTMLElement>(this.document, '#preferences-save-status').textContent = message;
+  }
 
   private showResetConfirmation(): void {
     const confirmation = required<HTMLElement>(this.document, '#reset-all-confirmation');

@@ -545,6 +545,16 @@ summary {
   grid-column: 1 / -1;
 }
 
+.preferences-save-status {
+  align-self: center;
+  color: var(--status-ok-text);
+  font-weight: 600;
+}
+
+.preferences-save-status:empty {
+  display: none;
+}
+
 .reset-confirmation {
   margin-block-start: var(--space-md);
   align-items: center;
