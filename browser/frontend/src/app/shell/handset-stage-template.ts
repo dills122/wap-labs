@@ -10,7 +10,7 @@ import { welcomeHelpTemplate } from './welcome-help-template';
 export const handsetStageTemplate = () => `
   <section class="handset-stage simulator-stage" aria-label="${WAVES_COPY.shell.simulatorStage}">
     <div class="stage-heading">
-      <span>${WAVES_COPY.shell.referenceView}</span>
+      <h2 id="active-deck-title">${WAVES_COPY.shell.deckView}</h2>
       <span class="stage-heading-actions">
         <button
           id="btn-welcome-toggle"
@@ -21,7 +21,7 @@ export const handsetStageTemplate = () => `
         >
           ${WAVES_COPY.shell.welcome}
         </button>
-        <span>${WAVES_COPY.shell.classCReferenceProfile}</span>
+        <span>${WAVES_COPY.shell.classC}</span>
       </span>
     </div>
     ${welcomeHelpTemplate()}

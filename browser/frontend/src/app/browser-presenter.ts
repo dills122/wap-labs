@@ -15,6 +15,7 @@ import {
   validateTimelineExport
 } from './timeline';
 import type { BrowserShellRefs } from './browser-shell-template';
+import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { inferStatusTone, uiEvents } from '../ui-helpers';
 import { WAVES_CONFIG } from './waves-config';
 import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
@@ -73,6 +74,7 @@ export class BrowserPresenter {
   private timelineState = createTimelineState();
 
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly toastHome: HTMLElement | null;
   private toastShowing = false;
   private activeToast: ToastNotification | undefined;
   private toastQueue: ToastNotification[] = [];
@@ -117,6 +119,7 @@ export class BrowserPresenter {
 
   constructor(refs: BrowserShellRefs, initialSession: HostSessionState, maxTimelineEvents: number) {
     this.refs = refs;
+    this.toastHome = refs.toastEl.parentElement;
     this.maxTimelineEvents = maxTimelineEvents;
     this.hostSessionState = initialSession;
     const viewportElements =
@@ -222,6 +225,10 @@ export class BrowserPresenter {
 
   setStatus(message: string): void {
     this.statusText = message;
+    this.refs.navigationPhaseBarEl?.toggleAttribute(
+      'data-repeats-status',
+      this.matchesRecovery(message)
+    );
     const tone = inferStatusTone(message);
     if (statusSignalsSuccessfulRecovery(message, tone)) {
       this.supersedeFailureToasts();
@@ -297,6 +304,7 @@ export class BrowserPresenter {
   private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
     if (recovery) recovery.hidden = !visible;
+    this.placeToast();
     const status = this.refs.developerToolsRootEl?.querySelector(
       '[data-devtools-value="navigation-status"]'
     );
@@ -449,9 +457,32 @@ export class BrowserPresenter {
     this.presentToast(notification);
   }
 
+  // A navigation error has one in-flow message while its toast is alive.
+  // Other notifications retain their own lifetime and presentation.
+  private placeToast(): void {
+    const bar = this.refs.navigationPhaseBarEl;
+    const message = bar?.querySelector('#navigation-error-message');
+    const matches =
+      this.activeToast?.tone === 'error' && this.matchesRecovery(this.activeToast.message);
+    const parent = matches ? message?.parentElement : this.toastHome;
+    if (parent && this.refs.toastEl.parentElement !== parent) parent.append(this.refs.toastEl);
+  }
+
+  private matchesRecovery(feedback: string): boolean {
+    const bar = this.refs.navigationPhaseBarEl;
+    const error = bar?.querySelector('#navigation-error-message')?.textContent;
+    return Boolean(
+      !bar?.hidden &&
+      error &&
+      (feedback === WAVES_COPY.status.fetchFailed(error) ||
+        feedback === WAVES_COPY.status.deckParseFailed(error))
+    );
+  }
+
   private presentToast(notification: ToastNotification): void {
     this.toastShowing = true;
     this.activeToast = notification;
+    this.placeToast();
     this.refs.toastEl.textContent = notification.message;
     this.refs.toastEl.className = `toast toast-${notification.tone}`;
     if (notification.announce) {
@@ -515,6 +546,16 @@ export class BrowserPresenter {
   }
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
+    if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
+      const bundled = LOCAL_DECK_EXAMPLES.find((example) => example.baseUrl === snapshot.baseUrl);
+      const url = URL.parse(snapshot.baseUrl);
+      const title =
+        bundled?.label ||
+        (url?.host && (url.pathname.split('/').filter(Boolean).pop() || url.hostname)) ||
+        WAVES_COPY.shell.deckView;
+      this.refs.activeDeckTitleEl.textContent = title;
+      this.refs.activeDeckTitleEl.title = title;
+    }
     this.latestSnapshot = snapshot;
     this.snapshotDirty = true;
     this.scheduleDeveloperPanelFlush();

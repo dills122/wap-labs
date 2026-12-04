@@ -31,7 +31,7 @@ test(
       '&access_token=SNAKE-CONTROL&ACCESS-TOKEN=KEBAB-CONTROL#access_token=FRAGMENT-CONTROL';
     for (const url of [ordinary, credential]) {
       await page.getByRole('combobox', { name: 'Address' }).fill(url);
-      await page.getByRole('button', { name: 'Go', exact: true }).click();
+      await page.getByRole('button', { name: 'Load', exact: true }).click();
       await page.waitForFunction((expected) => {
         const session = window.__WAVENAV_STORY_EVIDENCE__.collect().session;
         return session.navigationStatus === 'error' && session.requestedUrl === expected;

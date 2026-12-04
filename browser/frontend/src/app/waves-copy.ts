@@ -9,7 +9,7 @@ const locale = {
   shell: {
     back: 'Back',
     reload: 'Reload',
-    go: 'Go',
+    go: 'Load',
     stop: 'Stop',
     address: 'Address',
     addressPlaceholder: 'Enter a WAP or WML URL',
@@ -17,7 +17,7 @@ const locale = {
     deckView: 'Deck View',
     deckViewport: 'Deck viewport',
     simulatorStage: 'WAP simulator stage',
-    referenceView: 'Reference View',
+    classC: 'Class C',
     idle: 'idle',
     up: 'Up',
     select: 'Select',

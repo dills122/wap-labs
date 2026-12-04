@@ -6,6 +6,7 @@ import { PNG } from 'playwright-core/lib/utilsBundle';
 import { checkSoundingsContrast } from './contrast.mjs';
 import { panelNames } from '../keyboard-focus.mjs';
 
+const progress = process.argv.includes('--progress');
 const update = process.argv.includes('--update');
 const browser = await chromium.launch({
   // Repaint the whole tile so rounded edges do not depend on prior scroll or focus damage.
@@ -58,13 +59,13 @@ async function compare(name, buffer) {
   );
 }
 
-async function run(viewport) {
+async function run(viewport, colorScheme) {
   const page = await browser.newPage({
     viewport,
     deviceScaleFactor: 1,
     locale: 'en-US',
     timezoneId: 'UTC',
-    colorScheme: 'light',
+    colorScheme,
     reducedMotion: 'reduce'
   });
   page.setDefaultTimeout(8000);
@@ -99,6 +100,14 @@ async function run(viewport) {
     const prefix = viewport.width + '-' + scene;
     const options = { animations: 'disabled', caret: 'hide' };
     const screen = byId('viewport');
+    if (progress) {
+      if (lcd) await screen.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        ...options,
+        path: '/results/' + colorScheme + '-' + prefix + '.png'
+      });
+      return;
+    }
     if (lcd) {
       await screen.scrollIntoViewIfNeeded();
       await compare(prefix + '-lcd', await screen.screenshot(options));
@@ -118,6 +127,10 @@ async function run(viewport) {
       window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId === 'home' &&
       window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.focusedLinkIndex === 0
   );
+  const framePixels = () =>
+    byId('viewport')
+      .locator('canvas')
+      .evaluate((canvas) => canvas.toDataURL());
   await byId('viewport').focus();
   await capture('basic', true);
   await click('btn-library');
@@ -150,6 +163,7 @@ async function run(viewport) {
     () => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.focusedSelectEditName === 'Country'
   );
   await capture('forms-select', true);
+  const selectedFrame = await framePixels();
   await click('btn-inspector');
   for (const tab of panelNames) {
     await click('devtools-tab-' + tab);
@@ -166,7 +180,33 @@ async function run(viewport) {
   await byId('btn-navigation-retry').waitFor();
   await byId('btn-navigation-retry').scrollIntoViewIfNeeded();
   await byId('btn-navigation-retry').click({ trial: true });
+  assert.equal(await framePixels(), selectedFrame, 'failed request retains the edited field frame');
   await capture('error');
+  if (progress) {
+    await page.goto(
+      'http://story.test/browser-story.html?host-delay=engineLoadDeckContextFrame:4500'
+    );
+    await state(
+      () =>
+        document.body.dataset.bootPhase === 'deck-ready' &&
+        window.__WAVENAV_STORY_EVIDENCE__?.collect().session.navigationStatus === 'loaded'
+    );
+    await click('btn-mode-network');
+    const committedFrame = await framePixels();
+    await byId('fetch-url').fill('http://fixtures.test/examples/yourFirstDeck.wml');
+    await click('btn-fetch-url');
+    await state(
+      () =>
+        document.querySelector('#viewport').getAttribute('aria-busy') === 'true' &&
+        document.querySelector('#btn-fetch-url').dataset.navigationAction === 'stop'
+    );
+    assert.equal(await framePixels(), committedFrame, 'pending load preserves the last frame');
+    await capture('loading');
+    await click('btn-fetch-url');
+    await state(() => document.querySelector('#btn-fetch-url').dataset.navigationAction === 'go');
+    assert.equal(await framePixels(), committedFrame, 'Stop preserves the last frame');
+    await capture('cancelled');
+  }
   await page.close();
 }
 try {
@@ -177,10 +217,16 @@ try {
     [880, 640],
     [375, 780]
   ]) {
-    await run({ width, height });
+    for (const scheme of progress ? ['light', 'dark'] : ['light']) {
+      await run({ width, height }, scheme);
+    }
   }
   assert.equal(failures.length, 0, failures.join('\n'));
-  console.log('Soundings ' + (update ? 'recorded' : 'matched') + ' at all three sizes.');
+  console.log(
+    'Soundings ' +
+      (progress ? 'progress captured' : update ? 'recorded' : 'matched') +
+      ' at all three sizes.'
+  );
 } finally {
   await browser.close();
 }

@@ -393,27 +393,39 @@ const captureDefaultVisual = async (page, name, dimensions) => {
     footerBefore.equals(footerAfter),
     `${name}: routine navigation must not change the footer`
   );
-  const navigationLayout = await page.evaluate(() => {
+  const navigationLayout = await page.evaluate(async () => {
     const main = document.querySelector('.browser-main');
     const bar = document.querySelector('#navigation-phase-bar');
-    const handset = document.querySelector('.handset-housing');
-    const measure = () => ({
-      mainHeight: main.getBoundingClientRect().height,
-      handsetTop: handset.getBoundingClientRect().top
-    });
+    const lcd = document.querySelector('#viewport');
+    const measure = () => {
+      const { width, height } = lcd.getBoundingClientRect();
+      return { width, height };
+    };
     const before = measure();
     bar.dataset.navigationState = 'error';
     bar.querySelector('#navigation-recovery').hidden = false;
     bar.hidden = false;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const during = measure();
+    const overlapsStage =
+      main.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 0.5;
+    const coversFirstRow =
+      document.querySelector('.stage-heading').getBoundingClientRect().bottom >
+      lcd.getBoundingClientRect().top;
     bar.hidden = true;
     bar.querySelector('#navigation-recovery').hidden = true;
-    return { before, during };
+    return { before, during, overlapsStage, coversFirstRow };
   });
   assert.deepEqual(
     navigationLayout.during,
     navigationLayout.before,
-    `${name}: showing navigation recovery must not move the handset`
+    name + ': recovery preserves LCD size'
+  );
+  assert.ok(
+    !navigationLayout.overlapsStage && !navigationLayout.coversFirstRow,
+    name +
+      ': recovery and deck title leave the committed frame visible ' +
+      JSON.stringify(navigationLayout)
   );
   const handsetScreenshot = `${name}-handset-window-100-percent.png`;
   await page.screenshot({ path: path.join(outputDir, handsetScreenshot), fullPage: false });
@@ -448,7 +460,7 @@ const captureDefaultVisual = async (page, name, dimensions) => {
 };
 
 const assertRecoveryActionsVisible = async (page, name, checkFocus) => {
-  const recoveryLayout = await page.evaluate(() => {
+  const recoveryLayout = await page.evaluate(async () => {
     const bar = document.querySelector('#navigation-phase-bar');
     const recovery = document.querySelector('#navigation-recovery');
     bar.hidden = false;
@@ -456,6 +468,7 @@ const assertRecoveryActionsVisible = async (page, name, checkFocus) => {
     recovery.hidden = false;
     document.querySelector('#navigation-error-title').textContent = 'gateway · GATEWAY_TIMEOUT';
     document.querySelector('#navigation-error-message').textContent = 'Navigation failed';
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const buttons = [...recovery.querySelectorAll('button')].map((button) => {
       const rect = button.getBoundingClientRect();
       return {

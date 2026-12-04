@@ -8,7 +8,7 @@ import path from 'node:path';
 const image =
   'mcr.microsoft.com/playwright@sha256:766137e2d9caad4744187e53cdc89320ba6f2eb57cff097374020944b44dd0a9';
 
-export function runSoundingsVisual(frontend, dist, output, update) {
+export function runSoundingsVisual(frontend, dist, output, update, progress = false) {
   const require = createRequire(import.meta.url);
   const playwright = createRequire(require.resolve('@playwright/test/package.json'));
   const core = createRequire(playwright.resolve('playwright/package.json'));
@@ -43,7 +43,8 @@ export function runSoundingsVisual(frontend, dist, output, update) {
       image,
       'node',
       '/runner/scripts/soundings/capture.mjs',
-      ...(update ? ['--update'] : [])
+      ...(update ? ['--update'] : []),
+      ...(progress ? ['--progress'] : [])
     ],
     { stdio: 'inherit' }
   );
@@ -74,8 +75,9 @@ if (import.meta.main) {
     runSoundingsVisual(
       frontend,
       dist,
-      path.join(frontend, 'test-results/soundings'),
-      process.argv.includes('--update-visual')
+      process.env.WAVES_VISUAL_OUTPUT_DIR ?? path.join(frontend, 'test-results/soundings'),
+      process.argv.includes('--update-visual'),
+      process.argv.includes('--progress')
     );
   } finally {
     rmSync(dist, { recursive: true, force: true });

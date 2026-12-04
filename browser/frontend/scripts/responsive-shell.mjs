@@ -125,7 +125,13 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
             );
           }
         }
-        await measure('.stage-heading > span:first-child, .stage-heading-actions > span');
+        await measure('#active-deck-title, .stage-heading-actions > span');
+        await measure('#btn-load-local, #btn-library, #btn-preferences, #btn-inspector');
+        await failAddress(page, 'contrast-default');
+        await measure(
+          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
+        );
+        await page.locator('#btn-navigation-return').click();
         await page.locator('#btn-welcome-toggle').click();
         await measure('.welcome-help-body p, .welcome-startup-option span');
         await page.locator('#btn-preferences').click();
@@ -134,6 +140,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
         await page.locator('#btn-save-preferences').click();
         await expect(page.locator('html')).toHaveAttribute('data-high-contrast', 'true');
         await measure('#preferences-surface .application-surface-header p');
+        await page.locator('#btn-preferences-close').click();
+        await failAddress(page, 'contrast-error');
+        await measure(
+          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
+        );
       },
       { colorScheme: scheme }
     );
