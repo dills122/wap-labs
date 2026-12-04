@@ -2,6 +2,7 @@ name: Extended Quality - Required Path Gates + Advisory Baseline
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   schedule:
@@ -17,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: extended-quality-${{ github.event.pull_request.number || github.ref }}
+  # Metadata edits must preserve in-flight validation.
+  group: extended-quality-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('edit-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -28,7 +30,7 @@ env:
 jobs:
   changes:
     name: Classify Required Quality Paths
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && (github.event.action != 'edited' || github.event.changes.base.ref.from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -176,7 +178,7 @@ jobs:
 
   required-gate:
     name: Extended Quality Required Gate
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'push') && (github.event.action != 'edited' || github.event.changes.base.ref.from != '') }}
     permissions: {}
     needs: [changes, engine-clippy, rendered-accessibility]
     runs-on: ubuntu-latest
