@@ -64,7 +64,8 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - deterministic event timeline panel + JSON export path for bug triage artifacts. The
   `allowlist-v1` diagnostic URL projection omits userinfo and all fragments (including WML
   card anchors). It masks sensitive query values across case, camel, snake and kebab spellings
-  and preserves ordinary query values. Navigation and replay use the original URL.
+  and preserves ordinary query values. The phase detail, successful load announcement, and missing-fixture
+  feedback use the same URL projection. Navigation and replay use the original URL.
   Run `node --test browser/frontend/e2e/diagnostic-url.test.mjs` from the repository root
   with the WaveNav WASM package built and Playwright Chromium installed.
 - developer-panel serialization is gated behind the drawer being open to avoid hot-path churn
