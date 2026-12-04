@@ -137,11 +137,11 @@ export class ShellEventBindings {
       }
     });
 
-    this.bindEvent(
-      refs.runModeSelectEl,
-      'change',
-      runEngineAction('change-mode', actions.changeMode)
-    );
+    const changeMode = runEngineAction('change-mode', actions.changeMode);
+    this.bindEvent(refs.runModeSelectEl, 'change', (event) => {
+      this.deps.interruptPendingNavigation?.();
+      void changeMode(event);
+    });
     this.bindEvent(
       refs.localExampleSelectEl,
       'change',

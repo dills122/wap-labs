@@ -141,7 +141,7 @@ const createHostClient = () => {
   const defaultExample = defaultLocalDeckExample();
   return {
     health: vi.fn(async () => 'ok'),
-    fetchDeck: vi.fn(async (request: { url: string }) => ({
+    fetchDeck: vi.fn(async (request: { url: string }): Promise<FetchResponse> => ({
       ok: true,
       status: 200,
       finalUrl: request.url,
@@ -1018,6 +1018,85 @@ describe('BrowserController behavior coverage', () => {
 
     expect(hostClient.engineClearExternalNavigationIntentFrame).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ['failed', 'local'],
+    ['pending', 'local'],
+    ['pending', 'network']
+  ] as const)(
+    'settles a %s network request with the toolbar in %s mode',
+    async (scenario, mode) => {
+      const refs = createRefs();
+      const presenter = new BrowserPresenter(refs, initialSession, 20);
+      const hostClient = createHostClient();
+      const controller = new BrowserController(hostClient as never, presenter, refs);
+      await controller.init('<wml><card id="seed"/></wml>');
+      controllerPrivates(controller).timerRuntime.stop();
+      const queue = controllerPrivates(controller).keyboardIntentRouter;
+      refs.runModeSelectEl.value = 'network';
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await queue.whenIdle();
+      await flushAsyncWork();
+
+      const go = document.querySelector<HTMLButtonElement>('#btn-fetch-url')!;
+      const about = 'http://example.test/about';
+      refs.fetchUrlInput.value = about;
+      go.click();
+      await queue.whenIdle();
+      expect(presenter.getSessionState().finalUrl).toBe(about);
+      hostClient.engineLoadDeckContextFrame.mockClear();
+
+      const target = `http://example.test/${scenario}.wml`;
+      let finishFetch!: (response: FetchResponse) => void;
+      const response = new Promise<FetchResponse>((resolve) => {
+        finishFetch = resolve;
+      });
+      hostClient.fetchDeck.mockImplementationOnce(() => response);
+      refs.fetchUrlInput.value = target;
+      go.click();
+      await flushAsyncWork();
+      expect(go.dataset.navigationAction).toBe('stop');
+      if (scenario === 'failed') {
+        finishFetch(gatewayTimeoutResponse());
+        await queue.whenIdle();
+        expect(refs.navigationPhaseBarEl?.dataset.navigationState).toBe('error');
+      }
+
+      if (mode === 'network') {
+        finishFetch(fetchOk({ finalUrl: target }));
+        await queue.whenIdle();
+        expect(hostClient.engineLoadDeckContextFrame).toHaveBeenCalledOnce();
+        expect(presenter.getSessionState()).toMatchObject({
+          finalUrl: target,
+          runMode: 'network',
+          navigationStatus: 'loaded'
+        });
+        controller.dispose();
+        return;
+      }
+
+      refs.runModeSelectEl.value = 'local';
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await flushAsyncWork();
+      if (scenario === 'pending') {
+        expect(presenter.getSessionState().runMode).toBe('local');
+        expect(refs.loadLocalBtnEl.disabled).toBe(false);
+        finishFetch(fetchOk({ finalUrl: target }));
+      }
+      await queue.whenIdle();
+      expect(hostClient.engineLoadDeckContextFrame).not.toHaveBeenCalled();
+      expect(presenter.getSessionState()).toMatchObject({
+        finalUrl: about,
+        runMode: 'local',
+        navigationStatus: 'loaded'
+      });
+      expect(refs.navigationPhaseBarEl?.hidden).toBe(true);
+      expect(refs.fetchUrlInput.disabled).toBe(true);
+      expect(refs.loadLocalBtnEl.disabled).toBe(false);
+      expect(refs.statusMessages.at(-1)).toBe(WAVES_COPY.status.localModeEnabled);
+      controller.dispose();
+    }
+  );
 
   it('waits for a pending input draft before changing run mode', async () => {
     const refs = createRefs();

@@ -366,7 +366,10 @@ export const createNavigationStateMachine = (
   };
 
   const recoverToCommittedState = (): void => {
-    if (hostSessionState.navigationStatus !== 'error') {
+    if (
+      hostSessionState.navigationStatus !== 'error' &&
+      !(hostSessionState.navigationStatus === 'idle' && hostSessionState.finalUrl)
+    ) {
       return;
     }
     mergeSessionState({
