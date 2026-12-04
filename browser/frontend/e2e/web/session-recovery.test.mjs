@@ -1,0 +1,56 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium, expect } from '@playwright/test';
+import { build, preview } from 'vite';
+
+const RECOVER_URL = 'http://local.test/examples/yourFirstDeck.wml';
+let outDir;
+let server;
+let browser;
+let page;
+
+before(async () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  outDir = await mkdtemp(path.join(os.tmpdir(), 'waves-session-recovery-'));
+  await build({
+    root,
+    logLevel: 'warn',
+    build: { outDir, rollupOptions: { input: { story: path.join(root, 'browser-story.html') } } }
+  });
+  server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+  if (outDir) await rm(outDir, { recursive: true, force: true });
+});
+beforeEach(async () => {
+  page = await browser.newPage();
+  const url = new URL('browser-story.html', server.resolvedUrls.local[0]);
+  url.searchParams.set('recover-session-url', RECOVER_URL);
+  await page.goto(url.href);
+  await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
+});
+afterEach(async () => page?.close());
+
+test('crash recovery banner offers the GET and Restore GET loads it', async () => {
+  const banner = page.locator('#session-recovery');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('network request');
+  await page.locator('#btn-session-recovery-restore').click();
+  await expect(banner).toBeHidden();
+  await expect(page.locator('#active-url-label')).toContainText('yourFirstDeck.wml');
+});
+
+test('Not Now dismisses the banner without loading the session', async () => {
+  const banner = page.locator('#session-recovery');
+  await expect(banner).toBeVisible();
+  const before = await page.locator('#active-url-label').textContent();
+  await page.locator('#btn-session-recovery-dismiss').click();
+  await expect(banner).toBeHidden();
+  await expect(page.locator('#active-url-label')).toHaveText(before ?? '');
+});
