@@ -82,6 +82,22 @@ const setRunMode = (runModeSelectEl: HTMLSelectElement, mode: 'local' | 'network
   runModeSelectEl.dispatchEvent(new Event('change'));
 };
 
+// A mode switch briefly disables the address field while it settles, and focus() on a
+// disabled control silently fails (focus would fall back to <body>), so wait for it.
+const focusWhenEnabled = (el: HTMLInputElement | HTMLSelectElement): void => {
+  if (!el.disabled) {
+    el.focus();
+    return;
+  }
+  const observer = new MutationObserver(() => {
+    if (el.disabled) return;
+    observer.disconnect();
+    el.focus();
+  });
+  observer.observe(el, { attributes: true, attributeFilter: ['disabled'] });
+  setTimeout(() => observer.disconnect(), 2000);
+};
+
 // Wires the Welcome/Help panel's three entry points to the existing
 // mode-select, local-example-select, and load-local controls -- the same
 // ones a user would click directly -- so onboarding never bypasses the
@@ -123,6 +139,7 @@ export const bindWelcomeHelpControls = (
     refs.localExampleSelectEl.value = TUTORIAL_EXAMPLE_KEY;
     refs.localExampleSelectEl.dispatchEvent(new Event('change'));
     refs.loadLocalBtnEl.click();
+    refs.browserShellEl.querySelector<HTMLElement>('#viewport')?.focus();
   };
   const handleTryLocal = (): void => {
     hideWelcome();
@@ -132,7 +149,7 @@ export const bindWelcomeHelpControls = (
   const handleConnectNetwork = (): void => {
     hideWelcome();
     setRunMode(refs.runModeSelectEl, 'network');
-    refs.fetchUrlInputEl.focus();
+    focusWhenEnabled(refs.fetchUrlInputEl);
   };
 
   refs.showWelcomeOnLaunchEl.checked = showWelcomeOnLaunch();
