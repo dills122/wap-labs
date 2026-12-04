@@ -68,6 +68,17 @@
   outline-color: var(--waves-action-ink);
 }
 
+/* The deck label uses the light sea-glass finish in both standard appearances. */
+@media (forced-colors: none) {
+  :root:not([data-high-contrast='true']) .stage-heading {
+    --waves-stage-canvas: var(--waves-sea-glass);
+    --waves-title-ink: var(--waves-deep-ink);
+    --waves-secondary-ink: var(--waves-muted);
+    --waves-surface: var(--waves-paper);
+    --waves-focus-ring: var(--waves-teal);
+  }
+}
+
 .handset-stage .stage-heading {
   gap: var(--space-sm);
   padding-inline: var(--space-xs);

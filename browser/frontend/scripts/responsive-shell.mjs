@@ -125,6 +125,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
             );
           }
         }
+        // The printed deck label keeps the Soundings sea-glass finish in both appearances.
+        await expect(page.locator('.stage-heading')).toHaveCSS(
+          'background-color',
+          'rgb(233, 239, 234)'
+        );
         await measure('#active-deck-title, .stage-heading-actions > span');
         await measure('#btn-load-local, #btn-library, #btn-preferences, #btn-inspector');
         await failAddress(page, 'contrast-default');
