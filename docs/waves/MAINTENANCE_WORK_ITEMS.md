@@ -406,6 +406,29 @@ Completed maintenance tickets are archived in:
 4. Accept when the suites pass with `test_compatibility_wml_input` and its
    public-loader call removed. Keep strict-text and tokenized input coverage.
 
+### M1-29 Prevent check-added-large-files from hanging worker pushes
+
+1. `Status`: `todo`
+2. `Depends On`: No prerequisite ticket. Verification requires Git, pre-commit, the repository hook configuration and a disposable linked worktree.
+3. `Files`:
+- `.pre-commit-config.yaml`
+- `.githooks/pre-commit`
+- `.githooks/pre-push`
+4. `Finding`:
+- Pushes stalled for at least eight worker sessions. During the stall, the `check-added-large-files` hook's child process, `git check-attr filter -z --stdin`, spent several minutes at near-zero CPU.
+- One hypothesis is that the hook writes paths to Git before draining its output. If both pipes fill, each process could be waiting for the other to read. The observations below establish a timeout and a working mitigation. The precise blocking mechanism remains unverified.
+5. `Workaround and evidence`:
+- The temporary wrapper's `README.md` in `/tmp/ao-shared/precommit-checkattr-wrapper/` documents pushing with `PATH=/tmp/ao-shared/precommit-checkattr-wrapper/bin:$PATH git push ...`. Its shim buffers stdin to a temporary file for the exact attribute query above, feeds that file to `/usr/bin/git` and returns Git's exit status. Other Git commands pass through. The wrapper lives in host-local temporary storage, can disappear and must not be committed as-is.
+- The adjacent `NEGATIVE-TEST.txt` records a scratch-clone run with pre-commit 4.3.0 and main's configuration at `1af6901b`. Without the shim, the all-files large-file check timed out at 40 seconds. With it, the hook rejected a staged 684 KB dummy against the 500 KB limit and passed after the dummy was removed.
+6. `Build`:
+- Prefer a hook configuration change or a verified pre-commit or Git version pin. If existing tooling cannot resolve the hang, provide a repo-owned replacement that preserves the large-file policy.
+7. `Tests`:
+- Add a bounded regression/repro script that exercises the all-files path in a disposable linked worktree with enough paths to trigger the reported stall. Record tool versions and distinguish timeout from hook rejection. Stage an oversized non-LFS file, check the size diagnostic, then remove it and repeat the clean run.
+8. `Accept`:
+- With the standard repository setup and no temporary shim, repeated clean runs finish within the script's deadline, the oversized case fails for exceeding the configured limit, and normal commits and pushes complete with every applicable hook enabled. No `--no-verify` or `SKIP` bypass.
+9. `Policy refs`:
+- `docs/agents/SHELL_STEERING.md` and `docs/agents/SCRIPTING_STEERING.md` require POSIX-oriented shared hook scripts and favor reuse of existing tooling.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`
