@@ -7,8 +7,8 @@ Ticket: `T0-14`
 ## Canonical decision
 
 1. Active implementation target profile: `wap-net-core`.
-2. Live desktop/browser ingress posture: legacy `gateway-bridged` fetch path remains in use until native fetch activation tickets land.
-3. Target runtime profile after desktop activation: `wap-net-core`.
+2. The [desktop host](../../browser/src-tauri/src/fetch_host.rs) defaults to `Auto`. It selects `wap-net-core` for `wap:` and `waps:` URLs and passes no profile override for other schemes. Gateway fallback is disabled by default.
+3. Without a caller override, [standalone transport](../../transport-rust/src/native_fetch.rs) defaults to `gateway-bridged`. Set `LOWBAND_TRANSPORT_PROFILE=wap-net-core` to select native WAP ingress.
 4. Promotion beyond `wap-net-core` remains gated by future extension-lane decisions.
 
 ## Profile definitions
@@ -36,8 +36,10 @@ Current caveat:
 
 - Native GET/POST ingress and smoke slices are landed, and `WSP-801` now
   directly evidences the selected WAP-203 connectionless PDU/primitive matrix.
-  Generic headers and Encoding-Version remain open under `WSP-802`, with host
-  ingress work under `WSP-804`/`805`; the selected WAP-200 and WAP-202 rows are
+  The [WSP-802 slice](WSP_802_HEADER_ENCODING_EVIDENCE.md) covers selected generic
+  headers and Encoding-Version. The compliance program still tracks desktop GET
+  under `WSP-804` and form POST under `WSP-805`, including the latter’s open
+  WAE and WDP evidence mappings. The selected WAP-200 and WAP-202 rows are
   directly evidenced by `TRN-701`, the narrow constrained-payload policy by
   `TRN-702`, the non-IP general-WCMP capability by `TRN-703`, and the selected
   CDPD/IPv4 ICMP profile by `TRN-708`.
@@ -87,8 +89,8 @@ Promotion from `gateway-bridged` to `wap-net-core` required all of:
    - `docs/waves/TRANSPORT_E2E_READINESS_SCORECARD.md`
 
 This gate set and the browser/native activation slices are satisfied for
-protocol-core readiness. They do not substitute for the exact 22-row strict
-transport conformance program.
+protocol-core readiness. The [transport SCR ledgers](WAP_1_2_1_TRANSPORT_SCR_LEDGERS.md)
+track conformance for the 19 selected WDP, WCMP, and WSP rows.
 
 ## Rollback criteria
 

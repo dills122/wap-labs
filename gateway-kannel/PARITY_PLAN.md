@@ -30,7 +30,7 @@ Each row should become at least one fixture scenario.
 | `GP-05` | P0 | Unsupported content type mapping | Upstream `2xx` non-WML type | `UNSUPPORTED_CONTENT_TYPE` mapping parity |
 | `GP-06` | P0 | WBXML decode success | `application/vnd.wap.wmlc` valid payload | Same decoded `wml`, `engineDeckInput.contentType`, and raw-byte presence |
 | `GP-07` | P0 | WBXML decode failure | Corrupt/invalid WBXML payload | `WBXML_DECODE_FAILED` mapping parity |
-| `GP-08` | P1 | Invalid request method | method `POST` | `INVALID_REQUEST` parity |
+| `GP-08` | P1 | Unsupported gateway-bridged method | WAP `POST` on `gateway-bridged` | `INVALID_REQUEST` from the GET-only gateway envelope |
 | `GP-09` | P1 | Invalid URL | malformed URL input | `INVALID_REQUEST` parity |
 | `GP-10` | P1 | Gateway unreachable timeout | unreachable gateway with timeout | `GATEWAY_TIMEOUT` parity |
 | `GP-11` | P1 | Gateway unavailable non-timeout | bad gateway base / connect failure | `TRANSPORT_UNAVAILABLE` parity |
@@ -78,7 +78,7 @@ Optional:
 Match `FetchRequest` in `browser/contracts/transport.ts`:
 
 - `url` (required)
-- `method` (`GET` only currently)
+- `method` (`GET` for the gateway envelope, `GET` or form `POST` for native `wap-net-core` WAP requests)
 - `headers` (optional)
 - `timeoutMs` (optional)
 - `retries` (optional)
