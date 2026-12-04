@@ -29,6 +29,7 @@ class TestBroadcastChannel extends EventTarget {
 }
 
 const state: DeveloperToolsState = {
+  accessibility: { highContrast: false, reducedMotion: false },
   hostStatus: 'Ready.',
   sessionState: {
     runMode: 'local',

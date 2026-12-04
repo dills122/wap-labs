@@ -7,6 +7,7 @@ import {
 } from './developer-tools-workspace';
 
 const state: DeveloperToolsState = {
+  accessibility: { highContrast: false, reducedMotion: false },
   hostStatus: 'Health: ok',
   sessionState: {
     runMode: 'local',

@@ -16,6 +16,8 @@ import {
   type FavoriteTarget
 } from './favorites/favorite-model';
 import { exportFavoritesJson, importFavoritesJson } from './favorites/favorite-import-export';
+import { applyHostAccessibility, type HostAccessibility } from './host-accessibility';
+import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-control';
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
 
@@ -26,6 +28,7 @@ export interface LibraryPreferencesControllerOptions {
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
   notify: (message: string) => void;
   onTimelineRetentionChange?: (retention: number) => void;
+  onAccessibilityChange?: (settings: HostAccessibility) => void;
   download?: (filename: string, contents: string) => void;
   now?: () => Date;
   idFactory?: () => string;
@@ -588,11 +591,16 @@ export class LibraryPreferencesController {
     const settings = this.state.settings;
     this.options.onTimelineRetentionChange?.(settings.timelineRetention);
     this.document.documentElement.dataset.hostTheme = settings.theme;
-    this.document.documentElement.dataset.highContrast = String(settings.highContrast);
-    this.document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);
+    const accessibility = {
+      highContrast: settings.highContrast,
+      reducedMotion: settings.reducedMotion
+    };
+    applyHostAccessibility(this.document.documentElement, accessibility);
+    this.options.onAccessibilityChange?.(accessibility);
     const scale = this.document.querySelector<HTMLSelectElement>('#handset-scale-select');
     if (scale) {
-      scale.value = String(settings.displayScalePercent);
+      const multiplier = settings.displayScalePercent / 100;
+      scale.value = String(isHandsetScaleStep(multiplier) ? multiplier : DEFAULT_HANDSET_SCALE);
       scale.dispatchEvent(new Event('change', { bubbles: true }));
     }
   }

@@ -3,18 +3,13 @@ import { DEFAULT_APPLICATION_STATE_V1 } from '../../../contracts/application-sta
 import { MemoryApplicationStateStore } from './application-state-store';
 import { LibraryPreferencesController } from './library-preferences-controller';
 import { applicationSurfacesTemplate } from './shell/application-surfaces-template';
+import { statusBarTemplate } from './shell/status-bar-template';
 
 const mount = (): void => {
   document.body.innerHTML = `
     <button id="btn-library">Library</button>
     <button id="btn-preferences">Preferences</button>
-    <select id="handset-scale-select">
-      <option value="75">75%</option>
-      <option value="100">100%</option>
-      <option value="125">125%</option>
-      <option value="150">150%</option>
-      <option value="200">200%</option>
-    </select>
+    ${statusBarTemplate()}
     ${applicationSurfacesTemplate()}
   `;
 };
@@ -135,6 +130,32 @@ describe('integrated Library and Preferences', () => {
     expect(download.mock.calls[0]?.[1]).toContain('https://example.test/deck.wml');
     expect(download.mock.calls[0]?.[1]).not.toContain('secret');
     controller.dispose();
+  });
+
+  it.each([75, 100, 125, 150, 200])('restores the saved %i%% scale on startup', async (percent) => {
+    const store = new MemoryApplicationStateStore();
+    const start = async () => {
+      mount();
+      const controller = new LibraryPreferencesController({
+        store,
+        openTarget: async () => undefined,
+        currentTarget: () => undefined,
+        notify: vi.fn()
+      });
+      await controller.init();
+      return controller;
+    };
+    const first = await start();
+    document.querySelector<HTMLSelectElement>('#preference-display-scale')!.value = String(percent);
+    document.querySelector<HTMLButtonElement>('#btn-save-preferences')!.click();
+    await vi.waitFor(() => expect(store.snapshot()?.settings.displayScalePercent).toBe(percent));
+    first.dispose();
+
+    const restored = await start();
+    expect(document.querySelector<HTMLSelectElement>('#handset-scale-select')!.value).toBe(
+      String(percent / 100)
+    );
+    restored.dispose();
   });
 
   it('persists host-only preferences and performs an explicit safe reset', async () => {

@@ -1,3 +1,5 @@
+import { DEFAULT_APPLICATION_STATE_V1 } from '../../../contracts/application-state';
+import type { HostAccessibility } from './host-accessibility';
 import type { FetchResponse, HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, SCRIPT_ERROR_CATEGORY_LABELS } from '../../../contracts/engine';
 import type {
@@ -82,6 +84,10 @@ export class BrowserPresenter {
 
   private maxTimelineEvents: number;
 
+  private accessibility: HostAccessibility = {
+    highContrast: DEFAULT_APPLICATION_STATE_V1.settings.highContrast,
+    reducedMotion: DEFAULT_APPLICATION_STATE_V1.settings.reducedMotion
+  };
   private hostSessionState: HostSessionState;
 
   private timelineState = createTimelineState();
@@ -168,8 +174,14 @@ export class BrowserPresenter {
     this.developerToolsBridge = bridge;
   }
 
+  setHostAccessibility(settings: HostAccessibility): void {
+    this.accessibility = settings;
+    this.scheduleDeveloperPanelFlush();
+  }
+
   getDeveloperToolsState(): DeveloperToolsState {
     return {
+      accessibility: this.accessibility,
       hostStatus: projectHostStatus(this.statusText, this.hostSessionState.navigationStatus),
       sessionState: projectSessionState(this.hostSessionState),
       transportResponse: projectTransportResponse(this.latestTransportResponse),
