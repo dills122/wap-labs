@@ -8449,17 +8449,20 @@ export const EXAMPLES: HostExample[] = [
     "goal": "Detect layout regressions in char-width wrapping and ensure navigation remains usable.",
     "workItems": [
       "A3-01",
-      "RSL-04"
+      "RSL-04",
+      "WBP-09"
     ],
     "specItems": [
-      "WML-R-004"
+      "WML-R-004",
+      "UI-748"
     ],
     "testingAc": [
       "Load the deck and confirm the long token wraps consistently in the canvas viewport.",
       "Confirm bounded legacy and presentation output render together without duplicate layout work.",
       "Reload the same deck multiple times and verify visual wrapping does not drift.",
       "Press Enter on \"Continue\" and confirm activeCardId transitions to next.",
-      "Press Enter on \"Back\" and confirm return to home."
+      "Press Enter on \"Back\" and confirm return to home.",
+      "Open \"Accessible Menu\" to compare selected names across wrapped phrases and unbroken words."
     ],
     "flows": [
       {
@@ -8513,9 +8516,88 @@ export const EXAMPLES: HostExample[] = [
             }
           }
         ]
+      },
+      {
+        "id": "menu-selected-destination",
+        "title": "Select the named registration destination",
+        "target": "waves-browser",
+        "workItems": [
+          "WBP-09"
+        ],
+        "specItems": [
+          "UI-748"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "home",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "next",
+                "focusedLinkIndex": 0
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "next",
+                "focusedLinkIndex": 1
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "menu",
+                "focusedLinkIndex": 0
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "menu",
+                "focusedLinkIndex": 1
+              },
+              "liveAnnouncement": "2. Register"
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register"
+              }
+            }
+          }
+        ]
       }
     ],
-    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>\n      supercalifragilisticpseudopneumonoultramicroscopicsilicovolcanoconiosis\n      <a href=\"#next\">Continue</a>\n    </p>\n  </card>\n  <card id=\"next\">\n    <p>Wrap test complete. <a href=\"#home\">Back</a></p>\n  </card>\n</wml>\n"
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>\n      supercalifragilisticpseudopneumonoultramicroscopicsilicovolcanoconiosis\n      <a href=\"#next\">Continue</a>\n    </p>\n  </card>\n  <card id=\"next\">\n    <p>Wrap test complete. <a href=\"#home\">Back</a></p>\n    <p><a href=\"#menu\">Accessible Menu</a></p>\n  </card>\n  <card id=\"menu\"><p><a href=\"#login\">1. Login</a><br/>\n    <a href=\"#register\">2. Register</a><br/>\n    <a href=\"#about\">3. About Stack</a><br/>\n    <a href=\"#directory\">4. Example Directory Listings</a><br/>\n    <a href=\"#portal\">5. ExampleDirectoryListings</a></p></card>\n  <card id=\"login\"><p>Login</p></card>\n  <card id=\"register\"><p>Registration form</p></card>\n  <card id=\"about\"><p>About</p></card>\n  <card id=\"directory\"><p>Directory</p></card>\n  <card id=\"portal\"><p>Portal</p></card>\n</wml>\n"
   },
   {
     "key": "yourFirstDeck",
