@@ -59,7 +59,7 @@
 
 .developer-tools-heading :where(h1, h2),
 .developer-tools-panel-heading h3,
-.developer-tools-code-pane h3 {
+.developer-tools-code-pane :is(h2, h3) {
   margin: 0;
   color: var(--host-text);
   font-family: var(--font-body);
@@ -70,7 +70,7 @@
 
 .developer-tools-heading :where(h1, h2),
 .developer-tools-panel-heading h3,
-.developer-tools-code-pane h3 {
+.developer-tools-code-pane :is(h2, h3) {
   font-size: var(--text-sm);
 }
 
@@ -360,7 +360,7 @@
   margin-block-start: 0;
 }
 
-.developer-tools-code-pane h3 {
+.developer-tools-code-pane :is(h2, h3) {
   padding-block: var(--space-xs);
 }
 

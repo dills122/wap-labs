@@ -219,10 +219,11 @@ export const bindEngineDebugInspector = (
     setText(inspector, '[data-engine-debug-value="policy"]', viewModel.policyLabel);
     setText(inspector, '[data-engine-debug-value="status"]', viewModel.statusLabel);
     setText(inspector, '[data-engine-debug-value="detail"]', viewModel.statusDetail);
+    const rowLabel = viewModel.renderedEventCount === 1 ? 'row' : 'rows';
     setText(
       inspector,
       '[data-engine-debug-value="live"]',
-      `${viewModel.statusLabel}. ${viewModel.renderedEventCount} event rows rendered.`
+      `${viewModel.statusLabel}. ${viewModel.renderedEventCount} event ${rowLabel} rendered.`
     );
     setText(inspector, '[data-engine-debug-value="capacity"]', viewModel.capacitySummary);
     setText(

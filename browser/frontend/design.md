@@ -58,9 +58,11 @@ All production color declarations live as named OKLCH tokens in `src/tokens.css`
 - **Reference view:** minimal graphite support around the real viewport and softkeys. No speaker,
   LED, vendor frame, or decorative hardware.
 - **Developer Tools:** closed by default and opened from the command bar as a bounded, tabbed
-  toolbox. Overview, Transport, Runtime, Timeline, and Source are task panels with one scroll owner
+  toolbox. Overview, Transport, Runtime, Inspector, Timeline, and Source are task panels with one scroll owner
   each, a shared action bar, and compact session telemetry. “Open in Window” creates a real native
   Tauri webview window synchronized with the current session; it is not imitation IDE chrome.
+  Runtime Snapshot sits one heading level below Developer Tools on both surfaces. The Inspector
+  live status announces the number of rendered rows after filtering (“1 event row rendered”).
 - **Status strip:** persistent two-tier technical readout. Connection state and display controls
   occupy the first tier; route, profile, and an ellipsized address occupy the second. Constrained
   widths progressively hide nonessential metadata rather than allowing values to collide.

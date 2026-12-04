@@ -43,6 +43,29 @@ describe('engine debug Inspector component', () => {
     disposeWorkspace();
   });
 
+  it.each([
+    ['card.enter', '1 event row'],
+    ['timer', '0 event rows'],
+    ['card', '2 event rows']
+  ])('announces the rendered row count for filter "%s"', (query, expected) => {
+    const store = new EngineDebugStore();
+    store.appendEvents(
+      [
+        { seq: '1', kind: 'card.enter', monotonicTimeMs: 1, payload: { type: 'card-enter' } },
+        { seq: '2', kind: 'card.exit', monotonicTimeMs: 2, payload: { type: 'card-exit' } }
+      ],
+      0
+    );
+    store.setFilter('all', query);
+    const binding = bindEngineDebugInspector(root, { dispatch: vi.fn() });
+    binding.render(buildEngineDebugInspectorViewModel({ ...store.getState(), phase: 'active' }));
+
+    expect(root.querySelector('[data-engine-debug-value="live"]')?.textContent).toBe(
+      `Capturing. ${expected} rendered.`
+    );
+    binding.dispose();
+  });
+
   it('renders projected text with textContent and relays read-only capture actions', () => {
     const canary = 'CANARY-MASKED-ORIGINAL';
     const unsafeMaskedValue = {
