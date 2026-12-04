@@ -31,12 +31,15 @@ is `docs/waves/wap-1.2.1-compliance-program.json`, summarized by
 
 ## WAP Compliance Rebase (2026-07-30)
 
-Source/spec planning for the selected WAP-215 Class C profile is complete:
+For current counts, see the [selected-clause ledger](WAP_1_2_1_NORMATIVE_CLAUSE_LEDGER.md)
+and the [compliance program](WAP_1_2_1_COMPLIANCE_PROGRAM.md).
+
+At the July 30 checkpoint, source/spec planning for the selected WAP-215 Class C profile covered
 198 selected parent rows, 762 planned clause fixtures, and a
 13-sprint/83-item execution program plus the `TRN-7-CL-C` selected-profile
 transport gate. The conservative implementation snapshot
-is 41 implemented, 78 partial, and 79 missing parent rows; clause-level
-assessment is 317/762 after WML-301 closed 13 context/history/process-order/card-table clauses,
+was 41 implemented, 78 partial, and 79 missing parent rows; clause-level
+assessment was 317/762 after WML-301 closed 13 context/history/process-order/card-table clauses,
 WML-309 closed three frame-affordance presentation clauses,
 WML-302 closed 18 newly implemented clauses,
 retained 2 already implemented shared clauses, WSP-801 directly closed its
@@ -49,7 +52,7 @@ while moving seven library parent rows from missing to partial.
 
 The July 28-30 bug-fix, desktop, and private-preview merges add regression and release-readiness
 evidence. WML-309 and the additive WMLS-501 verifier tranche change the machine-backed evidence
-state: Project Atlas now renders 30 `done`, 10 `in-progress`, 42 `todo`, and one `blocked` work
+state. At that checkpoint, Project Atlas rendered 30 `done`, 10 `in-progress`, 42 `todo`, and one `blocked` work
 item with 317/762 clauses assessed. The WML-301 graph labels its seven inherited card/WAE clauses
 as aggregate context rather than direct closure, while broader WMLScript execution and
 standard-library claims remain partial.
@@ -252,8 +255,8 @@ Implementation reference:
 
 ## Parallel Follow-on Sprint Recommendation
 
-The six-task batch is retained as dispatch history. A1, A2, B1, C1, and D1 are complete; B2 is
-the active compliance baton. The desktop pre-release lane has additionally completed F1 host
+The six-task batch is retained as dispatch history. A1, A2, B1, C1, D1, and the bounded B2 executor are complete.
+The broader WMLS-502 work item remains in progress. The desktop pre-release lane has additionally completed F1 host
 rendering/navigation plus RSL-01 through RSL-05 containment. Order remains binding within a lane,
 and lanes may run concurrently subject to the noted file ownership.
 
@@ -264,7 +267,7 @@ and lanes may run concurrently subject to the noted file ownership.
 |        3 | Runtime C1 — `WML-301` card-table direct tranche (complete)                        | Landed rendering/mapping fixtures without taking ownership of request serialization or browser fetch handoff.                                                                                                  | Closes the planned direct card-table boundary while leaving the aggregate WAE delegates explicitly not assessed.             | Improves deterministic historical page presentation in the reference handset.                  |
 |        4 | Desktop D1 — `WBP-06` / `F0-01` frame-and-affordance contract (complete)           | Landed the frame/input contract, generated projections, and drift gates while preserving the separate `EngineDebug*` namespace.                                                                                | Closes WML-309's three dynamic `do` presentation clauses; it does not itself close WML-3.                                    | Establishes the engine-owned frame and affordance spine required for a credible desktop alpha. |
 |        5 | Request A2 — replayable POST history (complete)                                    | Retains typed semantic POST input and replays it through transport on explicit Back without preserving derived legacy `postContext` bytes as the authoritative identity. The additive multipart closure completes the remaining transport clause.                            | Closes `WML-CL-HISTORY-POST-REPLAY`; multipart per-part typing then brings WML-304 to 15/15 without overstating broader WML-C-29 closure. | Makes form navigation/back behavior predictable in public-lab scenarios.                       |
-|        6 | Script B2 — bounded `WMLS-502` operator/conversion execution                       | Starts after B1 establishes stack dataflow; same files as B1, so it is sequential in lane B.                                                                                                                   | Begins converting the 32 partial / 9 missing WMLScript parents and 107 unassessed language clauses into executable evidence. | Expands the safe script behavior available to representative WAP decks.                        |
+|        6 | Script B2 — bounded `WMLS-502` operator/conversion execution                       | Starts after B1 establishes stack dataflow; same files as B1, so it is sequential in lane B.                                                                                                                   | The [language ledger](WAP_1_2_1_WMLSCRIPT_SCR_LEDGER.md) records 47 of 107 clauses implemented, including 44 from B2. The 32 partial and 9 missing parent rows remain open. | Expands the safe script behavior available to representative WAP decks.                        |
 
 Desktop dispatch checkpoint: F1-01 through F1-03, RSL-01 through RSL-07, APP-STATE-01,
 APP-FAV-01, APP-CMD-01, and D0-01 through D0-04 are complete. D0-04 implements read-only Inspector
