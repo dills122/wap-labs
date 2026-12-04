@@ -50,6 +50,7 @@ jobs:
               - "engine-wasm/engine/**"
             rendered_accessibility:
               - ".github/workflows/extended-quality.yml"
+              - "wml-server/**"
               - "browser/contracts/**"
               - "browser/frontend/**"
               - "browser/src-tauri/tauri.conf.json"
@@ -148,6 +149,15 @@ jobs:
 
       - name: Deterministic accessibility unit tests
         run: pnpm --dir browser/frontend exec vitest run src/app/accessibility-audit.test.ts
+
+      - name: Setup Go for the loopback WML origin
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: wml-server/go.mod
+          cache: false
+
+      - name: Compare handset input and LCD rendering
+        run: node --test browser/frontend/e2e/web/input-equivalence.test.mjs
 
       - name: Rendered accessibility gate
         env:
