@@ -744,20 +744,18 @@ export class BrowserController {
       event.clientX,
       event.clientY
     );
-    if (!coordinates) {
-      return;
-    }
-    const { offsetRow, rows } = committedFrame.presentation.viewport;
-    // Convert the absolute canvas row to the committed frame's viewport-relative hit row.
-    const y = coordinates.y - offsetRow;
-    if (y < 0 || y >= rows) {
+    if (
+      !coordinates ||
+      coordinates.y < 0 ||
+      coordinates.y >= committedFrame.presentation.viewport.rows
+    ) {
       return;
     }
     const input: EngineInputEvent = {
       type: 'click',
       frameId: committedFrame.presentation.frameId,
       x: coordinates.x,
-      y
+      y: coordinates.y
     };
     const deckGeneration = this.committedDeckGeneration;
     void this.keyboardIntentRouter.serializeEngineAction(() =>
@@ -1374,7 +1372,7 @@ export class BrowserController {
       !reset &&
       focus?.targetKind === 'link' &&
       focus.focusId !== previous?.presentation.focus?.focusId
-        ? this.focusedLinkBounds(frame, focus.focusId)
+        ? frame.presentation.hitRegions.find((region) => region.actionId === focus.focusId)
         : undefined;
     if (replacedDeck) {
       this.committedDeckGeneration += 1;
@@ -1382,24 +1380,8 @@ export class BrowserController {
     }
     this.committedFrame = frame;
     this.presenter.setSnapshot(frame.snapshot);
-    this.presenter.drawRenderList(frame.render, { reset, reveal });
+    this.presenter.drawRenderList(frame.render, { reset, reveal }, frame.presentation);
     this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
-  }
-
-  private focusedLinkBounds(
-    frame: EngineFrame,
-    focusId: string
-  ): { x: number; width: number } | undefined {
-    const hitRegion = frame.presentation.hitRegions.find((region) => region.actionId === focusId);
-    if (hitRegion) {
-      return hitRegion;
-    }
-
-    // The draw list includes focused links outside the engine's pointer hit window.
-    const link = frame.render.draw.find(
-      (draw) => draw.type === 'link' && draw.focused && draw.text
-    );
-    return link && { x: link.x, width: Array.from(link.text).length };
   }
 
   private noteCommittedLocalSession(activeCardId?: string): void {

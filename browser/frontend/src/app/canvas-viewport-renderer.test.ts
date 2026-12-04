@@ -240,6 +240,46 @@ describe('CanvasViewportRenderer', () => {
     });
   });
 
+  it('does not mutate the observed viewport during ResizeObserver delivery', () => {
+    let notify!: () => void;
+    let repaint!: FrameRequestCallback;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      repaint = callback;
+      return 1;
+    });
+    const viewport = document.createElement('div');
+    const operations: DrawOperation[] = [];
+    try {
+      const renderer = new CanvasViewportRenderer(
+        viewport,
+        ensureCanvasViewportElements(viewport),
+        {
+          context: createContext(operations),
+          getStyle: () => FIXED_STYLE
+        }
+      );
+      renderer.render({ rows: [] });
+      operations.length = 0;
+      notify();
+      expect(operations).toHaveLength(0);
+      repaint(0);
+      expect(operations.some((op) => op.kind === 'clear')).toBe(true);
+      renderer.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('redraws on resize and disconnects its observer', () => {
     const viewport = document.createElement('div');
     const elements = ensureCanvasViewportElements(viewport);

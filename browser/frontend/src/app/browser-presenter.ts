@@ -24,6 +24,7 @@ import {
   canvasFrameFromRenderList,
   CanvasViewportRenderer,
   ensureCanvasViewportElements,
+  type CanvasViewportFrame,
   type CanvasViewportPanUpdate,
   type EngineClickCoordinates
 } from './canvas-viewport-renderer';
@@ -548,7 +549,11 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
-  drawRenderList(renderList: RenderList, panUpdate?: CanvasViewportPanUpdate): void {
+  drawRenderList(
+    renderList: RenderList,
+    panUpdate?: CanvasViewportPanUpdate,
+    frame?: CanvasViewportFrame
+  ): void {
     assertHostRenderOutputWithinLimits(renderList);
     this.latestRenderList = {
       draw: renderList.draw.map((command) => ({ ...command }))
@@ -562,7 +567,7 @@ export class BrowserPresenter {
     this.setViewportSkeleton(false);
     this.hasRenderedContent = true;
     this.refs.viewportEl.classList.add('viewport-has-content');
-    this.viewportRenderer.render(canvasFrameFromRenderList(renderList), panUpdate);
+    this.viewportRenderer.render(frame ?? canvasFrameFromRenderList(renderList), panUpdate);
   }
 
   viewportPointerToEngineCoordinates(

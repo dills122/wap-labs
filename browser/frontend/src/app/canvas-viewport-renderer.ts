@@ -12,8 +12,7 @@ export interface CanvasViewportRow {
   segments: readonly CanvasViewportSegment[];
 }
 
-// The draw list includes all rows, including those outside the engine's
-// current vertical hit window.
+// Row indices are relative to the painted surface.
 export interface CanvasViewportFrame {
   rows: readonly CanvasViewportRow[];
 }
@@ -408,9 +407,21 @@ const defaultResizeObserver = (
     return undefined;
   }
   return (redraw) => {
-    const observer = new ResizeObserver(redraw);
+    let pending: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (pending !== undefined) return;
+      pending = requestAnimationFrame(() => {
+        pending = undefined;
+        redraw();
+      });
+    });
     observer.observe(viewport);
-    return observer;
+    return {
+      disconnect() {
+        observer.disconnect();
+        if (pending !== undefined) cancelAnimationFrame(pending);
+      }
+    };
   };
 };
 

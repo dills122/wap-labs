@@ -1786,17 +1786,20 @@ describe('BrowserController behavior coverage', () => {
         { draw: [{ type: 'text', x: 0, y: 0, text: 'PIN: ••••' }] }
       )
     );
-    vi.mocked(hostClient.engineSetFocusedInputEditDraftFrame).mockResolvedValueOnce(
-      frame(
-        {
-          activeCardId: 'login',
-          focusedLinkIndex: 1,
-          focusedInputEditName: 'pin',
-          focusedInputEditValue: '•••'
-        },
-        { draw: [{ type: 'text', x: 0, y: 0, text: 'PIN: •••' }] }
-      )
+    const masked = frame(
+      {
+        activeCardId: 'login',
+        focusedLinkIndex: 1,
+        focusedInputEditName: 'pin',
+        focusedInputEditValue: '•••'
+      },
+      { draw: [{ type: 'text', x: 0, y: 0, text: 'PIN: •••' }] }
     );
+    masked.presentation = {
+      ...masked.presentation,
+      rows: [{ index: 0, segments: [{ type: 'text', x: 0, text: 'PIN: •••' }] }]
+    };
+    vi.mocked(hostClient.engineSetFocusedInputEditDraftFrame).mockResolvedValueOnce(masked);
 
     const backspace = new KeyboardEvent('keydown', { key: 'Backspace', cancelable: true });
     controllerPrivates(controller).keyboardIntentRouter.handleWindowKeydown(backspace);
