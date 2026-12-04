@@ -384,6 +384,13 @@ summary {
   cursor: pointer;
 }
 
+.shell-content {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
 .browser-main {
   display: grid;
   min-width: 0;
@@ -1027,6 +1034,8 @@ pre {
 }
 
 .toast {
+  pointer-events: none;
+  overflow-wrap: anywhere;
   position: fixed;
   right: var(--space-md);
   bottom: calc(30px + var(--space-md));
@@ -1345,19 +1354,25 @@ pre {
 }
 
 @media (max-width: 54.999rem) {
-  .browser-main:has(.utility-rail-panel[open]) {
-    position: relative;
+  .browser-main:has(.utility-rail-panel[open]) .handset-stage {
+    display: none;
   }
 
-  .browser-main:has(.utility-rail-panel[open]) .utility-rail {
-    position: absolute;
-    inset: 0;
-    z-index: var(--z-dropdown);
-    overflow: auto;
+  .utility-rail {
+    overflow-y: auto;
   }
 
   .utility-rail-panel {
+    min-height: 26rem;
     border-left: 0;
+  }
+}
+
+/* Let the document scroll when toolbar and footer consume a short viewport. */
+@media (max-height: 20rem) {
+  .browser-shell:not(:has(.utility-rail-panel[open], .application-surface:not([hidden]))) {
+    height: auto;
+    min-height: 100%;
   }
 }
 

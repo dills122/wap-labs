@@ -41,7 +41,13 @@ export function toolsOrder(panel, detached = false) {
   ];
 }
 
-export function shellOrder({ stage = 'welcome', panel, network = false, recovery = false } = {}) {
+export function shellOrder({
+  stage = 'welcome',
+  panel,
+  stageCovered = false,
+  network = false,
+  recovery = false
+} = {}) {
   return [
     '#btn-back',
     '#btn-reload',
@@ -51,8 +57,7 @@ export function shellOrder({ stage = 'welcome', panel, network = false, recovery
     '#btn-library',
     '#btn-preferences',
     '#btn-inspector',
-    '#btn-welcome-toggle',
-    ...(stage === 'welcome' ? welcome : handset),
+    ...(stageCovered ? [] : ['#btn-welcome-toggle', ...(stage === 'welcome' ? welcome : handset)]),
     ...(panel ? ['#utility-rail-toggle', ...toolsOrder(panel)] : []),
     ...(recovery
       ? [

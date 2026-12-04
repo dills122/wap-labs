@@ -60,6 +60,11 @@ Implemented now:
 - Go/Stop reflects actual cancellability; failed navigation preserves the previous committed frame
   and offers exact-request Retry, Change route, Details, and Return without engine-authored error UI.
   Details opens Developer Tools to Overview and focuses the navigation status, including when the drawer is already open
+- Failure notifications wrap long addresses and allow immediate pointer access to all recovery actions.
+- At high browser zoom, scroll the window to reach the handset and softkeys. On narrow windows,
+  opening Developer Tools replaces the handset until the drawer closes.
+- Handset, Library, and Preferences each expose the active main landmark. Muted instructions on
+  the stage, Welcome, and Preferences meet the 4.5:1 contrast threshold.
 - External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state

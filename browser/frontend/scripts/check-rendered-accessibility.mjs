@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import axe from 'axe-core';
+import { checkResponsiveShell } from './responsive-shell.mjs';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
 import { build, preview } from 'vite';
 
@@ -597,7 +598,11 @@ const resolveBaseRevision = async () => {
 
 const auditRenderedPage = async (page, name, windowEvidence) => {
   const recovery = await assertRecoveryActionsVisible(page, name + ' at 200%', () =>
-    checkKeyboard(page, name + ' recovery', shellOrder({ panel: 'overview', recovery: true }))
+    checkKeyboard(
+      page,
+      name + ' recovery',
+      shellOrder({ panel: 'overview', recovery: true, stageCovered: true })
+    )
   );
   await page.addScriptTag({ content: axe.source });
   const axeResults = await page.evaluate(async () => window.axe.run(document));
@@ -740,7 +745,11 @@ const auditRenderedPage = async (page, name, windowEvidence) => {
 
   const focusEvidence = { recovery };
   const check = async (state, options) => {
-    focusEvidence[state] = await checkKeyboard(page, name + ' ' + state, shellOrder(options));
+    focusEvidence[state] = await checkKeyboard(
+      page,
+      name + ' ' + state,
+      shellOrder({ ...options, stageCovered: Boolean(options.panel) })
+    );
   };
   await check('welcome-overview', { panel: 'overview' });
   await page.locator('#btn-reload').focus();
@@ -811,6 +820,7 @@ try {
   }
 
   browser = await chromium.launch({ headless: true });
+  await checkResponsiveShell(browser, baseUrl, waitForReady);
   await checkNavigationDetails(browser, baseUrl);
   const shortcutPage = await browser.newPage();
   try {

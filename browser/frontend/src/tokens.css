@@ -52,7 +52,7 @@
   --color-surface: oklch(97.53% 0.004 106.47);
   --color-surface-raised: oklch(99.4% 0.002 190.62);
   --color-ink: oklch(26.57% 0.0166 196.2);
-  --color-muted: oklch(53.66% 0.0169 191.42);
+  --color-muted: oklch(49% 0.0169 191.42);
   --color-disabled: oklch(67% 0.008 191.42);
   --color-divider: oklch(80.02% 0.0103 181.33);
   --color-divider-strong: oklch(66% 0.018 187);

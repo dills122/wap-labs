@@ -31,12 +31,13 @@ const browserShellTemplate = () => `
       ${navigationToolbarTemplate()}
     </header>
 
-    <main class="browser-main">
-      ${handsetStageTemplate()}
-      ${utilityRailTemplate()}
+    <main class="shell-content">
+      <div class="browser-main">
+        ${handsetStageTemplate()}
+        ${utilityRailTemplate()}
+      </div>
+      ${applicationSurfacesTemplate()}
     </main>
-
-    ${applicationSurfacesTemplate()}
 
     ${sessionRecoveryTemplate()}
 
