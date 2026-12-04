@@ -128,6 +128,9 @@ export class LibraryPreferencesController {
   dispose(): void {
     if (!this.bound) return;
     this.bound = false;
+    this.document
+      .querySelector('#utility-rail-panel')
+      ?.removeEventListener('click', this.revealToolsTab, true);
     this.document.removeEventListener('keydown', this.handleKeydown, true);
   }
 
@@ -195,6 +198,9 @@ export class LibraryPreferencesController {
     const confirm = required<HTMLButtonElement>(this.document, '#btn-confirm-reset-all');
     confirm.addEventListener('keydown', preventRepeatedEnter);
     confirm.addEventListener('click', () => void this.run(this.resetAll));
+    this.document
+      .querySelector('#utility-rail-panel')
+      ?.addEventListener('click', this.revealToolsTab, true);
     this.document.addEventListener('keydown', this.handleKeydown, true);
   }
 
@@ -247,7 +253,18 @@ export class LibraryPreferencesController {
     }
   }
 
-  private closeSurfaces(): void {
+  private readonly revealToolsTab = (event: Event): void => {
+    if (!(event.target instanceof Element) || !event.target.closest('[role="tab"]')) return;
+    if (
+      this.document.querySelector(
+        '#library-surface:not([hidden]), #preferences-surface:not([hidden])'
+      )
+    ) {
+      this.closeSurfaces(false);
+    }
+  };
+
+  private closeSurfaces(restoreFocus = true): void {
     const library = required<HTMLElement>(this.document, '#library-surface');
     library.hidden = true;
     library.closest('main')?.removeAttribute('aria-labelledby');
@@ -261,7 +278,7 @@ export class LibraryPreferencesController {
       'false'
     );
     this.hideResetConfirmation();
-    this.opener?.focus();
+    if (restoreFocus) this.opener?.focus();
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
