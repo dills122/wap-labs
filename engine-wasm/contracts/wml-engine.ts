@@ -202,6 +202,8 @@ export interface WmlEngineCommon {
   // Fatal script actions can throw after recording an outcome. Frame hosts may
   // publish a matching missing-unit failure, which occurs before VM execution;
   // other thrown script failures remain errors at this boundary.
+  // Enter on a focused input validates its draft or current value before Accept.
+  // A rejected value stays editable and produces no navigation intent.
   handleKey(key: EngineKey): void;
   // Primary typed input boundary for keys, frame-bound logical clicks/actions,
   // and signed row scrolling. Hosts normalize physical wheel input without

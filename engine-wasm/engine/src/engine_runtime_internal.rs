@@ -299,29 +299,33 @@ impl WmlEngine {
                     .nth(self.focused_link_idx)
                     .ok_or_else(|| "Focused target index out of range".to_string())?;
                 match target {
-                    FocusTarget::Input { name, .. } => {
+                    FocusTarget::Input { control_id, name } => {
                         let name = name.to_owned();
+                        // Leave valid untouched controls and their variables alone. An invalid
+                        // initial value needs the same editable rejection as an invalid draft.
+                        let needs_correction = accept_action.is_some()
+                            && self.active_input_edit.is_none()
+                            && node_lookup::find_input(self.active_card_internal()?, control_id)
+                                .is_some_and(|input| {
+                                    !input_value_is_valid(input.mask, input.empty_ok, input.value)
+                                });
                         self.active_select_edit = None;
                         self.push_trace("ACTION_INPUT", name);
+                        if needs_correction {
+                            self.begin_focused_input_edit_internal()?;
+                        }
                         if self.active_input_edit.is_some() {
                             self.commit_focused_input_edit_internal()?;
-                            if let Some(action) = accept_action {
-                                self.push_trace("ACTION_ACCEPT", String::new());
-                                self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
-                                    action_type: "accept".to_string(),
-                                    name: None,
-                                });
-                                self.execute_card_task_action(&action)?;
-                            }
-                        } else if let Some(action) = accept_action {
+                        } else if accept_action.is_none() {
+                            self.begin_focused_input_edit_internal()?;
+                        }
+                        if let Some(action) = accept_action {
                             self.push_trace("ACTION_ACCEPT", String::new());
                             self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
                                 action_type: "accept".to_string(),
                                 name: None,
                             });
                             self.execute_card_task_action(&action)?;
-                        } else {
-                            self.begin_focused_input_edit_internal()?;
                         }
                         return Ok(());
                     }

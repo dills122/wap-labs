@@ -2755,6 +2755,22 @@ export const EXAMPLES: HostExample[] = [
         "steps": [
           {
             "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register",
+                "focusedInputEditName": "username",
+                "focusedInputEditValue": "",
+                "externalNavigationIntent": null
+              },
+              "postCount": 0,
+              "statusIncludes": "empty value is not allowed"
+            }
+          },
+          {
+            "action": {
               "type": "type-text",
               "text": "café"
             },

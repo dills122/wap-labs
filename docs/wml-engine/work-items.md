@@ -185,6 +185,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - native/wasm parity checks for rendered field state and submit metadata
 7. `Accept`:
 - login/register-style text fields are editable in the viewport and their committed values survive re-render and submit preparation
+- On native and WASM, pressing Enter on a focused required input with an accept action rejects both untouched and cleared empty values. The field stays editable and the engine emits no POST intent.
 8. `Notes`:
 - first ticket is intentionally text-input only; defer select controls and mask-edge semantics
 - Evidence:

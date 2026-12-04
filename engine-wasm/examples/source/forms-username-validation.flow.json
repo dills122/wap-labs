@@ -12,6 +12,14 @@
     "initial": { "state": { "activeCardId": "register", "focusedLinkIndex": 0 } },
     "steps": [
       {
+        "action": { "type": "keyboard", "key": "Enter" },
+        "expect": {
+          "state": { "activeCardId": "register", "focusedInputEditName": "username", "focusedInputEditValue": "", "externalNavigationIntent": null },
+          "statusIncludes": "empty value is not allowed",
+          "postCount": 0
+        }
+      },
+      {
         "action": { "type": "type-text", "text": "café" },
         "expect": { "state": { "focusedInputEditName": "username" }, "render": { "textIncludes": ["café"] } }
       },
