@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 
@@ -34,43 +33,6 @@ export const handsetChecks = {
     }
   },
 
-  async menu(page) {
-    const wml = await readFile(
-      new URL('../../../wml-server/internal/origin/testdata/home.golden.wml', import.meta.url),
-      'utf8'
-    );
-    await page.locator('#btn-inspector').click();
-    await page.locator('#devtools-tab-source').click();
-    await page.locator('#wml-input').fill(wml);
-    await page.locator('#btn-load-context').click();
-    const lcd = page.locator('#viewport');
-    await expect(lcd).toContainText('Open Menu');
-    await lcd.press('Enter');
-    await expect(lcd).toContainText('Login');
-    const names = [
-      '1. Login',
-      '2. Register',
-      '3. About Stack',
-      '4. Example Directory',
-      '5. Pocket Portal'
-    ];
-    for (const name of names)
-      await expect(lcd.getByRole('link', { name, exact: true })).toHaveCount(1);
-    const current = lcd.locator('[aria-current="true"]');
-    await expect(current).toHaveText(names[0]);
-    await lcd.press('ArrowDown');
-    await expect(current).toHaveText(names[1]);
-    await expect(page.locator('[role=status][aria-live=polite]')).toHaveText(names[1]);
-    await lcd.press('Enter');
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.externalNavigationIntent
-        )
-      )
-      .toMatch(/\/register$/);
-  },
-
   async scroll(page) {
     await loadExample(page, 'f202DeterministicScroll');
     const lcd = page.locator('#viewport');
@@ -96,7 +58,7 @@ export const handsetChecks = {
         // The first painted segment of Continue is at absolute row 24. Scroll
         // to the bottom (offset 7), where the engine places it at visible row 17.
         for (let i = 0; i < 7; i++) await canvas.dispatchEvent('wheel', { deltaY: 1 });
-        await expect(lcd.getByRole('link', { name: 'Continue' })).toHaveCount(1);
+        await expect(lcd).toContainText(/Con\s+tin\s+ue$/);
         const lineHeight = await lcd.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
         const position = { x: 7, y: lineHeight * 17.5 };
         if (method === 'mouse') await canvas.click({ position });

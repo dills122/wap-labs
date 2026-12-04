@@ -361,7 +361,7 @@ export class BrowserController {
     this.populateLocalExampleOptions();
     this.renderActiveLocalExampleNotes();
     this.shellEventBindings.bind();
-    this.refs.viewportEl.addEventListener('click', this.handleViewportClick, true);
+    this.viewportCanvas.addEventListener('click', this.handleViewportClick);
     this.viewportCanvas.addEventListener('wheel', this.handleViewportWheel, { passive: false });
     this.timerRuntime.start();
     this.presenter.setBootPhase('engine-ready');
@@ -454,7 +454,7 @@ export class BrowserController {
     void this.navigation.cancelPendingNavigation();
     this.timerRuntime.stop();
     this.shellEventBindings.unbind();
-    this.refs.viewportEl.removeEventListener('click', this.handleViewportClick, true);
+    this.viewportCanvas.removeEventListener('click', this.handleViewportClick);
     this.viewportCanvas.removeEventListener('wheel', this.handleViewportWheel);
     this.presenter.dispose();
   }
@@ -739,23 +739,17 @@ export class BrowserController {
     if (event.button !== 0 || !committedFrame) {
       return;
     }
-    const link =
-      event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>('a[data-focus-id]')
-        : null;
-    if (link) event.preventDefault();
-    if (!link && event.target !== this.viewportCanvas) return;
-    const coordinates = link
-      ? committedFrame.presentation.hitRegions.find(
-          (region) => region.actionId === link.dataset.focusId
-        )
-      : this.presenter.viewportPointerToEngineCoordinates(event.clientX, event.clientY);
+    const coordinates = this.presenter.viewportPointerToEngineCoordinates(
+      event.clientX,
+      event.clientY
+    );
     if (
       !coordinates ||
       coordinates.y < 0 ||
       coordinates.y >= committedFrame.presentation.viewport.rows
-    )
+    ) {
       return;
+    }
     const input: EngineInputEvent = {
       type: 'click',
       frameId: committedFrame.presentation.frameId,
@@ -1375,7 +1369,7 @@ export class BrowserController {
       !reset &&
       focus?.targetKind === 'link' &&
       focus.focusId !== previous?.presentation.focus?.focusId
-        ? this.focusedLinkBounds(frame, focus.focusId)
+        ? frame.presentation.hitRegions.find((region) => region.actionId === focus.focusId)
         : undefined;
     if (replacedDeck) {
       this.committedDeckGeneration += 1;
@@ -1385,22 +1379,6 @@ export class BrowserController {
     this.presenter.setSnapshot(frame.snapshot);
     this.presenter.drawRenderList(frame.render, { reset, reveal }, frame.presentation);
     this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
-  }
-
-  private focusedLinkBounds(
-    frame: EngineFrame,
-    focusId: string
-  ): { x: number; width: number } | undefined {
-    const hitRegion = frame.presentation.hitRegions.find((region) => region.actionId === focusId);
-    if (hitRegion) {
-      return hitRegion;
-    }
-
-    // The draw list includes focused links outside the engine's pointer hit window.
-    const link = frame.render.draw.find(
-      (draw) => draw.type === 'link' && draw.focused && draw.text
-    );
-    return link && { x: link.x, width: Array.from(link.text).length };
   }
 
   private noteCommittedLocalSession(activeCardId?: string): void {

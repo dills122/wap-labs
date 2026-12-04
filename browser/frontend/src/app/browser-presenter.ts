@@ -122,9 +122,7 @@ export class BrowserPresenter {
       refs.viewportCanvasEl && refs.viewportAccessibleTextEl
         ? { canvas: refs.viewportCanvasEl, accessibleText: refs.viewportAccessibleTextEl }
         : ensureCanvasViewportElements(refs.viewportEl);
-    this.viewportRenderer = new CanvasViewportRenderer(refs.viewportEl, viewportElements, {
-      onSelectionChange: (name) => this.announce(name)
-    });
+    this.viewportRenderer = new CanvasViewportRenderer(refs.viewportEl, viewportElements);
     this.refs.devDrawerEl.addEventListener('toggle', this.handleDevDrawerToggle);
   }
 
