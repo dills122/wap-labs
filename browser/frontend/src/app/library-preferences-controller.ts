@@ -34,6 +34,10 @@ const required = <T extends Element>(document: Document, selector: string): T =>
   return element;
 };
 
+const preventRepeatedEnter = (event: KeyboardEvent): void => {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
+};
+
 const toFavorite = (entry: PersistedFavoriteV1): Favorite | undefined => {
   const target =
     entry.target.kind === 'network'
@@ -188,10 +192,9 @@ export class LibraryPreferencesController {
       'click',
       () => this.hideResetConfirmation()
     );
-    required<HTMLButtonElement>(this.document, '#btn-confirm-reset-all').addEventListener(
-      'click',
-      () => void this.run(this.resetAll)
-    );
+    const confirm = required<HTMLButtonElement>(this.document, '#btn-confirm-reset-all');
+    confirm.addEventListener('keydown', preventRepeatedEnter);
+    confirm.addEventListener('click', () => void this.run(this.resetAll));
     this.document.addEventListener('keydown', this.handleKeydown, true);
   }
 
@@ -215,7 +218,9 @@ export class LibraryPreferencesController {
   }
 
   private openSurface(surfaceSelector: string, buttonSelector: string, announce: boolean): void {
-    this.opener = this.document.activeElement as HTMLElement | undefined;
+    const surface = required<HTMLElement>(this.document, surfaceSelector);
+    if (!surface.hidden && !announce) return;
+    if (surface.hidden) this.opener = this.document.activeElement as HTMLElement | undefined;
     const library = required<HTMLElement>(this.document, '#library-surface');
     const preferences = required<HTMLElement>(this.document, '#preferences-surface');
     library.hidden = surfaceSelector !== '#library-surface';
@@ -232,7 +237,6 @@ export class LibraryPreferencesController {
       'aria-expanded',
       'true'
     );
-    const surface = required<HTMLElement>(this.document, surfaceSelector);
     const labelId = surface.getAttribute('aria-labelledby');
     if (labelId) surface.closest('main')?.setAttribute('aria-labelledby', labelId);
     surface.focus();
@@ -285,6 +289,7 @@ export class LibraryPreferencesController {
       open.className = 'btn';
       open.type = 'button';
       open.textContent = WAVES_COPY.library.open;
+      open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
       open.addEventListener('click', () => {
         const target = parseLocalExampleFavoriteTarget(example.key);
         if (target.ok) void this.run(async () => this.openAndClose(target.value));
@@ -320,6 +325,7 @@ export class LibraryPreferencesController {
       open.className = 'btn';
       open.type = 'button';
       open.textContent = WAVES_COPY.library.open;
+      open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
       open.addEventListener(
         'click',
         () => void this.run(async () => this.openAndClose(favorite.target))
@@ -329,6 +335,7 @@ export class LibraryPreferencesController {
       remove.type = 'button';
       remove.textContent = WAVES_COPY.library.remove;
       remove.disabled = !this.writeAllowed;
+      remove.addEventListener('keydown', preventRepeatedEnter);
       remove.addEventListener(
         'click',
         () => void this.run(async () => this.removeFavorite(favorite))
@@ -488,7 +495,11 @@ export class LibraryPreferencesController {
   }
 
   private hideResetConfirmation(): void {
-    required<HTMLElement>(this.document, '#reset-all-confirmation').hidden = true;
+    const confirmation = required<HTMLElement>(this.document, '#reset-all-confirmation');
+    if (confirmation.contains(this.document.activeElement)) {
+      required<HTMLSelectElement>(this.document, '#preference-default-mode').focus();
+    }
+    confirmation.hidden = true;
   }
 
   private readonly resetAll = async (): Promise<void> => {

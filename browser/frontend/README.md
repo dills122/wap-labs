@@ -15,6 +15,13 @@ client. `browser-story.html` is a separate test-only entry that uses the same co
 and DOM shell with a WASM-backed host client. Only that entry installs
 `window.__WAVENAV_STORY_EVIDENCE__`; production builds do not expose the observation bridge.
 
+Library keeps its original keyboard return point when Favorites refresh. Escape returns to the
+opener, and each Open button includes its example or favorite title in its accessible name.
+Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
+confirming a reset from the keyboard returns focus to Default run mode so Tab continues through
+Preferences. With the WASM package and Playwright Chromium installed, run
+`node --test browser/frontend/e2e/web/library-preferences.test.mjs` to verify these paths.
+
 Timeline Export becomes available when the retained history contains both action and state events.
 Clear or rolling eviction can temporarily disable it. After building the WASM package, run
 `node --test browser/frontend/e2e/web/timeline-export.test.mjs` from the repository root to check

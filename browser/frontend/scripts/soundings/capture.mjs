@@ -7,7 +7,10 @@ import { checkSoundingsContrast } from './contrast.mjs';
 import { panelNames } from '../keyboard-focus.mjs';
 
 const update = process.argv.includes('--update');
-const browser = await chromium.launch({ args: ['--disable-gpu', '--force-color-profile=srgb'] });
+const browser = await chromium.launch({
+  // Repaint the whole tile so rounded edges do not depend on prior scroll or focus damage.
+  args: ['--disable-gpu', '--disable-partial-raster', '--force-color-profile=srgb']
+});
 const failures = [];
 
 async function compare(name, buffer) {

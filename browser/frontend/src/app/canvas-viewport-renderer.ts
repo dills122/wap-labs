@@ -175,12 +175,13 @@ export class CanvasViewportRenderer {
     if (panUpdate.reset) {
       this.panOffset = 0;
     }
-    this.paint(rows, panUpdate.reveal);
+    this.paint(rows, panUpdate.reveal, true);
   }
 
   private paint(
     rows: readonly CanvasViewportRow[],
-    reveal?: CanvasViewportPanUpdate['reveal']
+    reveal?: CanvasViewportPanUpdate['reveal'],
+    newFrame = false
   ): void {
     const context = this.context;
     if (!context) {
@@ -190,13 +191,18 @@ export class CanvasViewportRenderer {
     const style = this.getStyle();
     const contentHeight =
       (rows.reduce((maxIndex, row) => Math.max(maxIndex, row.index), -1) + 1) * style.lineHeight;
-    // Release the previous measured height before reading the viewport. This
-    // lets a handset-scale decrease shrink the surface instead of allowing
-    // the old inline canvas height to keep its parent artificially tall.
-    this.elements.canvas.style.height = `${contentHeight}px`;
+    // A new frame or scale may need less space. A repaint of the same frame
+    // measures the displayed LCD, including the size established at hidden boot.
+    if (newFrame || this.pointerGeometry?.lineHeight !== style.lineHeight) {
+      this.elements.canvas.style.height = `${contentHeight}px`;
+    }
     const measuredSize = this.getSize();
+    // Hidden surfaces have no layout. Keep their last drawing until they are visible again.
+    if (!newFrame && !measuredSize.width && !measuredSize.height) return;
     const cssWidth = positiveDimension(measuredSize.width, 320);
-    const cssHeight = Math.max(positiveDimension(measuredSize.height, 400), contentHeight);
+    const viewportHeight =
+      measuredSize.height || Number.parseFloat(getComputedStyle(this.viewport).minHeight);
+    const cssHeight = Math.max(positiveDimension(viewportHeight, 400), contentHeight);
     const pixelRatio = positiveDimension(this.getPixelRatio(), 1);
     const backingWidth = Math.max(1, Math.round(cssWidth * pixelRatio));
     const backingHeight = Math.max(1, Math.round(cssHeight * pixelRatio));
