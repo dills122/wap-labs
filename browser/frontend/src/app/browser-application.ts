@@ -146,6 +146,7 @@ export const composeBrowserApplication = (
     ? new WindowStateController({ adapter: options.windowStateAdapter })
     : undefined;
   const libraryPreferences = new LibraryPreferencesController({
+    onTimelineRetentionChange: (retention) => presenter.setTimelineRetention(retention),
     openTarget: (target) => controller.openFavoriteTarget(target),
     currentTarget: () => controller.currentFavoriteTarget(),
     notify: (message) => presenter.setStatus(message)

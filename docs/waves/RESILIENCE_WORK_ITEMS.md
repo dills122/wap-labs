@@ -355,8 +355,9 @@ presenter/history state.
   history is truncated before a push, then overflow evicts the oldest entry and re-bases the index
   to the retained window. Retained POST request identities are independently cloned and remain
   byte-exact for replay.
-- Timeline production and exported diagnostic state retain at most 200 already-redacted entries,
-  even if a caller requests a larger window. A 10,000-navigation simulation covers history,
+- The live timeline and JSON export retain the newest already-redacted events up to the saved
+  Timeline retention setting, with a hard ceiling of 200. Lowering retention immediately evicts
+  older events and preserves sequence numbers. A 10,000-navigation simulation covers history,
   timeline, toast, and export bounds.
 - At RSL-07 closeout, issue `#450` remained a separate follow-up: this eviction policy preserves every entry it receives
   (including duplicates) but does not repair same-card history identity lost across deck

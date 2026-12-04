@@ -60,4 +60,28 @@ test('Timeline export follows the retained chronology in the browser story', asy
   assert.equal(retained.length, 200);
   assert.ok(retained.every((entry) => entry.action === 'snapshot'));
   await checkUnavailable();
+
+  await load.click();
+  const beforeSave = await entries();
+  await page.locator('#btn-preferences').click();
+  await page.locator('#preference-retention').fill('25');
+  await page.locator('#btn-save-preferences').click();
+  await page.locator('#btn-preferences-close').click();
+  await page.locator('#btn-preferences').click();
+  await expect(page.locator('#preference-retention')).toHaveValue('25');
+  await page.locator('#btn-preferences-close').click();
+  assert.deepEqual(await entries(), beforeSave.slice(-25));
+  await checkDownload();
+
+  for (let i = 0; i < 20; i++) await snapshot.click();
+  await checkUnavailable();
+  await load.click();
+  const latest = await entries();
+  const lastSeq = latest.at(-1).seq;
+  assert.ok(lastSeq > beforeSave.at(-1).seq + 25);
+  assert.deepEqual(
+    latest.map(({ seq }) => seq),
+    Array.from({ length: 25 }, (_, i) => lastSeq - 24 + i)
+  );
+  await checkDownload();
 });
