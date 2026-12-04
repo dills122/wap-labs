@@ -226,6 +226,70 @@ describe('mountBrowserShell', () => {
     expect(inspectorButton?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('closes the inspector with Escape from the toggle or inside the drawer and restores focus', () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    mountBrowserShell('wap://localhost/start.wml', 'local');
+    const railPanel = document.querySelector<HTMLDetailsElement>('#utility-rail-panel');
+    const inspectorButton = document.querySelector<HTMLButtonElement>('#btn-inspector');
+    const escape = (target: Element): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    inspectorButton?.click();
+    expect(escape(inspectorButton as Element).defaultPrevented).toBe(true);
+    expect(railPanel?.open).toBe(false);
+    expect(document.querySelector<HTMLDetailsElement>('#dev-drawer')?.open).toBe(false);
+    expect(inspectorButton?.getAttribute('aria-expanded')).toBe('false');
+
+    inspectorButton?.click();
+    const inside = railPanel?.querySelector<HTMLElement>('button, summary') as HTMLElement;
+    inside.focus();
+    escape(inside);
+    expect(railPanel?.open).toBe(false);
+    expect(document.activeElement).toBe(inspectorButton);
+  });
+
+  it('ignores Escape when the inspector is closed, handled elsewhere, or editing a select', () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    mountBrowserShell('wap://localhost/start.wml', 'local');
+    const railPanel = document.querySelector<HTMLDetailsElement>('#utility-rail-panel');
+    const inspectorButton = document.querySelector<HTMLButtonElement>('#btn-inspector');
+    const fire = (target: Element, prevent = false): void => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true
+      });
+      if (prevent)
+        document.addEventListener('keydown', (e) => e.preventDefault(), {
+          capture: true,
+          once: true
+        });
+      target.dispatchEvent(event);
+    };
+
+    expect(() => fire(inspectorButton as Element)).not.toThrow();
+    expect(railPanel?.open).toBe(false);
+
+    inspectorButton?.click();
+    fire(inspectorButton as Element, true);
+    expect(railPanel?.open).toBe(true);
+
+    const select = document.createElement('select');
+    railPanel?.append(select);
+    fire(select);
+    expect(railPanel?.open).toBe(true);
+
+    fire(document.querySelector('#viewport') as Element);
+    expect(railPanel?.open).toBe(true);
+  });
+
   it('exposes the visible utility rail to keyboard intent routing', () => {
     document.body.innerHTML = '<div id="app"></div>';
     const refs = mountBrowserShell('wap://localhost/start.wml', 'local');

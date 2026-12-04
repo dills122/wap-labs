@@ -210,6 +210,38 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
+  it('Connect to a WAP Server focuses the address field once an async mode change re-enables it', async () => {
+    const refs = setup();
+    refs.runModeSelectEl.value = 'local';
+    // The real mode handler disables the address field while the switch settles.
+    refs.runModeSelectEl.addEventListener('change', () => {
+      refs.fetchUrlInputEl.disabled = true;
+      setTimeout(() => {
+        refs.fetchUrlInputEl.disabled = false;
+      }, 0);
+    });
+
+    bindWelcomeHelpControls(refs);
+    refs.connectNetworkBtn.click();
+    expect(document.activeElement).not.toBe(refs.fetchUrlInputEl);
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(refs.fetchUrlInputEl));
+  });
+
+  it('Take the Tour leaves keyboard focus on the handset viewport, not the page body', async () => {
+    const refs = setup();
+    const viewport = document.createElement('div');
+    viewport.id = 'viewport';
+    viewport.tabIndex = 0;
+    refs.browserShellEl.append(viewport);
+    refs.startTourBtn.focus();
+
+    bindWelcomeHelpControls(refs);
+    refs.startTourBtn.click();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(viewport));
+  });
+
   it('does not dispatch a redundant change event when already in the target mode', () => {
     const refs = setup();
     refs.runModeSelectEl.value = 'local';
