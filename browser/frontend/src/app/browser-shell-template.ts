@@ -201,6 +201,19 @@ export const mountBrowserShell = (
       inspectorTab.focus();
     });
     utilityRailPanelEl.addEventListener('toggle', syncInspectorPresentation);
+    // Escape closes the drawer like Library and Preferences, but only from the toggle
+    // or inside the drawer, never while a select/text control or another handler owns it.
+    app.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !utilityRailPanelEl.open) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest('#utility-rail-panel, #dev-drawer, #btn-inspector')) return;
+      if (target.closest('select, textarea, input')) return;
+      event.preventDefault();
+      utilityRailPanelEl.open = false;
+      syncInspectorPresentation();
+      inspectorButtonEl.focus();
+    });
     syncInspectorPresentation();
   }
 
