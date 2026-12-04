@@ -37,13 +37,23 @@ const expectSecretsAbsent = (value: unknown): string => {
 
 describe('diagnostic projection', () => {
   it('preserves allowlisted command feedback without exposing variable status contents', () => {
+    expect(projectHostStatus('Error: Malformed XML: raw-wml-secret', 'loaded')).toBe(
+      'Error: Malformed XML.'
+    );
     expect(projectHostStatus('Health: internal-error-secret', 'loaded')).toBe('Health: completed.');
     expect(projectHostStatus('Rendered current card.', 'loaded')).toBe('Rendered current card.');
     expect(projectHostStatus('Rendered current card', 'loaded')).toBe('Navigation: loaded');
     expect(projectHostStatus('Healthcheck: internal-error-secret', 'error')).toBe(
       'Navigation: error'
     );
-    expect(projectHostStatus('Error: internal-error-secret', 'error')).toBe('Navigation: error');
+    expect(projectHostStatus('Error: internal-error-secret', 'error')).toBe(
+      'Error: Action failed.'
+    );
+  });
+
+  it('reports a rejected raw WML load even when the previous deck is still loaded', () => {
+    const message = 'Error: Invalid WML 1.3 DTD: undeclared element <private-element>';
+    expect(projectHostStatus(message, 'loaded')).toBe('Error: Action failed.');
   });
 
   it('removes URL userinfo and sensitive query values without redacting near-miss names', () => {

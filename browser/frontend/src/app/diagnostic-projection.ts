@@ -2,6 +2,7 @@ import {
   SCRIPT_ERROR_CATEGORY_LABELS,
   type EngineRuntimeSnapshot
 } from '../../../contracts/engine';
+import { WAVES_COPY } from './waves-copy';
 import { APPLICATION_STATE_SENSITIVE_QUERY_KEYS } from '../../../contracts/application-state';
 import type {
   FetchRequestPolicy,
@@ -45,6 +46,7 @@ const NAVIGATION_SOURCES = new Set<HostNavigationSource>([
   'keyboard'
 ]);
 const SAFE_HOST_STATUS_MESSAGES = new Set([
+  WAVES_COPY.status.rawWmlLoaded,
   'Rendered current card.',
   'Snapshot refreshed.',
   'Cleared external navigation intent.',
@@ -56,6 +58,12 @@ export const projectHostStatus = (
   message: string,
   navigationStatus: HostSessionState['navigationStatus']
 ): string => {
+  if (message.startsWith('Error: Malformed XML:')) {
+    return 'Error: Malformed XML.';
+  }
+  if (message.startsWith('Error: ')) {
+    return 'Error: Action failed.';
+  }
   if (message.startsWith('Health:')) {
     return 'Health: completed.';
   }

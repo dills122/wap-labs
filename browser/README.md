@@ -63,7 +63,7 @@ Implemented now:
   `Decode`, `Deck`, and `Card`) with correlation IDs and categorized recovery actions
 - Go/Stop reflects actual cancellability; failed navigation preserves the previous committed frame
   and offers exact-request Retry, Change route, Details, and Return without engine-authored error UI.
-  Details opens Developer Tools to Overview and focuses the navigation status, including when the drawer is already open
+  Details opens Developer Tools to Overview and focuses the navigation status, even when the drawer is already open or Preferences covers it.
 - Failure notifications wrap long addresses and allow immediate pointer access to all recovery actions.
 - At high browser zoom, scroll the window to reach the handset and softkeys. On narrow windows,
   opening Developer Tools replaces the handset until the drawer closes.
@@ -72,9 +72,11 @@ Implemented now:
 - External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state
-- Debug-only raw WML paste path (`Load Raw WML (Debug)` under debug section)
+- The Source panel reports malformed XML in both docked and detached Tools. Other load errors
+  show a generic failure message to keep parser details private. A rejected load
+  keeps the current deck, and a successful load replaces the error with a confirmation.
 - The Developer Tools toolbar button toggles the drawer. The Inspector menu command and shortcut
-  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) open the drawer and focus the Inspector tab.
+  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) dismiss an open application surface, open the drawer, and focus the Inspector tab.
   Choose **Start Inspector** to start recording.
 - Native engine harness commands in `src-tauri/src/lib.rs`:
   - `engine_load_deck`
