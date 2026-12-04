@@ -7,18 +7,12 @@ export function renderAccessibleDeck(
   frame: EnginePresentationFrame,
   activate: (frameId: string, focusId: string) => void
 ): void {
-  const targets = new Map(frame.focusTargets.map((target) => [target.focusId, target]));
+  const targets = frame.focusTargets;
+  const indexById = new Map(targets.map((target, index) => [target.focusId, index]));
   const content = document.createDocumentFragment();
-  const appendTarget = (focusId: string, text: string) => {
-    const target = targets.get(focusId);
-    if (!target) {
-      const continuation = document.createElement('span');
-      continuation.ariaHidden = 'true';
-      continuation.textContent = text;
-      content.append(continuation);
-      return;
-    }
-    targets.delete(focusId);
+  let next = 0;
+  const appendTarget = (target: (typeof targets)[number], text: string) => {
+    const { focusId } = target;
     const control =
       target.targetKind === 'link' ? document.createElement('a') : document.createElement('button');
     if (control instanceof HTMLAnchorElement) control.href = '#';
@@ -37,10 +31,23 @@ export function renderAccessibleDeck(
   for (const [index, row] of frame.rows.entries()) {
     if (index) content.append('\n');
     for (const segment of row.segments) {
-      if (segment.type === 'focusable') appendTarget(segment.focusId, segment.text);
-      else content.append(segment.text);
+      if (segment.type === 'text') {
+        content.append(segment.text);
+        continue;
+      }
+      const targetIndex = indexById.get(segment.focusId);
+      if (targetIndex !== undefined && next <= targetIndex) {
+        while (next < targetIndex) appendTarget(targets[next++], '');
+        appendTarget(targets[next++], segment.text);
+      } else {
+        // Wrapped continuations preserve the LCD text without announcing the link twice.
+        const continuation = document.createElement('span');
+        continuation.ariaHidden = 'true';
+        continuation.textContent = segment.text;
+        content.append(continuation);
+      }
     }
   }
-  for (const id of targets.keys()) appendTarget(id, '');
+  while (next < targets.length) appendTarget(targets[next++], '');
   container.replaceChildren(content);
 }

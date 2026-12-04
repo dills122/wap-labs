@@ -84,24 +84,24 @@ async function checkAccessibleMenu(browser, baseUrl) {
     for (const name of names) {
       await expect(viewport.getByRole('link', { name, exact: true })).toHaveCount(1);
     }
-    await expect(
-      viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
-    ).toHaveAccessibleName(names[0]);
-    await viewport.press('ArrowDown');
-    await expect(
-      viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
-    ).toHaveAccessibleName(names[1]);
-    await expect(page.locator('#live-announcer')).toContainText(names[1]);
+    const selected = viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'));
+    await expect(selected).toHaveAccessibleName(names[0]);
+    for (const name of names.slice(1)) {
+      await viewport.press('ArrowDown');
+      await expect(selected).toHaveAccessibleName(name);
+      await expect(page.locator('#live-announcer')).toHaveText(name);
+    }
     await viewport.press('Enter');
-    await expect(viewport).toContainText('Registration form');
+    await expect(viewport).toContainText('Portal');
     await expect(viewport.getByRole('link')).toHaveCount(0);
 
-    // Activate an unselected hard-split link through its semantic control.
+    // Activate a different destination directly through its semantic control.
     await viewport.press('Backspace');
     await viewport
-      .getByRole('link', { name: names[4], exact: true })
+      .getByRole('link', { name: names[3], exact: true })
       .evaluate((link) => link.click());
-    await expect(viewport).toContainText('Portal');
+    await expect(viewport.getByRole('link')).toHaveCount(0);
+    await expect(viewport).toHaveText('Directory');
   } finally {
     await page.close();
   }
