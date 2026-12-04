@@ -305,7 +305,7 @@ export function createOriginObserver({
     controlledFailureUrl(actionID, mode) {
       if (!publicOrigin) throw new Error('controlled navigation requires the public base');
       requireActionID(actionID);
-      if (!['interrupted', 'oversized'].includes(mode)) throw new Error('invalid controlled failure mode');
+      if (!['interrupted', 'oversized', 'malformed', 'unsupported'].includes(mode)) throw new Error('invalid controlled failure mode');
       return new URL(`/e2e/navigation/${actionID}/${mode}.wmlc`, publicOrigin).href;
     },
     async seedAccount({ username, pin, actionID }, { signal } = {}) {

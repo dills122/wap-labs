@@ -236,6 +236,8 @@ func (a *App) Handler() http.Handler {
 		mux.HandleFunc("GET /e2e/navigation/{actionID}/invalid.wmlc", a.e2eInvalidDeck)
 		mux.HandleFunc("GET /e2e/navigation/{actionID}/script-failure.wml", a.e2eScriptFailureDeck)
 		mux.HandleFunc("GET /e2e/navigation/{actionID}/interrupted.wmlc", a.e2eInterruptedResponse)
+		mux.HandleFunc("GET /e2e/navigation/{actionID}/malformed.wmlc", a.e2eMalformedWBXML)
+		mux.HandleFunc("GET /e2e/navigation/{actionID}/unsupported.wmlc", a.e2eUnsupportedMIME)
 		mux.HandleFunc("GET /e2e/navigation/{actionID}/oversized.wmlc", a.e2eOversizedResponse)
 		mux.HandleFunc("GET /e2e/history/{actionID}/form.wml", a.e2eHistoryForm)
 		mux.HandleFunc("POST /e2e/history/{actionID}/posted.wml", a.e2eHistoryPost)
