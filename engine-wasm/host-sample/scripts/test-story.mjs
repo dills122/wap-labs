@@ -167,8 +167,10 @@ async function applyAction(page, action, target) {
     }
     return;
   }
-  if (action.type === 'type-text') {
-    await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+  if (action.type === 'type-text' || action.type === 'type-at-focus') {
+    if (action.type === 'type-text') {
+      await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+    }
     await page.keyboard.type(action.text);
     return;
   }

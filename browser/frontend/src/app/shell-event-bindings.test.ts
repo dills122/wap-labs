@@ -217,6 +217,25 @@ describe('ShellEventBindings', () => {
     expect(actions.selectLocalExample).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['pointer', 1],
+    ['keyboard', 0]
+  ] as const)('routes focus for a %s Down activation', (source, detail) => {
+    const refs = createRefs();
+    refs.viewportEl.tabIndex = 0;
+    document.body.append(refs.viewportEl);
+    const bindings = new ShellEventBindings(createDeps(createActions(), refs));
+    bindings.bind();
+    try {
+      const down = document.querySelector<HTMLButtonElement>('#btn-down')!;
+      down.focus();
+      down.dispatchEvent(new MouseEvent('click', { detail }));
+      expect(document.activeElement).toBe(source === 'pointer' ? refs.viewportEl : down);
+    } finally {
+      bindings.unbind();
+    }
+  });
+
   it('routes the arrow/select key buttons through handleKey with the right key', async () => {
     const refs = createRefs();
     const actions = createActions();

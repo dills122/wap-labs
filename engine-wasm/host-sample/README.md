@@ -66,6 +66,7 @@ companion into `examples.ts`. A version 1 companion contains:
 - an `initial` expectation and one or more action/expectation steps
 - actions: `key` (`up`, `down`, `enter`), `back`, `tick` (`100` or `1000` ms), and
   `clear-intent`; Waves flows can also use real `keyboard` presses and `type-text` or Chromium `compose-text`
+- Use `type-at-focus` to type into the current DOM focus after a handset click.
 - runtime state assertions including card/focus, focused input/select edit state, external intent
   and structured request policy, script outcome/refresh state, and `nextCardVar`
 - semantic `statusIncludes` assertions (including expected host error paths), plus Waves-only

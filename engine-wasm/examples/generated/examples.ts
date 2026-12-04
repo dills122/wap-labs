@@ -80,7 +80,7 @@ export interface StoryExpectation {
 export type AtomicStoryAction =
   | { type: 'key'; key: 'up' | 'down' | 'enter' }
   | { type: 'keyboard'; key: 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Backspace' | 'Escape' }
-  | { type: 'type-text' | 'compose-text'; text: string }
+  | { type: 'type-text' | 'type-at-focus' | 'compose-text'; text: string }
   | { type: 'activate-action'; actionId: string }
   | { type: 'click'; x: number; y: number }
   | { type: 'scroll'; deltaRows: number }
@@ -2070,11 +2070,65 @@ export const EXAMPLES: HostExample[] = [
     "testingAc": [
       "Load the example in Waves local mode and confirm activeCardId starts at login.",
       "Press Enter on the username field, type a new value, and press Enter to commit.",
-      "Move to the PIN field, type digits, and confirm the viewport masks the committed value.",
+      "Click handset Down to select PIN, then type four digits without refocusing the LCD and confirm four masked characters appear.",
       "Submit the card and confirm Waves reports a captured external intent instead of performing a fetch.",
       "With delayed host draft updates, submit immediately after typing and confirm both keyboard Enter and the Select softkey preserve the exact username and PIN payload."
     ],
     "flows": [
+      {
+        "id": "waves-type-pin-after-handset-down",
+        "title": "Typing after clicking Down edits the selected PIN",
+        "target": "waves-browser",
+        "secretBearing": true,
+        "setup": {
+          "runMode": "local"
+        },
+        "workItems": [
+          "A5-04"
+        ],
+        "specItems": [
+          "WML-R-019"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "login",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "key",
+              "key": "down"
+            },
+            "expect": {
+              "state": {
+                "focusedLinkIndex": 1,
+                "focusedInputEditName": null
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "type-at-focus",
+              "text": "8376"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditName": "pin",
+                "focusedInputEditValue": "8376"
+              },
+              "liveAnnouncement": "Editing private input.",
+              "render": {
+                "textIncludes": [
+                  "[pin: ****]",
+                  "AHMED"
+                ]
+              }
+            }
+          }
+        ]
+      },
       {
         "id": "waves-text-edit-and-local-submit-intent",
         "title": "Waves commits text and password edits into a captured local POST intent",

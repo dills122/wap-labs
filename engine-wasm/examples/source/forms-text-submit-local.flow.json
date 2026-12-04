@@ -3,6 +3,32 @@
   "example": "formsTextSubmitLocal",
   "flows": [
     {
+      "id": "waves-type-pin-after-handset-down",
+      "title": "Typing after clicking Down edits the selected PIN",
+      "target": "waves-browser",
+      "secretBearing": true,
+      "setup": { "runMode": "local" },
+      "workItems": ["A5-04"],
+      "specItems": ["WML-R-019"],
+      "initial": {
+        "state": { "activeCardId": "login", "focusedLinkIndex": 0 }
+      },
+      "steps": [
+        {
+          "action": { "type": "key", "key": "down" },
+          "expect": { "state": { "focusedLinkIndex": 1, "focusedInputEditName": null } }
+        },
+        {
+          "action": { "type": "type-at-focus", "text": "8376" },
+          "expect": {
+            "state": { "focusedInputEditName": "pin", "focusedInputEditValue": "8376" },
+            "liveAnnouncement": "Editing private input.",
+            "render": { "textIncludes": ["[pin: ****]", "AHMED"] }
+          }
+        }
+      ]
+    },
+    {
       "id": "waves-text-edit-and-local-submit-intent",
       "title": "Waves commits text and password edits into a captured local POST intent",
       "target": "waves-browser",
