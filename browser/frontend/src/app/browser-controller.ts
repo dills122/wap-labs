@@ -886,6 +886,11 @@ export class BrowserController {
     if (cancellation) {
       await cancellation;
     }
+    if (this.runMode === 'network' && mode === 'local') {
+      this.lastFailedNavigation = undefined;
+      this.navigation.recoverToCommittedState();
+      this.presenter.clearNavigationPresentation();
+    }
     this.runMode = mode;
     this.refs.runModeSelectEl.value = mode;
     syncRunModePresentation(this.refs.runModeSelectEl);

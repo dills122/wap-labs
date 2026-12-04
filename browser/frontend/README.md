@@ -204,6 +204,10 @@ Current priority follows the main Waves board:
 3. Keep `WBP-06` and later frame/input work behind their engine contract gate
 4. Preserve the current engine and transport contracts throughout browser-owned slices
 
+Switching from Network to Examples keeps the committed deck on the handset. The host
+cancels any pending network navigation, dismisses its recovery actions, and enables the
+example picker. Press Load to replace the displayed deck with the selected example.
+
 In Network mode, Back executes the current card's authored Back task. When that task
 requests another deck, the host follows the engine's intent through transport.
 If the engine leaves Back unhandled, the host tries its previous history entry.
