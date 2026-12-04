@@ -2761,8 +2761,7 @@ export const EXAMPLES: HostExample[] = [
             "expect": {
               "state": {
                 "activeCardId": "register",
-                "focusedInputEditName": "username",
-                "focusedInputEditValue": "",
+                "focusedLinkIndex": 0,
                 "externalNavigationIntent": null
               },
               "postCount": 0,

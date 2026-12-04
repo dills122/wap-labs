@@ -14,7 +14,7 @@
       {
         "action": { "type": "keyboard", "key": "Enter" },
         "expect": {
-          "state": { "activeCardId": "register", "focusedInputEditName": "username", "focusedInputEditValue": "", "externalNavigationIntent": null },
+          "state": { "activeCardId": "register", "focusedLinkIndex": 0, "externalNavigationIntent": null },
           "statusIncludes": "empty value is not allowed",
           "postCount": 0
         }
