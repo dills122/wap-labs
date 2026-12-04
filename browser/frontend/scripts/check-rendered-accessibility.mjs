@@ -9,7 +9,8 @@ import { chromium, expect } from '@playwright/test';
 import axe from 'axe-core';
 import { checkResponsiveShell } from './responsive-shell.mjs';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
-import { build, preview } from 'vite';
+import { buildRenderedStory, runSoundingsVisual } from './run-soundings-visual.mjs';
+import { preview } from 'vite';
 
 const execFileAsync = promisify(execFile);
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -794,20 +795,8 @@ const failureArtifacts = {};
 let previewServer;
 let browser;
 try {
-  await build({
-    root: FRONTEND_DIR,
-    configFile: path.join(FRONTEND_DIR, 'vite.config.ts'),
-    build: {
-      outDir: tempRoot,
-      emptyOutDir: true,
-      rollupOptions: {
-        input: {
-          story: path.join(FRONTEND_DIR, 'browser-story.html'),
-          devtools: path.join(FRONTEND_DIR, 'devtools.html')
-        }
-      }
-    }
-  });
+  await buildRenderedStory(FRONTEND_DIR, tempRoot);
+  runSoundingsVisual(FRONTEND_DIR, tempRoot, outputDir, false);
   previewServer = await preview({
     root: FRONTEND_DIR,
     configFile: path.join(FRONTEND_DIR, 'vite.config.ts'),

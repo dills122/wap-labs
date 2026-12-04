@@ -1,3 +1,5 @@
+@import './styles/waves-palette.css';
+
 :root {
   color-scheme: light;
   font-synthesis: none;

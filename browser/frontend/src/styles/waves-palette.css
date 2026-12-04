@@ -1,0 +1,102 @@
+/* Soundings host primitives and future component roles. */
+:root {
+  --waves-sea-glass: #e9efea;
+  --waves-paper: #fafcf8;
+  --waves-deep-ink: #132f30;
+  --waves-muted: #415c59;
+  --waves-teal: #005950;
+  --waves-white: #ffffff;
+  --waves-rust: #812c21;
+  --waves-blush: #fff0e8;
+  --waves-rule: #506960;
+  --waves-deep-sea: #1d3839;
+  --waves-pale-mint: #c4d9ce;
+  --waves-mint: #97e0ce;
+  --waves-dark-rust: #532b23;
+  --waves-sage: #a0b9ae;
+  --waves-black: #000000;
+  --waves-case-highlight: #416966;
+  --waves-case-mid: #254747;
+  --waves-case-shadow: #163538;
+
+  --waves-stage-canvas: var(--waves-sea-glass);
+  --waves-surface: var(--waves-paper);
+  --waves-title-ink: var(--waves-deep-ink);
+  --waves-secondary-ink: var(--waves-muted);
+  --waves-action: var(--waves-teal);
+  --waves-action-ink: var(--waves-white);
+  --waves-error-ink: var(--waves-rust);
+  --waves-recovery-surface: var(--waves-blush);
+  --waves-separator: var(--waves-rule);
+  --waves-contrast-bg: var(--waves-white);
+  --waves-contrast-fg: var(--waves-black);
+  --waves-drawer-surface: var(--waves-surface);
+  --waves-active-tab-indicator: var(--waves-action);
+  --waves-focus-ring: var(--waves-action);
+  --waves-shell-material: linear-gradient(
+    115deg,
+    var(--waves-case-highlight),
+    var(--waves-case-mid) 58%,
+    var(--waves-case-shadow)
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-host-theme]), [data-host-theme='system']) {
+    --waves-stage-canvas: var(--waves-deep-ink);
+    --waves-surface: var(--waves-deep-sea);
+    --waves-title-ink: var(--waves-paper);
+    --waves-secondary-ink: var(--waves-pale-mint);
+    --waves-action: var(--waves-mint);
+    --waves-action-ink: var(--waves-deep-ink);
+    --waves-error-ink: var(--waves-blush);
+    --waves-recovery-surface: var(--waves-dark-rust);
+    --waves-separator: var(--waves-sage);
+    --waves-contrast-bg: var(--waves-black);
+    --waves-contrast-fg: var(--waves-white);
+  }
+}
+
+:root:where([data-host-theme='dark']) {
+  --waves-stage-canvas: var(--waves-deep-ink);
+  --waves-surface: var(--waves-deep-sea);
+  --waves-title-ink: var(--waves-paper);
+  --waves-secondary-ink: var(--waves-pale-mint);
+  --waves-action: var(--waves-mint);
+  --waves-action-ink: var(--waves-deep-ink);
+  --waves-error-ink: var(--waves-blush);
+  --waves-recovery-surface: var(--waves-dark-rust);
+  --waves-separator: var(--waves-sage);
+  --waves-contrast-bg: var(--waves-black);
+  --waves-contrast-fg: var(--waves-white);
+}
+
+:root:where([data-high-contrast='true']) {
+  --waves-stage-canvas: var(--waves-contrast-bg);
+  --waves-surface: var(--waves-contrast-bg);
+  --waves-title-ink: var(--waves-contrast-fg);
+  --waves-secondary-ink: var(--waves-contrast-fg);
+  --waves-action: var(--waves-contrast-fg);
+  --waves-action-ink: var(--waves-contrast-bg);
+  --waves-error-ink: var(--waves-contrast-fg);
+  --waves-recovery-surface: var(--waves-contrast-bg);
+  --waves-separator: var(--waves-contrast-fg);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --waves-stage-canvas: Canvas;
+    --waves-surface: Canvas;
+    --waves-title-ink: CanvasText;
+    --waves-secondary-ink: CanvasText;
+    --waves-action: ButtonFace;
+    --waves-action-ink: ButtonText;
+    --waves-error-ink: CanvasText;
+    --waves-recovery-surface: Canvas;
+    --waves-separator: ButtonText;
+    --waves-drawer-surface: Canvas;
+    --waves-active-tab-indicator: Highlight;
+    --waves-focus-ring: Highlight;
+    --waves-shell-material: Canvas;
+  }
+}
