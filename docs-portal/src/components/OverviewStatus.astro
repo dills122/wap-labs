@@ -1,8 +1,8 @@
 ---
 import { execFileSync } from 'node:child_process';
 import inventory from '../../../docs/waves/wbp-14-desktop-evidence.json';
-import { selectNativeE2EScenarios } from '../../../browser/frontend/e2e/native/config.mjs';
-import { coveragePercent, desktopCoverage, openBugCount, overviewCoverage } from '../lib/atlas-data.mjs';
+import { listNativeE2EScenarios } from '../../../browser/frontend/e2e/native/config.mjs';
+import { coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage } from '../lib/atlas-data.mjs';
 import { clauseManifest, percentComplete, progress, strictFamilies, workItems } from '../lib/repository';
 import { route } from '../lib/routes';
 
@@ -56,7 +56,7 @@ const metrics = ['implemented', 'verified'] as const;
         <p>{desktop.complete} of {desktop.total} scenarios have complete release evidence.</p>
         <p>{desktop.partial} partial · {desktop.missing} missing · {desktop.blocked} blocked</p></> : <p>Not measured</p>}
       <a href={source + 'docs/waves/wbp-14-desktop-evidence.json'}>Inventory audit · {inventory.auditedAt} · {inventory.auditBase.commit}</a>
-      <p><a href={source + 'browser/frontend/e2e/native/config.mjs'}>Linux native pilot catalog</a> · {selectNativeE2EScenarios({ mode: 'run', suite: 'smoke', scenarioId: null }).length} configured scenarios{revision && ' at ' + revision.slice(0, 8)}. Run pass rate: Not measured. The inventory tracks release evidence, without a run-level pass denominator.</p>
+      <p><a href={source + 'browser/frontend/e2e/native/config.mjs'}>Linux native pilot catalog</a> · {nativeSmokeCount(listNativeE2EScenarios()) ?? 'Not measured'} configured scenarios{revision && ' at ' + revision.slice(0, 8)}. Run pass rate: Not measured. The inventory tracks release evidence, without a run-level pass denominator.</p>
     </article>
     <article><h3>Open bugs by priority</h3>
       {bugs.map(bug => <p><a href={bug.link}>{bug.priority}</a> · <strong>{bug.count ?? 'Not measured'}</strong><br/>

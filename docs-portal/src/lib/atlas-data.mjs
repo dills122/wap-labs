@@ -672,6 +672,11 @@ export function overviewCoverage(selectedFamilies, strictFamilies) {
   };
 }
 
+export function nativeSmokeCount(scenarios) {
+  const smoke = scenarios?.filter(scenario => scenario.suite === 'smoke');
+  return smoke?.length || null;
+}
+
 export function desktopCoverage(inventory) {
   if (!inventory?.scenarios?.length) return null;
   const counts = { complete: 0, partial: 0, missing: 0, blocked: 0 };

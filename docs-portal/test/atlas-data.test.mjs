@@ -4,7 +4,7 @@ import { summarizeFamilyEvidence } from '../src/lib/family-evidence.mjs';
 
 import {
   AtlasDataValidationError,
-  coveragePercent, desktopCoverage, openBugCount, overviewCoverage,
+  coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage,
   readAtlasInputData,
   validateAtlasData
 } from '../src/lib/atlas-data.mjs';
@@ -328,4 +328,10 @@ test('open bug search distinguishes measured zero from absent or incomplete data
     assert.equal(result.count, null);
     assert.equal(result.asOf, null);
   }
+});
+
+test('native Linux catalog counts only configured smoke scenarios and handles an absent catalog', () => {
+  assert.equal(nativeSmokeCount([{ suite: 'smoke' }, { suite: 'other' }]), 1);
+  assert.equal(nativeSmokeCount([]), null);
+  assert.equal(nativeSmokeCount(undefined), null);
 });
