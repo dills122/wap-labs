@@ -237,10 +237,11 @@ export class BrowserPresenter {
 
   setStatus(message: string): void {
     this.statusText = message;
-    this.refs.navigationPhaseBarEl?.toggleAttribute(
-      'data-repeats-status',
-      this.matchesRecovery(message)
-    );
+    const repeatsRecovery = this.matchesRecovery(message);
+    this.refs.navigationPhaseBarEl?.toggleAttribute('data-repeats-status', repeatsRecovery);
+    if (repeatsRecovery) {
+      this.setPhaseBarText('#navigation-error-message', message);
+    }
     const tone = inferStatusTone(message);
     if (statusSignalsSuccessfulRecovery(message, tone)) {
       this.supersedeFailureToasts();
@@ -486,7 +487,8 @@ export class BrowserPresenter {
     return Boolean(
       !bar?.hidden &&
       error &&
-      (feedback === WAVES_COPY.status.fetchFailed(error) ||
+      (feedback === error ||
+        feedback === WAVES_COPY.status.fetchFailed(error) ||
         feedback === WAVES_COPY.status.deckParseFailed(error))
     );
   }

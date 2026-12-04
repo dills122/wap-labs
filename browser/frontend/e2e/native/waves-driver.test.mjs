@@ -18,14 +18,14 @@ function element(overrides = {}) {
   };
 }
 
-function fixture({ initialNavigationAction = 'go', controlledHttpBase } = {}) {
+function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryMessages } = {}) {
   const calls = [];
   const waits = [];
   let navigationAction = initialNavigationAction;
   let navigationReadsUntilIdle = 0;
   let engineActionState = 'idle';
   let engineActionReadsUntilIdle = 0;
-  let statusText = 'Ready. WAP gateway responded at wap://localhost/';
+  let statusText = recoveryMessages ? 'Fetch failed: invalid address' : 'Ready. WAP gateway responded at wap://localhost/';
   const elements = new Map([
     ['body', element({
       getAttribute: async (name) => {
@@ -93,9 +93,13 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase } = {}) {
     ['#btn-up', element({ click: async () => calls.push(['click', 'up']) })],
     ['#btn-enter', element({ click: async () => calls.push(['click', 'select']) })],
     ['#btn-down', element({ click: async () => calls.push(['click', 'down']) })],
-    ['#status', element()]
+    ['#status', element({ isDisplayed: async () => !recoveryMessages, getAttribute: async () => recoveryMessages ? 'error' : 'idle' })]
   ]);
   const driver = {
+    async findElements(selector) {
+      assert.match(selector, /#navigation-phase-bar/);
+      return recoveryMessages.map(({ text, visible }) => element({ text, isDisplayed: async () => visible }));
+    },
     async findElement(selector) {
       calls.push(['find', selector]);
       const found = elements.get(selector);
@@ -107,7 +111,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase } = {}) {
       if (script.includes('return window.__wavesNativeStopTiming?.elapsedMs')) return 42;
       if (script.includes('return document.activeElement')) return arguments_[0];
       if (script.includes('shadowRoot')) return statusText;
-      if (script.includes('textContent')) return 'Rendered deck text';
+      if (script.includes('textContent')) return arguments_[0].text ?? 'Rendered deck text';
       return '';
     }
   };
@@ -201,6 +205,15 @@ function wrappedDeckFixture(value) {
     }
   });
 }
+
+test('hidden footer errors require an exact visible message in the recovery panel', async () => {
+  const text = 'Fetch failed: invalid address';
+  const unrelated = { text: 'Another error', visible: true };
+  for (const visible of [false, true]) {
+    const { page } = fixture({ recoveryMessages: [unrelated, { text, visible }] });
+    assert.deepEqual(await page.waitForStatus('Fetch failed:'), { text, tone: 'error', displayed: visible });
+  }
+});
 
 test('native launch waits for the startup gateway probe before scenarios may navigate', async () => {
   const { page, waits } = fixture();

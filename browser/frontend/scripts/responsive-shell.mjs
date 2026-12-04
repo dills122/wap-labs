@@ -187,5 +187,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
     ]);
     assert.ok(content <= box, content + 'px content inside ' + box + 'px toast');
     assert.equal(documentWidth, 880);
+    const fullStatus = await page.locator('#status').evaluate((el) => el.message);
+    assert.equal(await toast.innerText(), fullStatus);
+    await expect(toast).toBeHidden({ timeout: 10000 });
+    const persistent = page.locator('#navigation-error-message');
+    await expect(persistent).toBeVisible();
+    await expect(persistent).toHaveText(fullStatus);
   });
 }

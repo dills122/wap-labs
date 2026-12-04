@@ -48,6 +48,9 @@ async function checkpoint(page, card, focus, text, status) {
   await expect(canvas).toBeInViewport();
   // Exclude the host focus shadow at the LCD edges. Keep the first menu
   // rows (including both focus positions) inside the visible screenshot.
+  // The short network layout scrolls its handset stage when a softkey gains
+  // focus. Align each sample to the same visible part of the actual canvas.
+  await canvas.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const bounds = await canvas.boundingBox();
   const clip = {
     x: Math.round(bounds.x) + 16,
@@ -55,6 +58,10 @@ async function checkpoint(page, card, focus, text, status) {
     width: 200,
     height: 120
   };
+  assert.ok(await canvas.evaluate((el, box) =>
+    [box.x, box.x + box.width - 1].every((x) =>
+      [box.y, box.y + box.height - 1].every((y) => document.elementFromPoint(x, y) === el)
+    ), clip), 'all four corners of the LCD crop must be visible');
   const png = await page.screenshot({ clip, animations: 'disabled' });
   return createHash('sha256').update(png).digest('hex');
 }
@@ -156,7 +163,9 @@ test('origin home, menu focus and Back paint identically across handset input ro
   });
   t.after(() => server.close());
   const base = server.resolvedUrls.local[0];
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    args: ['--disable-partial-raster', '--num-raster-threads=1']
+  });
   t.after(() => browser.close());
   let reference;
   for (const input of ['keyboard', 'handset', 'pointer']) {

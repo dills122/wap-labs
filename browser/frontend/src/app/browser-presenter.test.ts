@@ -139,6 +139,10 @@ describe('BrowserPresenter', () => {
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'gateway timed out'
     );
+    presenter.setStatus('Fetch failed: gateway timed out');
+    expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
+      'Fetch failed: gateway timed out'
+    );
     expect(
       refs.navigationPhaseBarEl?.querySelector<HTMLButtonElement>('#btn-navigation-return')?.hidden
     ).toBe(false);

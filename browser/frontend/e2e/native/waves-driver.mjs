@@ -370,11 +370,20 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
     async waitForStatus(expected) {
       const status = await find(SELECTORS.status);
       const text = await waitForStatusText(expected);
-      return {
-        text,
-        tone: await status.getAttribute('tone'),
-        displayed: await status.isDisplayed()
-      };
+      const tone = await status.getAttribute('tone');
+      let displayed = await status.isDisplayed();
+      if (!displayed && tone === 'error') {
+        const messages = await driver.findElements(selector(
+          '#navigation-phase-bar[data-navigation-state="error"] .phase-bar-error-copy > :is(#navigation-error-message, #toast.toast-error)'
+        ));
+        for (const message of messages) {
+          if (await message.isDisplayed() && (await readText(message)) === text) {
+            displayed = true;
+            break;
+          }
+        }
+      }
+      return { text, tone, displayed };
     },
 
     async waitForScriptFailure() {
