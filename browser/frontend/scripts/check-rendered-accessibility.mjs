@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
+import { checkHandsetViewport } from './handset-viewport.mjs';
 import axe from 'axe-core';
 import { checkResponsiveShell } from './responsive-shell.mjs';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
@@ -821,6 +822,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   await checkResponsiveShell(browser, baseUrl, waitForReady);
+  await checkHandsetViewport(browser, baseUrl);
   await checkNavigationDetails(browser, baseUrl);
   const shortcutPage = await browser.newPage();
   try {

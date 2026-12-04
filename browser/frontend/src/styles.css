@@ -363,7 +363,7 @@ select {
   background: var(--host-accent-soft);
 }
 
-#viewport:has(+ #viewport-text-input:focus-visible),
+#viewport:has(~ #viewport-text-input:focus-visible),
 :is(#app, #developer-tools-app) :focus-visible {
   outline: var(--rule-strong) solid var(--focus-ring-color);
   outline-offset: 2px;

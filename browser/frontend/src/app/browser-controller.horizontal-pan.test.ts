@@ -42,6 +42,19 @@ function nowrapFrame(
       ...presentationStub,
       card: { id: cardId },
       frameId,
+      rows: ['Near', 'Tail'].map((text, index) => ({
+        index,
+        segments: [
+          {
+            type: 'focusable',
+            text,
+            x: index === 0 ? 0 : 60,
+            focusId: `focus:${index}`,
+            targetKind: 'link',
+            focused: index === focusedLinkIndex
+          }
+        ]
+      })),
       focus: { index: focusedLinkIndex, focusId: `focus:${focusedLinkIndex}`, targetKind: 'link' },
       hitRegions: [
         { x: 0, y: 0, width: 4, height: 1, actionId: 'focus:0', targetKind: 'link' },
@@ -157,6 +170,7 @@ describe('Waves horizontal pan', () => {
       { type: 'text', x: 0, y: 23, text: 'Last row' }
     ];
     scrolled.presentation.viewport = { cols: 20, rows: 20, offsetRow: 1, contentRows: 24 };
+    scrolled.presentation.rows = scrolled.presentation.rows.slice(1);
     scrolled.presentation.hitRegions = [
       { x: 60, y: 1, width: 4, height: 1, actionId: 'focus:1', targetKind: 'link' }
     ];
@@ -179,15 +193,15 @@ describe('Waves horizontal pan', () => {
           : scrolled
       );
 
-      vi.mocked(canvas.getBoundingClientRect).mockReturnValue(new DOMRect(10, 20, 50, 210));
+      vi.mocked(canvas.getBoundingClientRect).mockReturnValue(new DOMRect(10, 20, 50, 40));
       pan(range.max);
-      expect(fillText).toHaveBeenCalledWith('Tail', 65, 35);
+      expect(fillText).toHaveBeenCalledWith('Tail', 65, 17.5);
 
-      // Rows 0 and 21 are on the canvas but outside the engine's rows 1–20.
-      for (const clientY of [22, 205]) {
+      // Outside the painted window on either side.
+      for (const clientY of [19, 61]) {
         canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 44, clientY }));
       }
-      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 44, clientY: 40 }));
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 44, clientY: 30 }));
       await whenIdle();
 
       expect(host.engineHandleInputFrame.mock.calls.slice(1)).toEqual([
@@ -235,12 +249,13 @@ describe('Waves horizontal pan', () => {
     }
   });
 
-  it('reveals a newly focused link below the engine hit window', async () => {
+  it('keeps a focused link below the engine window out of the visible horizontal pan range', async () => {
     const { controller, host, key, presenter, range, viewport } = await mountController();
     const focusedFrame = nowrapFrame('tail-below-hit-window', 1);
     focusedFrame.render.draw = focusedFrame.render.draw.map((draw) =>
       draw.type === 'link' && draw.focused ? { ...draw, y: 25 } : draw
     );
+    focusedFrame.presentation.rows = focusedFrame.presentation.rows.slice(0, 1);
     focusedFrame.presentation.hitRegions = focusedFrame.presentation.hitRegions.filter(
       (region) => region.actionId !== 'focus:1'
     );
@@ -249,7 +264,7 @@ describe('Waves horizontal pan', () => {
       await key(viewport, 'ArrowDown');
 
       expect(presenter.getSnapshot()?.focusedLinkIndex).toBe(1);
-      expect(range.valueAsNumber).toBeGreaterThan(0);
+      expect(range.valueAsNumber).toBe(0);
       expect(range.value).toBe(range.max);
     } finally {
       controller.dispose();

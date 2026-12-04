@@ -5,6 +5,8 @@ export interface CanvasViewportSegment {
   x: number;
   text: string;
   focused?: boolean;
+  focusId?: string;
+  targetKind?: 'link' | 'input' | 'select';
 }
 
 export interface CanvasViewportRow {
@@ -12,8 +14,6 @@ export interface CanvasViewportRow {
   segments: readonly CanvasViewportSegment[];
 }
 
-// The draw list includes all rows, including those outside the engine's
-// current vertical hit window.
 export interface CanvasViewportFrame {
   rows: readonly CanvasViewportRow[];
 }
@@ -57,6 +57,7 @@ interface ResizeSubscription {
 }
 
 export interface CanvasViewportRendererOptions {
+  onSelectionChange?: (name: string) => void;
   context?: CanvasViewportContext | null;
   getPixelRatio?: () => number;
   getSize?: () => { width: number; height: number };
@@ -132,6 +133,8 @@ export class CanvasViewportRenderer {
   private readonly panInput = document.createElement('input');
   private lastFrame: CanvasViewportFrame | null = null;
   private panOffset = 0;
+  private selectedName = '';
+  private selectedLink: string | undefined;
   private pointerGeometry: Omit<CanvasPointerGeometry, 'bounds' | 'panOffset'> | null = null;
 
   private readonly handlePanInput = (): void => {
@@ -144,7 +147,7 @@ export class CanvasViewportRenderer {
   constructor(
     private readonly viewport: HTMLElement,
     private readonly elements: CanvasViewportElements,
-    options: CanvasViewportRendererOptions = {}
+    private readonly options: CanvasViewportRendererOptions = {}
   ) {
     this.context =
       options.context === undefined ? getCanvasContext(elements.canvas) : options.context;
@@ -170,13 +173,47 @@ export class CanvasViewportRenderer {
   render(frame: CanvasViewportFrame, panUpdate: CanvasViewportPanUpdate = {}): void {
     const rows = [...frame.rows].sort((left, right) => left.index - right.index);
     this.lastFrame = { rows };
-    this.elements.accessibleText.textContent = rows
-      .map((row) => row.segments.map((segment) => segment.text).join(''))
-      .join('\n');
+    this.renderAccessibleRows(rows);
     if (panUpdate.reset) {
       this.panOffset = 0;
     }
     this.paint(rows, panUpdate.reveal);
+  }
+
+  private renderAccessibleRows(rows: readonly CanvasViewportRow[]): void {
+    const content = document.createDocumentFragment();
+    const links = new Map<string, HTMLAnchorElement>();
+    let current: HTMLAnchorElement | undefined;
+    for (const [index, row] of rows.entries()) {
+      if (index) content.append('\n');
+      for (const segment of row.segments) {
+        if (segment.targetKind !== 'link' || !segment.focusId) {
+          content.append(segment.text);
+          continue;
+        }
+        let link = links.get(segment.focusId);
+        if (!link) {
+          link = document.createElement('a');
+          link.href = '#';
+          link.tabIndex = -1;
+          link.dataset.focusId = segment.focusId;
+          links.set(segment.focusId, link);
+          content.append(link);
+        }
+        link.append(segment.text);
+        if (segment.focused) {
+          link.setAttribute('aria-current', 'true');
+          current = link;
+        }
+      }
+    }
+    this.elements.accessibleText.replaceChildren(content);
+    const name = current?.textContent ?? '';
+    if (current && (this.selectedLink !== current.dataset.focusId || this.selectedName !== name)) {
+      this.options.onSelectionChange?.(name);
+    }
+    this.selectedLink = current?.dataset.focusId;
+    this.selectedName = name;
   }
 
   private paint(
@@ -408,9 +445,21 @@ const defaultResizeObserver = (
     return undefined;
   }
   return (redraw) => {
-    const observer = new ResizeObserver(redraw);
+    let pending: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (pending !== undefined) return;
+      pending = requestAnimationFrame(() => {
+        pending = undefined;
+        redraw();
+      });
+    });
     observer.observe(viewport);
-    return observer;
+    return {
+      disconnect() {
+        observer.disconnect();
+        if (pending !== undefined) cancelAnimationFrame(pending);
+      }
+    };
   };
 };
 

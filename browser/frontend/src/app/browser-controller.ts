@@ -361,7 +361,7 @@ export class BrowserController {
     this.populateLocalExampleOptions();
     this.renderActiveLocalExampleNotes();
     this.shellEventBindings.bind();
-    this.viewportCanvas.addEventListener('click', this.handleViewportClick);
+    this.refs.viewportEl.addEventListener('click', this.handleViewportClick, true);
     this.viewportCanvas.addEventListener('wheel', this.handleViewportWheel, { passive: false });
     this.timerRuntime.start();
     this.presenter.setBootPhase('engine-ready');
@@ -454,7 +454,7 @@ export class BrowserController {
     void this.navigation.cancelPendingNavigation();
     this.timerRuntime.stop();
     this.shellEventBindings.unbind();
-    this.viewportCanvas.removeEventListener('click', this.handleViewportClick);
+    this.refs.viewportEl.removeEventListener('click', this.handleViewportClick, true);
     this.viewportCanvas.removeEventListener('wheel', this.handleViewportWheel);
     this.presenter.dispose();
   }
@@ -739,24 +739,28 @@ export class BrowserController {
     if (event.button !== 0 || !committedFrame) {
       return;
     }
-    const coordinates = this.presenter.viewportPointerToEngineCoordinates(
-      event.clientX,
-      event.clientY
-    );
-    if (!coordinates) {
+    const link =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>('a[data-focus-id]')
+        : null;
+    if (link) event.preventDefault();
+    if (!link && event.target !== this.viewportCanvas) return;
+    const coordinates = link
+      ? committedFrame.presentation.hitRegions.find(
+          (region) => region.actionId === link.dataset.focusId
+        )
+      : this.presenter.viewportPointerToEngineCoordinates(event.clientX, event.clientY);
+    if (
+      !coordinates ||
+      coordinates.y < 0 ||
+      coordinates.y >= committedFrame.presentation.viewport.rows
+    )
       return;
-    }
-    const { offsetRow, rows } = committedFrame.presentation.viewport;
-    // Convert the absolute canvas row to the committed frame's viewport-relative hit row.
-    const y = coordinates.y - offsetRow;
-    if (y < 0 || y >= rows) {
-      return;
-    }
     const input: EngineInputEvent = {
       type: 'click',
       frameId: committedFrame.presentation.frameId,
       x: coordinates.x,
-      y
+      y: coordinates.y
     };
     const deckGeneration = this.committedDeckGeneration;
     void this.keyboardIntentRouter.serializeEngineAction(() =>
@@ -1379,7 +1383,7 @@ export class BrowserController {
     }
     this.committedFrame = frame;
     this.presenter.setSnapshot(frame.snapshot);
-    this.presenter.drawRenderList(frame.render, { reset, reveal });
+    this.presenter.drawRenderList(frame.render, { reset, reveal }, frame.presentation);
     this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
   }
 

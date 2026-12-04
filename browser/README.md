@@ -295,3 +295,5 @@ advisory until the promotion criteria in
 - [x] Land browser responsiveness and UI-blocking remediation for startup/navigation/fetch hot paths (`A5-07`, `#109`, `#110`)
 - [x] Make the shell fill the available window and report gateway probe URL/failure details without disabling network mode (`#333`)
 - [x] Land active payload-size guardrails across transport/engine/browser boundaries (`M1-16`)
+
+The handset LCD paints the engine presentation frame’s visible rows. Wheel input moves that window one engine row at a time. Mouse and touch use the same window-relative hit regions. The accessible deck exposes named links, marks the engine-selected link as current, and announces selection changes. Tab or Shift+Tab into a WML text field outlines the LCD while the host text input owns keyboard focus.

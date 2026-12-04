@@ -1,12 +1,6 @@
 import { WAVES_COPY } from '../waves-copy';
 import { welcomeHelpTemplate } from './welcome-help-template';
 
-// #viewport is tabindex="0" so keyboard/softkey input reaches the engine,
-// and gets a minimal aria-label so it isn't a silently unnamed stop in the
-// tab order. It is still a plain rendered box, not an accessible tree of the
-// deck's cards/focus/actions -- that semantic frame adapter is WBP-09's
-// scope (see WAVES_DESKTOP_PRODUCT_DESIGN.md "Accessibility Model"), not
-// this host-chrome baseline slice (WBP-05).
 export const handsetStageTemplate = () => `
   <section class="handset-stage simulator-stage" aria-label="${WAVES_COPY.shell.simulatorStage}">
     <div class="stage-heading">
