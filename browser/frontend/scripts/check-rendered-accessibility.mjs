@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
+import { checkAccessibleMenu } from './accessible-menu.mjs';
 import { checkHandsetViewport } from './handset-viewport.mjs';
 import axe from 'axe-core';
 import { checkResponsiveShell } from './responsive-shell.mjs';
@@ -64,48 +65,6 @@ const waitForReady = async (page) => {
     { timeout: 10_000 }
   );
 };
-
-async function checkAccessibleMenu(browser, baseUrl) {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(10_000);
-  try {
-    await page.goto(new URL('browser-story.html', baseUrl).href);
-    await waitForReady(page);
-    await page.locator('#local-example').selectOption('accessibleMenu');
-    const viewport = page.locator('#viewport');
-    const names = [
-      '1. Login',
-      '2. Register',
-      '3. About Stack',
-      '4. Example Directory Listings',
-      '5. ExampleDirectoryListings'
-    ];
-    await expect(viewport.getByRole('link')).toHaveCount(5);
-    for (const name of names) {
-      await expect(viewport.getByRole('link', { name, exact: true })).toHaveCount(1);
-    }
-    const selected = viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'));
-    await expect(selected).toHaveAccessibleName(names[0]);
-    for (const name of names.slice(1)) {
-      await viewport.press('ArrowDown');
-      await expect(selected).toHaveAccessibleName(name);
-      await expect(page.locator('#live-announcer')).toHaveText(name);
-    }
-    await viewport.press('Enter');
-    await expect(viewport).toContainText('Portal');
-    await expect(viewport.getByRole('link')).toHaveCount(0);
-
-    // Activate a different destination directly through its semantic control.
-    await viewport.press('Backspace');
-    await viewport
-      .getByRole('link', { name: names[3], exact: true })
-      .evaluate((link) => link.click());
-    await expect(viewport.getByRole('link')).toHaveCount(0);
-    await expect(viewport).toHaveText('Directory');
-  } finally {
-    await page.close();
-  }
-}
 
 async function checkNavigationDetails(browser, baseUrl) {
   for (const startTab of ['inspector', null, 'source']) {
@@ -867,7 +826,7 @@ try {
   browser = await chromium.launch({ headless: true });
   await checkResponsiveShell(browser, baseUrl, waitForReady);
   await checkHandsetViewport(browser, baseUrl);
-  await checkAccessibleMenu(browser, baseUrl);
+  await checkAccessibleMenu(browser, baseUrl, waitForReady);
   await checkNavigationDetails(browser, baseUrl);
   const shortcutPage = await browser.newPage();
   try {
