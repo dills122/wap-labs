@@ -5,6 +5,7 @@ import { mountBrowserShell } from './browser-shell-template';
 import { BrowserController } from './browser-controller';
 import { controllerPrivates } from './browser-controller.test-helpers';
 import { BrowserPresenter } from './browser-presenter';
+import { createDeterministicFixtureFetch } from '../test-support/deterministic-fixture-fetch';
 import { defaultLocalDeckExample } from './local-examples';
 import { fetchOk, frame, renderStub, snapshot } from './navigation-state.test-helpers';
 import { WAVES_COPY } from './waves-copy';
@@ -1653,6 +1654,62 @@ describe('BrowserController behavior coverage', () => {
     expect(refs.viewportEl.querySelector('.skeleton-line')).toBeNull();
     expect(refs.viewportEl.classList.contains('viewport-skeleton')).toBe(false);
   });
+
+  it.each(['success', 'missing fixture', 'timeout'] as const)(
+    'omits URL credentials from navigation feedback on %s',
+    async (outcome) => {
+      const refs = createRefs();
+      const presenter = new BrowserPresenter(refs, initialSession, 20);
+      const host = createHostClient();
+      if (outcome === 'timeout') {
+        host.fetchDeck.mockImplementation(
+          async ({ url }) =>
+            ({
+              ...gatewayTimeoutResponse(),
+              finalUrl: url,
+              error: { code: 'GATEWAY_TIMEOUT', message: `error sending request for url (${url})` }
+            }) as never
+        );
+      }
+      const fetchDeck =
+        outcome === 'missing fixture' ? createDeterministicFixtureFetch() : host.fetchDeck;
+      const controller = new BrowserController({ ...host, fetchDeck } as never, presenter, refs);
+      try {
+        await controller.init('<wml><card id="seed"/></wml>');
+        await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+        const route = 'https://unregistered.invalid/test?page=public';
+        const token = 'dummy-navigation-secret';
+        refs.fetchUrlInput.value = `${route}&token=${token}`;
+        document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
+        await flushAsyncWork();
+
+        const banner = refs.navigationPhaseBarEl!;
+        const feedback = [
+          refs.liveAnnouncerEl.textContent,
+          refs.toastEl.textContent,
+          banner.textContent
+        ];
+        for (const message of feedback) {
+          expect.soft(message).not.toContain(token);
+        }
+        expect(refs.liveAnnouncerEl.textContent).toContain(route);
+        if (outcome === 'success') {
+          expect(refs.liveAnnouncerEl.textContent).toContain('Fetched and loaded deck');
+          expect(banner.hidden).toBe(true);
+        } else {
+          for (const message of feedback) {
+            expect(message).toContain(
+              outcome === 'timeout' ? 'error sending request' : 'No deterministic Waves fixture'
+            );
+            expect(message).toContain(route);
+          }
+          expect(banner.hidden).toBe(false);
+        }
+      } finally {
+        controller.dispose();
+      }
+    }
+  );
 
   it('shows a toast for a non-transport-unavailable fetch failure kind', async () => {
     const refs = createRefs();

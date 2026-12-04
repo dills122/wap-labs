@@ -26,6 +26,7 @@ import { canHistoryBack } from '../session-history';
 import { StartupNetworkProbeController } from './startup-network-probe';
 import { KeyboardIntentRouter } from './keyboard-intent-router';
 import { ShellEventBindings } from './shell-event-bindings';
+import { projectDiagnosticUrl } from './diagnostic-projection';
 import { defaultStartUrl } from './defaults';
 import type { BrowserPresenter } from './browser-presenter';
 import { syncRunModePresentation, type BrowserShellRefs } from './browser-shell-template';
@@ -1329,7 +1330,9 @@ export class BrowserController {
       } else if (state.navigationStatus === 'loaded' && state.finalUrl) {
         this.lastFailedNavigation = undefined;
         this.presenter.clearNavigationPresentation();
-        this.presenter.setStatus(WAVES_COPY.status.fetchedAndLoadedDeck(state.finalUrl));
+        this.presenter.setStatus(
+          WAVES_COPY.status.fetchedAndLoadedDeck(projectDiagnosticUrl(state.finalUrl) ?? '')
+        );
         if (source === 'user' || source === 'reload') {
           this.refs.viewportEl.focus();
         }

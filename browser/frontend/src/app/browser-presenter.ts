@@ -28,6 +28,7 @@ import {
   type EngineClickCoordinates
 } from './canvas-viewport-renderer';
 import {
+  projectDiagnosticUrl,
   projectHostStatus,
   projectRuntimeSnapshot,
   projectSessionState,
@@ -242,7 +243,10 @@ export class BrowserPresenter {
     bar.hidden = true;
     bar.dataset.navigationState = 'loading';
     this.setPhaseBarText('#navigation-phase-label', WAVES_COPY.navigation.phase[context.phase]);
-    this.setPhaseBarText('#navigation-phase-detail', context.requestedUrl);
+    this.setPhaseBarText(
+      '#navigation-phase-detail',
+      projectDiagnosticUrl(context.requestedUrl) ?? ''
+    );
     this.setPhaseBarText(
       '#navigation-correlation-id',
       WAVES_COPY.navigation.correlation(context.requestId)
