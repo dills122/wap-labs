@@ -91,6 +91,13 @@
     "securityImages": false
   },
   {
+    "path": "wml-server/testdata/form_journey_origin.go",
+    "ciFilters": ["host_sample", "wml_server"],
+    "transportSmoke": true,
+    "nativeE2e": true,
+    "securityImages": true
+  },
+  {
     "path": "wml-server/cmd/wml-server/main.go",
     "ciFilters": ["wml_server"],
     "transportSmoke": true,

@@ -91,7 +91,7 @@ jobs:
               - "transport-rust/**"
               - "browser/contracts/transport.ts"
             host_sample:
-              - "wml-server/**"
+              - "wml-server/testdata/form_journey_origin.go"
               - "engine-wasm/host-sample/**"
               - "engine-wasm/contracts/**"
               - "engine-wasm/engine/**"
