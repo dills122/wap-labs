@@ -1,19 +1,16 @@
 ---
+import OverviewStatus from '../components/OverviewStatus.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import StatusPill from '../components/StatusPill.astro';
 import {
   effectiveSpec,
-  percentComplete,
   program,
-  progress,
   releaseManifest,
   selectedClauseImplementation,
-  strictFamilies,
-  workItems
+  strictFamilies
 } from '../lib/repository';
 import { route } from '../lib/routes';
 
-const completion = percentComplete();
 const activeSprints = program.sprints.filter((sprint) =>
   ['in-progress', 'blocked'].includes(sprint.status)
 );
@@ -60,36 +57,10 @@ const layers = [
       <strong>{selectedClauseImplementation.percent}</strong>
       <span>{selectedClauseImplementation.implemented} of {selectedClauseImplementation.total} selected clauses implemented</span>
     </div>
-    <div><strong>{workItems.length}</strong><span>work items</span></div>
+    <div><strong>{releaseManifest.release.retrievedOn}</strong><span>release source retrieval</span></div>
   </section>
 
-  <section class="page-shell split-section">
-    <div class="section-intro">
-      <p class="section-label">State of the project</p>
-      <h2>Planning is mapped. Implementation is the long pole.</h2>
-      <p>
-        Source coverage, class-profile selection, SCR ledgers, and clause extraction now form the
-        control plane. The program is {completion}% complete by work-item status; that is planning
-        progress, not a conformance claim.
-      </p>
-    </div>
-    <div class="progress-panel">
-      <div class="progress-heading"><span>Work-item closure</span><strong>{completion}%</strong></div>
-      <div class="progress-track" aria-label={`${completion}% of work items marked done`}>
-        <span style={`width:${completion}%`}></span>
-      </div>
-      <dl class="progress-counts">
-        <div><dt>Done</dt><dd>{progress.workItems.done ?? 0}</dd></div>
-        <div><dt>In progress</dt><dd>{progress.workItems['in-progress'] ?? 0}</dd></div>
-        <div><dt>To do</dt><dd>{progress.workItems.todo ?? 0}</dd></div>
-        <div><dt>Blocked</dt><dd>{progress.workItems.blocked ?? 0}</dd></div>
-      </dl>
-      <p class="callout">
-        <strong>Current source constraint:</strong> 72 release members remain absent from the
-        redistributable repository corpus. Their identities and hashes are already locked.
-      </p>
-    </div>
-  </section>
+  <OverviewStatus />
 
   <section class="page-shell">
     <div class="section-heading">

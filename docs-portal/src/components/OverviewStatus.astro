@@ -1,0 +1,83 @@
+---
+import { execFileSync } from 'node:child_process';
+import inventory from '../../../docs/waves/wbp-14-desktop-evidence.json';
+import { selectNativeE2EScenarios } from '../../../browser/frontend/e2e/native/config.mjs';
+import { coveragePercent, desktopCoverage, openBugCount, overviewCoverage } from '../lib/atlas-data.mjs';
+import { clauseManifest, percentComplete, progress, strictFamilies, workItems } from '../lib/repository';
+import { route } from '../lib/routes';
+
+const { overall, families, layers } = overviewCoverage(clauseManifest.families, strictFamilies);
+const desktop = desktopCoverage(inventory);
+const bugs = await Promise.all(['critical', 'high'].map(priority => openBugCount(priority)));
+let revision = process.env.GITHUB_SHA;
+if (!revision) {
+  try { revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* Source archive */ }
+}
+const source = 'https://github.com/dills122/wap-labs/blob/' + (revision || 'main') + '/';
+type FamilyCounts = { id: string; implemented: number; verified: number; total: number };
+const metrics = ['implemented', 'verified'] as const;
+---
+<section class="page-shell overview" id="status" aria-labelledby="status-title">
+  <p class="section-label">State of the project</p>
+  <h2 id="status-title">Selected clause coverage</h2>
+  <p>WAP 1.2.1 Class C · WML 1.3. Figures cover the clauses selected for this profile.</p>
+  <div class="metrics">
+    {metrics.map(metric => <article>
+      <h3>Clauses {metric}</h3>
+      <strong class="figure">{coveragePercent(overall[metric], overall.total)}</strong>
+      <p>{overall[metric]} of {overall.total} selected clauses</p>
+      <progress aria-label={`Selected clauses ${metric}`} value={overall[metric]} max={overall.total || 1}></progress>
+    </article>)}
+  </div>
+  <p>Implemented counts explicit clause assessments. Verified requires an implemented clause and fixture, plus a test path and command recorded on the fixture or in a family evidence record that names the clause. <a href={source + 'spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json'}>Clause manifest{revision && ' · ' + revision.slice(0, 8)}</a></p>
+  <h3>By stack layer</h3>
+  <p>Each clause counts for every layer in its owner mapping and once overall. Families without selected clauses use the effective specification’s owner list. Shared layer totals overlap.</p>
+  <div class="layers">
+    {layers.map(layer => <article>
+      <h4>{layer.name}</h4>
+      {layer.total ? <>
+        {metrics.map(metric => <div class="row"><span>{metric}</span><strong>{layer[metric]} / {layer.total} · {coveragePercent(layer[metric], layer.total)}</strong>
+          <progress aria-label={`${layer.name} clauses ${metric}`} value={layer[metric]} max={layer.total}></progress></div>)}
+        <small>{layer.total - layer.implemented} selected clauses awaiting assessment<br/>Parent requirements · {layer.partial} partial · {layer.missing} missing</small>
+      </> : <p>Not measured · No selected clauses mapped to this layer.</p>}
+      {layer.families.length > 0 && <details><summary>Spec families ({layer.families.length})</summary><ul>
+        {layer.families.map((family: FamilyCounts & { profile: string }) => <li><a href={route(`compliance#${family.id}`)}>{family.id}</a> · {family.profile.replace('strict-', '')}<br/>
+          {family.total ? `${family.implemented}/${family.total} implemented (${coveragePercent(family.implemented, family.total)}), ${family.verified}/${family.total} verified (${coveragePercent(family.verified, family.total)})` : 'Not measured · no selected clauses for this layer'}
+        </li>)}
+      </ul></details>}
+    </article>)}
+  </div>
+  <details><summary>All selected families across layers</summary><ul>{families.map((family: FamilyCounts) => <li>
+    <a href={route(`compliance#${family.id}`)}>{family.id}</a> · {family.implemented}/{family.total} implemented ({coveragePercent(family.implemented, family.total)}), {family.verified}/{family.total} verified ({coveragePercent(family.verified, family.total)})
+  </li>)}</ul></details>
+  <div class="metrics operations">
+    <article><h3>Desktop release scenarios</h3>
+      {desktop ? <><strong class="figure">{coveragePercent(desktop.complete, desktop.total)}</strong>
+        <p>{desktop.complete} of {desktop.total} scenarios have complete release evidence.</p>
+        <p>{desktop.partial} partial · {desktop.missing} missing · {desktop.blocked} blocked</p></> : <p>Not measured</p>}
+      <a href={source + 'docs/waves/wbp-14-desktop-evidence.json'}>Inventory audit · {inventory.auditedAt} · {inventory.auditBase.commit}</a>
+      <p><a href={source + 'browser/frontend/e2e/native/config.mjs'}>Linux native pilot catalog</a> · {selectNativeE2EScenarios({ mode: 'run', suite: 'smoke', scenarioId: null }).length} configured scenarios{revision && ' at ' + revision.slice(0, 8)}. Run pass rate: Not measured. The inventory tracks release evidence, without a run-level pass denominator.</p>
+    </article>
+    <article><h3>Open bugs by priority</h3>
+      {bugs.map(bug => <p><a href={bug.link}>{bug.priority}</a> · <strong>{bug.count ?? 'Not measured'}</strong><br/>
+        <small>{bug.asOf ? 'Observed ' + bug.asOf : 'GitHub search unavailable or incomplete at build time.'}</small></p>)}
+      <small>Open GitHub issues labeled type:bug and the listed priority. Counts refresh when Atlas builds.</small>
+    </article>
+  </div>
+  <p class="board"><a href={route('planning')}>Planning board</a> · {progress.workItems.done ?? 0} of {workItems.length} work items marked done ({percentComplete()}%). This is planning progress, not a conformance claim.</p>
+</section>
+<style>
+  .overview {padding-block:3rem; border-bottom:1px solid var(--rule)}
+  .overview h2 {margin-bottom:.5rem}
+  .metrics,.layers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem;margin:1rem 0}
+  article {padding:clamp(1rem,2vw,1.65rem);background:var(--paper-light);border:1px solid var(--rule);min-width:0}
+  h3,h4 {font-size:1.25rem;margin:0 0 .8rem}
+  .figure {font:700 clamp(2rem,5vw,4rem)/1 var(--font-mono);color:var(--blue)}
+  .figure+p {margin:.5rem 0}
+  progress {display:block;width:100%;height:.6rem;accent-color:var(--blue)}
+  .row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem;margin-bottom:.8rem}
+  .row span:first-letter {text-transform:uppercase}
+  ul {padding-left:1.2rem} li {margin-block:.5rem}
+  details, .board {padding-block:1rem;border-top:1px solid var(--rule)} summary {cursor:pointer;font-weight:700}
+  .operations {margin-block:2rem 1rem} .operations p:last-child,.board {margin-bottom:0}
+</style>

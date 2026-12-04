@@ -4,6 +4,7 @@ import { summarizeFamilyEvidence } from '../src/lib/family-evidence.mjs';
 
 import {
   AtlasDataValidationError,
+  coveragePercent, desktopCoverage, openBugCount, overviewCoverage,
   readAtlasInputData,
   validateAtlasData
 } from '../src/lib/atlas-data.mjs';
@@ -258,4 +259,73 @@ test('portal catalog output is stable when source member order changes', () => {
 
   assert.deepEqual(secondIds, firstIds);
   assert.deepEqual(firstIds, [...firstIds].sort());
+});
+
+test('overview counts selected clauses once overall and once per mapped layer', () => {
+  const clause = {
+    mapping: { ownerLayers: ['browser', 'engine-wasm'], clauseImplementationStatus: 'implemented' },
+    fixturePlan: { status: 'implemented', evidence: { testPath: 'story.flow.json', command: 'run story' } }
+  };
+  const family = { family: 'wml', clauses: [clause], parents: [
+    { ownerLayers: ['browser'], implementationStatus: 'partial' },
+    { ownerLayers: ['engine-wasm'], implementationStatus: 'missing' }
+  ], capabilityClauses: [clause] };
+  const run = () => overviewCoverage([family], [
+    { family: 'wml', ownerLayers: ['engine-wasm'], targetDisposition: 'strict-baseline' },
+    { family: 'wtls', ownerLayers: ['transport-rust'], targetDisposition: 'strict-conditional' }
+  ]);
+  const initial = run();
+  assert.deepEqual(initial.overall, { total: 1, implemented: 1, verified: 1 });
+  assert.deepEqual(initial.families[0], { id: 'wml', ...initial.overall });
+  const host = initial.layers.find(layer => layer.owner === 'browser');
+  assert.equal(host.verified, 1);
+  assert.equal(host.partial, 1);
+  assert.equal(initial.layers.find(layer => layer.owner === 'engine-wasm').missing, 1);
+  assert.equal(initial.layers.find(layer => layer.owner === 'gateway-kannel').total, 0);
+  assert.equal(initial.layers.find(layer => layer.owner === 'transport-rust').families[0].total, 0);
+  clause.mapping.ownerLayers = ['engine-wasm'];
+  delete clause.fixturePlan.evidence.testPath;
+  assert.equal(run().layers.find(layer => layer.owner === 'browser').total, 0);
+  assert.deepEqual(run().overall, { total: 1, implemented: 1, verified: 0 });
+  clause.fixturePlan.evidence.testPath = 'test.rs';
+  delete clause.fixturePlan.evidence;
+  clause.id = 'WML-CL-X';
+  family.directEvidence = { testPath: 'test.rs', commands: ['cargo test'], implementedClauseIds: [clause.id] };
+  assert.equal(run().overall.verified, 1);
+  family.directEvidence.implementedClauseIds = ['WML-CL-OTHER'];
+  assert.equal(run().overall.verified, 0);
+  family.directEvidence.implementedClauseIds = [clause.id];
+  clause.fixturePlan.status = 'planned';
+  assert.equal(run().overall.verified, 0);
+  assert.equal(coveragePercent(0, 0), 'Not measured');
+  assert.equal(coveragePercent(1, 3), '33.3%');
+});
+
+test('release evidence counts inventory statuses and declines absent or unknown observations', () => {
+  const scenarios = ['partial', 'complete', 'blocked', 'missing', 'partial'].map(status => ({ status }));
+  assert.deepEqual(desktopCoverage({ scenarios }), { total: 5, complete: 1, partial: 2, blocked: 1, missing: 1 });
+  for (const input of [null, { scenarios: [] }, { scenarios: [{ status: 'unknown' }] }]) {
+    assert.equal(desktopCoverage(input), null);
+  }
+});
+
+test('open bug search distinguishes measured zero from absent or incomplete data', async () => {
+  for (const priority of ['critical', 'high']) {
+    const result = await openBugCount(priority, async url => {
+      assert.equal(url.searchParams.get('q'), `repo:dills122/wap-labs is:issue is:open label:"type:bug" label:"priority:${priority}"`);
+      return Response.json({ total_count: 0, incomplete_results: false });
+    });
+    assert.equal(result.count, 0);
+    assert.ok(Number.isFinite(Date.parse(result.asOf)));
+  }
+  for (const request of [
+    async () => { throw new Error('offline'); },
+    async () => new Response(null, { status: 403 }),
+    async () => Response.json({ total_count: 9, incomplete_results: true }),
+    async () => Response.json({ incomplete_results: false })
+  ]) {
+    const result = await openBugCount('high', request);
+    assert.equal(result.count, null);
+    assert.equal(result.asOf, null);
+  }
 });
