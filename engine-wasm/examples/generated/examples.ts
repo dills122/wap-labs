@@ -2792,6 +2792,68 @@ export const EXAMPLES: HostExample[] = [
     ],
     "flows": [
       {
+        "id": "untouched-required-username",
+        "title": "Reject an untouched username and submit after correction",
+        "target": "waves-browser",
+        "secretBearing": true,
+        "setup": {
+          "runMode": "network"
+        },
+        "workItems": [
+          "A5-04"
+        ],
+        "specItems": [
+          "WML-R-019"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "register",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register",
+                "focusedLinkIndex": 0,
+                "externalNavigationIntent": null
+              },
+              "postCount": 0,
+              "statusIncludes": "empty value is not allowed"
+            }
+          },
+          {
+            "action": {
+              "type": "type-text",
+              "text": "alice"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "alice"
+              },
+              "postCount": 0
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditName": null
+              },
+              "postCount": 1
+            }
+          }
+        ]
+      },
+      {
         "id": "explain-rejected-username",
         "title": "Reject an accented username before leaving the field or sending a POST",
         "target": "waves-browser",

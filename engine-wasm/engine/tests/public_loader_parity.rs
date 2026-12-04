@@ -116,3 +116,50 @@ fn public_loader_semantic_snapshots() {
         }
     }
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn focused_required_input_rejects_empty_accept_regardless_of_edit_history() {
+    fn enter(engine: &mut WmlEngine) -> Result<(), String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        return engine.handle_key("enter".into());
+        #[cfg(target_arch = "wasm32")]
+        return engine
+            .handle_key_wasm("enter".into())
+            .map_err(|error| error.as_string().unwrap());
+    }
+
+    for (required, edited) in [(true, false), (true, true), (false, false)] {
+        let mut engine = WmlEngine::new();
+        let xml = format!(
+            r#"{PROLOGUE}<wml><card id="register"><p><input name="username" format="*M" emptyok="{}"/></p>
+            <do type="accept"><go method="post" href="/register"><postfield name="username" value="$(username)"/></go></do>
+            </card></wml>"#,
+            !required
+        );
+        load(&mut engine, &xml).unwrap();
+        if edited {
+            assert!(engine.begin_focused_input_edit().unwrap());
+            assert!(engine.set_focused_input_edit_draft("x".into()));
+            assert!(engine.set_focused_input_edit_draft(String::new()));
+        }
+        if required {
+            assert_eq!(
+                enter(&mut engine).unwrap_err(),
+                "Input 'username' rejected: empty value is not allowed"
+            );
+            assert_eq!(engine.external_navigation_intent(), None);
+            assert_eq!(observe(&engine).2, Value::Null);
+            assert!(engine.set_focused_input_edit_draft("alice".into()));
+        }
+        enter(&mut engine).unwrap();
+        assert_eq!(
+            observe(&engine).2["postContext"]["payload"],
+            if required {
+                "username=alice"
+            } else {
+                "username="
+            }
+        );
+    }
+}
