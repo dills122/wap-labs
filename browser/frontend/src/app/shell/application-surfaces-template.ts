@@ -124,6 +124,7 @@ export const applicationSurfacesTemplate = () => `
         <button id="btn-save-preferences" class="btn primary" type="submit">${WAVES_COPY.preferences.save}</button>
         <button id="btn-reset-preferences" class="btn" type="button">${WAVES_COPY.preferences.resetPreferences}</button>
         <button id="btn-request-reset-all" class="btn danger" type="button">${WAVES_COPY.preferences.resetAll}</button>
+        <span id="preferences-save-status" class="preferences-save-status" role="status"></span>
       </div>
     </form>
 

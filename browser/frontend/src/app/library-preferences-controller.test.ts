@@ -203,6 +203,54 @@ describe('integrated Library and Preferences', () => {
     controller.dispose();
   });
 
+  it('Escape dismisses only the Reset All confirmation and keeps Preferences open', async () => {
+    mount();
+    const controller = new LibraryPreferencesController({
+      store: new MemoryApplicationStateStore(),
+      openTarget: async () => undefined,
+      currentTarget: () => undefined,
+      notify: vi.fn()
+    });
+    await controller.init();
+    document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
+    document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.click();
+    const confirmation = document.querySelector<HTMLElement>('#reset-all-confirmation');
+    await vi.waitFor(() => expect(confirmation?.hidden).toBe(false));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(confirmation?.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('#preferences-surface')?.hidden).toBe(false);
+    expect(document.activeElement?.id).toBe('btn-request-reset-all');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.querySelector<HTMLElement>('#preferences-surface')?.hidden).toBe(true);
+    controller.dispose();
+    await flush();
+  });
+
+  it('shows visible Save confirmation in Preferences and clears it on the next edit', async () => {
+    mount();
+    const controller = new LibraryPreferencesController({
+      store: new MemoryApplicationStateStore(),
+      openTarget: async () => undefined,
+      currentTarget: () => undefined,
+      notify: vi.fn()
+    });
+    await controller.init();
+    document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
+    const status = document.querySelector<HTMLElement>('#preferences-save-status');
+    expect(status?.textContent).toBe('');
+
+    document.querySelector<HTMLButtonElement>('#btn-save-preferences')?.click();
+    await vi.waitFor(() => expect(status?.textContent).toBe('Preferences saved.'));
+
+    const retention = document.querySelector<HTMLInputElement>('#preference-retention');
+    retention?.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(status?.textContent).toBe('');
+    controller.dispose();
+    await flush();
+  });
+
   it('disables all mutation paths when native state loading is read-only', async () => {
     mount();
     const controller = new LibraryPreferencesController({
