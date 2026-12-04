@@ -32,15 +32,84 @@
 }
 .nav-toolbar .chrome-btn,
 .nav-toolbar .mode-segment {
-  background: transparent;
-  box-shadow: none;
   border-color: var(--waves-separator);
 }
+/* Button affordance: raised resting key, then hover, pressed, disabled. Selected state follows. */
+.nav-toolbar .btn.chrome-btn,
+.nav-toolbar .mode-segment {
+  --waves-key-fill: color-mix(in srgb, var(--waves-title-ink) 9%, var(--waves-surface));
+  background: var(--waves-key-fill);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--waves-paper) 38%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--waves-black) 22%, transparent);
+  cursor: pointer;
+  font-weight: 650;
+}
+.nav-toolbar .btn.chrome-btn.primary {
+  background: var(--waves-action);
+  color: var(--waves-action-ink);
+  border-color: var(--waves-action);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nav-toolbar .btn.chrome-btn:hover:not(:disabled):not(.primary),
+  .nav-toolbar .mode-segment:hover:not(:disabled):not([aria-pressed='true']) {
+    background: color-mix(in srgb, var(--waves-title-ink) 18%, var(--waves-surface));
+    color: var(--waves-title-ink);
+  }
+  .nav-toolbar .btn.chrome-btn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--waves-action) 86%, var(--waves-title-ink));
+    color: var(--waves-action-ink);
+  }
+}
+.nav-toolbar .btn.chrome-btn:active:not(:disabled),
+.nav-toolbar .mode-segment:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 3px color-mix(in srgb, var(--waves-black) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--waves-paper) 12%, transparent);
+}
+.nav-toolbar .btn.chrome-btn:disabled,
+.nav-toolbar .mode-segment:disabled {
+  background: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.nav-toolbar .btn.chrome-btn.primary:disabled {
+  background: var(--waves-action);
+}
+/* Selected/active keeps its pressed-in look with the existing indicator bar. */
 .nav-toolbar .mode-segment[aria-pressed='true'],
-.nav-toolbar .btn[aria-expanded='true'] {
+.nav-toolbar .btn.chrome-btn[aria-expanded='true'] {
   background: var(--waves-stage-canvas);
   color: var(--waves-title-ink);
-  box-shadow: inset 0 -3px var(--waves-active-tab-indicator);
+  box-shadow:
+    inset 0 2px 3px color-mix(in srgb, var(--waves-black) 22%, transparent),
+    inset 0 -3px var(--waves-active-tab-indicator);
+}
+@media (forced-colors: active) {
+  .nav-toolbar .btn.chrome-btn,
+  .nav-toolbar .mode-segment {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .nav-toolbar .btn.chrome-btn:disabled,
+  .nav-toolbar .mode-segment:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+  .nav-toolbar .mode-segment[aria-pressed='true'],
+  .nav-toolbar .btn.chrome-btn[aria-expanded='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+/* Welcome-screen actions share the same press feedback. */
+.welcome-help-body .actions .btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px var(--color-shadow-faint);
 }
 .nav-toolbar .omnibox-actions .primary {
   min-width: 4.5rem;
