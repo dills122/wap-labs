@@ -20,6 +20,12 @@ Clear or rolling eviction can temporarily disable it. After building the WASM pa
 `node --test browser/frontend/e2e/web/timeline-export.test.mjs` from the repository root to check
 the control and its downloaded JSON in Chromium.
 
+With Go, Playwright Chromium and the WASM package installed, run
+`node --test browser/frontend/e2e/web/input-equivalence.test.mjs` from the repository root.
+It compares the LCD and engine state after keyboard, handset button and canvas input on the
+Go origin’s home and menu cards. Each run builds the browser-story entry and starts its own
+loopback origin and preview.
+
 Current backend harness commands are available in Tauri (`src-tauri/src/lib.rs`) for
 frontend integration:
 
