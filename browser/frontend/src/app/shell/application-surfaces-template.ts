@@ -24,6 +24,16 @@ export const applicationSurfacesTemplate = () => `
       <input id="favorites-import-file" type="file" accept="application/json,.json" hidden />
     </div>
 
+    <dialog id="favorite-import-conflict" aria-labelledby="import-conflict-title" aria-describedby="import-conflict-summary">
+      <form method="dialog">
+        <h3 id="import-conflict-title">Matching favorite</h3>
+        <p id="import-conflict-summary"></p>
+        <button class="btn" value="cancel" autofocus>Cancel</button>
+        <button class="btn" value="replace">Replace</button>
+        <button class="btn" value="keep">Keep Both</button>
+      </form>
+    </dialog>
+
     <div class="library-grid">
       <section class="library-section" aria-labelledby="library-examples-title">
         <h3 id="library-examples-title">${WAVES_COPY.library.examples}</h3>

@@ -83,7 +83,8 @@ export class BrowserController {
   private bootDeckReadyEmitted = false;
   private runMode: RunMode = 'local';
   private activeLocalExampleKey = defaultLocalDeckExample().key;
-  private committedLocalExampleKey: string | undefined;
+  private committedDeck?:
+    { kind: 'local-example'; exampleId: string } | { kind: 'network'; url: string };
   private pendingNetworkDeckReset = false;
   private lastNetworkUrl: string;
   // U2: set by the navigation state machine's onNavigationError hook just
@@ -142,6 +143,9 @@ export class BrowserController {
             this.presenter.setBootPhase('deck-ready');
             this.presenter.setStatus(WAVES_COPY.status.bootDeckReady);
           }
+        },
+        onNetworkDeckLoaded: (url) => {
+          this.committedDeck = { kind: 'network', url };
         },
         onTransportResponse: (response) => this.presenter.setTransportResponse(response),
         onNetworkUnavailable: () => {
@@ -371,18 +375,15 @@ export class BrowserController {
   }
 
   currentFavoriteTarget(): { title: string; target: FavoriteTarget } | undefined {
-    if (this.runMode === 'local') {
-      const example = findLocalDeckExample(this.activeLocalExampleKey);
-      const fragment = this.presenter.getSnapshot()?.activeCardId;
-      const target = parseLocalExampleFavoriteTarget(
-        this.activeLocalExampleKey,
-        fragment ? `#${fragment}` : undefined
-      );
+    const deck = this.committedDeck;
+    if (!deck) return undefined;
+    const card = this.committedFrame?.snapshot.activeCardId;
+    if (deck.kind === 'local-example') {
+      const example = findLocalDeckExample(deck.exampleId);
+      const target = parseLocalExampleFavoriteTarget(deck.exampleId, card ? `#${card}` : undefined);
       return target.ok && example ? { title: example.label, target: target.value } : undefined;
     }
-    const session = this.presenter.getSessionState();
-    const url = session.finalUrl ?? session.requestedUrl ?? this.refs.fetchUrlInput.value;
-    const target = parseNetworkFavoriteTarget(url);
+    const target = parseNetworkFavoriteTarget(networkCardUrl(deck.url, card));
     return target.ok ? { title: target.value.url, target: target.value } : undefined;
   }
 
@@ -497,7 +498,7 @@ export class BrowserController {
       externalNavigationIntent: snapshot.externalNavigationIntent,
       lastError: undefined
     });
-    this.committedLocalExampleKey = undefined;
+    this.committedDeck = undefined;
     void this.options.onUnsafeSessionCommitted?.();
     this.presenter.setStatus(WAVES_COPY.status.rawWmlLoaded);
   };
@@ -978,7 +979,7 @@ export class BrowserController {
         navigationSource: 'user',
         lastError: undefined
       });
-      this.committedLocalExampleKey = example.key;
+      this.committedDeck = { kind: 'local-example', exampleId: example.key };
       this.noteCommittedLocalSession(snapshot.activeCardId);
       this.timerRuntime.resetScriptTimers();
       this.timerRuntime.applySnapshot(snapshot);
@@ -1390,13 +1391,13 @@ export class BrowserController {
   }
 
   private noteCommittedLocalSession(activeCardId?: string): void {
-    if (!this.committedLocalExampleKey) {
+    if (this.committedDeck?.kind !== 'local-example') {
       void this.options.onUnsafeSessionCommitted?.();
       return;
     }
     const session: SafeSessionV1 = {
       kind: 'local-example',
-      exampleId: this.committedLocalExampleKey,
+      exampleId: this.committedDeck.exampleId,
       ...(activeCardId ? { fragment: `#${activeCardId}` } : {})
     };
     void this.options.onSafeSessionCommitted?.(session);
@@ -1420,7 +1421,7 @@ export class BrowserController {
       void this.options.onUnsafeSessionCommitted?.();
       return;
     }
-    const url = networkRecoveryUrl(session.finalUrl, session.activeCardId);
+    const url = networkCardUrl(session.finalUrl, session.activeCardId);
     void this.options.onSafeSessionCommitted?.({ kind: 'network-get', url });
   }
 }
@@ -1455,7 +1456,7 @@ export const networkHistoryEntryIsSafeForRecovery = (
   );
 };
 
-const networkRecoveryUrl = (value: string, activeCardId?: string): string => {
+const networkCardUrl = (value: string, activeCardId?: string): string => {
   if (!activeCardId) return value;
   try {
     const url = new URL(value);
