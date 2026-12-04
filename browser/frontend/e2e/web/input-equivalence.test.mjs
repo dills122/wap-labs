@@ -70,6 +70,7 @@ async function runRoute(page, base, input) {
   await page.goto(new URL('browser-story.html', base).href);
   await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
   await page.locator('#btn-mode-network').click();
+  await expect(page.locator('#status-root')).toContainText('Ready. WAP gateway responded at');
   const url = new URL('/input-equivalence.wml', base).href;
   await page.locator('#fetch-url').fill(url);
   await page.locator('#btn-fetch-url').click();
