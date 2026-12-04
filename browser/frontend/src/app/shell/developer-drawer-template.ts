@@ -14,6 +14,7 @@ const actionButton = (id: string, action: string, label: string, primary = false
 
 export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked') => {
   const headingTag = surface === 'window' ? 'h1' : 'h2';
+  const runtimeHeadingTag = surface === 'window' ? 'h2' : 'h3';
   return `
   <section
     class="developer-drawer-section"
@@ -117,7 +118,7 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
               <div><span>${WAVES_COPY.shell.baseUrl}</span><strong data-devtools-value="runtime-base-url">—</strong></div>
             </div>
             <div class="developer-tools-code-pane">
-              <h3>${WAVES_COPY.shell.runtimeSnapshot}</h3>
+              <${runtimeHeadingTag}>${WAVES_COPY.shell.runtimeSnapshot}</${runtimeHeadingTag}>
               <pre id="snapshot" tabindex="0"></pre>
             </div>
             <div class="developer-tools-inline-actions">

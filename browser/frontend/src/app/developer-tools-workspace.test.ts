@@ -69,6 +69,21 @@ describe('Developer Tools workspace', () => {
     root = workspace;
   });
 
+  it.each([
+    ['window', 'H1', 'H2'],
+    ['docked', 'H2', 'H3']
+  ] as const)('nests the Runtime heading below the %s title', (surface, title, heading) => {
+    document.body.innerHTML = developerDrawerTemplate(surface);
+    root = document.querySelector<HTMLElement>('#developer-tools-workspace')!;
+    const dispose = bindDeveloperToolsWorkspace(root);
+    root.querySelector<HTMLButtonElement>('#devtools-tab-runtime')?.click();
+    const panel = root.querySelector<HTMLElement>('#devtools-panel-runtime');
+    expect(panel?.hidden).toBe(false);
+    expect(root.querySelector('#developer-tools-title')?.tagName).toBe(title);
+    expect(panel?.querySelector(heading)?.textContent).toBe('Runtime Snapshot');
+    dispose();
+  });
+
   it('uses one selected tab and one exposed task panel at a time', () => {
     const dispose = bindDeveloperToolsWorkspace(root);
     const transportTab = root.querySelector<HTMLButtonElement>('#devtools-tab-transport');
