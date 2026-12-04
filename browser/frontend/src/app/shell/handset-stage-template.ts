@@ -19,7 +19,7 @@ export const handsetStageTemplate = () => `
           aria-controls="welcome-help-panel"
           aria-expanded="true"
         >
-          ${WAVES_COPY.shell.welcome}
+          ${WAVES_COPY.shell.helpToggle}
         </button>
         <span>${WAVES_COPY.shell.classC}</span>
       </span>

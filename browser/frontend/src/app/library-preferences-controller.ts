@@ -20,6 +20,7 @@ import { applyHostAccessibility, type HostAccessibility } from './host-accessibi
 import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-control';
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
+import { SHOW_VIEWPORT_EVENT } from './host-view';
 
 export interface LibraryPreferencesControllerOptions {
   store?: ApplicationStateStore;
@@ -139,6 +140,8 @@ export class LibraryPreferencesController {
       .querySelector('#utility-rail-panel')
       ?.removeEventListener('click', this.revealToolsTab, true);
     this.document.removeEventListener('keydown', this.handleKeydown, true);
+    this.document.removeEventListener(SHOW_VIEWPORT_EVENT, this.showViewport);
+    this.document.querySelector('#btn-inspector')?.removeEventListener('click', this.showViewport);
   }
 
   commandHandlers(): Partial<Record<ApplicationCommandId, () => void>> {
@@ -209,6 +212,8 @@ export class LibraryPreferencesController {
       .querySelector('#utility-rail-panel')
       ?.addEventListener('click', this.revealToolsTab, true);
     this.document.addEventListener('keydown', this.handleKeydown, true);
+    this.document.addEventListener(SHOW_VIEWPORT_EVENT, this.showViewport);
+    this.document.querySelector('#btn-inspector')?.addEventListener('click', this.showViewport);
   }
 
   private readonly run = async (action: () => Promise<void>): Promise<void> => {
@@ -259,6 +264,10 @@ export class LibraryPreferencesController {
       );
     }
   }
+
+  // Opening the viewport (or Developer Tools) from Library/Preferences
+  // leaves those surfaces; focus stays with the control that was used.
+  private readonly showViewport = (): void => this.closeSurfaces(false);
 
   private readonly revealToolsTab = (event: Event): void => {
     if (!(event.target instanceof Element) || !event.target.closest('[role="tab"]')) return;
