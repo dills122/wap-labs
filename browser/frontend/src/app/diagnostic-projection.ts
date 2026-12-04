@@ -61,6 +61,9 @@ export const projectHostStatus = (
   if (message.startsWith('Error: Malformed XML:')) {
     return 'Error: Malformed XML.';
   }
+  if (message.startsWith('Error: ')) {
+    return 'Error: Action failed.';
+  }
   if (message.startsWith('Health:')) {
     return 'Health: completed.';
   }

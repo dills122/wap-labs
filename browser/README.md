@@ -68,7 +68,8 @@ Implemented now:
 - External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state
-- The Source panel reports malformed XML in both docked and detached Tools. A rejected load
+- The Source panel reports malformed XML in both docked and detached Tools. Other load errors
+  show a generic failure message to keep parser details private. A rejected load
   keeps the current deck, and a successful load replaces the error with a confirmation.
 - The Developer Tools toolbar button toggles the drawer. The Inspector menu command and shortcut
   (Command+Option+I on macOS, Ctrl+Shift+I on Linux) dismiss an open application surface, open the drawer, and focus the Inspector tab.
