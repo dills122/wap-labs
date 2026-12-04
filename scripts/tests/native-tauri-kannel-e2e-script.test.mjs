@@ -213,6 +213,8 @@ test('native E2E entrypoint lists scenarios without starting the platform provid
       'FAIL-NATIVE-002\tsmoke\tDirect HTTP oversized response preserves the deck and recovers',
       'FAIL-NATIVE-003\tsmoke\tKannel interrupted response preserves the deck and recovers',
       'FAIL-NATIVE-004\tsmoke\tKannel oversized response preserves the deck and recovers',
+      'WIRE-NATIVE-001\tsmoke\tDirect HTTP malformed response preserves the deck and recovers',
+      'WIRE-NATIVE-002\tsmoke\tDirect HTTP unsupported response preserves the deck and recovers',
       'ERR-NATIVE-002\tsmoke\tReal gateway outage is visible and restart recovers',
       'ERR-NATIVE-003\tsmoke\tInvalid WML deck preserves the current card and permits recovery',
       'ERR-NATIVE-004\tsmoke\tGateway timeout preserves the current deck and permits recovery',

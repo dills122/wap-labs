@@ -77,7 +77,7 @@ function fixture() {
 test('navigation resilience scenarios have stable unique P0 identities', () => {
   assert.deepEqual(
     RESILIENCE_SCENARIOS.map(({ id }) => id),
-    ['RACE-NATIVE-001', 'RACE-NATIVE-002', 'RACE-NATIVE-003', 'RACE-NATIVE-004', 'HTTP-NATIVE-001', 'HTTP-NATIVE-002', 'HTTP-NATIVE-003', 'HTTP-NATIVE-004', 'FAIL-NATIVE-001', 'FAIL-NATIVE-002', 'FAIL-NATIVE-003', 'FAIL-NATIVE-004', 'ERR-NATIVE-002', 'ERR-NATIVE-003', 'ERR-NATIVE-004', 'ERR-NATIVE-005']
+    ['RACE-NATIVE-001', 'RACE-NATIVE-002', 'RACE-NATIVE-003', 'RACE-NATIVE-004', 'HTTP-NATIVE-001', 'HTTP-NATIVE-002', 'HTTP-NATIVE-003', 'HTTP-NATIVE-004', 'FAIL-NATIVE-001', 'FAIL-NATIVE-002', 'FAIL-NATIVE-003', 'FAIL-NATIVE-004', 'WIRE-NATIVE-001', 'WIRE-NATIVE-002', 'ERR-NATIVE-002', 'ERR-NATIVE-003', 'ERR-NATIVE-004', 'ERR-NATIVE-005']
   );
   assert.ok(
     RESILIENCE_SCENARIOS.every(({ suite, secretBearing }) => suite === 'smoke' && !secretBearing)
@@ -358,3 +358,29 @@ test('native script failure stays visible and a later navigation recovers', asyn
   assert.ok(calls.some(([kind, address]) => kind === 'open' && address === 'wap://localhost/examples/interop-check.wml'));
   assert.equal(assertions.at(-1).name, 'native script failure recovery');
 });
+
+for (const [id, mode, expected, swapped] of [
+  ['WIRE-NATIVE-001', 'malformed', 'WBXML_DECODE_FAILED', 'UNSUPPORTED_CONTENT_TYPE'],
+  ['WIRE-NATIVE-002', 'unsupported', 'UNSUPPORTED_CONTENT_TYPE', 'WBXML_DECODE_FAILED']
+]) {
+  test(`${id} checks the wire category, retained viewport, recovery and Back`, async () => {
+    const { context, calls } = fixture();
+    const scenario = RESILIENCE_SCENARIOS.find((item) => item.id === id);
+    context.waves.waitForStatus = async (prefix) => {
+      assert.equal(prefix, 'Deck parse failed:');
+      return { displayed: true, tone: 'error' };
+    };
+    const failure = (code) => ({ displayed: true, title: `decode · ${code}`, correlation: 'Request req-123' });
+    context.waves.readNavigationFailure = async () => failure(expected);
+    await scenario.run(context);
+    const home = 'Local WAP training environment.';
+    assert.deepEqual(calls.filter(([kind]) => ['http-open', 'deck', 'back'].includes(kind)), [
+      ['deck', home], ['deck', home],
+      ['http-open', context.origin.controlledFailureUrl(`${id.toLowerCase()}-a1`, mode)],
+      ['deck', home], ['http-open', context.origin.controlledRecoveryUrl()],
+      ['deck', 'W13-A'], ['back'], ['deck', home]
+    ]);
+    context.waves.readNavigationFailure = async () => failure(swapped);
+    await assert.rejects(scenario.run(context), /unexpected failure category/);
+  });
+}

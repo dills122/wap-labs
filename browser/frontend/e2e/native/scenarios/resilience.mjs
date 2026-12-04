@@ -330,7 +330,7 @@ const httpReplacement = Object.freeze({
   }
 });
 
-function responseFailure({ id, mode, direct, title }) {
+function responseFailure({ id, mode, direct, title, statusPrefix = 'Fetch failed:' }) {
   const actionID = `${id.toLowerCase()}-a1`;
   return Object.freeze({
     id,
@@ -347,7 +347,7 @@ function responseFailure({ id, mode, direct, title }) {
       if (direct) await context.waves.openControlledHttpUrl(address);
       else await context.waves.openWapUrl(address);
       context.observe({ phase: 'ui-dispatched' });
-      const status = await context.waves.waitForStatus('Fetch failed:');
+      const status = await context.waves.waitForStatus(statusPrefix);
       assert.equal(status.displayed, true, 'failure status must be visible');
       assert.equal(status.tone, 'error', 'failure status must use the error tone');
       context.observe({ phase: 'response-rendered' });
@@ -566,6 +566,8 @@ export const RESILIENCE_SCENARIOS = Object.freeze([
   responseFailure({ id: 'FAIL-NATIVE-002', mode: 'oversized', direct: true, title: 'response · PAYLOAD_TOO_LARGE' }),
   responseFailure({ id: 'FAIL-NATIVE-003', mode: 'interrupted', direct: false, title: ['gateway · PROTOCOL_ERROR', 'connection · TRANSPORT_UNAVAILABLE'] }),
   responseFailure({ id: 'FAIL-NATIVE-004', mode: 'oversized', direct: false, title: 'gateway · GATEWAY_TIMEOUT' }),
+  responseFailure({ id: 'WIRE-NATIVE-001', mode: 'malformed', direct: true, title: 'decode · WBXML_DECODE_FAILED', statusPrefix: 'Deck parse failed:' }),
+  responseFailure({ id: 'WIRE-NATIVE-002', mode: 'unsupported', direct: true, title: 'decode · UNSUPPORTED_CONTENT_TYPE', statusPrefix: 'Deck parse failed:' }),
   gatewayOutage,
   invalidDeck,
   timeoutRecovery,
