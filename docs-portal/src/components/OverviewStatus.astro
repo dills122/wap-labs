@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import inventory from '../../../docs/waves/wbp-14-desktop-evidence.json';
 import { listNativeE2EScenarios } from '../../../browser/frontend/e2e/native/config.mjs';
-import { coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage } from '../lib/atlas-data.mjs';
+import { coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage, overviewHeadlines } from '../lib/atlas-data.mjs';
 import { clauseManifest, percentComplete, progress, strictFamilies, workItems } from '../lib/repository';
 import { route } from '../lib/routes';
 
@@ -22,11 +22,11 @@ const metrics = ['implemented', 'verified'] as const;
   <h2 id="status-title">Selected clause coverage</h2>
   <p>WAP 1.2.1 Class C · WML 1.3. Figures cover the clauses selected for this profile.</p>
   <div class="metrics">
-    {metrics.map(metric => <article>
-      <h3>Clauses {metric}</h3>
-      <strong class="figure">{coveragePercent(overall[metric], overall.total)}</strong>
-      <p>{overall[metric]} of {overall.total} selected clauses</p>
-      <progress aria-label={`Selected clauses ${metric}`} value={overall[metric]} max={overall.total || 1}></progress>
+    {overviewHeadlines(overall).map(({ label, count, total }) => <article>
+      <h3>{label}</h3>
+      <strong class="figure">{coveragePercent(count, total)}</strong>
+      <p>{count} of {total} selected clauses</p>
+      <progress aria-label={label} value={count} max={total || 1}></progress>
     </article>)}
   </div>
   <p>Implemented counts explicit clause assessments. Verified requires an implemented clause and fixture, plus a test path and command recorded on the fixture or in a family evidence record that names the clause. <a href={source + 'spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json'}>Clause manifest{revision && ' · ' + revision.slice(0, 8)}</a></p>

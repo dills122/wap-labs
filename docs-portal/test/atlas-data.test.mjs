@@ -4,7 +4,7 @@ import { summarizeFamilyEvidence } from '../src/lib/family-evidence.mjs';
 
 import {
   AtlasDataValidationError,
-  coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage,
+  coveragePercent, desktopCoverage, nativeSmokeCount, openBugCount, overviewCoverage, overviewHeadlines,
   readAtlasInputData,
   validateAtlasData
 } from '../src/lib/atlas-data.mjs';
@@ -334,4 +334,20 @@ test('native Linux catalog counts only configured smoke scenarios and handles an
   assert.equal(nativeSmokeCount([{ suite: 'smoke' }, { suite: 'other' }]), 1);
   assert.equal(nativeSmokeCount([]), null);
   assert.equal(nativeSmokeCount(undefined), null);
+});
+
+test('overview combines equal nonzero counts and exposes both counts when evidence is removed', () => {
+  const clause = {
+    mapping: { ownerLayers: ['browser'], clauseImplementationStatus: 'implemented' },
+    fixturePlan: { status: 'implemented', evidence: { testPath: 'example.test.ts', command: 'run example' } }
+  };
+  const families = [{ family: 'example', clauses: [clause], parents: [] }];
+  const headlines = () => overviewHeadlines(overviewCoverage(families, []).overall);
+  const initial = headlines();
+  assert.deepEqual(initial, [{ label: 'Clauses implemented with recorded test evidence', count: 1, total: 1 }]);
+  delete clause.fixturePlan.evidence;
+  assert.deepEqual(headlines(), [
+    { ...initial[0], label: 'Clauses implemented' },
+    { ...initial[0], label: 'Clauses verified', count: initial[0].count - 1 }
+  ]);
 });

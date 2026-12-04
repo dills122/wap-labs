@@ -632,6 +632,16 @@ export function coveragePercent(count, total) {
   return total ? new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 }).format(count / total) : 'Not measured';
 }
 
+export function overviewHeadlines({ total, implemented, verified }) {
+  if (implemented > 0 && implemented === verified) {
+    return [{ label: 'Clauses implemented with recorded test evidence', count: implemented, total }];
+  }
+  return [
+    { label: 'Clauses implemented', count: implemented, total },
+    { label: 'Clauses verified', count: verified, total }
+  ];
+}
+
 function hasText(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
