@@ -40,6 +40,11 @@ export interface TimelineExportPayload {
 // keeping the drawer, detached tools state, and JSON export predictably small.
 export const TIMELINE_ENTRY_CAPACITY = WAVES_CONFIG.maxTimelineEvents;
 
+export const boundedTimelineRetention = (requested: number): number =>
+  Number.isFinite(requested)
+    ? Math.max(1, Math.min(Math.trunc(requested), TIMELINE_ENTRY_CAPACITY))
+    : TIMELINE_ENTRY_CAPACITY;
+
 export const createTimelineState = (): TimelineState => ({
   entries: [],
   nextSeq: 1
@@ -53,10 +58,7 @@ export const appendTimelineEntry = (
   session: HostSessionState,
   details?: Record<string, unknown>
 ): TimelineState => {
-  const requestedEntries = Number.isFinite(maxEntries)
-    ? Math.trunc(maxEntries)
-    : TIMELINE_ENTRY_CAPACITY;
-  const retainedEntries = Math.max(1, Math.min(requestedEntries, TIMELINE_ENTRY_CAPACITY));
+  const retainedEntries = boundedTimelineRetention(maxEntries);
   const projectedDetails = projectTimelineDetails(action, details);
   const entry: TimelineEntry = {
     seq: state.nextSeq,

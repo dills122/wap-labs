@@ -23,6 +23,7 @@ export interface LibraryPreferencesControllerOptions {
   openTarget: (target: FavoriteTarget) => Promise<void>;
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
   notify: (message: string) => void;
+  onTimelineRetentionChange?: (retention: number) => void;
   download?: (filename: string, contents: string) => void;
   now?: () => Date;
   idFactory?: () => string;
@@ -516,6 +517,7 @@ export class LibraryPreferencesController {
   private applyPresentationPreferences(): void {
     if (!this.state) return;
     const settings = this.state.settings;
+    this.options.onTimelineRetentionChange?.(settings.timelineRetention);
     this.document.documentElement.dataset.hostTheme = settings.theme;
     this.document.documentElement.dataset.highContrast = String(settings.highContrast);
     this.document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);

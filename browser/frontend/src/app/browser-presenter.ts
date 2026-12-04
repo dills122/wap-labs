@@ -7,6 +7,7 @@ import type {
 } from '../../../contracts/engine';
 import {
   appendTimelineEntry,
+  boundedTimelineRetention,
   buildTimelineExport as buildTimelineExportPayload,
   clearTimelineState,
   createTimelineState,
@@ -66,7 +67,7 @@ const SKELETON_LINE_CLASSES = [
 export class BrowserPresenter {
   private readonly refs: BrowserShellRefs;
 
-  private readonly maxTimelineEvents: number;
+  private maxTimelineEvents: number;
 
   private hostSessionState: HostSessionState;
 
@@ -198,6 +199,14 @@ export class BrowserPresenter {
 
   clearTimeline(): void {
     this.timelineState = clearTimelineState();
+    this.timelineDirty = true;
+    this.scheduleDeveloperPanelFlush();
+  }
+
+  setTimelineRetention(requested: number): void {
+    this.maxTimelineEvents = boundedTimelineRetention(requested);
+    if (this.timelineState.entries.length <= this.maxTimelineEvents) return;
+    this.timelineState.entries = this.timelineState.entries.slice(-this.maxTimelineEvents);
     this.timelineDirty = true;
     this.scheduleDeveloperPanelFlush();
   }
