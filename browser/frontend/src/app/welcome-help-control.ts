@@ -1,3 +1,4 @@
+import { SHOW_VIEWPORT_EVENT } from './host-view';
 import {
   WELCOME_STARTUP_STORAGE_KEY,
   getApplicationStateStore,
@@ -165,6 +166,8 @@ export const bindWelcomeHelpControls = (
     .catch(() => {
       // Startup uses the synchronous safe default when a custom adapter rejects its read.
     });
+  const doc = refs.welcomePanelEl.ownerDocument;
+  doc.addEventListener(SHOW_VIEWPORT_EVENT, hideWelcome);
   refs.welcomeToggleBtn.addEventListener('click', handleWelcomeToggle);
   refs.showWelcomeOnLaunchEl.addEventListener('change', handleStartupPreference);
   refs.startTourBtn.addEventListener('click', handleStartTour);
@@ -176,6 +179,7 @@ export const bindWelcomeHelpControls = (
 
   return () => {
     disposed = true;
+    doc.removeEventListener(SHOW_VIEWPORT_EVENT, hideWelcome);
     refs.welcomeToggleBtn.removeEventListener('click', handleWelcomeToggle);
     refs.showWelcomeOnLaunchEl.removeEventListener('change', handleStartupPreference);
     refs.startTourBtn.removeEventListener('click', handleStartTour);

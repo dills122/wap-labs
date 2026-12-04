@@ -1,6 +1,7 @@
 import type { WvStatusPanel } from '../components/status-panel';
 import { bindHandsetScaleControl } from './handset-scale-control';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
+import { bindHostView } from './host-view';
 import { bindWelcomeHelpControls } from './welcome-help-control';
 import { WAVES_CONFIG } from './waves-config';
 import { bindDeveloperToolsWorkspace } from './developer-tools-workspace';
@@ -262,6 +263,8 @@ export const mountBrowserShell = (
       fetchUrlInputEl: fetchUrlInput
     });
   }
+
+  bindHostView(document);
 
   return {
     wmlInput,

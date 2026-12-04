@@ -40,6 +40,7 @@ import {
   projectTransportResponse
 } from './diagnostic-projection';
 import type { NavigationFailureContext, NavigationPhaseContext } from './navigation-state';
+import { syncContextHeader } from './host-view';
 
 export type BootPhase = 'booting' | 'shell-ready' | 'engine-ready' | 'deck-ready';
 
@@ -583,8 +584,8 @@ export class BrowserPresenter {
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
     if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
       const title = activeDeckTitle(snapshot.baseUrl);
-      this.refs.activeDeckTitleEl.textContent = title;
-      this.refs.activeDeckTitleEl.title = title;
+      this.refs.activeDeckTitleEl.dataset.deckTitle = title;
+      syncContextHeader(this.refs.activeDeckTitleEl.ownerDocument, this.refs.activeDeckTitleEl);
     }
     this.latestSnapshot = snapshot;
     this.snapshotDirty = true;

@@ -1,0 +1,149 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryApplicationStateStore } from './application-state-store';
+import { mountBrowserShell } from './browser-shell-template';
+import { WAVES_COPY } from './waves-copy';
+import { LibraryPreferencesController } from './library-preferences-controller';
+import { currentHostView, syncContextHeader, type HostView } from './host-view';
+
+const q = <T extends HTMLElement>(selector: string): T => {
+  const el = document.querySelector<T>(selector);
+  if (!el) throw new Error(`missing ${selector}`);
+  return el;
+};
+
+const mount = async () => {
+  localStorage.clear();
+  document.body.innerHTML = '<div id="app"></div>';
+  const refs = mountBrowserShell('', 'local');
+  const controller = new LibraryPreferencesController({
+    store: new MemoryApplicationStateStore(),
+    openTarget: async () => undefined,
+    currentTarget: () => undefined,
+    notify: vi.fn()
+  });
+  await controller.init();
+  return { refs, controller };
+};
+
+const title = (): string => q('#active-deck-title').textContent ?? '';
+const flush = async (): Promise<void> => {
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+// Simulates the presenter publishing a deck title for the active deck.
+const loadDeck = (deckTitle: string): void => {
+  const el = q('#active-deck-title');
+  el.dataset.deckTitle = deckTitle;
+  syncContextHeader(document);
+};
+
+type Opener = { name: string; open: () => void; view: HostView };
+const openers: Opener[] = [
+  { name: 'Welcome (Help)', open: () => q('#btn-welcome-toggle').click(), view: 'welcome' },
+  { name: 'Library', open: () => q('#btn-library').click(), view: 'library' },
+  { name: 'Preferences', open: () => q('#btn-preferences').click(), view: 'preferences' }
+];
+// Every control that loads/changes the deck or switches to the browser viewport.
+const toViewport = [
+  '#btn-load-local',
+  '#btn-fetch-url',
+  '#btn-load-context',
+  '#btn-reload',
+  '#btn-back',
+  '#btn-mode-local',
+  '#btn-mode-network'
+];
+
+describe('host view and context header', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+  });
+
+  it.each(openers)('$name sets the header to its own label, never the stale deck', async (o) => {
+    await mount();
+    loadDeck('Basic Navigation');
+    q('#btn-welcome-toggle').click(); // launch shows Welcome; hide it for a clean viewport
+    await flush();
+    expect(currentHostView(document)).toBe('viewport');
+    expect(title()).toBe('Basic Navigation');
+    o.open();
+    await flush();
+    expect(currentHostView(document)).toBe(o.view);
+    expect(title()).not.toBe('Basic Navigation');
+    expect(q('.browser-shell').dataset.hostView).toBe(o.view);
+  });
+
+  it('shows view labels and restores the deck title when returning to the viewport', async () => {
+    await mount();
+    loadDeck('Basic Navigation');
+    // launch state: Welcome visible
+    await flush();
+    expect(title()).toBe(WAVES_COPY.shell.welcomeView);
+    q('#btn-welcome-toggle').click();
+    await flush();
+    expect(title()).toBe('Basic Navigation');
+    q('#btn-library').click();
+    await flush();
+    expect(title()).toBe(WAVES_COPY.library.title);
+    q('#btn-library-close').click();
+    await flush();
+    expect(title()).toBe('Basic Navigation');
+    q('#btn-preferences').click();
+    await flush();
+    expect(title()).toBe(WAVES_COPY.preferences.title);
+  });
+
+  it('chip is a Help toggle, not a second "Welcome" label', async () => {
+    await mount();
+    expect(q('#btn-welcome-toggle').textContent?.trim()).toBe(WAVES_COPY.shell.helpToggle);
+  });
+
+  describe.each(openers)('with $name open', (o) => {
+    it.each(toViewport)('%s switches to the browser viewport', async (selector) => {
+      await mount();
+      loadDeck('Basic Navigation');
+      q('#btn-welcome-toggle').click(); // welcome visible -> hide for clean state
+      await flush();
+      if (currentHostView(document) !== 'viewport') q('#btn-welcome-toggle').click();
+      await flush();
+      o.open();
+      await flush();
+      expect(currentHostView(document)).toBe(o.view);
+      const button = q<HTMLButtonElement>(selector);
+      button.disabled = false;
+      button.click();
+      await flush();
+      expect(currentHostView(document)).toBe('viewport');
+      expect(title()).toBe('Basic Navigation');
+      expect(q('#library-surface').hidden).toBe(true);
+      expect(q('#preferences-surface').hidden).toBe(true);
+      expect(q('#welcome-help-panel').hidden).toBe(true);
+    });
+  });
+
+  it('Developer Tools from Library/Preferences reveals the main stage, not a stale surface', async () => {
+    await mount();
+    q('#btn-preferences').click();
+    q('#btn-inspector').click();
+    await flush();
+    expect(q('#preferences-surface').hidden).toBe(true);
+    q('#btn-library').click();
+    q('#btn-inspector').click();
+    await flush();
+    expect(q('#library-surface').hidden).toBe(true);
+  });
+
+  it('Library/Preferences switch between each other with one active view', async () => {
+    await mount();
+    q('#btn-library').click();
+    q('#btn-preferences').click();
+    await flush();
+    expect(currentHostView(document)).toBe('preferences');
+    q('#btn-library').click();
+    await flush();
+    expect(currentHostView(document)).toBe('library');
+    expect(title()).toBe(WAVES_COPY.library.title);
+  });
+});
