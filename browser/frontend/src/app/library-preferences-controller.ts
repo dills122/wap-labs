@@ -233,6 +233,8 @@ export class LibraryPreferencesController {
       'true'
     );
     const surface = required<HTMLElement>(this.document, surfaceSelector);
+    const labelId = surface.getAttribute('aria-labelledby');
+    if (labelId) surface.closest('main')?.setAttribute('aria-labelledby', labelId);
     surface.focus();
     if (announce) {
       this.options.notify(
@@ -242,7 +244,9 @@ export class LibraryPreferencesController {
   }
 
   private closeSurfaces(): void {
-    required<HTMLElement>(this.document, '#library-surface').hidden = true;
+    const library = required<HTMLElement>(this.document, '#library-surface');
+    library.hidden = true;
+    library.closest('main')?.removeAttribute('aria-labelledby');
     required<HTMLElement>(this.document, '#preferences-surface').hidden = true;
     required<HTMLButtonElement>(this.document, '#btn-library').setAttribute(
       'aria-expanded',
