@@ -153,8 +153,8 @@ Current implementation batch, ordered within each lane:
    verification tranche is closed without reopening or replacing the merged decoder/runtime
    history.
 4. **Script lane B2 (complete):** bounded `WMLS-502` operator/conversion execution reuses the B1
-   verifier foundation and leaves URL/access, standard-library execution, and the remaining error
-   matrix in their dedicated follow-on slices.
+   verifier foundation. WMLS-504 executes three numeric Lang functions. URL/access calls,
+   other standard-library functions and the remaining error cases are open.
 5. **Runtime lane C1 direct tranche (complete):** the additive `WML-301` card-table boundary has
    direct parser/native/WASM/story fixtures. The graph separates 13 direct clauses from seven
    aggregate card/WAE context clauses; the three broad WAE delegates remain not-assessed under
@@ -2716,8 +2716,8 @@ Completed `W0-01` through `W0-04` are archived in:
 
 - Current audit is intentionally conservative:
   - WMLScript: 32 partial / 9 missing / 0 implemented;
-  - Libraries: 14 partial / 66 missing / 0 implemented;
-  - WMLScript direct structural tests: 21.
+  - Libraries: 21 partial / 59 missing / 0 implemented;
+  - Direct parent test links: 22 language and 7 library identifier rows.
 - Clause-level evidence is more granular than the parent-row ledger: WMLS-502 now has 47
   implemented of 59 directly mapped clauses while its 32 selected parents remain partial/missing.
 - Strict decoder tests directly evidence the structural tranche; custom-VM tests remain
@@ -2787,6 +2787,14 @@ Completed `W0-01` through `W0-04` are archived in:
 7. `Spec`:
 
 - `RQ-WMLS-006`, `RQ-WMLS-010`
+
+### W1-08 Reconcile strict executor evidence after W1-02 and W1-04
+
+1. `Status`: `done`
+2. `Depends On`: `W1-02`, `W1-04`
+3. `Spec`: WAP-193_101 chapters 8–12 and WAP-194 section 7 (`RQ-WMLS-004..006`, `RQ-WMLS-008..010`, `RQ-WMLS-013`)
+4. `Accept`: The language and library ledgers identify strict routing, bounded local execution and the three numeric Lang functions. Parent and clause counts agree with their respective manifests.
+5. `Notes`: Supersedes the handoff notes in W1-02 and W1-04 for current planning. WMLS-503 owns URL calls and access checks, WMLS-504 owns remaining library execution and WMLS-505 owns the remaining error cases.
 
 ## Phase R: WAP-191 Full-Stack Conformance Completion
 

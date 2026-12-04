@@ -55,7 +55,7 @@ tags:
   "reviewState": "source-extracted-class-c-applied-direct-test-linked",
   "implementationStatus": "partial",
   "evidenceState": "direct-test-linked",
-  "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; opcode execution and remaining URL/access validity stay deferred.",
+  "assessmentNote": "The WAP-193 verifier enforces whole-unit integrity, standard-library/function reference domains, and reachable stack dataflow before execution; the runtime executes verified local operations and three Lang functions. URL/access validity remains open.",
   "implementationEvidence": [
     {
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -67,13 +67,13 @@ tags:
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
       "test": "source_pinned_library_and_stack_dataflow_fixtures_are_deterministic",
       "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-      "limitation": "Direct pre-execution library-domain, whole-function stack, return, reachability, and recovery evidence; execution semantics remain deferred."
+      "limitation": "Direct pre-execution library-domain, whole-function stack, return, reachability, and recovery evidence. The linked verifier tests establish structural coverage. Bounded execution is assessed separately in the WMLS-502 and WMLS-504 clause ledger."
     },
     {
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
       "test": "decodes_constant_pragma_function_and_instruction_pools",
       "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-      "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+      "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
     },
     {
       "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",

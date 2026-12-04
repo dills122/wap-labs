@@ -1136,7 +1136,7 @@
           "W1-05"
         ],
         "implementationStatus": "partial",
-        "assessmentNote": "The strict WAP decoder recognizes exactly standard-library IDs 0 through 5 before execution. Library behavior and execution remain in WMLS-504.",
+        "assessmentNote": "The strict WAP decoder recognizes exactly standard-library IDs 0 through 5 before execution. WMLS-504 separately exercises Lang.abs, Lang.min and Lang.max. Other verified library functions lack strict dispatch.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -1196,7 +1196,7 @@
           "W1-05"
         ],
         "implementationStatus": "partial",
-        "assessmentNote": "The strict verifier recognizes Lang function IDs 0 through 14 and their source arities. Lang execution remains unimplemented.",
+        "assessmentNote": "The strict verifier recognizes Lang function IDs 0 through 14 and their source arities. WMLS-504 executes Lang.abs, Lang.min and Lang.max. The remaining Lang functions have verifier coverage only on the strict path.",
         "implementationEvidence": [
           {
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -1208,7 +1208,7 @@
             "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
             "test": "validates_every_standard_library_and_function_index_with_source_arity",
             "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-            "limitation": "Identifier/arity verification only; Lang behavior is deferred."
+            "limitation": "Verifies identifiers and arities. The WMLS-504 numeric fixtures separately exercise Lang.abs, Lang.min and Lang.max."
           }
         ],
         "evidenceState": "direct-test-linked"
@@ -1519,7 +1519,7 @@
           "W1-05"
         ],
         "implementationStatus": "missing",
-        "assessmentNote": "No implementation and direct normative test evidence currently closes this selected WAP-194 interpreter requirement.",
+        "assessmentNote": "WMLS-504 has direct signature and behavior evidence for Lang.abs in the clause ledger. Shared library obligations remain open at parent level.",
         "implementationEvidence": [],
         "testEvidence": [],
         "evidenceState": "gap-work-item-mapped"
@@ -1560,7 +1560,7 @@
           "W1-05"
         ],
         "implementationStatus": "missing",
-        "assessmentNote": "No implementation and direct normative test evidence currently closes this selected WAP-194 interpreter requirement.",
+        "assessmentNote": "WMLS-504 has direct signature and behavior evidence for Lang.min in the clause ledger. Shared library obligations remain open at parent level.",
         "implementationEvidence": [],
         "testEvidence": [],
         "evidenceState": "gap-work-item-mapped"
@@ -1601,7 +1601,7 @@
           "W1-05"
         ],
         "implementationStatus": "missing",
-        "assessmentNote": "No implementation and direct normative test evidence currently closes this selected WAP-194 interpreter requirement.",
+        "assessmentNote": "WMLS-504 has direct signature and behavior evidence for Lang.max in the clause ledger. Shared library obligations remain open at parent level.",
         "implementationEvidence": [],
         "testEvidence": [],
         "evidenceState": "gap-work-item-mapped"

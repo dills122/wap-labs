@@ -86,7 +86,8 @@ Status: Active
   - 95 rows and 80 selected Class C interpreter rows
   - selected audit: 0 implemented, 21 partial, 59 missing
   - direct structural test evidence: 29/121 selected rows, including 7 library
-    identifier/verifier rows; this does not establish standard-library execution
+    identifier/verifier rows; this does not establish standard-library execution.
+    Separate execution evidence covers six Lang signature/behavior clauses.
 
 3. WAE user-agent behavior and media framework
 - Doc: `docs/waves/WAE_SPEC_TRACEABILITY.md`
@@ -226,7 +227,7 @@ Status: Active
 
 1. WMLScript bedrock conformance closure (`WAP-193_101` + `WAP-194/194_103`)
 - Status: in progress (exact source ledgers and implementation audit complete;
-  318 nested clauses planned; direct fixtures, implementation, and CI closure pending)
+  318 nested clauses mapped, with direct fixtures for the verifier, bounded executor and three Lang functions)
 - Deliverables:
   - `docs/waves/WMLSCRIPT_SPEC_TRACEABILITY.md` (active baseline + bedrock priority groups)
   - `docs/waves/WAP_1_2_1_WMLSCRIPT_SCR_LEDGER.md`
@@ -235,12 +236,11 @@ Status: Active
   - `spec-processing/source-manifests/wap-1.2.1-wmlscript-libraries-scr.json`
   - Phase W/W1 tickets in `docs/waves/WORK_ITEMS.md` (`W0-05`..`W0-08`, `W1-01`..`W1-07`)
 - Priority closure focus:
-  - route verified WAP-193 compilation units into the runtime; the strict
-    compilation-unit decoder and structural verifier are implemented
+  - preserve verified-unit routing, local calls/returns, operations and conversions
   - external-call/pragma/access-control conformance
   - content-type routing for WMLScript payloads
   - core function/local/conversion/error semantics
-  - Lang, Float, String, URL, WMLBrowser, and Dialogs exact IDs/behavior
+  - remaining Lang behavior beyond abs/min/max and execution of Float, String, URL, WMLBrowser and Dialogs functions
 
 2. Transport bedrock conformance closure (`WAP-200`, `WAP-202`, `WAP-203`)
 - Status: in progress (exact SCR extraction, selected-path resolution, and

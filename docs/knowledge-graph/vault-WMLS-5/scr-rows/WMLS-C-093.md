@@ -50,7 +50,7 @@ tags:
   "reviewState": "source-extracted-class-c-applied-direct-test-linked",
   "implementationStatus": "partial",
   "evidenceState": "direct-test-linked",
-  "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifier closure is complete; compiled-unit opcode execution remains deferred to WMLS-502 and related lanes.",
+  "assessmentNote": "The WAP-193 decoder directly parses and structurally verifies this binary-format area. WMLS-501 verifies the unit before the WMLS-502 executor runs a named function.",
   "implementationEvidence": [
     {
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
@@ -62,7 +62,7 @@ tags:
       "path": "engine-wasm/engine/src/wavescript/wap_decoder.rs",
       "test": "decodes_constant_pragma_function_and_instruction_pools",
       "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wap_decoder",
-      "limitation": "Direct strict verifier evidence only; it does not claim deferred opcode execution, URL/access behavior, or complete chapter 12 closure."
+      "limitation": "Direct strict verifier evidence only; it does not establish opcode execution, URL/access behavior, or complete chapter 12 closure."
     },
     {
       "path": "engine-wasm/engine/src/engine_wasm_bindings_tests.rs",

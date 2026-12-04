@@ -25616,7 +25616,7 @@
       "family": "wmlscript",
       "status": "nested-clauses-partially-fixture-backed",
       "parentLedger": "spec-processing/source-manifests/wap-1.2.1-wmlscript-scr.json",
-      "parentLedgerSha256": "c7974dc4adf53825edd1ddaa263021757e1898f78b924f1a6527670d94ab6881",
+      "parentLedgerSha256": "40ea1300a51029d5bcd1f6a79997f0597d838d36b26d413ad50a14988d6e5d9a",
       "effectiveSequence": [
         "WAP-193-WMLScript",
         "WAP-193_101-WMLScript"
@@ -31722,7 +31722,7 @@
       "family": "wmlscript-libraries",
       "status": "nested-clauses-partially-fixture-backed",
       "parentLedger": "spec-processing/source-manifests/wap-1.2.1-wmlscript-libraries-scr.json",
-      "parentLedgerSha256": "09390eba5ee6b5f1bb735a1d2401f48fd2907dbfc6665343e6512a24229508f5",
+      "parentLedgerSha256": "8a4573ae796b562a2198168b1f6c1c097566c398d052462c9af729346696c81c",
       "effectiveSequence": [
         "WAP-194-WMLScriptLibraries",
         "WAP-194_103-WMLScriptLibraries"

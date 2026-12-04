@@ -44,9 +44,10 @@ This document captures WMLScript requirements and acceptance criteria (AC) direc
 - Waves has active WaveScript/WMLScript runtime implementation in `engine-wasm/engine/src/wavescript/*`.
 - Registered units without manual entry-point PCs now route through the strict WAP-193
   compilation-unit decoder, whole-unit verification, standard-library reference validation,
-  reachable whole-function stack dataflow, and external function-name table. The
-  executable subset is intentionally limited to `RETURN_ES`; every other structurally valid
-  opcode returns a deterministic typed unsupported-execution failure.
+  reachable whole-function stack dataflow, and external function-name table. The bounded executor runs local calls, returns, control flow,
+  variable and constant access, operators and conversions. Library calls execute `Lang.abs`,
+  `Lang.min` and `Lang.max`. External URL calls and other library functions return typed
+  unsupported-execution errors.
 - The project-specific nine-opcode VM remains an explicit fixture compatibility boundary selected
   only by registering manual entry-point PCs. It is not WAP-193 evidence.
 - Exact machine-readable authority:
@@ -195,11 +196,10 @@ Legend:
   - [x] Unsupported/reserved WAP types and opcodes fail structural verification.
   - [x] WAP function and instruction boundaries are validated.
   - [x] Registered units resolve external names from the decoded function table and execute the
-    bounded WAP `RETURN_ES` subset with native/WASM and executable-story parity.
-  - Scope note: this direct evidence keeps `WMLS-C-088..108` partial and makes
-    `WMLS-C-069`, `WMLS-C-079`, `WMLS-C-094`, and `WMLS-C-105` executable-evidence
-    candidates. It does not close either return opcode as a family, other opcode semantics,
-    operators, conversions, or libraries.
+    WMLS-502 operator/conversion fixture. Native and WASM tests assert its result. The
+    script-link story asserts invocation success, ordered trace and continued navigation.
+  - The parent binary-format and instruction-family assessments remain partial. Runtime
+    evidence for calls, returns and operations is recorded separately at clause level.
 
 ### RQ-WMLS-009: Bytecode verification gates
 
@@ -220,7 +220,7 @@ Legend:
     boundary, and inconsistent branch merges while accepting balanced loops, unreachable
     stack-invalid regions, and implicit/explicit returns.
   - Scope note: these checks verify bytecode before execution. WMLS-502 now consumes that verified
-    representation for bounded language execution; WMLS-504 standard-library behavior remains open.
+    representation for bounded language execution. WMLS-504 dispatches three numeric Lang functions.
 
 ### RQ-WMLS-010: Error detection and handling model
 
