@@ -125,7 +125,18 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
             );
           }
         }
-        await measure('.stage-heading > span:first-child, .stage-heading-actions > span');
+        // The printed deck label keeps the Soundings sea-glass finish in both appearances.
+        await expect(page.locator('.stage-heading')).toHaveCSS(
+          'background-color',
+          'rgb(233, 239, 234)'
+        );
+        await measure('#active-deck-title, .stage-heading-actions > span');
+        await measure('#btn-load-local, #btn-library, #btn-preferences, #btn-inspector');
+        await failAddress(page, 'contrast-default');
+        await measure(
+          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
+        );
+        await page.locator('#btn-navigation-return').click();
         await page.locator('#btn-welcome-toggle').click();
         await measure('.welcome-help-body p, .welcome-startup-option span');
         await page.locator('#btn-preferences').click();
@@ -134,6 +145,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
         await page.locator('#btn-save-preferences').click();
         await expect(page.locator('html')).toHaveAttribute('data-high-contrast', 'true');
         await measure('#preferences-surface .application-surface-header p');
+        await page.locator('#btn-preferences-close').click();
+        await failAddress(page, 'contrast-error');
+        await measure(
+          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
+        );
       },
       { colorScheme: scheme }
     );
@@ -171,5 +187,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
     ]);
     assert.ok(content <= box, content + 'px content inside ' + box + 'px toast');
     assert.equal(documentWidth, 880);
+    const fullStatus = await page.locator('#status').evaluate((el) => el.message);
+    assert.equal(await toast.innerText(), fullStatus);
+    await expect(toast).toBeHidden({ timeout: 10000 });
+    const persistent = page.locator('#navigation-error-message');
+    await expect(persistent).toBeVisible();
+    await expect(persistent).toHaveText(fullStatus);
   });
 }

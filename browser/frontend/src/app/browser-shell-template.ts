@@ -60,6 +60,7 @@ export interface BrowserShellRefs {
   viewportEl: HTMLDivElement;
   viewportCanvasEl?: HTMLCanvasElement;
   viewportAccessibleTextEl?: HTMLSpanElement;
+  activeDeckTitleEl?: HTMLElement;
   snapshotEl: HTMLPreElement;
   statusEl: WvStatusPanel;
   fetchUrlInput: HTMLInputElement;
@@ -256,6 +257,7 @@ export const mountBrowserShell = (
     viewportEl,
     viewportCanvasEl: viewportSurface.canvas,
     viewportAccessibleTextEl: viewportSurface.accessibleText,
+    activeDeckTitleEl: app.querySelector<HTMLElement>('#active-deck-title') ?? undefined,
     snapshotEl,
     statusEl,
     fetchUrlInput,

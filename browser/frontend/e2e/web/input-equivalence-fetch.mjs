@@ -1,7 +1,13 @@
+import { createDeterministicFixtureFetch as createLocalFixtureFetch } from '../../src/test-support/deterministic-fixture-fetch.ts';
+
+const localFixture = createLocalFixtureFetch();
+
 // Only the input-equivalence story build resolves the fixture adapter to this module.
 export const createDeterministicFixtureFetch =
   () =>
-  async ({ url }) => {
+  async (request) => {
+    const { url } = request;
+    if (url === 'http://local.test/examples/basic.wml') return localFixture(request);
     if (url !== new URL('/input-equivalence.wml', location.origin).href) {
       throw new Error('Unexpected input-equivalence fixture URL');
     }

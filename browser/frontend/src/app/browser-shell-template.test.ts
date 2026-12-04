@@ -54,7 +54,7 @@ describe('mountBrowserShell', () => {
 
     const navigationButton = document.querySelector<HTMLButtonElement>('#btn-fetch-url');
 
-    expect(navigationButton?.textContent).toBe('Go');
+    expect(navigationButton?.textContent).toBe('Load');
     expect(navigationButton?.dataset.navigationAction).toBe('go');
   });
 

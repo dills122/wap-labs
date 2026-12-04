@@ -139,6 +139,10 @@ describe('BrowserPresenter', () => {
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'gateway timed out'
     );
+    presenter.setStatus('Fetch failed: gateway timed out');
+    expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
+      'Fetch failed: gateway timed out'
+    );
     expect(
       refs.navigationPhaseBarEl?.querySelector<HTMLButtonElement>('#btn-navigation-return')?.hidden
     ).toBe(false);
@@ -205,6 +209,38 @@ describe('BrowserPresenter', () => {
       focusedLinkIndex: 0
     });
     expect(presenter.timelineLength()).toBe(1);
+  });
+
+  it('names the committed deck without exposing URL credentials or pending destinations', () => {
+    const refs = createRefs();
+    refs.activeDeckTitleEl = document.createElement('h2');
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const snapshot = {
+      activeCardId: 'home',
+      focusedLinkIndex: 0,
+      baseUrl: 'http://local.test/examples/basic.wml',
+      contentType: 'text/vnd.wap.wml',
+      lastBackNavigationHandled: false,
+      lastScriptDialogRequests: [],
+      lastScriptTimerRequests: []
+    };
+    presenter.setSnapshot(snapshot);
+    expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
+    presenter.setSessionState({
+      ...initialSession,
+      requestedUrl: 'https://other.test/pending',
+      navigationStatus: 'loading'
+    });
+    expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
+    presenter.setSnapshot({
+      ...snapshot,
+      baseUrl: 'https://user:secret@other.test/news.wml?token=private#card'
+    });
+    expect(refs.activeDeckTitleEl.textContent).toBe('news.wml');
+    expect(refs.activeDeckTitleEl.title).toBe('news.wml');
+    presenter.setSnapshot({ ...snapshot, baseUrl: 'malformed URL' });
+    expect(refs.activeDeckTitleEl.textContent).toBe('Deck View');
+    presenter.dispose();
   });
 
   it('only flushes developer panel state when the drawer is open', () => {

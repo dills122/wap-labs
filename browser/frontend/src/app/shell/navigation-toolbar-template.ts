@@ -1,6 +1,9 @@
 import { WAVES_COPY } from '../waves-copy';
 import { WAVES_CONFIG } from '../waves-config';
 
+const utilityIcon = (lines: string) =>
+  `<svg class="utility-icon" aria-hidden="true" focusable="false" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${lines}"/></svg>`;
+
 const networkAddressOptions = WAVES_CONFIG.networkAddressSuggestions
   .map(({ label, url }) => `<option value="${url}" label="${label}"></option>`)
   .join('');
@@ -83,9 +86,11 @@ export const navigationToolbarTemplate = () => `
 
     <div class="application-control" role="group" aria-label="${WAVES_COPY.shell.applicationControls}">
       <button id="btn-library" class="btn chrome-btn" type="button" aria-controls="library-surface" aria-expanded="false">
+        ${utilityIcon('M3 4h4v12H3z M8 4h3v12H8z M12 5l3-1 3 11-3 1z')}
         ${WAVES_COPY.library.title}
       </button>
       <button id="btn-preferences" class="btn chrome-btn" type="button" aria-controls="preferences-surface" aria-expanded="false">
+        ${utilityIcon('M3 6h5m4 0h5M3 14h8m4 0h2M8 4h4v4H8z M11 12h4v4h-4z')}
         ${WAVES_COPY.preferences.title}
       </button>
     </div>
@@ -98,7 +103,7 @@ export const navigationToolbarTemplate = () => `
       aria-expanded="false"
       title="${WAVES_COPY.shell.inspector}"
     >
-      <span class="inspector-glyph" aria-hidden="true"></span>
+      ${utilityIcon('M2.5 3.5h15v13h-15z M12 4v12 M5 8l2 2-2 2')}
       <span class="toolbar-button-label">${WAVES_COPY.shell.inspector}</span>
     </button>
   </nav>

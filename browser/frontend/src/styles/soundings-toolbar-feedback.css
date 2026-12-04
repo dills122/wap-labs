@@ -1,0 +1,259 @@
+/* Host navigation, stage heading and feedback opt in independently. */
+.browser-shell .browser-chrome {
+  background: var(--waves-surface);
+  border-color: var(--waves-separator);
+}
+.nav-toolbar .brand,
+.nav-toolbar .host-control,
+.nav-toolbar .btn,
+.nav-toolbar .mode-segment {
+  color: var(--waves-title-ink);
+}
+.nav-toolbar .history-control,
+.nav-toolbar .application-control,
+.nav-toolbar .mode-switch,
+.nav-toolbar .omnibox {
+  background: var(--waves-surface);
+  box-shadow: inset 0 0 0 1px var(--waves-separator);
+}
+.nav-toolbar .omnibox {
+  border-radius: 8px;
+}
+.nav-toolbar .omnibox .host-control {
+  background: transparent;
+  color: var(--waves-title-ink);
+}
+.nav-toolbar .omnibox .host-control::placeholder {
+  color: var(--waves-secondary-ink);
+}
+.nav-toolbar .omnibox select option {
+  background: var(--waves-surface);
+  color: var(--waves-title-ink);
+}
+.nav-toolbar .chrome-btn,
+.nav-toolbar .mode-segment {
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--waves-separator);
+}
+.nav-toolbar .mode-segment[aria-pressed='true'],
+.nav-toolbar .btn[aria-expanded='true'] {
+  background: var(--waves-stage-canvas);
+  color: var(--waves-title-ink);
+  box-shadow: inset 0 -3px var(--waves-active-tab-indicator);
+}
+.nav-toolbar .omnibox-actions .primary {
+  min-width: 4.5rem;
+  background: var(--waves-action);
+  color: var(--waves-action-ink);
+}
+.nav-toolbar .utility-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.nav-toolbar .inspector-toggle .toolbar-button-label {
+  display: inline;
+}
+.nav-toolbar .inspector-toggle {
+  border: 1px solid var(--waves-separator);
+}
+.nav-toolbar :is(button, input, select):focus-visible,
+.stage-heading .stage-welcome-toggle:focus-visible,
+.phase-bar-actions .btn:focus-visible {
+  outline: 2px solid var(--waves-focus-ring);
+  outline-offset: -3px;
+}
+.nav-toolbar .omnibox-actions .primary:focus-visible {
+  outline-color: var(--waves-action-ink);
+}
+
+/* The deck label uses the light sea-glass finish in both standard appearances. */
+@media (forced-colors: none) {
+  :root:not([data-high-contrast='true']) .stage-heading {
+    --waves-stage-canvas: var(--waves-sea-glass);
+    --waves-title-ink: var(--waves-deep-ink);
+    --waves-secondary-ink: var(--waves-muted);
+    --waves-surface: var(--waves-paper);
+    --waves-focus-ring: var(--waves-teal);
+  }
+}
+
+.handset-stage .stage-heading {
+  gap: var(--space-sm);
+  padding-inline: var(--space-xs);
+  background: var(--waves-stage-canvas);
+  color: var(--waves-secondary-ink);
+}
+.stage-heading h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--waves-title-ink);
+  font: 660 clamp(1.1rem, 2vw, 1.5rem)/1.1 var(--font-body);
+  letter-spacing: -0.025em;
+}
+.stage-heading .stage-welcome-toggle {
+  color: var(--waves-secondary-ink);
+}
+.stage-heading .stage-welcome-toggle[aria-expanded='true'] {
+  background: var(--waves-surface);
+}
+
+.status-bar:has(.phase-bar-slot:not([hidden])) {
+  grid-template-areas: 'feedback feedback' 'primary controls';
+}
+.status-bar .phase-bar-slot {
+  position: static;
+  grid-area: feedback;
+  min-width: 0;
+  background: var(--waves-recovery-surface);
+  color: var(--waves-error-ink);
+  border-color: currentColor;
+  font-family: var(--font-body);
+}
+.status-bar .phase-bar-summary {
+  flex-wrap: wrap;
+}
+.phase-bar-slot #navigation-correlation-id {
+  color: inherit;
+}
+.status-bar .phase-bar-recovery {
+  border-color: currentColor;
+}
+.status-bar .phase-bar-error-copy {
+  display: grid;
+  gap: var(--space-3xs);
+  overflow: visible;
+}
+.status-bar .phase-bar-error-copy > span,
+.phase-bar-error-copy .toast-error {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 5.5em;
+  overflow: auto;
+}
+.phase-bar-error-copy .toast-error {
+  position: static;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.phase-bar-error-copy:has(> .toast-error) #navigation-error-message {
+  display: none;
+}
+.phase-bar-slot .phase-bar-actions .btn {
+  color: var(--waves-title-ink);
+  background: var(--waves-surface);
+  border-color: var(--waves-separator);
+  box-shadow: none;
+}
+
+/* Give the network address a complete row when utility labels compete for space. */
+@media (min-width: 48rem) and (max-width: 62rem) {
+  .browser-shell[data-run-mode='network'] .handset-stage {
+    grid-template-rows: auto minmax(min-content, 1fr);
+  }
+  .browser-shell[data-run-mode='network'] .nav-toolbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+  .browser-shell[data-run-mode='network'] .omnibox {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+}
+
+/* The error ink and boundary identify recovery against the quiet dark surface. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {
+    --waves-recovery-surface: var(--waves-surface);
+  }
+}
+:root:where([data-host-theme='dark']) .phase-bar-slot {
+  --waves-recovery-surface: var(--waves-surface);
+}
+
+@media (max-width: 28rem) {
+  .nav-toolbar .brand-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+  }
+  .browser-shell .nav-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'brand tools' 'history modes' 'apps apps' 'address address';
+  }
+  .nav-toolbar .brand {
+    grid-area: brand;
+  }
+  .nav-toolbar .inspector-toggle {
+    grid-area: tools;
+  }
+  .nav-toolbar .history-control {
+    grid-area: history;
+    justify-self: start;
+  }
+  .nav-toolbar .mode-switch {
+    grid-area: modes;
+  }
+  .nav-toolbar .application-control {
+    grid-area: apps;
+  }
+  .nav-toolbar .omnibox {
+    grid-area: address;
+  }
+  .nav-toolbar .history-control .toolbar-button-label {
+    display: inline;
+  }
+  .stage-heading .stage-heading-actions {
+    gap: var(--space-2xs);
+    white-space: nowrap;
+  }
+}
+
+/* Recovery consumes real page height. Give an oversized handset its own
+   scrollable stage row so its first lines cannot slide under the deck title. */
+.browser-shell:has(.phase-bar-slot:not([hidden])) .handset-stage {
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+
+.status-bar:has(.phase-bar-slot[data-repeats-status]:not([hidden])) .status-connection {
+  visibility: hidden;
+}
+
+/* At desktop zoom the three toolbar rows leave room for the in-flow actions. */
+@media (min-width: 24rem) and (max-width: 48rem) and (max-height: 24rem) {
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand history modes' 'apps apps tools' 'address address address';
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .brand {
+    grid-area: brand;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .history-control {
+    grid-area: history;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .mode-switch {
+    grid-area: modes;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .application-control {
+    grid-area: apps;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .inspector-toggle {
+    grid-area: tools;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) .nav-toolbar .omnibox {
+    grid-area: address;
+  }
+  .browser-shell:has(#navigation-phase-bar:not([hidden])) {
+    height: 100%;
+    min-height: 0;
+  }
+}
