@@ -166,7 +166,7 @@ Rules:
 
 ## 9. Blocking I/O and host integration
 
-The current library intentionally uses blocking HTTP, socket, filesystem, and child-process APIs.
+The current library intentionally uses blocking HTTP, socket, and filesystem APIs.
 Do not introduce an async runtime or rewrite the transport execution model incidentally.
 
 Rules:
@@ -178,18 +178,14 @@ Rules:
 4. Any async migration requires an explicit cross-layer design, dependency review, contract-parity
    plan, and performance evidence.
 
-## 10. External WBXML decoder
+## 10. In-process WBXML decoder
 
-1. Keep WBXML execution isolated in the transport layer.
-2. Resolve and canonicalize the executable before launch.
-3. Reject ambiguous relative paths containing path components.
-4. Invoke the executable directly with structured arguments; never through a shell.
-5. Null or tightly capture standard streams; do not inherit interactive input.
-6. Enforce execution timeout and decoded-output limits.
-7. Kill and reap timed-out or failed child processes.
-8. Use temporary directories/files with automatic cleanup.
-9. Treat missing tools, non-zero exits, invalid UTF-8, empty output, and oversized output as
-   deterministic decode failures.
+1. Treat network WBXML as untrusted input in the host process. Keep MIME routing and decode
+   in transport (`wbxml.rs` and `wbxml_decoder.rs`). Preflight reports the built-in
+   `WML13_DECODER_ID`, pinned by `src/tests/wbxml_env.rs`.
+2. Preserve the 2 MiB decoded XML budget, charge pending attributes against the remaining
+   output budget, and enforce the 128-level element nesting limit.
+3. Return deterministic decode failures for malformed input and exceeded limits.
 
 ## 11. API, dependencies, and unsafe code
 
@@ -289,7 +285,7 @@ Avoid:
 6. Editing generated TypeScript contracts directly.
 7. Adding implicit protocol-profile fallbacks.
 8. Running blocking transport work directly on the Tauri async executor.
-9. Spawning WBXML tools through a shell or without time/output bounds.
+9. Delegating runtime WBXML decoding to an external tool.
 10. Updating completed backlog tickets instead of creating scoped follow-up work.
 
 ## 16. Source references

@@ -55,6 +55,8 @@ Future Kannel and Wireshark drops should land under:
 2. Desired interop-reference families for Kannel and Wireshark are not yet locally ingested.
 3. `T0-23` therefore closes the indexing/classification and intake-contract gap, but not the future acquisition of those external artifacts.
 
+The [T0-24 replay scenario inventory](../../transport-rust/tests/network/interop/README.md) records each fixture’s origin and the outstanding real-wire capture work.
+
 ## Practical use
 
 Use this index to:

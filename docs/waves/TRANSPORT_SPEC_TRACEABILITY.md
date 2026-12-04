@@ -75,7 +75,7 @@ Legend:
     `WDP-PF-C-002`, `WDP-CT-C-002`, `WDP-NA-C-000`, `WDP-NA-C-003`,
     `WDP-NA-C-006`, `WDP-NA-C-007`
 - AC:
-  - Evidence: [ ] Link concrete tests/fixtures, file paths, and commands proving this requirement.
+  - The [mapped WDP tests](../../transport-rust/src/network/wdp/tests.rs) check T-DUnitdata request and indication parameters. The [schema-v2 replay](#selected-profile-replay-evidence) checks exact datagrams on delivery and after reassembly.
   - [ ] `T-DUnitdata` path works for send/receive between transport and upper layers.
   - [ ] Error indication path is defined for transport failures (`T-DError` behavior where applicable).
 
@@ -87,7 +87,7 @@ Legend:
   - effective `WAP-200` sequence, selected CDPD-over-UDP/IP alternative
     `WDP-CT-C-002`
 - AC:
-  - Evidence: [ ] Link concrete tests/fixtures, file paths, and commands proving this requirement.
+  - The [mapped fixture](../../transport-rust/tests/fixtures/transport/wdp_cdpd_ipv4_mapped/wdp_fixture.json) supplies exact IPv4/UDP bytes. The [UDP adapter tests](../../transport-rust/src/network/wdp/udp_adapter.rs) exercise socket send/receive. Run `cargo test --manifest-path transport-rust/Cargo.toml --lib network::wdp`.
   - [ ] IP-backed bearer profile uses UDP socket/datagram semantics.
   - [ ] No alternate custom datagram framing used on IP bearers.
 
@@ -100,7 +100,7 @@ Legend:
   - effective `WAP-200` sequence, sections 3.1 and 6.1
   - selected rows `WDP-NA-C-003`, `WDP-NA-C-006`, and `WDP-NA-C-007`
 - AC:
-  - Evidence: [ ] Link concrete tests/fixtures, file paths, and commands proving this requirement.
+  - The [mapped WDP tests](../../transport-rust/src/network/wdp/tests.rs) check registered ports and simultaneous connectionless instances with the selected bearer fixture. Run `cargo test --manifest-path transport-rust/Cargo.toml --lib network::wdp`.
   - [ ] Port mapping table includes WSP/WTP secure/non-secure service ports (`9200`-`9203`) and related service ports as needed.
   - [ ] Session binding uses address/port tuple consistently.
 
@@ -113,7 +113,7 @@ Legend:
   - effective `WAP-200` sequence and `WAP-202`
   - selected WCMP rows are tracked in the exact WCMP ledger
 - AC:
-  - Evidence: [ ] Link concrete tests/fixtures, file paths, and commands proving this requirement.
+  - The [mapped WDP tests](../../transport-rust/src/network/wdp/tests.rs) exercise IPv4/UDP checksum handling. The [selected ICMP tests](../../transport-rust/tests/wcmp_cdpd_icmp_profile.rs) cover the CDPD/IPv4 error and echo boundary. Run `cargo test --manifest-path transport-rust/Cargo.toml --test wcmp_cdpd_icmp_profile`.
   - [ ] Corruption-handling policy is explicit per bearer profile.
   - [ ] WCMP support state is declared (implemented, deferred, or bridged externally).
 

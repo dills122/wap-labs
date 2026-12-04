@@ -2,19 +2,24 @@
 
 This directory is the canonical fixture lane for protocol-profile promotion checks (`T0-22`) and the curated seed-corpus lane for `T0-24`.
 
-Current seed corpus:
+## Replay scenario provenance
 
-- `wdp_cdpd_ipv4_seed.json`: schema-v2 selected-profile WDP-only replay for byte-exact
-  CDPD/UDP/IPv4 round trip, the 576-octet boundary, malformed IPv4/UDP
-  rejection, duplicate fragment idempotence, and simulated incomplete
-  reassembly expiry. Accepted and reassembled events assert the complete WDP
-  datagram, including addresses, ports, and exact service-data-unit bytes. A
-  downstream WML-203 case carries canonical WBXML bytes as an opaque service
-  data unit for cross-layer parity evidence; the fixture assigns no media type.
-- `connect_session_seed.json`: deterministic WSP session-setup replay for minimal `Connect` / `ConnectReply` over connection-oriented service ports.
-- `get_reply_seed.json`: deterministic WDP + WSP replay corpus for minimal `GET` / `REPLY` paths over known service ports.
-- `retransmission_seed.json`: deterministic WTP retransmission replay path for timer-expiry and ACK completion sequencing.
-- `duplicate_tid_seed.json`: deterministic duplicate-TID replay coverage for terminal replay and nonterminal duplicate drop behavior.
+The [T0-23 source inventory](../../../../docs/waves/NETWORKING_EXTERNAL_SOURCE_INDEX.md)
+records Kannel and Wireshark as planned intake. T0-24 delivered the following project-authored
+replay fixtures. All carry `captureKind: seed-trace` and `legalReuse: synthetic-derivative`.
+
+| Scenario | Fixture | Basis |
+| --- | --- | --- |
+| Connection-oriented Connect / ConnectReply | [Connect seed](connect_session_seed.json) | Local WSP session baseline on port 9201 |
+| Connectionless GET / REPLY | [GET seed](get_reply_seed.json) | Local request/reply baseline on port 9200, derived from WAP-203 §§8.2.1, 8.2.3.1 and 8.2.3.3 |
+| Timer expiry and ACK | [Retransmission seed](retransmission_seed.json) | Local WTP retransmission policy steps |
+| Terminal replay and nonterminal duplicate drop | [Duplicate TID seed](duplicate_tid_seed.json) | Local WTP duplicate-cache policy steps |
+| CDPD/IPv4 delivery, size boundary, WBXML payload, malformed packets and fragment handling | [WDP seed](wdp_cdpd_ipv4_seed.json) | Project-authored packets mapped to WAP-200, RFC 768 and RFC 791. Each case identifies its derivation in `capture.provenanceNote`. |
+
+Run `cargo test --manifest-path transport-rust/Cargo.toml --test interop_replay` to check
+the expected events and transaction outcomes. Real-wire acceptance remains open for the
+T0-24 scenarios. It requires a permitted packet capture for the scenario and a replay
+derivative traceable to that capture, with origin and reuse terms recorded.
 
 Profile boundary:
 
