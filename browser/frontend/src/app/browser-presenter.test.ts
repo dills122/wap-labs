@@ -234,6 +234,8 @@ describe('BrowserPresenter', () => {
     });
     expect(refs.activeDeckTitleEl.textContent).toBe('news.wml');
     expect(refs.activeDeckTitleEl.title).toBe('news.wml');
+    presenter.setSnapshot({ ...snapshot, baseUrl: 'malformed URL' });
+    expect(refs.activeDeckTitleEl.textContent).toBe('Deck View');
     presenter.dispose();
   });
 

@@ -64,6 +64,18 @@ const SKELETON_LINE_CLASSES = [
   'skeleton-line'
 ] as const;
 
+function activeDeckTitle(baseUrl: string): string {
+  const bundled = LOCAL_DECK_EXAMPLES.find((example) => example.baseUrl === baseUrl);
+  if (bundled) return bundled.label;
+  try {
+    const url = new URL(baseUrl);
+    if (url.host) return url.pathname.split('/').filter(Boolean).pop() || url.hostname;
+  } catch {
+    // A snapshot without a usable absolute URL still has a visible stage heading.
+  }
+  return WAVES_COPY.shell.deckView;
+}
+
 export class BrowserPresenter {
   private readonly refs: BrowserShellRefs;
 
@@ -547,12 +559,7 @@ export class BrowserPresenter {
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
     if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
-      const bundled = LOCAL_DECK_EXAMPLES.find((example) => example.baseUrl === snapshot.baseUrl);
-      const url = URL.parse(snapshot.baseUrl);
-      const title =
-        bundled?.label ||
-        (url?.host && (url.pathname.split('/').filter(Boolean).pop() || url.hostname)) ||
-        WAVES_COPY.shell.deckView;
+      const title = activeDeckTitle(snapshot.baseUrl);
       this.refs.activeDeckTitleEl.textContent = title;
       this.refs.activeDeckTitleEl.title = title;
     }
