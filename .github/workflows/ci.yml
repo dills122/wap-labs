@@ -91,6 +91,7 @@ jobs:
               - "transport-rust/**"
               - "browser/contracts/transport.ts"
             host_sample:
+              - "wml-server/**"
               - "engine-wasm/host-sample/**"
               - "engine-wasm/contracts/**"
               - "engine-wasm/engine/**"
@@ -410,6 +411,15 @@ jobs:
 
       - name: Quick Harness diagnostic downloads and clipboard
         run: pnpm --dir engine-wasm/host-sample run test:diagnostics
+
+      - name: Set up Go for the loopback WML origin
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Waves authentication and Unicode form journeys
+        run: node --test browser/frontend/e2e/web/form-login-journey.test.mjs
 
       - name: Host-sample executable stories
         run: pnpm test:story host-sample
