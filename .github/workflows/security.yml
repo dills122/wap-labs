@@ -2,6 +2,7 @@ name: Security
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   schedule:
@@ -12,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.event.pull_request.number || github.ref }}
+  # Metadata edits must preserve in-flight validation.
+  group: security-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('edit-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -21,6 +23,7 @@ env:
 
 jobs:
   changes:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Classify Security Paths
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -52,7 +55,7 @@ jobs:
 
   dependency-review:
     name: Dependency Review
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base.ref.from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -68,6 +71,7 @@ jobs:
           allow-ghsas: GHSA-mrhx-c7xc-m3w5
 
   rust-audit:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Rust Advisory Audit
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -107,6 +111,7 @@ jobs:
         run: cargo audit
 
   node-audit:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Node Dependency Audit
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -133,6 +138,7 @@ jobs:
         run: pnpm audit --audit-level high
 
   go-audit:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Go Vulnerability Audit
     runs-on: ubuntu-latest
     timeout-minutes: 20

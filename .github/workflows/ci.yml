@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Metadata edits must preserve in-flight validation.
+  group: ci-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('edit-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -27,6 +29,7 @@ env:
 
 jobs:
   changes:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Detect Changed Areas
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -120,6 +123,7 @@ jobs:
               - "wml-server/**"
 
   repo-hygiene:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     name: Repo Hygiene
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -643,7 +647,7 @@ jobs:
 
   ci-gate:
     name: CI Required Gate
-    if: ${{ always() }}
+    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base.ref.from != '') }}
     permissions: {}
     timeout-minutes: 5
     needs:

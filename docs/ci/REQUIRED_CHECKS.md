@@ -74,13 +74,13 @@ The existing required contexts (`Repo Hygiene`, `Rust Engine`, `Rust Transport`,
 1. Keep the four legacy contexts and add both aggregates and all four Security contexts.
 2. Verify all ten requirements on a code PR and a docs-only PR. Check the expected GitHub
    Actions source and distinguish an emitted, skipped job from a missing workflow.
-3. Hold the three CodeQL contexts until a stacked PR retargeted to `main` reports all three
-   on its existing head. CodeQL filters PRs by base branch and uses the default PR activity
-   types, which omit `edited`. PRs #709, #713, and #715 changed base before merging with
-   no CodeQL run on their final heads. A missing required check leaves the PR waiting.
-4. After workflow coverage for retargeting is fixed and verified, add the three CodeQL names
-   alongside the existing requirements. Verify the full set on a code PR and a path-filtered
-   PR before removing the four legacy contexts. The CI aggregate checks all four results.
+3. CodeQL now validates a PR retargeted to `main` on its existing head, as verified in
+   [scratch PR #731](https://github.com/dills122/wap-labs/pull/731). CI, Extended Quality, and
+   Security also validate base changes. Title and body edits skip the jobs and preserve in-flight
+   validation.
+4. Add the three CodeQL names alongside the existing requirements. Verify the full set on a
+   code PR and a path-filtered PR before removing the four legacy contexts. The CI aggregate
+   checks all four results.
 
 Do not require `Detect Changed Areas` or the individual conditional CI jobs in addition to the
 aggregate gate.
