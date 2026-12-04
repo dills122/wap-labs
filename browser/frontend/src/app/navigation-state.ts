@@ -116,6 +116,7 @@ export interface NavigationHooks {
   onSnapshot?(snapshot: EngineRuntimeSnapshot): void;
   onRender?(render: RenderList): void;
   onTransportResponse?(response: FetchResponse | null): void;
+  onNetworkDeckLoaded?(finalUrl: string): void;
   onNetworkUnavailable?(): void;
   /**
    * Fired for every navigation failure that transitions navigationStatus to
@@ -653,6 +654,7 @@ export const createNavigationStateMachine = (
         browserContextEpoch: frame.snapshot.browserContextEpoch
       });
     }
+    hooks.onNetworkDeckLoaded?.(transport.finalUrl);
     hooks.onStateEvent?.('engine-load-deck-context', {
       activeCardId: frame.snapshot.activeCardId,
       focusedLinkIndex: frame.snapshot.focusedLinkIndex,

@@ -6,10 +6,12 @@ import type {
 import type { ApplicationCommandId } from '../../../contracts/generated/application-commands';
 import { getApplicationStateStore, type ApplicationStateStore } from './application-state-store';
 import {
+  applyFavorite,
   createFavorite,
   findFavoriteDuplicates,
   parseLocalExampleFavoriteTarget,
   parseNetworkFavoriteTarget,
+  type DuplicateDecision,
   type Favorite,
   type FavoriteTarget
 } from './favorites/favorite-model';
@@ -96,6 +98,7 @@ export class LibraryPreferencesController {
   private writeAllowed = false;
   private opener: HTMLElement | undefined;
   private bound = false;
+  private importing = false;
 
   constructor(private readonly options: LibraryPreferencesControllerOptions) {
     this.document = options.document ?? document;
@@ -265,7 +268,8 @@ export class LibraryPreferencesController {
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || this.document.querySelector('#favorite-import-conflict[open]'))
+      return;
     const library = required<HTMLElement>(this.document, '#library-surface');
     const preferences = required<HTMLElement>(this.document, '#preferences-surface');
     if (library.hidden && preferences.hidden) return;
@@ -348,6 +352,7 @@ export class LibraryPreferencesController {
 
   private readonly addCurrentFavorite = async (): Promise<void> => {
     if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
+    if (this.importing) throw new Error('Finish the current favorites import first.');
     const candidate = this.options.currentTarget();
     if (!candidate) throw new Error('The current location is not safe to save as a favorite.');
     const timestamp = this.now().toISOString();
@@ -383,11 +388,11 @@ export class LibraryPreferencesController {
     await this.options.openTarget(target);
   }
 
-  private async persistFavorites(): Promise<void> {
+  private async persistFavorites(entries = this.favorites): Promise<void> {
     if (!this.state) throw new Error('Application state has not loaded.');
     this.state = await this.store.update((current) => ({
       ...current,
-      favorites: { entries: this.favorites.map(toPersistedFavorite) }
+      favorites: { entries: entries.map(toPersistedFavorite) }
     }));
   }
 
@@ -403,19 +408,66 @@ export class LibraryPreferencesController {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file || !this.writeAllowed || this.importing) return;
+    this.importing = true;
     void this.run(async () => {
       const imported = importFavoritesJson(await file.text(), this.favorites);
       if (imported.status === 'rejected') throw new Error(imported.message);
-      this.favorites.push(...imported.favorites);
-      await this.persistFavorites();
+      let entries = [...this.favorites];
+      const conflicts = new Map(
+        imported.duplicates.map((conflict) => [
+          conflict.incomingFavoriteId,
+          conflict.matchingFavoriteIds
+        ])
+      );
+      for (const incoming of imported.favorites) {
+        const matchingIds = conflicts.get(incoming.id);
+        if (!matchingIds) {
+          entries.push(incoming);
+          continue;
+        }
+        // Earlier decisions in this file may already have replaced one of the matches.
+        const match = entries.find((entry) => matchingIds.includes(entry.id));
+        if (!match) throw new Error('Matching favorite no longer exists.');
+        this.openLibrary(false);
+        const decision = await this.resolveImportConflict(incoming, match);
+        if (decision.outcome === 'cancel') {
+          this.options.notify('Favorites import canceled.');
+          return;
+        }
+        const result = applyFavorite(entries, incoming, decision);
+        if (result.status !== 'replaced' && result.status !== 'kept-both') {
+          throw new Error('Could not resolve the matching favorite.');
+        }
+        entries = [...result.favorites];
+      }
+      await this.persistFavorites(entries);
+      this.favorites = entries;
       this.renderFavorites();
       this.openLibrary(false);
       this.options.notify(
         `Imported ${imported.favorites.length} favorites; quarantined ${imported.quarantined.length} unsafe or invalid records.`
       );
+    }).finally(() => {
+      this.importing = false;
     });
   };
+
+  private async resolveImportConflict(
+    incoming: Favorite,
+    match: Favorite
+  ): Promise<DuplicateDecision> {
+    const dialog = required<HTMLDialogElement>(this.document, '#favorite-import-conflict');
+    const summary = required<HTMLElement>(this.document, '#import-conflict-summary');
+    summary.textContent = `Imported “${incoming.title}” has the same location as “${match.title}” (${match.id}). Replace this favorite, keep both, or cancel the import.`;
+    dialog.returnValue = 'cancel';
+    dialog.showModal();
+    await new Promise<void>((resolve) =>
+      dialog.addEventListener('close', () => resolve(), { once: true })
+    );
+    if (dialog.returnValue === 'replace') return { outcome: 'replace', favoriteId: match.id };
+    return { outcome: dialog.returnValue === 'keep' ? 'keep-both' : 'cancel' };
+  }
 
   private exportFavorites(): void {
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
