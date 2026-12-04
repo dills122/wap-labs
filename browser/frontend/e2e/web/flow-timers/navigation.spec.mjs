@@ -218,11 +218,7 @@ for (const action of ['Stop', 'replace']) {
     const finished = page.waitForEvent('requestfinished', (r) => r.url() === held);
     origin.stdin.write('release\n');
     await finished;
-    await expect
-      .poll(() =>
-        page.evaluate((url) => performance.getEntriesByName('deck read ' + url).length, held)
-      )
-      .toBe(1);
+    await expect(page.locator('body')).toHaveAttribute('data-held-deck-read', held);
     await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
     await expect(button).toHaveText('Go');
     await expect(hint).toBeHidden();

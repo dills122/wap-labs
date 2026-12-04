@@ -13,7 +13,7 @@ host.client.fetchDeck = async ({ url, method }) => {
   const response = await fetch(url, { method, cache: 'no-store' });
   if (!response.ok) throw new Error(`Origin returned ${response.status}`);
   const wml = await response.text();
-  performance.mark('deck read ' + url);
+  if (new URL(url).searchParams.has('held')) document.body.dataset.heldDeckRead = url;
   const contentType = response.headers.get('content-type') ?? '';
   return {
     ok: true,
