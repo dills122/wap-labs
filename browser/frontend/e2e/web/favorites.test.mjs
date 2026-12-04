@@ -29,6 +29,7 @@ after(async () => {
 
 async function openStory(t) {
   const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
   t.after(() => page.close());
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
@@ -150,4 +151,31 @@ test('an unloaded Network selection preserves the local favorite and unrelated i
     page.locator('#library-favorite-list button').filter({ hasText: 'Open' })
   ).toHaveCount(2);
   assert.deepEqual((await exported(page)).favorites, [...local.favorites, incoming]);
+});
+
+test('Replace preserves a previously kept copy and Cancel discards earlier staged records', async (t) => {
+  const page = await openStory(t);
+  await visit(page, url);
+  await save(page);
+  const original = await exported(page);
+  const favorite = original.favorites[0];
+  const kept = { ...favorite, id: 'kept-copy' };
+  await importFile(page, { ...original, favorites: [kept] });
+  await page.getByRole('button', { name: 'Keep Both' }).click();
+  await expect(
+    page.locator('#library-favorite-list button').filter({ hasText: 'Open' })
+  ).toHaveCount(2);
+  const replacement = { ...favorite, id: 'replacement' };
+  await importFile(page, { ...original, favorites: [replacement] });
+  await page.getByRole('button', { name: 'Replace' }).click();
+  assert.deepEqual((await exported(page)).favorites, [replacement, kept]);
+  const unrelated = {
+    ...favorite,
+    id: 'different-card',
+    target: { kind: 'network', url: url + '#next' }
+  };
+  await importFile(page, { ...original, favorites: [unrelated, favorite] });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  assert.deepEqual((await exported(page)).favorites, [replacement, kept]);
 });

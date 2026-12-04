@@ -6,10 +6,12 @@ import type {
 import type { ApplicationCommandId } from '../../../contracts/generated/application-commands';
 import { getApplicationStateStore, type ApplicationStateStore } from './application-state-store';
 import {
+  applyFavorite,
   createFavorite,
   findFavoriteDuplicates,
   parseLocalExampleFavoriteTarget,
   parseNetworkFavoriteTarget,
+  type DuplicateDecision,
   type Favorite,
   type FavoriteTarget
 } from './favorites/favorite-model';
@@ -350,6 +352,7 @@ export class LibraryPreferencesController {
 
   private readonly addCurrentFavorite = async (): Promise<void> => {
     if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
+    if (this.importing) throw new Error('Finish the current favorites import first.');
     const candidate = this.options.currentTarget();
     if (!candidate) throw new Error('The current location is not safe to save as a favorite.');
     const timestamp = this.now().toISOString();
@@ -412,23 +415,31 @@ export class LibraryPreferencesController {
       if (imported.status === 'rejected') throw new Error(imported.message);
       let entries = [...this.favorites];
       const conflicts = new Map(
-        imported.duplicates.map((conflict) => [conflict.incomingFavoriteId, conflict])
+        imported.duplicates.map((conflict) => [
+          conflict.incomingFavoriteId,
+          conflict.matchingFavoriteIds
+        ])
       );
       for (const incoming of imported.favorites) {
-        const conflict = conflicts.get(incoming.id);
-        if (conflict) {
-          this.openLibrary(false);
-          const matches = entries.filter((entry) =>
-            conflict.matchingFavoriteIds.includes(entry.id)
-          );
-          const choice = await this.resolveImportConflict(incoming, matches);
-          if (choice === 'cancel') {
-            this.options.notify('Favorites import canceled.');
-            return;
-          }
-          if (choice === 'replace') entries = entries.filter((entry) => !matches.includes(entry));
+        const matchingIds = conflicts.get(incoming.id);
+        if (!matchingIds) {
+          entries.push(incoming);
+          continue;
         }
-        entries.push(incoming);
+        // Earlier decisions in this file may already have replaced one of the matches.
+        const match = entries.find((entry) => matchingIds.includes(entry.id));
+        if (!match) throw new Error('Matching favorite no longer exists.');
+        this.openLibrary(false);
+        const decision = await this.resolveImportConflict(incoming, match);
+        if (decision.outcome === 'cancel') {
+          this.options.notify('Favorites import canceled.');
+          return;
+        }
+        const result = applyFavorite(entries, incoming, decision);
+        if (result.status !== 'replaced' && result.status !== 'kept-both') {
+          throw new Error('Could not resolve the matching favorite.');
+        }
+        entries = [...result.favorites];
       }
       await this.persistFavorites(entries);
       this.favorites = entries;
@@ -442,16 +453,20 @@ export class LibraryPreferencesController {
     });
   };
 
-  private async resolveImportConflict(incoming: Favorite, matches: Favorite[]): Promise<string> {
+  private async resolveImportConflict(
+    incoming: Favorite,
+    match: Favorite
+  ): Promise<DuplicateDecision> {
     const dialog = required<HTMLDialogElement>(this.document, '#favorite-import-conflict');
-    const summary = required<HTMLElement>(dialog.ownerDocument, '#import-conflict-summary');
-    summary.textContent = `Imported “${incoming.title}” has the same location as ${matches.map((entry) => `“${entry.title}”`).join(', ')}. Replace matching favorites, keep both, or cancel the import.`;
+    const summary = required<HTMLElement>(this.document, '#import-conflict-summary');
+    summary.textContent = `Imported “${incoming.title}” has the same location as “${match.title}” (${match.id}). Replace this favorite, keep both, or cancel the import.`;
     dialog.returnValue = 'cancel';
     dialog.showModal();
     await new Promise<void>((resolve) =>
       dialog.addEventListener('close', () => resolve(), { once: true })
     );
-    return dialog.returnValue;
+    if (dialog.returnValue === 'replace') return { outcome: 'replace', favoriteId: match.id };
+    return { outcome: dialog.returnValue === 'keep' ? 'keep-both' : 'cancel' };
   }
 
   private exportFavorites(): void {
