@@ -1593,6 +1593,65 @@ export const EXAMPLES: HostExample[] = [
     "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//OPENWAVE.COM//DTD WML 1.3//EN\"\n\"http://www.openwave.com/dtd/wml13.dtd\">\n<wml>\n  <card id=\"main\" title=\"Wireless Programming\">\n    <p align=\"center\" mode=\"wrap\">\n      Welcome to our <em>Online Mobile Course</em><br/>\n      <big><strong>Wireless Programming</strong></big>\n    </p>\n    <p>To Continue Click <a href=\"#content\">Here</a></p>\n  </card>\n  <card id=\"content\" title=\"Services\">\n    <p>\n      List of our services<br/>\n      <a href=\"dictionary.wml\">WAP Dictionary</a><br/>\n      <a href=\"Lectures.wml\">WAP Lectures</a><br/>\n      <a href=\"Quizes.wml\">WAP Quizes</a><br/>\n      <a href=\"Assignments.wml\">WAP Assignments</a><br/>\n      <a href=\"FAQ.wml\">WAP FAQ</a><br/>\n    </p>\n  </card>\n</wml>\n"
   },
   {
+    "key": "formHomeTask",
+    "label": "Form Home task",
+    "description": "A form binds its Back action to the Home deck.",
+    "goal": "Reach Home with one Back press in Network mode.",
+    "workItems": [
+      "UI-742"
+    ],
+    "specItems": [
+      "WML-R-015"
+    ],
+    "testingAc": [
+      "Press Back on Login and verify the Basic Navigation home card opens."
+    ],
+    "flows": [
+      {
+        "id": "back-fetches-authored-home",
+        "title": "One Back press opens the authored Home deck",
+        "target": "waves-browser",
+        "setup": {
+          "runMode": "network"
+        },
+        "workItems": [
+          "UI-742"
+        ],
+        "specItems": [
+          "WML-R-015"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "login"
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "back"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "home",
+                "externalNavigationIntent": null
+              },
+              "session": {
+                "navigationStatus": "loaded",
+                "finalUrl": "http://fixtures.test/examples/basic.wml"
+              },
+              "render": {
+                "textIncludes": [
+                  "WaveNav Host Harness"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"login\" title=\"Login\">\n    <do type=\"prev\" label=\"Home\"><go href=\"basic.wml\"/></do>\n    <p>Login</p>\n  </card>\n</wml>\n"
+  },
+  {
     "key": "formsSelectLocal",
     "label": "Forms Select (Local)",
     "description": "Local-mode form example for single-select option cycling, commit, cancel, and captured submit intent.",

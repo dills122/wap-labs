@@ -2184,3 +2184,89 @@ it('does not cancel a slow navigation when Backspace targets a focused input', a
   expect(host.cancelFetch).not.toHaveBeenCalled();
   controller.dispose();
 });
+
+describe('network toolbar navigation', () => {
+  async function networkToolbar() {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const controller = new BrowserController(host as never, presenter, refs);
+    await controller.init('<wml><card id="seed"/></wml>');
+    controllerPrivates(controller).timerRuntime.stop();
+    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    const click = async (id: string) => {
+      document.querySelector<HTMLButtonElement>(id)!.click();
+      await flushAsyncWork();
+    };
+    const visit = async (url: string) => {
+      refs.fetchUrlInput.value = url;
+      await click('#btn-fetch-url');
+    };
+    return { refs, presenter, host, click, visit };
+  }
+
+  it.each(['login', 'register'])('follows the authored Home task from %s once', async (form) => {
+    const { presenter, host, click, visit } = await networkToolbar();
+    const home = 'http://origin.test/';
+    await visit(home + form);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(
+      frame({
+        activeCardId: form,
+        lastBackNavigationHandled: true,
+        externalNavigationIntent: home
+      })
+    );
+    host.fetchDeck.mockClear();
+    await click('#btn-back');
+    expect(host.fetchDeck.mock.calls.map(([request]) => request.url)).toEqual([home]);
+    expect(presenter.getSessionState()).toMatchObject({
+      finalUrl: home,
+      activeCardId: 'loaded-home'
+    });
+  });
+
+  it.each([
+    ['http://fixtures.test/examples/basic.wml', '#next'],
+    ['http://origin.test/', '#menu'],
+    ['http://origin.test/about', '']
+  ])('reloads %s with its explicit fragment "%s"', async (url, fragment) => {
+    const { refs, host, click, visit } = await networkToolbar();
+    const target = url + fragment;
+    const fetch = host.fetchDeck.getMockImplementation()!;
+    host.fetchDeck.mockImplementation(() => fetch({ url }));
+    await visit(target);
+    expect(host.engineLoadDeckContextFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ navigationUrl: target })
+    );
+    await click('#btn-reload');
+    expect(host.engineLoadDeckContextFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ navigationUrl: target })
+    );
+    expect(refs.fetchUrlInput.value).toBe(target);
+  });
+
+  it('retains failed Back history and retires the failure on Retry', async () => {
+    const { refs, presenter, host, click, visit } = await networkToolbar();
+    const about = 'http://origin.test/about';
+    await visit(about);
+    await visit('http://origin.test/e2e/recovery.wml');
+    const index = presenter.getSessionState().historyIndex;
+    host.fetchDeck.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await click('#btn-back');
+    expect(presenter.getSessionState()).toMatchObject({
+      historyIndex: index,
+      navigationStatus: 'error'
+    });
+    expect(document.querySelector<HTMLButtonElement>('#btn-back')?.dataset.historyAvailable).toBe(
+      'true'
+    );
+    expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.fetchFailed('Failed to fetch'));
+    expect(refs.toastEl.classList.contains('toast-error')).toBe(true);
+    await click('#btn-navigation-retry');
+    expect(presenter.getSessionState()).toMatchObject({ finalUrl: about, historyIndex: 0 });
+    expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackBrowser);
+    expect(refs.toastEl.classList.contains('toast-error')).toBe(false);
+    await click('#btn-back');
+    expect(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackNone);
+  });
+});

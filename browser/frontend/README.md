@@ -202,3 +202,12 @@ Current priority follows the main Waves board:
 2. Preserve completed `WBP-00` through additive `WBP-05A`; do not reopen `WBP-05`
 3. Keep `WBP-06` and later frame/input work behind their engine contract gate
 4. Preserve the current engine and transport contracts throughout browser-owned slices
+
+In Network mode, Back executes the current card's authored Back task. When that task
+requests another deck, the host follows the engine's intent through transport.
+If the engine leaves Back unhandled, the host tries its previous history entry.
+A failed restoration keeps the entry available for Retry. Successful restoration
+clears the navigation error and announces that the previous page opened.
+
+The address bar and Reload retain an explicitly requested card fragment when
+transport returns a final deck URL without one.
