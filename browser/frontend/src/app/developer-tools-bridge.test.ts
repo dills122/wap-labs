@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindDeveloperToolsHost } from './developer-tools-bridge';
+import { bindDeveloperToolsHost, bindDeveloperToolsWindow } from './developer-tools-bridge';
 import type { DeveloperToolsState } from './developer-tools-workspace';
 import { developerDrawerTemplate } from './shell/developer-drawer-template';
 import { EngineDebugStore } from './engine-debug-store';
@@ -56,13 +56,51 @@ describe('Developer Tools browser bridge', () => {
     vi.unstubAllGlobals();
   });
 
+  const openHost = () => {
+    const root = document.createElement('main');
+    root.innerHTML = developerDrawerTemplate();
+    const bridge = bindDeveloperToolsHost({ root, getState: () => state, onError: vi.fn() });
+    root.querySelector<HTMLButtonElement>('#btn-open-devtools-window')!.click();
+    return bridge;
+  };
+
+  it('assigns separate popup targets and channels to independent hosts', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({ focus: vi.fn() } as unknown as Window);
+    const first = openHost();
+    const second = openHost();
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.mock.calls[1][1]).not.toBe(open.mock.calls[0][1]);
+    expect(new Set(TestBroadcastChannel.channels.map((channel) => channel.name)).size).toBe(2);
+    first.dispose();
+    second.dispose();
+  });
+
+  it('retires a capturing Inspector when its parent leaves on reload', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({ focus: vi.fn() } as unknown as Window);
+    const host = openHost();
+    vi.stubGlobal('name', open.mock.calls[0][1]);
+    const child = document.createElement('main');
+    child.innerHTML = developerDrawerTemplate('window');
+    const dispose = await bindDeveloperToolsWindow(child);
+    const inspector = buildEngineDebugInspectorViewModel(new EngineDebugStore().getState());
+    host.publishInspector({ ...inspector, statusLabel: 'Capturing', canStop: true });
+    expect(child.querySelector('[data-engine-debug-value="status"]')?.textContent).toBe(
+      'Capturing'
+    );
+    window.dispatchEvent(new Event('pagehide'));
+    expect(child.textContent).toMatch(/session ended/i);
+    expect(child.querySelector('[data-engine-debug-value="status"]')).toBeNull();
+    dispose();
+    host.dispose();
+  });
+
   it('opens a detached surface and publishes the current session when it becomes ready', async () => {
     const focus = vi.fn();
     const open = vi.spyOn(window, 'open').mockReturnValue({ focus } as unknown as Window);
     const root = document.querySelector<HTMLElement>('#developer-tools-workspace');
     if (!root) throw new Error('missing workspace in test fixture');
     const bridge = bindDeveloperToolsHost({ root, getState: () => state, onError: vi.fn() });
-    const detached = new TestBroadcastChannel('waves-developer-tools');
+    const detached = new TestBroadcastChannel(TestBroadcastChannel.channels[0].name);
     const received: unknown[] = [];
     detached.addEventListener('message', (event) => received.push((event as MessageEvent).data));
 
@@ -84,7 +122,7 @@ describe('Developer Tools browser bridge', () => {
     const healthClick = vi.fn();
     document.querySelector('#btn-health')?.addEventListener('click', healthClick);
     const bridge = bindDeveloperToolsHost({ root, getState: () => state, onError: vi.fn() });
-    const detached = new TestBroadcastChannel('waves-developer-tools');
+    const detached = new TestBroadcastChannel(TestBroadcastChannel.channels[0].name);
 
     detached.postMessage({ type: 'action', action: { action: 'health' } });
 
@@ -103,7 +141,7 @@ describe('Developer Tools browser bridge', () => {
       onError: vi.fn(),
       onInspectorAction
     });
-    const detached = new TestBroadcastChannel('waves-developer-tools');
+    const detached = new TestBroadcastChannel(TestBroadcastChannel.channels[0].name);
     const received: unknown[] = [];
     detached.addEventListener('message', (event) => received.push((event as MessageEvent).data));
     const inspectorState = buildEngineDebugInspectorViewModel(new EngineDebugStore().getState());

@@ -287,6 +287,8 @@ const locale = {
     developerToolsHidden: 'Developer tools hidden.',
     developerToolsWindowFailed: (message: string) =>
       `Developer tools window could not open. ${message}`,
+    developerToolsSessionEnded:
+      'This Developer Tools session ended. Open Developer Tools again from the browser tab.',
     developerToolsInspectorStateFailed: 'Inspector state could not be sent to the detached window.',
     keyboard: (key: string) => `Keyboard: ${key}`,
     privateInputEdit: 'Editing private input.',
