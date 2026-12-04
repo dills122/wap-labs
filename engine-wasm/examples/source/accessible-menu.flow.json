@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "example": "accessibleMenu",
+  "flows": [
+    {
+      "id": "menu-selected-destination",
+      "title": "Select the named registration destination",
+      "target": "waves-browser",
+      "workItems": ["WBP-09"],
+      "specItems": ["UI-748"],
+      "initial": { "state": { "activeCardId": "menu", "focusedLinkIndex": 0 } },
+      "steps": [
+        {
+          "action": { "type": "keyboard", "key": "ArrowDown" },
+          "expect": {
+            "state": { "activeCardId": "menu", "focusedLinkIndex": 1 },
+            "liveAnnouncement": "2. Register"
+          }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Enter" },
+          "expect": { "state": { "activeCardId": "register" } }
+        }
+      ]
+    }
+  ]
+}

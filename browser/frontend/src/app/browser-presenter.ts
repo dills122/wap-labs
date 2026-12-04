@@ -1,9 +1,11 @@
 import { DEFAULT_APPLICATION_STATE_V1 } from '../../../contracts/application-state';
 import type { HostAccessibility } from './host-accessibility';
+import { renderAccessibleDeck } from './accessible-deck';
 import type { FetchResponse, HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, SCRIPT_ERROR_CATEGORY_LABELS } from '../../../contracts/engine';
 import type {
   EngineRuntimeSnapshot,
+  EnginePresentationFrame,
   RenderList,
   ScriptDialogRequestSnapshot
 } from '../../../contracts/engine';
@@ -119,6 +121,7 @@ export class BrowserPresenter {
   private transportResponseDirty = true;
   private navigationProgressTimer: ReturnType<typeof setTimeout> | undefined;
   private developerToolsBridge: DeveloperToolsHostBridge | undefined;
+  private readonly accessibleDeck: HTMLElement;
   private readonly viewportRenderer: CanvasViewportRenderer;
   // U7: flushDeveloperPanels() re-serializes whichever dev-panel sub-object
   // is dirty via JSON.stringify(..., null, 2). Each mutating setter used to
@@ -145,6 +148,7 @@ export class BrowserPresenter {
       refs.viewportCanvasEl && refs.viewportAccessibleTextEl
         ? { canvas: refs.viewportCanvasEl, accessibleText: refs.viewportAccessibleTextEl }
         : ensureCanvasViewportElements(refs.viewportEl);
+    this.accessibleDeck = viewportElements.accessibleText;
     this.viewportRenderer = new CanvasViewportRenderer(refs.viewportEl, viewportElements);
     this.refs.devDrawerEl.addEventListener('toggle', this.handleDevDrawerToggle);
   }
@@ -639,6 +643,17 @@ export class BrowserPresenter {
     this.hasRenderedContent = true;
     this.refs.viewportEl.classList.add('viewport-has-content');
     this.viewportRenderer.render(frame ?? canvasFrameFromRenderList(renderList), panUpdate);
+  }
+
+  projectDeckAccessibility(
+    frame: EnginePresentationFrame,
+    announceSelection: boolean,
+    activate: (frameId: string, focusId: string) => void
+  ): void {
+    if (frame.focusTargets.length) renderAccessibleDeck(this.accessibleDeck, frame, activate);
+    if (announceSelection && frame.focus?.targetKind === 'link') {
+      this.announce(frame.focus.accessibleName);
+    }
   }
 
   viewportPointerToEngineCoordinates(

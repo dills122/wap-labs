@@ -65,6 +65,48 @@ const waitForReady = async (page) => {
   );
 };
 
+async function checkAccessibleMenu(browser, baseUrl) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10_000);
+  try {
+    await page.goto(new URL('browser-story.html', baseUrl).href);
+    await waitForReady(page);
+    await page.locator('#local-example').selectOption('accessibleMenu');
+    const viewport = page.locator('#viewport');
+    const names = [
+      '1. Login',
+      '2. Register',
+      '3. About Stack',
+      '4. Example Directory Listings',
+      '5. ExampleDirectoryListings'
+    ];
+    await expect(viewport.getByRole('link')).toHaveCount(5);
+    for (const name of names) {
+      await expect(viewport.getByRole('link', { name, exact: true })).toHaveCount(1);
+    }
+    await expect(
+      viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
+    ).toHaveAccessibleName(names[0]);
+    await viewport.press('ArrowDown');
+    await expect(
+      viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
+    ).toHaveAccessibleName(names[1]);
+    await expect(page.locator('#live-announcer')).toContainText(names[1]);
+    await viewport.press('Enter');
+    await expect(viewport).toContainText('Registration form');
+    await expect(viewport.getByRole('link')).toHaveCount(0);
+
+    // Activate an unselected hard-split link through its semantic control.
+    await viewport.press('Backspace');
+    await viewport
+      .getByRole('link', { name: names[4], exact: true })
+      .evaluate((link) => link.click());
+    await expect(viewport).toContainText('Portal');
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkNavigationDetails(browser, baseUrl) {
   for (const startTab of ['inspector', null, 'source']) {
     for (const input of ['keyboard', 'pointer']) {
@@ -825,6 +867,7 @@ try {
   browser = await chromium.launch({ headless: true });
   await checkResponsiveShell(browser, baseUrl, waitForReady);
   await checkHandsetViewport(browser, baseUrl);
+  await checkAccessibleMenu(browser, baseUrl);
   await checkNavigationDetails(browser, baseUrl);
   const shortcutPage = await browser.newPage();
   try {

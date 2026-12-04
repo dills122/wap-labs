@@ -223,3 +223,9 @@ clears the navigation error and announces that the previous page opened.
 
 The address bar and Reload retain an explicitly requested card fragment when
 transport returns a final deck URL without one.
+
+The LCD exposes one semantic link or control per engine focus identity. The
+selected link has `aria-current`, and moving handset focus announces the
+resolved name through the existing live status. Keyboard Select, canvas taps,
+and assistive link activation all dispatch to the engine. The semantic layer
+uses the committed frame's names across line breaks and hard wraps.

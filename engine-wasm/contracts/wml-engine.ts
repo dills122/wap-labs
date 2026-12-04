@@ -196,6 +196,7 @@ export interface WmlEngineCommon {
   // evaluated WML title, falling back to the name when it is empty or absent.
   // The input selection still identifies the variable by name.
   /** Native and WASM input selections carry the engine-owned privateInput classification. */
+  /** focusTargets exposes resolved logical names in traversal order. focus identifies the selected target. */
   renderFrame(): EnginePresentationFrame;
   // Legacy compatibility surface retained until F4. Primary hosts translate
   // keyboard/control input into EngineInputEvent::Key and call handleInput().

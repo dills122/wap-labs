@@ -760,7 +760,16 @@ export class BrowserController {
     };
     const deckGeneration = this.committedDeckGeneration;
     void this.keyboardIntentRouter.serializeEngineAction(() =>
-      this.withAction('viewport-click', async () => this.applyEngineClick(input, deckGeneration))()
+      this.withAction('viewport-click', async () => this.applyFrameInput(input, deckGeneration))()
+    );
+  };
+
+  private readonly activateAccessibleTarget = (frameId: string, actionId: string): void => {
+    this.refs.viewportEl.focus({ preventScroll: true });
+    const generation = this.committedDeckGeneration;
+    const input = { type: 'activate-action', frameId, actionId } as const;
+    void this.keyboardIntentRouter.serializeEngineAction(() =>
+      this.withAction('viewport-activate', () => this.applyFrameInput(input, generation))()
     );
   };
 
@@ -1097,8 +1106,8 @@ export class BrowserController {
     );
   }
 
-  private async applyEngineClick(
-    input: Extract<EngineInputEvent, { type: 'click' }>,
+  private async applyFrameInput(
+    input: Extract<EngineInputEvent, { type: 'click' | 'activate-action' }>,
     deckGeneration: number
   ): Promise<void> {
     if (
@@ -1387,7 +1396,14 @@ export class BrowserController {
     this.committedFrame = frame;
     this.presenter.setSnapshot(frame.snapshot);
     this.presenter.drawRenderList(frame.render, { reset, reveal }, frame.presentation);
-    this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
+    this.presenter.projectDeckAccessibility(
+      frame.presentation,
+      reset ||
+        previous?.presentation.focus?.focusId !== focus?.focusId ||
+        previous?.presentation.focus?.accessibleName !== focus?.accessibleName,
+      this.activateAccessibleTarget
+    );
+    this.shellEventBindings.syncTextInputFocus(frame.presentation.selection, focus?.accessibleName);
   }
 
   private noteCommittedLocalSession(activeCardId?: string): void {

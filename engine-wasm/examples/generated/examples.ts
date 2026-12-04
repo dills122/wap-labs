@@ -349,6 +349,68 @@ export const EXAMPLES: HostExample[] = [
     "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>\n      <a href=\"#accept-go\">Accept go</a>\n      <a href=\"#accept-prev\">Accept prev</a>\n      <a href=\"#accept-refresh\">Accept refresh</a>\n      <a href=\"#accept-noop\">Accept noop</a>\n    </p>\n  </card>\n\n  <card id=\"accept-go\">\n    <do type=\"accept\"><go href=\"#target\"/></do>\n    <p>Enter should run accept go.</p>\n  </card>\n\n  <card id=\"accept-prev\">\n    <do type=\"accept\"><prev/></do>\n    <p>Enter should run accept prev.</p>\n  </card>\n\n  <card id=\"accept-refresh\">\n    <do type=\"accept\"><refresh/></do>\n    <p>Enter should run accept refresh.</p>\n  </card>\n\n  <card id=\"accept-noop\">\n    <do type=\"accept\"><noop/></do>\n    <p>Enter should leave the inactive accept noop binding masked.</p>\n  </card>\n\n  <card id=\"target\">\n    <p>Reached via accept go.</p>\n  </card>\n</wml>\n"
   },
   {
+    "key": "accessibleMenu",
+    "label": "Accessible Menu",
+    "description": "A five-link menu with wrapped words and an unbroken label.",
+    "goal": "Select Register by keyboard and distinguish both long directory names.",
+    "workItems": [
+      "WBP-09"
+    ],
+    "specItems": [
+      "UI-748"
+    ],
+    "testingAc": [
+      "Down selects Register and Enter opens its card.",
+      "Accessible link names retain spaces between words and have no spaces inside the unbroken token."
+    ],
+    "flows": [
+      {
+        "id": "menu-selected-destination",
+        "title": "Select the named registration destination",
+        "target": "waves-browser",
+        "workItems": [
+          "WBP-09"
+        ],
+        "specItems": [
+          "UI-748"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "menu",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "ArrowDown"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "menu",
+                "focusedLinkIndex": 1
+              },
+              "liveAnnouncement": "2. Register"
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\" \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"menu\"><p><a href=\"#login\">1. Login</a><br/>\n    <a href=\"#register\">2. Register</a><br/>\n    <a href=\"#about\">3. About Stack</a><br/>\n    <a href=\"#directory\">4. Example Directory Listings</a><br/>\n    <a href=\"#portal\">5. ExampleDirectoryListings</a></p></card>\n  <card id=\"login\"><p>Login</p></card>\n  <card id=\"register\"><p>Registration form</p></card>\n  <card id=\"about\"><p>About</p></card>\n  <card id=\"directory\"><p>Directory</p></card>\n  <card id=\"portal\"><p>Portal</p></card>\n</wml>\n"
+  },
+  {
     "key": "actionsDoOnevent",
     "label": "Do + Onevent Actions",
     "description": "Demonstrates accept softkey action and onenterforward event chaining through runtime action handling.",

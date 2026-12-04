@@ -163,3 +163,50 @@ fn focused_required_input_rejects_empty_accept_regardless_of_edit_history() {
         );
     }
 }
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn accessible_targets_use_resolved_names_before_wrapping() {
+    let mut engine = WmlEngine::new();
+    let deck = format!(
+        r##"{PROLOGUE}<wml><card id="menu"><p>
+      <a href="#login">Example Directory</a><br/>
+      <anchor>ExampleDirectory<go href="#register"/></anchor><br/>
+      <input name="password" type="password" title="Access code" value="secret"/>
+      <select name="choice" title="Language"><option>English</option></select></p>
+      </card><card id="login"/><card id="register"/></wml>"##
+    );
+    load(&mut engine, &deck).unwrap();
+    engine.set_viewport_cols(7).unwrap();
+    let (_, frame, _) = observe(&engine);
+    let targets = frame["focusTargets"].as_array().unwrap();
+    assert_eq!(targets.len(), 4);
+    for (index, (name, kind)) in [
+        ("Example Directory", "link"),
+        ("ExampleDirectory", "link"),
+        ("Access code", "input"),
+        ("Language", "select"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(
+            targets[index],
+            json!({
+                "index": index, "focusId": format!("focus:{index}"),
+                "accessibleName": name, "targetKind": kind,
+            })
+        );
+    }
+    assert_eq!(frame["focus"], targets[0]);
+    let frame_id = frame["frameId"].as_str().unwrap();
+    let activate = |id: &str| wavenav_engine::EngineInputEvent::ActivateAction {
+        frame_id: frame_id.to_owned(),
+        action_id: id.to_owned(),
+    };
+    assert!(engine.handle_input(activate("focus:4")).is_err());
+    assert_eq!(observe(&engine).1, frame);
+    engine.handle_input(activate("focus:1")).unwrap();
+    assert_eq!(observe(&engine).1["card"]["id"], "register");
+    assert!(engine.handle_input(activate("focus:0")).is_err());
+}
