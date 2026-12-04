@@ -26,6 +26,7 @@ import {
   updateCurrentHistoryCard,
   type HostHistoryState
 } from '../session-history';
+import { projectDiagnosticUrl } from './diagnostic-projection';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 
@@ -73,6 +74,19 @@ const safeDeckLoadFailure = (error: unknown): { message: string; category: strin
 
 const postFailureMessage = (method: string, message: string): string =>
   method === 'POST' ? `${message} ${WAVES_COPY.errors.uncertainPostOutcome}` : message;
+
+const transportFailureMessage = (method: string, message: string, requestedUrl: string): string => {
+  // Match the exact input even if it is malformed or contains whitespace. A transport
+  // error can also quote a different URL after a redirect.
+  const feedback = message
+    .replaceAll(requestedUrl, () => projectDiagnosticUrl(requestedUrl) ?? '')
+    .replace(/\b[a-z][a-z\d+.-]*:\/\/\S+/gi, (url: string, offset: number, text: string) => {
+      const wrapped = text[offset - 1] === '(' && url.endsWith(')');
+      const projected = projectDiagnosticUrl(wrapped ? url.slice(0, -1) : url) ?? '';
+      return wrapped ? `${projected})` : projected;
+    });
+  return postFailureMessage(method, feedback);
+};
 
 export interface NavigationHostClient {
   fetchDeck(request: FetchRequest): Promise<FetchResponse>;
@@ -504,9 +518,10 @@ export const createNavigationStateMachine = (
       if (!isCurrentNavigation(generation)) {
         return null;
       }
-      const message = postFailureMessage(
+      const message = transportFailureMessage(
         method,
-        error instanceof Error ? error.message : String(error)
+        error instanceof Error ? error.message : String(error),
+        requestedUrl
       );
       const category = navigationFailureCategory(error);
       mergeSessionState({ navigationStatus: 'error', lastError: message });
@@ -534,9 +549,10 @@ export const createNavigationStateMachine = (
     });
 
     if (!transport.ok) {
-      const errorMessage = postFailureMessage(
+      const errorMessage = transportFailureMessage(
         method,
-        transport.error?.message ?? WAVES_COPY.errors.unknownTransportFailure
+        transport.error?.message ?? WAVES_COPY.errors.unknownTransportFailure,
+        requestedUrl
       );
       mergeSessionState({
         navigationStatus: 'error',

@@ -4,8 +4,6 @@ import type {
 } from '../../../contracts/generated/transport-host';
 import { EXAMPLES, type HostExample } from '../../../../engine-wasm/examples/generated/examples';
 
-import { projectDiagnosticUrl } from '../app/diagnostic-projection';
-
 const FIXTURE_ORIGINS = new Set(['http://fixtures.test', 'http://local.test']);
 const WML_CONTENT_TYPE = 'text/vnd.wap.wml';
 
@@ -27,7 +25,7 @@ export const createDeterministicFixtureFetch = (
         contentType: 'text/plain',
         error: {
           code: 'INVALID_REQUEST',
-          message: `No deterministic Waves fixture is registered for ${projectDiagnosticUrl(request.url)}`
+          message: `No deterministic Waves fixture is registered for ${request.url}`
         },
         timingMs: { encode: 0, udpRtt: 0, decode: 0 }
       };

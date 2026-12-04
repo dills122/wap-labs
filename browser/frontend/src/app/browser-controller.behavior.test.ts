@@ -1655,13 +1655,24 @@ describe('BrowserController behavior coverage', () => {
     expect(refs.viewportEl.classList.contains('viewport-skeleton')).toBe(false);
   });
 
-  it.each(['success', 'failure'] as const)(
+  it.each(['success', 'missing fixture', 'timeout'] as const)(
     'omits URL credentials from navigation feedback on %s',
     async (outcome) => {
       const refs = createRefs();
       const presenter = new BrowserPresenter(refs, initialSession, 20);
       const host = createHostClient();
-      const fetchDeck = outcome === 'failure' ? createDeterministicFixtureFetch() : host.fetchDeck;
+      if (outcome === 'timeout') {
+        host.fetchDeck.mockImplementation(
+          async ({ url }) =>
+            ({
+              ...gatewayTimeoutResponse(),
+              finalUrl: url,
+              error: { code: 'GATEWAY_TIMEOUT', message: `error sending request for url (${url})` }
+            }) as never
+        );
+      }
+      const fetchDeck =
+        outcome === 'missing fixture' ? createDeterministicFixtureFetch() : host.fetchDeck;
       const controller = new BrowserController({ ...host, fetchDeck } as never, presenter, refs);
       try {
         await controller.init('<wml><card id="seed"/></wml>');
@@ -1687,7 +1698,9 @@ describe('BrowserController behavior coverage', () => {
           expect(banner.hidden).toBe(true);
         } else {
           for (const message of feedback) {
-            expect(message).toContain('No deterministic Waves fixture');
+            expect(message).toContain(
+              outcome === 'timeout' ? 'error sending request' : 'No deterministic Waves fixture'
+            );
             expect(message).toContain(route);
           }
           expect(banner.hidden).toBe(false);
