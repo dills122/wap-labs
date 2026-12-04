@@ -147,6 +147,7 @@ export const composeBrowserApplication = (
     : undefined;
   const libraryPreferences = new LibraryPreferencesController({
     onTimelineRetentionChange: (retention) => presenter.setTimelineRetention(retention),
+    onAccessibilityChange: (settings) => presenter.setHostAccessibility(settings),
     openTarget: (target) => controller.openFavoriteTarget(target),
     currentTarget: () => controller.currentFavoriteTarget(),
     notify: (message) => presenter.setStatus(message)

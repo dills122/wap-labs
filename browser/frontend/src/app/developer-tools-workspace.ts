@@ -1,3 +1,4 @@
+import { applyHostAccessibility, type HostAccessibility } from './host-accessibility';
 import type {
   DiagnosticRuntimeSnapshot,
   DiagnosticSessionState,
@@ -13,6 +14,7 @@ export interface DeveloperToolsDocumentState {
 }
 
 export interface DeveloperToolsState {
+  accessibility: HostAccessibility;
   hostStatus: string;
   sessionState: DiagnosticSessionState;
   transportResponse: DiagnosticTransportResponse | null;
@@ -114,7 +116,8 @@ export const renderDeveloperToolsSummary = (root: ParentNode, state: DeveloperTo
   setText(root, '[data-devtools-value="runtime-base-url"]', displayValue(runtimeSnapshot?.baseUrl));
 };
 
-export const renderDeveloperToolsState = (root: ParentNode, state: DeveloperToolsState): void => {
+export const renderDeveloperToolsState = (root: HTMLElement, state: DeveloperToolsState): void => {
+  applyHostAccessibility(root.ownerDocument.documentElement, state.accessibility);
   renderDeveloperToolsSummary(root, state);
   setJson(root, '#session-state', state.sessionState);
   setJson(root, '#transport-response', state.transportResponse);

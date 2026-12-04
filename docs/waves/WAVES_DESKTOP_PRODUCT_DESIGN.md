@@ -302,11 +302,10 @@ and [Recorder](https://developer.chrome.com/docs/devtools/recorder).
 ### MVP
 
 - compatibility profile
-- handset display scale
+- saved handset display scale (75%, 100%, 125%, 150%, or 200%), applied to the LCD and shown as a multiplier in the footer
 - source and network route
 - gateway location where applicable
-- reduced motion
-- high-contrast host theme
+- reduced motion and high contrast, shared by the main window and detached Developer Tools on open, save, and reset
 - safe-session restore preference
 
 ### Next

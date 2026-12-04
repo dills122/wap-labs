@@ -1,10 +1,11 @@
 import { WAVES_CONFIG } from '../waves-config';
 import { WAVES_COPY } from '../waves-copy';
-import { HANDSET_SCALE_STEPS } from '../handset-scale-control';
+import { DEFAULT_HANDSET_SCALE, HANDSET_SCALE_STEPS } from '../handset-scale-control';
 import { navigationPhaseBarTemplate } from './navigation-phase-bar-template';
 
 const handsetScaleOptions = HANDSET_SCALE_STEPS.map(
-  (scale) => `<option value="${scale}">${scale}×</option>`
+  (scale) =>
+    `<option value="${scale}"${scale === DEFAULT_HANDSET_SCALE ? ' selected' : ''}>${scale}×</option>`
 ).join('');
 
 export const statusBarTemplate = () => `

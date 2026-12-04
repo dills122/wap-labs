@@ -16,7 +16,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs",
+    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs && node --test ./e2e/web/display-preferences.test.mjs",
     "test:native-kannel:ui": "node ./scripts/native-tauri-kannel-e2e.mjs",
     "test:native-kannel:unit": "node --test ./e2e/native/*.test.mjs ./e2e/native/scenarios/*.test.mjs",
     "test:watch": "vitest",
