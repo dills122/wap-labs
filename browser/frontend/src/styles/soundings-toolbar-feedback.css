@@ -154,6 +154,30 @@
   box-shadow: none;
 }
 
+/* Give the network address a complete row when utility labels compete for space. */
+@media (min-width: 48rem) and (max-width: 62rem) {
+  .browser-shell[data-run-mode='network'] .handset-stage {
+    grid-template-rows: auto minmax(min-content, 1fr);
+  }
+  .browser-shell[data-run-mode='network'] .nav-toolbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+  .browser-shell[data-run-mode='network'] .omnibox {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+}
+
+/* The error ink and boundary identify recovery against the quiet dark surface. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {
+    --waves-recovery-surface: var(--waves-surface);
+  }
+}
+:root:where([data-host-theme='dark']) .phase-bar-slot {
+  --waves-recovery-surface: var(--waves-surface);
+}
+
 @media (max-width: 28rem) {
   .nav-toolbar .brand-name {
     position: static;

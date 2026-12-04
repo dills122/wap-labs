@@ -201,6 +201,11 @@ async function run(viewport, colorScheme) {
         document.querySelector('#btn-fetch-url').dataset.navigationAction === 'stop'
     );
     assert.equal(await framePixels(), committedFrame, 'pending load preserves the last frame');
+    if (viewport.width === 880) {
+      const address = byId('fetch-url');
+      assert.ok((await address.boundingBox()).width >= 600, 'loading address has a full row');
+      assert.equal(await address.inputValue(), 'http://fixtures.test/examples/yourFirstDeck.wml');
+    }
     await capture('loading');
     await click('btn-fetch-url');
     await state(() => document.querySelector('#btn-fetch-url').dataset.navigationAction === 'go');
