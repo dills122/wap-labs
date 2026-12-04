@@ -39,6 +39,8 @@ export const inferStatusTone = (message: string): StatusTone => {
   }
   if (
     message.startsWith(WAVES_COPY.statusPrefix.ready) ||
+    message === WAVES_COPY.status.navigateBackBrowser ||
+    message === WAVES_COPY.status.keyboardBackBrowser ||
     message.startsWith(WAVES_COPY.statusPrefix.fetchedAndLoaded)
   ) {
     return 'ok';

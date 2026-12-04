@@ -275,7 +275,7 @@ const locale = {
     rawWmlLoaded: 'Raw WML loaded and rendered (debug mode).',
     renderedCurrentCard: 'Rendered current card.',
     navigateBackEngine: 'navigateBack invoked (engine history).',
-    navigateBackBrowser: 'navigateBack invoked (browser history).',
+    navigateBackBrowser: 'Opened the previous page.',
     navigateBackNone: 'No back history available.',
     snapshotRefreshed: 'Snapshot refreshed.',
     clearedExternalIntent: 'Cleared external navigation intent.',

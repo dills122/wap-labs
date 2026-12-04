@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "example": "formHomeTask",
+  "flows": [{
+    "id": "back-fetches-authored-home",
+    "title": "One Back press opens the authored Home deck",
+    "target": "waves-browser",
+    "setup": { "runMode": "network" },
+    "workItems": ["UI-742"],
+    "specItems": ["WML-R-015"],
+    "initial": { "state": { "activeCardId": "login" } },
+    "steps": [{
+      "action": { "type": "back" },
+      "expect": {
+        "state": { "activeCardId": "home", "externalNavigationIntent": null },
+        "session": { "navigationStatus": "loaded", "finalUrl": "http://fixtures.test/examples/basic.wml" },
+        "render": { "textIncludes": ["WaveNav Host Harness"] }
+      }
+    }]
+  }]
+}

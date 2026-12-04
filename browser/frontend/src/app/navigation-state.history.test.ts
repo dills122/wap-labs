@@ -40,7 +40,7 @@ describe('navigation-state history behavior', () => {
     expect(machine.getHistoryState().index).toBe(1);
 
     const mode = await machine.navigateBackWithFallback();
-    expect(mode).toBe('none');
+    expect(mode).toBe('failed');
     expect(machine.getHistoryState().index).toBe(1);
     expect(machine.getSessionState().navigationStatus).toBe('error');
     expect(machine.getSessionState().lastError).toBe('offline on back');

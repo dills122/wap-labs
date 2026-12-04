@@ -29,7 +29,7 @@ import {
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 
-export type BackNavigationMode = 'engine' | 'host' | 'none';
+export type BackNavigationMode = 'engine' | 'host' | 'none' | 'failed' | 'external';
 
 // Distinguishes *why* loadTransportUrl failed so callers can word the
 // status/toast message differently instead of a single generic "fetch
@@ -961,6 +961,9 @@ export const createNavigationStateMachine = (
               restoredCardId: restoredSnapshot.activeCardId
             });
             return 'host';
+          }
+          if (isCurrentNavigation(generation) && hostSessionState.navigationStatus === 'error') {
+            return 'failed';
           }
         }
       }

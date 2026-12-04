@@ -1,3 +1,4 @@
+import type { BackNavigationMode } from './navigation-state';
 import type { EngineKey } from '../../../contracts/engine';
 import type { ControlEditDisposition } from './focused-control-edit';
 import { resolveKeyboardIntent } from './keyboard';
@@ -27,7 +28,7 @@ export interface KeyboardIntentRouterDependencies {
   applyFocusedControlEditKey(key: string): Promise<ControlEditDisposition>;
   insertFocusedText(text: string): Promise<ControlEditDisposition>;
   applyEngineKey(key: EngineKey): Promise<void>;
-  navigateBackWithFallback(): Promise<'engine' | 'host' | 'none'>;
+  navigateBackWithFallback(): Promise<BackNavigationMode>;
   interruptNavigationForBack?(): void;
   waitForEngineTimerIdle(): Promise<void>;
   setStatus(message: string): void;
@@ -136,7 +137,7 @@ export class KeyboardIntentRouter {
             this.deps.setStatus(WAVES_COPY.status.keyboardBackEngine);
           } else if (mode === 'host') {
             this.deps.setStatus(WAVES_COPY.status.keyboardBackBrowser);
-          } else {
+          } else if (mode === 'none') {
             this.deps.setStatus(WAVES_COPY.status.keyboardBackNone);
           }
         })();

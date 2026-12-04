@@ -19,6 +19,7 @@ import { FocusedControlEditController } from './focused-control-edit';
 import {
   createNavigationStateMachine,
   shouldRenderTimerSnapshot,
+  type BackNavigationMode,
   type NavigationErrorKind
 } from './navigation-state';
 import { canHistoryBack } from '../session-history';
@@ -258,15 +259,7 @@ export class BrowserController {
         ) {
           return;
         }
-        this.refs.fetchUrlInput.value = intentUrl;
-        await this.loadTransportUrl(
-          intentUrl,
-          'external-intent',
-          true,
-          true,
-          snapshot.externalNavigationRequestPolicy,
-          this.defaultNavigationHeaders()
-        );
+        await this.followExternalIntent(intentUrl, snapshot);
       },
       recordTimeline: (action, phase, details) =>
         this.presenter.recordTimeline(action, phase, details)
@@ -588,7 +581,7 @@ export class BrowserController {
       return;
     }
     const state = this.presenter.getSessionState();
-    const reloadUrl = state.finalUrl ?? state.requestedUrl ?? this.refs.fetchUrlInput.value;
+    const reloadUrl = networkLocation(state) ?? this.refs.fetchUrlInput.value;
     this.refs.fetchUrlInput.value = reloadUrl;
     await this.loadTransportUrl(
       reloadUrl,
@@ -616,11 +609,12 @@ export class BrowserController {
 
   private readonly handleRetryNavigationClick = async (): Promise<void> => {
     const failed = this.lastFailedNavigation;
+    if (this.navigation.getSessionState().navigationSource === 'history-back') {
+      this.presenter.clearNavigationPresentation();
+      await this.handleNavigateBackClick();
+      return;
+    }
     if (!failed) {
-      if (this.navigation.getSessionState().navigationSource === 'history-back') {
-        this.presenter.clearNavigationPresentation();
-        await this.navigateBackWithFallback();
-      }
       return;
     }
     this.presenter.clearNavigationPresentation();
@@ -685,7 +679,7 @@ export class BrowserController {
       this.presenter.setStatus(WAVES_COPY.status.navigateBackEngine);
     } else if (mode === 'host') {
       this.presenter.setStatus(WAVES_COPY.status.navigateBackBrowser);
-    } else {
+    } else if (mode === 'none') {
       this.presenter.setStatus(WAVES_COPY.status.navigateBackNone);
     }
   };
@@ -1168,23 +1162,27 @@ export class BrowserController {
       this.presenter.setStatus(WAVES_COPY.status.error(runtimeFailureMessage));
     }
     if (snapshot.externalNavigationIntent) {
-      if (this.runMode === 'local') {
-        await this.handleExternalIntentInLocalMode(snapshot.externalNavigationIntent);
-      } else {
-        this.refs.fetchUrlInput.value = snapshot.externalNavigationIntent;
-        await this.loadTransportUrl(
-          snapshot.externalNavigationIntent,
-          'external-intent',
-          true,
-          true,
-          snapshot.externalNavigationRequestPolicy,
-          this.defaultNavigationHeaders()
-        );
-      }
+      await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
     }
   }
 
-  private async navigateBackWithFallback(): Promise<'engine' | 'host' | 'none'> {
+  private async followExternalIntent(url: string, snapshot: EngineRuntimeSnapshot): Promise<void> {
+    if (this.runMode === 'local') {
+      await this.handleExternalIntentInLocalMode(url);
+      return;
+    }
+    this.refs.fetchUrlInput.value = url;
+    await this.loadTransportUrl(
+      url,
+      'external-intent',
+      true,
+      true,
+      snapshot.externalNavigationRequestPolicy,
+      this.defaultNavigationHeaders()
+    );
+  }
+
+  private async navigateBackWithFallback(): Promise<BackNavigationMode> {
     const startingRunMode = this.runMode;
     const endNavigationProgress = this.presenter.beginNavigationProgress();
     try {
@@ -1221,7 +1219,24 @@ export class BrowserController {
         return 'none';
       }
       const state = this.navigation.getSessionState();
-      const resolvedUrl = state.finalUrl ?? state.requestedUrl;
+      if (mode === 'failed') {
+        this.presenter.setStatus(this.navigationFailureStatus(state));
+        return mode;
+      }
+      if (mode === 'engine') {
+        const snapshot = this.presenter.getSnapshot();
+        if (snapshot?.externalNavigationIntent) {
+          await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
+          return this.navigation.getSessionState().navigationStatus === 'error'
+            ? 'failed'
+            : 'external';
+        }
+      }
+      if (mode === 'host') {
+        this.lastFailedNavigation = undefined;
+        this.presenter.clearNavigationPresentation();
+      }
+      const resolvedUrl = networkLocation(state);
       if (resolvedUrl) {
         this.refs.fetchUrlInput.value = resolvedUrl;
       }
@@ -1293,8 +1308,8 @@ export class BrowserController {
         );
       }
       if (state.finalUrl) {
-        this.lastNetworkUrl = state.finalUrl;
-        this.refs.fetchUrlInput.value = failedExternalIntent ?? state.finalUrl;
+        this.lastNetworkUrl = networkLocation(state) ?? state.finalUrl;
+        this.refs.fetchUrlInput.value = failedExternalIntent ?? this.lastNetworkUrl;
       } else if (requestedUrl) {
         this.lastNetworkUrl = requestedUrl;
       }
@@ -1310,12 +1325,7 @@ export class BrowserController {
               : requestPolicy,
           headers
         };
-        const message = state.lastError ?? WAVES_COPY.errors.unknownTransportFailure;
-        this.presenter.setStatus(
-          this.lastNavigationErrorKind === 'parse'
-            ? WAVES_COPY.status.deckParseFailed(message)
-            : WAVES_COPY.status.fetchFailed(message)
-        );
+        this.presenter.setStatus(this.navigationFailureStatus(state));
       } else if (state.navigationStatus === 'loaded' && state.finalUrl) {
         this.lastFailedNavigation = undefined;
         this.presenter.clearNavigationPresentation();
@@ -1330,6 +1340,13 @@ export class BrowserController {
       endNavigationProgress();
       this.updateBackButtonAvailability();
     }
+  }
+
+  private navigationFailureStatus(state: HostSessionState): string {
+    const message = state.lastError ?? WAVES_COPY.errors.unknownTransportFailure;
+    return this.lastNavigationErrorKind === 'parse'
+      ? WAVES_COPY.status.deckParseFailed(message)
+      : WAVES_COPY.status.fetchFailed(message);
   }
 
   private async tickEngineTimerRuntime(): Promise<void> {
@@ -1463,3 +1480,17 @@ const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+
+function networkLocation(state: HostSessionState): string | undefined {
+  const finalUrl = state.finalUrl;
+  if (!finalUrl) return state.requestedUrl;
+  const requestedUrl = state.requestedUrl;
+  if (
+    state.navigationStatus === 'loaded' &&
+    requestedUrl?.includes('#') &&
+    !finalUrl.includes('#')
+  ) {
+    return finalUrl + requestedUrl.slice(requestedUrl.indexOf('#'));
+  }
+  return finalUrl;
+}
