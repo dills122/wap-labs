@@ -265,6 +265,7 @@ describe('CanvasViewportRenderer', () => {
         ensureCanvasViewportElements(viewport),
         {
           context: createContext(operations),
+          getSize: () => ({ width: 314, height: 396 }),
           getStyle: () => FIXED_STYLE
         }
       );
@@ -278,6 +279,55 @@ describe('CanvasViewportRenderer', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('keeps the initial LCD height on reveal and resizes it when the scale changes', () => {
+    const viewport = document.createElement('div');
+    document.body.append(viewport);
+    const elements = ensureCanvasViewportElements(viewport);
+    let visible = false;
+    let scale = 1;
+    let repaint!: () => void;
+    const renderer = new CanvasViewportRenderer(viewport, elements, {
+      context: createContext([]),
+      getPixelRatio: () => 1,
+      getStyle: () => ({ ...FIXED_STYLE, lineHeight: FIXED_STYLE.lineHeight * scale }),
+      // The CSS canvas minimum is 396px at 1x. The hidden first paint uses 400px.
+      getSize: () =>
+        visible
+          ? {
+              width: 314 * scale,
+              height: Math.max(396 * scale, parseFloat(elements.canvas.style.height))
+            }
+          : { width: 0, height: 0 },
+      observeResize: (callback) => {
+        repaint = callback;
+        return { disconnect: () => {} };
+      }
+    });
+    renderer.render({ rows: [] });
+    expect(elements.canvas.height).toBe(400);
+    visible = true;
+    repaint();
+    repaint();
+    expect(elements.canvas.width).toBe(314);
+    expect(elements.canvas.height).toBe(400);
+    scale = 0.75;
+    repaint();
+    expect(elements.canvas.height).toBe(297);
+    visible = false;
+    repaint();
+    visible = true;
+    repaint();
+    expect(elements.canvas.height).toBe(297);
+    visible = false;
+    viewport.style.minHeight = '300px';
+    renderer.render({ rows: [] });
+    visible = true;
+    repaint();
+    expect(elements.canvas.height).toBe(300);
+    renderer.dispose();
+    viewport.remove();
   });
 
   it('redraws on resize and disconnects its observer', () => {
