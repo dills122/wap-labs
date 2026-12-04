@@ -53,10 +53,14 @@ test(
     assert.equal(payload.redactionPolicy, 'allowlist-v1');
     assert.equal(payload.latestSessionState.navigationStatus, 'error');
 
-    const bridgeState = page.evaluate(
+    const [detached] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.locator('#btn-open-devtools-window').click()
+    ]);
+    const bridgeState = detached.evaluate(
       () =>
         new Promise((resolve) => {
-          const channel = new BroadcastChannel('waves-developer-tools');
+          const channel = new BroadcastChannel(window.name);
           const messages = {};
           channel.onmessage = ({ data }) => {
             if (data.type === 'state') messages.tools = data.state;
@@ -66,12 +70,9 @@ test(
               resolve(JSON.stringify(messages));
             }
           };
+          channel.postMessage({ type: 'ready' });
         })
     );
-    const [detached] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.locator('#btn-open-devtools-window').click()
-    ]);
     await detached.getByRole('tab', { name: 'Inspector', exact: true }).click();
     await expect(detached.locator('[data-engine-debug-value="status"]')).toBeVisible();
     const inspector = await detached.locator('#devtools-panel-inspector').innerText();

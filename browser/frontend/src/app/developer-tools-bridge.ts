@@ -12,7 +12,7 @@ import type { EngineDebugInspectorViewModel } from './engine-debug-view-model';
 import { WAVES_COPY } from './waves-copy';
 
 const DEVTOOLS_WINDOW_LABEL = 'developer-tools';
-const DEVTOOLS_CHANNEL = 'waves-developer-tools';
+const WEB_WINDOW_PREFIX = 'waves-developer-tools-';
 const DEVTOOLS_READY_EVENT = 'waves://developer-tools/ready';
 const DEVTOOLS_CLOSED_EVENT = 'waves://developer-tools/closed';
 const DEVTOOLS_STATE_EVENT = 'waves://developer-tools/state';
@@ -36,7 +36,14 @@ interface DeveloperToolsAction {
 }
 
 interface ChannelMessage {
-  type: 'ready' | 'closed' | 'state' | 'action' | 'inspector-state' | 'inspector-action';
+  type:
+    | 'ready'
+    | 'closed'
+    | 'session-ended'
+    | 'state'
+    | 'action'
+    | 'inspector-state'
+    | 'inspector-action';
   state?: DeveloperToolsState;
   action?: DeveloperToolsAction;
   inspectorState?: EngineDebugInspectorViewModel;
@@ -58,6 +65,11 @@ interface BindDeveloperToolsHostOptions {
 }
 
 const isTauriRuntime = (): boolean => Reflect.has(globalThis, '__TAURI_INTERNALS__');
+
+const openWebChannel = (name: string): BroadcastChannel | null =>
+  !isTauriRuntime() && name.startsWith(WEB_WINDOW_PREFIX) && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel(name)
+    : null;
 
 const isDeveloperToolsAction = (value: unknown): value is DeveloperToolsAction => {
   if (!value || typeof value !== 'object' || !('action' in value)) return false;
@@ -122,8 +134,10 @@ export const bindDeveloperToolsHost = ({
   let disposed = false;
   const unlisteners: Array<() => void> = [];
   const openButton = root.querySelector<HTMLButtonElement>('#btn-open-devtools-window');
-  const channel =
-    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(DEVTOOLS_CHANNEL);
+  const webWindowName = isTauriRuntime()
+    ? ''
+    : WEB_WINDOW_PREFIX + crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const channel = openWebChannel(webWindowName);
   let inspectorState: EngineDebugInspectorViewModel | undefined;
 
   const publish = (state: DeveloperToolsState): void => {
@@ -177,7 +191,12 @@ export const bindDeveloperToolsHost = ({
       onInspectorAction?.(event.data.inspectorAction);
     }
   };
+  const endWebSession = (): void => {
+    channel?.postMessage({ type: 'session-ended' } satisfies ChannelMessage);
+    connected = false;
+  };
   channel?.addEventListener('message', handleChannelMessage);
+  if (channel) window.addEventListener('pagehide', endWebSession);
 
   const tauriListenersReady = isTauriRuntime()
     ? import('@tauri-apps/api/event')
@@ -242,7 +261,7 @@ export const bindDeveloperToolsHost = ({
 
       const popup = window.open(
         new URL('devtools.html', window.location.href).href,
-        DEVTOOLS_WINDOW_LABEL,
+        webWindowName,
         'popup,width=960,height=680,resizable=yes,scrollbars=yes'
       );
       if (!popup)
@@ -265,7 +284,10 @@ export const bindDeveloperToolsHost = ({
     publish,
     publishInspector,
     dispose: () => {
+      if (disposed) return;
       disposed = true;
+      window.removeEventListener('pagehide', endWebSession);
+      endWebSession();
       openButton?.removeEventListener('click', handleOpenClick);
       channel?.removeEventListener('message', handleChannelMessage);
       channel?.close();
@@ -294,8 +316,11 @@ const actionFromButton = (
 export const bindDeveloperToolsWindow = async (root: HTMLElement): Promise<() => void> => {
   const disposeWorkspace = bindDeveloperToolsWorkspace(root);
   const cleanups: Array<() => void> = [disposeWorkspace];
-  const channel =
-    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(DEVTOOLS_CHANNEL);
+  const channel = openWebChannel(window.name);
+  const dispose = (): void => {
+    while (cleanups.length > 0) cleanups.pop()?.();
+    channel?.close();
+  };
 
   const sendAction = async (action: DeveloperToolsAction): Promise<void> => {
     if (isTauriRuntime()) {
@@ -344,6 +369,11 @@ export const bindDeveloperToolsWindow = async (root: HTMLElement): Promise<() =>
     await emitTo('main', DEVTOOLS_READY_EVENT);
   } else {
     const handleState = (event: MessageEvent<ChannelMessage>): void => {
+      if (event.data.type === 'session-ended') {
+        dispose();
+        root.textContent = WAVES_COPY.status.developerToolsSessionEnded;
+        return;
+      }
       if (event.data.type === 'state' && event.data.state) {
         renderDeveloperToolsState(root, event.data.state);
       }
@@ -369,8 +399,5 @@ export const bindDeveloperToolsWindow = async (root: HTMLElement): Promise<() =>
   window.addEventListener('beforeunload', handleBeforeUnload);
   cleanups.push(() => window.removeEventListener('beforeunload', handleBeforeUnload));
 
-  return () => {
-    while (cleanups.length > 0) cleanups.pop()?.();
-    channel?.close();
-  };
+  return dispose;
 };

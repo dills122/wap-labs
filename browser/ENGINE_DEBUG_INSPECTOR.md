@@ -20,6 +20,10 @@ preference as enablement:
    cleanup.
 6. Starting again opens a new host identity and clears the prior in-memory capture.
 
+In the web host, each tab opens its own Developer Tools window. Its Timeline and Inspector actions
+apply only to that tab. Reloading the tab ends the detached session and replaces its controls with
+a notice. Use **Open in Window** in the reloaded tab to inspect the new session.
+
 `DEBUG_DISABLED`, `SESSION_LIMIT_REACHED`, cursor/session failures, and sanitized source failures
 remain typed, non-fatal Inspector states. Their host messages and thrown implementation details are
 not rendered or exported. Ordinary deck loading, navigation, focus, input, timers, scripts, and
