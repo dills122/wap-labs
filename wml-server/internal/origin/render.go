@@ -2,6 +2,7 @@ package origin
 
 import (
 	"html"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -55,7 +56,7 @@ func renderInteropHomeDeck() string {
 		`</card>`
 }
 
-func renderLoginDeck(prefillUser, errorMessage, actionID string) string {
+func renderLoginDeck(prefillUser, errorMessage, actionID, token string) string {
 	message := `<p>Enter username and PIN.</p>`
 	if errorMessage != "" {
 		message = `<p>Login error: ` + xmlEscape(errorMessage) + `</p>`
@@ -64,7 +65,7 @@ func renderLoginDeck(prefillUser, errorMessage, actionID string) string {
 		message +
 		`<p>User: <input name="username" value="` + xmlEscape(prefillUser) + `" title="User" format="*M" emptyok="false"/></p>` +
 		`<p>PIN: <input name="pin" type="password" title="PIN" format="*N" maxlength="6" emptyok="false"/></p>` +
-		`<do type="accept" label="Submit"><go method="post" cache-control="no-cache" href="` + formAction("/login", actionID) + `">` +
+		`<do type="accept" label="Submit"><go method="post" cache-control="no-cache" href="` + formAction("/login", actionID, token) + `">` +
 		`<postfield name="username" value="$(username)"/>` +
 		`<postfield name="pin" value="$(pin)"/>` +
 		`</go></do>` +
@@ -73,7 +74,7 @@ func renderLoginDeck(prefillUser, errorMessage, actionID string) string {
 		`</card>`
 }
 
-func renderRegisterDeck(prefillUser, errorMessage, actionID string) string {
+func renderRegisterDeck(prefillUser, errorMessage, actionID, token string) string {
 	message := `<p>Create account for demo login.</p>`
 	if errorMessage != "" {
 		message = `<p>Registration error: ` + xmlEscape(errorMessage) + `</p>`
@@ -82,7 +83,7 @@ func renderRegisterDeck(prefillUser, errorMessage, actionID string) string {
 		message +
 		`<p>User: <input name="username" value="` + xmlEscape(prefillUser) + `" title="User" format="*M" emptyok="false"/></p>` +
 		`<p>PIN: <input name="pin" type="password" title="PIN" format="*N" maxlength="6" emptyok="false"/></p>` +
-		`<do type="accept" label="Create"><go method="post" cache-control="no-cache" href="` + formAction("/register", actionID) + `">` +
+		`<do type="accept" label="Create"><go method="post" cache-control="no-cache" href="` + formAction("/register", actionID, token) + `">` +
 		`<postfield name="username" value="$(username)"/>` +
 		`<postfield name="pin" value="$(pin)"/>` +
 		`</go></do>` +
@@ -91,11 +92,26 @@ func renderRegisterDeck(prefillUser, errorMessage, actionID string) string {
 		`</card>`
 }
 
-func formAction(path, actionID string) string {
+// formAction builds the POST target for a form deck. The target must never equal the URL the
+// deck was loaded from: a WML user agent treats a go to the current deck as same-deck and
+// drops its postfields unless cache-control="no-cache", and the Kannel WML compiler strips that
+// attribute before the deck reaches the device. token alternates per response (see
+// submitToken) so even the deck returned by a prior POST posts somewhere new.
+func formAction(path, actionID, token string) string {
+	target := path + "?s=" + xmlEscape(token)
 	if actionID == "" {
-		return path
+		return target
 	}
-	return path + "?e2e_action=" + xmlEscape(actionID)
+	return target + "&amp;e2e_action=" + xmlEscape(actionID)
+}
+
+// submitToken returns the "s" query value the next form POST target should carry: "1" unless
+// this request already used it, then "2".
+func submitToken(r *http.Request) string {
+	if r.URL.Query().Get("s") == "1" {
+		return "2"
+	}
+	return "1"
 }
 
 func renderLoginSuccess(username, sid string, _ time.Time) string {
