@@ -9,6 +9,7 @@
 @import './tokens.css';
 @import './developer-tools.css';
 @import './styles/soundings-toolbar-feedback.css';
+@import './styles/soundings-case.css';
 
 :root {
   font-family: var(--font-body);

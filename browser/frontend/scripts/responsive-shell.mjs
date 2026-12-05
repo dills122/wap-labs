@@ -42,6 +42,14 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
       async (page) => {
         const main = await page.locator('.browser-main').boundingBox();
         assert.ok(main.height > 0, 'browsing area height ' + main.height);
+        await page.locator('#viewport').focus();
+        for (const id of ['btn-up', 'btn-enter', 'btn-down']) {
+          await page.keyboard.press('Tab');
+          const key = page.locator('#' + id);
+          await expect(key).toBeFocused();
+          await expect(key).toHaveCSS('outline-style', 'solid');
+          assert.equal(await centerHit(key), id, 'softkey reachable at zoom ' + zoom);
+        }
         await page.locator('#btn-enter').click({ timeout: 2000 });
         await expect
           .poll(() =>
@@ -130,6 +138,7 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
           'background-color',
           'rgb(233, 239, 234)'
         );
+        await measure('.softkey-row button');
         await measure('#active-deck-title, .stage-heading-actions > span');
         await measure('#btn-load-local, #btn-library, #btn-preferences, #btn-inspector');
         await failAddress(page, 'contrast-default');
