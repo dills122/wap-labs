@@ -93,3 +93,17 @@ test('Preferences scrolls inside its surface at the minimum window height', asyn
   expect((await pageMetrics()).scrollY).toBe(0);
   expect((await page.locator('.browser-chrome').boundingBox())?.y).toBe(0);
 });
+
+test('very short viewports keep the document scroll fallback so footer controls stay reachable', async () => {
+  await open(320, 200);
+  const metrics = await page.evaluate(() => {
+    const root = document.documentElement;
+    return { overflow: root.scrollHeight - innerHeight, overflowY: getComputedStyle(root).overflowY };
+  });
+  expect(metrics.overflow).toBeGreaterThan(0);
+  expect(metrics.overflowY).not.toBe('hidden');
+  await page.mouse.move(160, 12);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('#handset-scale-select')).toBeInViewport();
+});

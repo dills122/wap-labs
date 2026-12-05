@@ -1396,6 +1396,28 @@ pre {
 
 /* Let the document scroll when toolbar and footer consume a short viewport. */
 @media (max-height: 20rem) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  html {
+    overflow-y: auto;
+  }
+
+  body {
+    overflow: visible;
+  }
+
+  .application-surface,
+  .handset-stage,
+  .viewport,
+  .utility-rail,
+  .developer-tools-panel {
+    overscroll-behavior: auto;
+  }
+
   .browser-shell:not(:has(.utility-rail-panel[open], .application-surface:not([hidden]))) {
     height: auto;
     min-height: 100%;
