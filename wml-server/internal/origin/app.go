@@ -394,7 +394,7 @@ func (a *App) loginForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.sendWML(w, renderLoginDeck("", "", actionID), http.StatusOK)
+	a.sendWML(w, renderLoginDeck("", "", actionID, submitToken(r)), http.StatusOK)
 }
 
 func (a *App) login(w http.ResponseWriter, r *http.Request) {
@@ -415,7 +415,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderLoginDeck(username, "Username and PIN are required.", nextID), http.StatusOK)
+		a.sendWML(w, renderLoginDeck(username, "Username and PIN are required.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 	if !validUsername(username) || len(pin) > maxPINBytes {
@@ -424,7 +424,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderLoginDeck(username, "Invalid username or PIN.", nextID), http.StatusOK)
+		a.sendWML(w, renderLoginDeck(username, "Invalid username or PIN.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 
@@ -438,7 +438,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderLoginDeck(username, "Invalid username or PIN.", nextID), http.StatusOK)
+		a.sendWML(w, renderLoginDeck(username, "Invalid username or PIN.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 
@@ -468,7 +468,7 @@ func (a *App) registerForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.sendWML(w, renderRegisterDeck("", "", actionID), http.StatusOK)
+	a.sendWML(w, renderRegisterDeck("", "", actionID, submitToken(r)), http.StatusOK)
 }
 
 func (a *App) register(w http.ResponseWriter, r *http.Request) {
@@ -488,7 +488,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderRegisterDeck(username, "Username and PIN are required.", nextID), http.StatusOK)
+		a.sendWML(w, renderRegisterDeck(username, "Username and PIN are required.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 	if !validUsername(username) {
@@ -496,7 +496,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderRegisterDeck(username, "Username must be valid text up to 32 bytes.", nextID), http.StatusOK)
+		a.sendWML(w, renderRegisterDeck(username, "Username must be valid text up to 32 bytes.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 	if !validPIN.MatchString(pin) {
@@ -504,7 +504,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderRegisterDeck(username, "PIN must be 4-6 digits.", nextID), http.StatusOK)
+		a.sendWML(w, renderRegisterDeck(username, "PIN must be 4-6 digits.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 
@@ -515,7 +515,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		a.sendWML(w, renderRegisterDeck(username, "Username already exists.", nextID), http.StatusOK)
+		a.sendWML(w, renderRegisterDeck(username, "Username already exists.", nextID, submitToken(r)), http.StatusOK)
 		return
 	}
 	if len(a.users) >= a.maxUsers {

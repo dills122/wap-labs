@@ -1863,3 +1863,76 @@ fn onenterbackward_prev_cascade_is_bounded_instead_of_overflowing_the_stack() {
         .render()
         .expect("engine should remain usable after a bounded back-navigation cascade");
 }
+
+const HOSTED_REGISTER_DECK: &str = r##"<wml><card id="register" title="Register" newcontext="false" ordered="true"><p align="left">Create account for demo login.</p><p align="left">User: <input name="username" value="" title="User" format="*M" emptyok="false" type="text"/></p><p align="left">PIN: <input name="pin" type="password" title="PIN" format="*N" maxlength="6" emptyok="false"/></p><do type="accept" label="Create" optional="false"><go method="post" href="/register" sendreferer="false" enctype="application/x-www-form-urlencoded"><postfield name="username" value="$(username)"/><postfield name="pin" value="$(pin)"/></go></do></card></wml>"##;
+
+fn hosted_register_payload(submit: impl Fn(&mut WmlEngine)) -> Option<String> {
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck_context(
+            HOSTED_REGISTER_DECK,
+            "wap://forms.wap.shrimpworks.dev/register",
+            "text/vnd.wap.wml",
+            None,
+        )
+        .expect("deck should load");
+    engine.begin_focused_input_edit().expect("begin user edit");
+    assert!(engine.set_focused_input_edit_draft("hello".to_string()));
+    engine
+        .handle_key("down".to_string())
+        .expect("down commits user");
+    engine.begin_focused_input_edit().expect("begin pin edit");
+    assert!(engine.set_focused_input_edit_draft("1234".to_string()));
+    submit(&mut engine);
+    engine
+        .external_navigation_request_policy()
+        .and_then(|p| p.post_context)
+        .and_then(|c| c.payload)
+}
+
+#[test]
+fn hosted_register_enter_while_pin_editing_posts_both_fields() {
+    let payload = hosted_register_payload(|e| {
+        e.handle_key("enter".to_string()).expect("enter");
+    });
+    assert_eq!(payload.as_deref(), Some("username=hello&pin=1234"));
+}
+
+#[test]
+fn hosted_register_activate_action_while_pin_editing_posts_both_fields() {
+    let payload = hosted_register_payload(|e| {
+        let frame = e.render_frame().expect("frame");
+        e.handle_input(crate::EngineInputEvent::ActivateAction {
+            frame_id: frame.frame_id,
+            action_id: "do:accept".to_string(),
+        })
+        .expect("activate");
+    });
+    assert_eq!(payload.as_deref(), Some("username=hello&pin=1234"));
+}
+
+#[test]
+fn hosted_register_post_to_own_deck_url_is_same_deck_without_no_cache() {
+    // Kannel's WML compiler drops `cache-control`, so a form that POSTs to the URL it was
+    // loaded from reaches the transport flagged same-deck with no reload intent; transport
+    // then (correctly, per WML UA-RQ-004) omits the postfields. Origins must post elsewhere.
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck_context(
+            HOSTED_REGISTER_DECK,
+            "wap://forms.wap.shrimpworks.dev/register",
+            "text/vnd.wap.wml",
+            None,
+        )
+        .expect("deck should load");
+    engine.begin_focused_input_edit().expect("begin edit");
+    assert!(engine.set_focused_input_edit_draft("hello".to_string()));
+    engine.handle_key("enter".to_string()).expect("commit");
+    engine.handle_key("down".to_string()).expect("down");
+    engine.begin_focused_input_edit().expect("begin pin edit");
+    assert!(engine.set_focused_input_edit_draft("1234".to_string()));
+    engine.handle_key("enter".to_string()).expect("submit");
+    let policy = engine.external_navigation_request_policy().expect("policy");
+    assert_eq!(policy.cache_control, None);
+    assert!(policy.request_intent.expect("intent").same_deck);
+}

@@ -332,8 +332,8 @@ func TestFormsReloadSameDeckBeforeSubmittingPostfields(t *testing.T) {
 				t.Fatalf("GET %s status = %d", path, response.Code)
 			}
 			body := response.Body.String()
-			if !strings.Contains(body, `method="post" cache-control="no-cache" href="`+path+`"`) {
-				t.Fatalf("GET %s omitted same-deck reload policy: %s", path, body)
+			if !strings.Contains(body, `method="post" cache-control="no-cache" href="`+path+`?s=1"`) {
+				t.Fatalf("GET %s omitted reload policy or distinct submit target: %s", path, body)
 			}
 			for _, name := range []string{"username", "pin"} {
 				if !strings.Contains(body, `<postfield name="`+name+`" value="$(`+name+`)"/>`) {
@@ -362,7 +362,7 @@ func TestE2EFormGETPreservesStrictActionIDIntoPOST(t *testing.T) {
 			if response.Code != http.StatusOK {
 				t.Fatalf("GET %s status = %d", test.path, response.Code)
 			}
-			want := `method="post" cache-control="no-cache" href="` + test.path + `?e2e_action=` + test.id + `"`
+			want := `method="post" cache-control="no-cache" href="` + test.path + `?s=1&amp;e2e_action=` + test.id + `"`
 			if !strings.Contains(response.Body.String(), want) {
 				t.Fatalf("GET %s did not preserve a reload-safe action ID: %s", test.path, response.Body.String())
 			}
@@ -414,7 +414,7 @@ func TestE2EValidationAdvancesToFreshAttemptAndCountsEachPOST(t *testing.T) {
 	firstID := "register-flow-a1"
 	_ = perform(handler, http.MethodGet, "/register?e2e_action="+firstID, "", "")
 	failed := perform(handler, http.MethodPost, "/register?e2e_action="+firstID, "username=canary-user", "application/x-www-form-urlencoded")
-	if failed.Code != http.StatusOK || !strings.Contains(failed.Body.String(), `href="/register?e2e_action=register-flow-a2"`) {
+	if failed.Code != http.StatusOK || !strings.Contains(failed.Body.String(), `href="/register?s=1&amp;e2e_action=register-flow-a2"`) {
 		t.Fatalf("validation response did not advance attempt: %d %s", failed.Code, failed.Body.String())
 	}
 	assertActionOracle(t, app, firstID, "register", 1, "validation")
@@ -448,7 +448,7 @@ func TestE2ELoginValidationAdvancesAttempt(t *testing.T) {
 	})
 
 	failed := perform(app.Handler(), http.MethodPost, "/login?e2e_action=login-flow-a1", "username=unknown&pin=9876", "application/x-www-form-urlencoded")
-	if failed.Code != http.StatusOK || !strings.Contains(failed.Body.String(), `href="/login?e2e_action=login-flow-a2"`) {
+	if failed.Code != http.StatusOK || !strings.Contains(failed.Body.String(), `href="/login?s=1&amp;e2e_action=login-flow-a2"`) {
 		t.Fatalf("login validation response did not advance attempt: %d %s", failed.Code, failed.Body.String())
 	}
 	assertActionOracle(t, app, "login-flow-a1", "login", 1, "validation")
@@ -1179,4 +1179,39 @@ func TestE2EScriptFailureDeckIsFixtureOnlyAndCorrelated(t *testing.T) {
 		t.Fatalf("script fixture missing expected action: status %d", response.Code)
 	}
 	assertActionOracle(t, app, "script-native-001-a1", "navigation", 1, "success")
+}
+
+// A WML user agent drops postfields when a go targets the current deck unless cache-control is
+// "no-cache", and Kannel's WML compiler strips that attribute, so a form deck must never post to
+// the URL it was served from (including a deck returned by a previous POST).
+func TestFormDecksNeverPostToTheirOwnURL(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	handler := app.Handler()
+	goHref := func(body string) string {
+		const marker = `<go method="post"`
+		start := strings.Index(body, marker)
+		if start < 0 {
+			t.Fatalf("deck has no POST go: %s", body)
+		}
+		rest := body[start:]
+		hrefStart := strings.Index(rest, `href="`) + len(`href="`)
+		hrefEnd := strings.Index(rest[hrefStart:], `"`)
+		return strings.ReplaceAll(rest[hrefStart:hrefStart+hrefEnd], "&amp;", "&")
+	}
+	for _, form := range []string{"/register", "/login"} {
+		page := perform(handler, http.MethodGet, form, "", "")
+		current := form
+		for attempt := 0; attempt < 3; attempt++ {
+			target := goHref(page.Body.String())
+			if target == current {
+				t.Fatalf("%s attempt %d posts to its own URL %q", form, attempt, target)
+			}
+			current = target
+			// Empty submission re-renders the form with a validation error.
+			page = perform(handler, http.MethodPost, target, "username=&pin=", "application/x-www-form-urlencoded")
+			if page.Code != http.StatusOK {
+				t.Fatalf("%s POST status = %d", form, page.Code)
+			}
+		}
+	}
 }
