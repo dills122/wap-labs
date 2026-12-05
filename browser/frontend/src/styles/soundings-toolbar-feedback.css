@@ -121,8 +121,11 @@
   height: 1rem;
   flex: none;
 }
-.nav-toolbar .inspector-toggle .toolbar-button-label {
-  display: inline;
+/* Utility buttons are icon-only (accessible name + tooltip) until labels fit, see styles.css 66rem. */
+.nav-toolbar .application-control .btn,
+.nav-toolbar .inspector-toggle {
+  min-width: 44px;
+  justify-content: center;
 }
 .nav-toolbar .inspector-toggle {
   border: 1px solid var(--waves-separator);
@@ -223,20 +226,6 @@
   box-shadow: none;
 }
 
-/* Give the network address a complete row when utility labels compete for space. */
-@media (min-width: 48rem) and (max-width: 62rem) {
-  .browser-shell[data-run-mode='network'] .handset-stage {
-    grid-template-rows: auto minmax(min-content, 1fr);
-  }
-  .browser-shell[data-run-mode='network'] .nav-toolbar {
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  }
-  .browser-shell[data-run-mode='network'] .omnibox {
-    grid-column: 1 / -1;
-    order: 5;
-  }
-}
-
 /* The error ink and boundary identify recovery against the quiet dark surface. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {
@@ -278,7 +267,7 @@
   .nav-toolbar .omnibox {
     grid-area: address;
   }
-  .nav-toolbar .history-control .toolbar-button-label {
+  .nav-toolbar .toolbar-button-label {
     display: inline;
   }
   .stage-heading .stage-heading-actions {

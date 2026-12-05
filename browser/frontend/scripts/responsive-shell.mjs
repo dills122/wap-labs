@@ -133,6 +133,34 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
             );
           }
         }
+        // Icon-only utility buttons carry no text: hold their glyph to the 3:1 non-text ratio.
+        async function measureIcons(selector) {
+          for (const node of await page.locator(selector).all()) {
+            const ratio = await node.evaluate((el) => {
+              const channels = (css) => {
+                const values = css
+                  .match(/[\d.]+/g)
+                  .slice(0, 3)
+                  .map(Number);
+                return css.startsWith('color(') ? values.map((v) => v * 255) : values;
+              };
+              const luminance = (rgb) => {
+                const [r, g, b] = rgb.map((v) => {
+                  const c = v / 255;
+                  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              };
+              const style = getComputedStyle(el);
+              const [a, b] = [style.color, style.backgroundColor].map((c) =>
+                luminance(channels(c))
+              );
+              return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            });
+            console.log(scheme, selector, 'icon', ratio);
+            assert.ok(ratio >= 3, selector + ' icon contrast ' + ratio);
+          }
+        }
         // The printed deck label keeps the Soundings sea-glass finish in both appearances.
         await expect(page.locator('.stage-heading')).toHaveCSS(
           'background-color',
@@ -140,7 +168,8 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
         );
         await measure('.softkey-row button');
         await measure('#active-deck-title, .stage-heading-actions > span');
-        await measure('#btn-load-local, #btn-library, #btn-preferences, #btn-inspector');
+        await measure('#btn-load-local');
+        await measureIcons('#btn-library, #btn-preferences, #btn-inspector');
         await failAddress(page, 'contrast-default');
         await measure(
           '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
