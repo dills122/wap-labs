@@ -22,11 +22,23 @@
   box-sizing: border-box;
 }
 
+/* The shell is a fixed-size app window: the page itself never scrolls or rubber-bands
+   (WKWebView overscroll), and only the content areas below scroll. */
 html,
 body {
   width: 100%;
-  min-height: 100%;
-  overflow-x: clip;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Inner scroll areas neither chain to the page nor rubber-band at their edges. */
+.application-surface,
+.handset-stage,
+.viewport,
+.utility-rail,
+.developer-tools-panel {
+  overscroll-behavior: none;
 }
 
 body {
