@@ -8,13 +8,13 @@ catalog:
   '@types/node': '^26.6.11'
   '@typescript-eslint/eslint-plugin': '^8.74.0'
   '@typescript-eslint/parser': '^8.74.0'
-  eslint: '^10.15.0'
+  eslint: '^10.16.0'
   eslint-config-prettier: '^10.1.9'
   globals: '^17.14.0'
   lit: '^3.3.3'
-  prettier: '^3.10.1'
+  prettier: '^3.10.2'
   typescript: '^6.0.3'
-  vite: '^8.3.8'
+  vite: '^8.4.0'
 
 overrides:
   # Astro's checker pairs emnapi core 1.11.3 with this runtime.
