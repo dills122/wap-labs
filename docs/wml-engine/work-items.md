@@ -408,7 +408,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 ### C5-05 Form controls and commit semantics completion
 
 1. `Requirement IDs`: `WML-R-019`
-2. `Status`: `todo`
+2. `Status`: `in-progress`
 3. `Depends On`: `B5-01`, `C5-04`
 4. `Files`:
 - `engine-wasm/engine/src/parser/wml_parser/*`
