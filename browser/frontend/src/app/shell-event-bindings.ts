@@ -55,11 +55,14 @@ export class ShellEventBindings {
   private textInput: HTMLInputElement | null = null;
   private inputFocused = false;
 
-  syncTextInputFocus(selection: EngineFrame['presentation']['selection']): void {
+  syncTextInputFocus(
+    selection: EngineFrame['presentation']['selection'],
+    accessibleName?: string
+  ): void {
     this.inputFocused = selection.type === 'input';
     if (this.textInput && selection.type === 'input') {
       this.textInput.type = selection.privateInput === false ? 'text' : 'password';
-      this.textInput.setAttribute('aria-label', selection.name);
+      this.textInput.setAttribute('aria-label', accessibleName ?? selection.name);
     }
     this.focusDeckControl();
   }

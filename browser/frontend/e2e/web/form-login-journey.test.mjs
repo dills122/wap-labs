@@ -196,3 +196,32 @@ test('composition and supplementary characters survive Backspace immediately fol
   await deck(page, 'Exact UTF-8 submission received', 'Origin received exact encoded bytes');
   await expect(page.locator('#status #status-root')).toContainText('Fetched and loaded');
 });
+
+test('origin menu announces Register and activates the selected destination', async (t) => {
+  const page = await handset(t);
+  await open(page, '/');
+  await deck(page, 'Open Menu', 'Origin home');
+  const viewport = page.locator('#viewport');
+  await viewport.press('Enter');
+  const names = [
+    '1. Login',
+    '2. Register',
+    '3. About Stack',
+    '4. Example Directory',
+    '5. Pocket Portal'
+  ];
+  await expect(viewport.getByRole('link')).toHaveCount(names.length);
+  for (const name of names) {
+    await expect(viewport.getByRole('link', { name, exact: true })).toHaveCount(1);
+  }
+  await expect(
+    viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
+  ).toHaveAccessibleName(names[0]);
+  await viewport.press('ArrowDown');
+  await expect(
+    viewport.getByRole('link').and(viewport.locator('[aria-current="true"]'))
+  ).toHaveAccessibleName(names[1]);
+  await expect(page.locator('#live-announcer')).toContainText(names[1]);
+  await viewport.press('Enter');
+  await deck(page, 'Create account', 'Announced registration form opened');
+});
