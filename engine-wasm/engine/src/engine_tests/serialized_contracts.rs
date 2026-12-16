@@ -42,6 +42,7 @@ fn wml_309_frame_and_input_contracts_keep_stable_serialized_shapes() {
                 "segments": [{ "type": "text", "x": 0, "text": "Home" }]
             }],
             "hitRegions": [],
+            "focusTargets": [],
             "focus": null,
             "selection": { "type": "none" },
             "affordances": [{

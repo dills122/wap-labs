@@ -22,6 +22,7 @@ export const presentationStub: EnginePresentationFrame = {
   },
   card: { id: 'home' },
   rows: [{ index: 0, segments: [{ type: 'text', x: 0, text: 'ok' }] }],
+  focusTargets: [],
   hitRegions: [],
   selection: { type: 'none' },
   affordances: [],

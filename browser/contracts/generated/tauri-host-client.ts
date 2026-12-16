@@ -954,6 +954,7 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
       "card",
       "rows",
       "hitRegions",
+      "focusTargets",
       "selection",
       "affordances",
       "backAvailable"
@@ -992,6 +993,13 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
         "item": {
           "kind": "ref",
           "name": "EngineHitRegion"
+        }
+      },
+      "focusTargets": {
+        "kind": "array",
+        "item": {
+          "kind": "ref",
+          "name": "EngineFocusState"
         }
       },
       "focus": {
@@ -1553,11 +1561,15 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
   "EngineFocusState": {
     "kind": "object",
     "required": [
+      "accessibleName",
       "index",
       "focusId",
       "targetKind"
     ],
     "properties": {
+      "accessibleName": {
+        "kind": "string"
+      },
       "index": {
         "kind": "number"
       },

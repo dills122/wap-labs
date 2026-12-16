@@ -2306,7 +2306,7 @@ it('does not cancel a slow navigation when Backspace targets a focused input', a
   const focused = frame({ activeCardId: 'home' });
   focused.presentation = {
     ...focused.presentation,
-    focus: { index: 0, focusId: 'pin', targetKind: 'input' }
+    focus: { accessibleName: 'PIN', index: 0, focusId: 'pin', targetKind: 'input' }
   };
   vi.mocked(host.engineLoadDeckContextFrame).mockResolvedValue(focused);
   const controller = new BrowserController(host as never, presenter, refs);
