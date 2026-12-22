@@ -34,7 +34,7 @@
     "nanoevents": "^10.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@typescript-eslint/eslint-plugin": "catalog:",
     "@typescript-eslint/parser": "catalog:",
@@ -43,9 +43,9 @@
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
     "globals": "catalog:",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "catalog:",
-    "selenium-webdriver": "^4.54.0",
+    "selenium-webdriver": "^4.55.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "^4.1.11"
