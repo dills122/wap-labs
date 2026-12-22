@@ -627,7 +627,7 @@ Completed maintenance tickets are archived in:
 
 ### M0-09 Board file-reference hygiene sweep
 
-1. `Status`: `todo`
+1. `Status`: `in-progress`
 2. `Files`:
 - `docs/waves/WORK_ITEMS.md`
 - `docs/waves/WORK_ITEMS_ARCHIVE.md`

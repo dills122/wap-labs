@@ -3067,7 +3067,7 @@ Reference:
 
 ### R0-08 WML encoder/validation tooling and WBXML conformance fixtures
 
-1. `Status`: `todo`
+1. `Status`: `in-progress`
 2. `Depends On`: `T0-07`
 3. `Files`:
 
