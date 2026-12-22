@@ -40,7 +40,8 @@ export const representativeFrameFixture = {
       targetKind: 'link'
     }
   ],
-  focus: { index: 0, focusId: 'focus:0', targetKind: 'link' },
+  focusTargets: [{ index: 0, accessibleName: 'Next', focusId: 'focus:0', targetKind: 'link' }],
+  focus: { accessibleName: 'Next', index: 0, focusId: 'focus:0', targetKind: 'link' },
   selection: { type: 'none' },
   affordances: [
     {

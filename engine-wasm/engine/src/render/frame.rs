@@ -275,6 +275,7 @@ pub struct EnginePresentationFrame {
     pub card: EngineCardDisplayMetadata,
     pub rows: Vec<EngineFrameRow>,
     pub hit_regions: Vec<EngineHitRegion>,
+    pub focus_targets: Vec<EngineFocusState>,
     #[cfg_attr(feature = "contract-codegen", ts(optional))]
     pub focus: Option<EngineFocusState>,
     pub selection: EngineSelectionState,
@@ -383,6 +384,7 @@ impl EngineHitRegion {
 #[cfg_attr(feature = "contract-codegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct EngineFocusState {
+    pub accessible_name: String,
     pub index: u32,
     pub focus_id: String,
     pub target_kind: EngineFocusTargetKind,

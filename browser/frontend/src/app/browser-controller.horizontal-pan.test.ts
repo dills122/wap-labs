@@ -55,7 +55,18 @@ function nowrapFrame(
           }
         ]
       })),
-      focus: { index: focusedLinkIndex, focusId: `focus:${focusedLinkIndex}`, targetKind: 'link' },
+      focusTargets: ['Near', 'Tail'].map((accessibleName, index) => ({
+        accessibleName,
+        index,
+        focusId: `focus:${index}`,
+        targetKind: 'link'
+      })),
+      focus: {
+        accessibleName: focusedLinkIndex === 0 ? 'Near' : 'Tail',
+        index: focusedLinkIndex,
+        focusId: `focus:${focusedLinkIndex}`,
+        targetKind: 'link'
+      },
       hitRegions: [
         { x: 0, y: 0, width: 4, height: 1, actionId: 'focus:0', targetKind: 'link' },
         { x: 60, y: 1, width: 4, height: 1, actionId: 'focus:1', targetKind: 'link' }

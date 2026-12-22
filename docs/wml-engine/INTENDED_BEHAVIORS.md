@@ -168,3 +168,14 @@ mirror reconciliation, cross-deck replay, and failed restoration through
 the native and WASM hosts. Keep `WML-CL-ANCHOR-ACTIVATION` and parent
 `WML-C-20` open for this boundary. Access-key assignment remains an
 unassessed optional capability.
+
+### Accessible deck controls
+
+Native and WASM presentation frames expose the active card's controls in traversal
+order in `focusTargets`. Each descriptor carries its `focusId`, index, target
+kind and resolved `accessibleName`. The selected descriptor is also available
+in `focus`. Link and anchor names retain word boundaries before line wrapping.
+Form controls use their label independently of the current value. The primary
+affordance uses the same name. Hosts can dispatch `activate-action` for a
+target advertised by the committed frame, including a target outside the
+visible rows. A changed frame invalidates the previous activation.

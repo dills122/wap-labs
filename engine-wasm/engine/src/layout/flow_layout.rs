@@ -15,6 +15,7 @@ pub struct LayoutResult<'card> {
     pub render_list: RenderList,
     pub focus_targets: Vec<FocusTarget<'card>>,
     pub segments: Vec<LayoutSegment>,
+    pub(crate) focus_names: Vec<String>,
     pub(crate) reserved_row_end: u32,
 }
 
@@ -117,20 +118,25 @@ enum ParagraphPart<'a> {
     },
 }
 
-fn register_focus<'a>(entry: &'a InlineNode, targets: &mut Vec<FocusTarget<'a>>) -> Option<usize> {
+fn register_focus<'a>(entry: &'a InlineNode, result: &mut LayoutResult<'a>) -> Option<usize> {
     let target = FocusTarget::for_inline_node(entry)?;
-    let index = targets.len();
-    targets.push(target);
+    let index = result.focus_targets.len();
+    result.focus_targets.push(target);
+    result.focus_names.push(match entry {
+        InlineNode::Link { text, .. } => text.clone(),
+        InlineNode::Anchor { label_lines, .. } => label_lines.join(" "),
+        _ => control_label(entry).to_owned(),
+    });
     Some(index)
 }
 
 fn inline_parts<'a>(
     entry: &'a InlineNode,
     context: InlineContext,
-    targets: &mut Vec<FocusTarget<'a>>,
+    result: &mut LayoutResult<'a>,
 ) -> impl Iterator<Item = ParagraphPart<'a>> + 'a {
     let keep_nbsp = context == InlineContext::Paragraph;
-    let focus_index = register_focus(entry, targets);
+    let focus_index = register_focus(entry, result);
     let fragment = move |text, keep_nbsp| {
         ParagraphPart::Fragment(Fragment {
             text,
@@ -175,6 +181,7 @@ fn inline_parts<'a>(
 }
 
 struct ResolvedTableCell {
+    logical_text: String,
     text: String,
     href: Option<String>,
 }
@@ -216,6 +223,7 @@ fn resolve_table_cell(
     .try_into()
     .ok()?;
     Some(ResolvedTableCell {
+        logical_text: text,
         text: line.text,
         href,
     })
@@ -265,6 +273,28 @@ enum ControlDisplayChunk<'a> {
     MaskedPassword(char),
 }
 
+fn control_label(entry: &InlineNode) -> &str {
+    match entry {
+        InlineNode::Input { name, title, .. } => title
+            .as_deref()
+            .filter(|label| !label.trim().is_empty())
+            .unwrap_or(name),
+        InlineNode::Select {
+            name,
+            iname,
+            title,
+            control_id,
+            ..
+        } => title
+            .as_deref()
+            .filter(|label| !label.trim().is_empty())
+            .or(name.as_deref())
+            .or(iname.as_deref())
+            .unwrap_or(control_id),
+        _ => unreachable!("only form controls have a control label"),
+    }
+}
+
 fn write_control_display<E>(
     entry: &InlineNode,
     mut write: impl FnMut(ControlDisplayChunk<'_>) -> Result<(), E>,
@@ -272,25 +302,15 @@ fn write_control_display<E>(
     use ControlDisplayChunk::{MaskedPassword, Text};
 
     write(Text("["))?;
-    let mut write_label = |label: &str| {
-        write(Text(label))?;
-        write(Text(": "))
-    };
+    write(Text(control_label(entry)))?;
+    write(Text(": "))?;
     match entry {
         InlineNode::Input {
-            name,
-            title,
             value,
             is_password,
             mask,
             ..
         } => {
-            write_label(
-                title
-                    .as_deref()
-                    .filter(|title| !title.trim().is_empty())
-                    .unwrap_or(name),
-            )?;
             if *is_password {
                 for ch in mask.obscure(value) {
                     write(MaskedPassword(ch))?;
@@ -300,22 +320,11 @@ fn write_control_display<E>(
             }
         }
         InlineNode::Select {
-            control_id,
-            name,
-            iname,
-            title,
             options,
             selected_indices,
             multiple,
             ..
         } => {
-            write_label(
-                title
-                    .as_ref()
-                    .or(name.as_ref())
-                    .or(iname.as_ref())
-                    .unwrap_or(control_id),
-            )?;
             for (index, option) in selected_indices
                 .iter()
                 .filter_map(|index| options.get(*index))
@@ -450,14 +459,9 @@ fn layout_card_impl<'a>(
             if let InlineNode::Table(table) = entry {
                 if !table.column_starts.is_empty() {
                     let first_focus_index = result.focus_targets.len();
-                    result.focus_targets.extend(
-                        table
-                            .rows
-                            .iter()
-                            .flatten()
-                            .flatten()
-                            .filter_map(FocusTarget::for_inline_node),
-                    );
+                    for entry in table.rows.iter().flatten().flatten() {
+                        register_focus(entry, &mut result);
+                    }
                     parts.push(ParagraphPart::Table {
                         table,
                         first_focus_index,
@@ -466,7 +470,7 @@ fn layout_card_impl<'a>(
                 }
             }
             for entry in entry.legacy_inline() {
-                parts.extend(inline_parts(entry, context, &mut result.focus_targets));
+                parts.extend(inline_parts(entry, context, &mut result));
             }
         }
         let mut parts = parts.into_iter();
@@ -545,6 +549,8 @@ fn layout_card_impl<'a>(
                                     })?;
                                 let focus_index = cell.href.as_ref().map(|_| {
                                     let index = next_focus_index;
+                                    // Column-aligned cells resolve variables during painting.
+                                    result.focus_names[index] = cell.logical_text;
                                     next_focus_index += 1;
                                     index
                                 });
@@ -758,7 +764,7 @@ fn layout_nowrap<'card>(
     let mut x = 0;
     let mut pending_space = false;
     for entry in inline.iter().flat_map(InlineNode::legacy_inline) {
-        for part in inline_parts(entry, InlineContext::Paragraph, &mut result.focus_targets) {
+        for part in inline_parts(entry, InlineContext::Paragraph, result) {
             // Hold whitespace until the next painted character, even across substitutions
             // that expand to nothing. Keep separators outside a focus target's hit region.
             let mut text = String::new();
@@ -2608,6 +2614,10 @@ mod tests {
                 {"type": "text", "x": 0, "y": 0, "text": "Fox"},
                 {"type": "link", "x": 3, "y": 0, "text": "Open", "href": "%23next", "focused": true}
             ])
+        );
+        assert_eq!(
+            engine.render_frame().unwrap().focus_targets[0].accessible_name,
+            "Open"
         );
         assert!(engine.set_var("word".into(), "12345678901234567890".into()));
         assert_eq!(draw(&engine)[1]["y"], 1);

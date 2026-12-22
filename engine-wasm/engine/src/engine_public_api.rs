@@ -470,15 +470,22 @@ impl WmlEngine {
                 .push(frame_segment);
         }
 
-        let focus = match focus_index {
-            Some(index) => Some(EngineFocusState {
-                index: u32::try_from(index)
-                    .map_err(|_| "Frame focus index exceeds contract range".to_string())?,
-                focus_id: format!("focus:{index}"),
-                target_kind: layout.focus_targets[index].frame_kind(),
-            }),
-            None => None,
-        };
+        let focus_targets = layout
+            .focus_targets
+            .iter()
+            .zip(layout.focus_names)
+            .enumerate()
+            .map(|(index, (target, accessible_name))| {
+                Ok(EngineFocusState {
+                    index: u32::try_from(index)
+                        .map_err(|_| "Frame focus index exceeds contract range".to_string())?,
+                    focus_id: format!("focus:{index}"),
+                    target_kind: target.frame_kind(),
+                    accessible_name,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let focus = focus_index.map(|index| focus_targets[index].clone());
         let hit_regions = layout
             .segments
             .iter()
@@ -529,13 +536,7 @@ impl WmlEngine {
         let mut affordances = Vec::new();
         if let Some(index) = focus_index {
             let target = &layout.focus_targets[index];
-            let label = layout
-                .segments
-                .iter()
-                .filter(|segment| segment.focus_index == Some(index))
-                .map(|segment| segment.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
+            let label = focus_targets[index].accessible_name.clone();
             let source = match target {
                 FocusTarget::Link(_) | FocusTarget::Anchor(_) => {
                     EngineAffordanceSource::FocusedLink
@@ -635,6 +636,7 @@ impl WmlEngine {
             },
             rows,
             hit_regions,
+            focus_targets,
             focus,
             selection,
             back_available: has_prev_do || !self.nav_stack.is_empty(),
@@ -678,7 +680,13 @@ impl WmlEngine {
                 action_id,
             } => {
                 let frame = self.input_frame(&frame_id)?;
-                if !frame
+                if frame
+                    .focus_targets
+                    .iter()
+                    .any(|target| target.focus_id == action_id)
+                {
+                    self.focus_frame_target(&action_id)?;
+                } else if !frame
                     .affordances
                     .iter()
                     .any(|affordance| affordance.enabled && affordance.action_id == action_id)
@@ -697,7 +705,7 @@ impl WmlEngine {
                 else {
                     return Ok(());
                 };
-                self.focus_action_for_click(&action_id)?;
+                self.focus_frame_target(&action_id)?;
                 self.activate_frame_action(&action_id)
             }
             EngineInputEvent::Scroll {
@@ -729,7 +737,7 @@ impl WmlEngine {
         Ok(frame)
     }
 
-    fn focus_action_for_click(&mut self, action_id: &str) -> Result<(), String> {
+    fn focus_frame_target(&mut self, action_id: &str) -> Result<(), String> {
         let index = action_id
             .strip_prefix("focus:")
             .and_then(|index| index.parse::<usize>().ok())

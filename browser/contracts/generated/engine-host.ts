@@ -75,7 +75,7 @@ export type EngineFrameSegment = { "type": "text", x: number, text: string, } | 
 
 export type EngineHitRegion = { x: number, y: number, width: number, height: number, actionId: string, targetKind: EngineFocusTargetKind, };
 
-export type EngineFocusState = { index: number, focusId: string, targetKind: EngineFocusTargetKind, };
+export type EngineFocusState = { accessibleName: string, index: number, focusId: string, targetKind: EngineFocusTargetKind, };
 
 export type EngineSelectionState = { "type": "none" } | { "type": "input", controlId: string, name: string, privateInput: boolean, editing: boolean, } | { "type": "select", controlId: string, editing: boolean, value?: string, };
 
@@ -85,7 +85,7 @@ export type EngineControlAssociation = "primary" | "task" | "back";
 
 export type EngineAffordance = { actionId: string, label: string, enabled: boolean, source: EngineAffordanceSource, control: EngineControlAssociation, doName?: string, doType?: string, };
 
-export type EnginePresentationFrame = { contractVersion: number, frameId: string, profileId: string, viewport: EngineViewport, deck: EngineDeckDisplayMetadata, card: EngineCardDisplayMetadata, rows: Array<EngineFrameRow>, hitRegions: Array<EngineHitRegion>, focus?: EngineFocusState, selection: EngineSelectionState, affordances: Array<EngineAffordance>, backAvailable: boolean, };
+export type EnginePresentationFrame = { contractVersion: number, frameId: string, profileId: string, viewport: EngineViewport, deck: EngineDeckDisplayMetadata, card: EngineCardDisplayMetadata, rows: Array<EngineFrameRow>, hitRegions: Array<EngineHitRegion>, focusTargets: Array<EngineFocusState>, focus?: EngineFocusState, selection: EngineSelectionState, affordances: Array<EngineAffordance>, backAvailable: boolean, };
 
 export type EngineInputKey = "up" | "down" | "enter";
 

@@ -219,3 +219,24 @@ fn wml_309_selection_state_never_exposes_password_draft_values() {
     assert!(!serialized.contains("1234"));
     assert!(!serialized.contains("9876"));
 }
+
+#[test]
+fn logical_focus_names_survive_wrapping_and_follow_selection() {
+    let mut engine = WmlEngine::new();
+    engine.load_deck_context(r##"<wml><card id="home"><p><a href="#a">Example Directory</a><br/><a href="#b">ExampleDirectory</a></p></card><card id="a"/><card id="b"/></wml>"##, "https://example.test/", "text/vnd.wap.wml", None).unwrap();
+    engine.set_viewport_cols(7).unwrap();
+    for (index, name) in ["Example Directory", "ExampleDirectory"]
+        .into_iter()
+        .enumerate()
+    {
+        let frame = serde_json::to_value(engine.render_frame().unwrap()).unwrap();
+        assert_eq!(frame["focus"]["focusId"], format!("focus:{index}"));
+        assert_eq!(frame["focusTargets"][index]["accessibleName"], name);
+        assert_eq!(frame["affordances"][0]["label"], name);
+        if index == 0 {
+            engine.handle_key("down".into()).unwrap();
+        }
+    }
+    engine.handle_key("enter".into()).unwrap();
+    assert_eq!(engine.render_frame().unwrap().card.id, "b");
+}
