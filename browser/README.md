@@ -102,7 +102,8 @@ Implemented now:
   - startup preflight for decoder availability
 - Versioned host-managed application state with atomic replacement, safe projection, debounced
   window restore, a clean-exit/crash marker, automatic local recovery, and confirmed network GET
-  recovery
+  recovery. The 1 MiB state file limit includes any trailing newline and leaves room to
+  clear the crash marker on clean exit. Oversized saves preserve the previous file.
 
 Not implemented yet:
 
