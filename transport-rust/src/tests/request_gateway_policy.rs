@@ -38,43 +38,32 @@ fn transport_normalized_request_id_trims_and_rejects_blank() {
 
 #[test]
 fn transport_details_with_request_id_merges_object_details() {
-    let merged =
-        details_with_request_id(Some("req-merge"), Some(serde_json::json!({ "attempt": 2 })))
-            .expect("details should exist");
+    let details = serde_json::json!({ "attempt": 2 });
     assert_eq!(
-        merged.get("requestId").and_then(|value| value.as_str()),
-        Some("req-merge")
+        details_with_request_id(Some(" req-merge "), Some(details)),
+        Some(serde_json::json!({ "attempt": 2, "requestId": "req-merge" }))
     );
     assert_eq!(
-        merged.get("attempt").and_then(|value| value.as_u64()),
-        Some(2)
+        details_with_request_id(Some("req-only"), None),
+        Some(serde_json::json!({ "requestId": "req-only" }))
     );
 }
 
 #[test]
 fn transport_details_with_request_id_keeps_non_object_details_and_handles_blank() {
-    let passthrough = details_with_request_id(Some("req-raw"), Some(serde_json::json!("raw")))
-        .expect("details should exist");
-    assert_eq!(passthrough.as_str(), Some("raw"));
-
-    let blank_id = details_with_request_id(Some("   "), Some(serde_json::json!({ "a": 1 })));
-    assert!(blank_id.is_none());
-}
-
-#[test]
-fn transport_log_event_accepts_blank_or_missing_request_id() {
-    log_transport_event(
-        "transport.test",
-        None,
-        "http://example.test",
-        serde_json::json!({ "ok": true }),
+    let raw = serde_json::json!("raw");
+    assert_eq!(
+        details_with_request_id(Some("req-raw"), Some(raw.clone())),
+        Some(raw)
     );
-    log_transport_event(
-        "transport.test",
-        Some("   "),
-        "http://example.test",
-        serde_json::json!({ "ok": true }),
-    );
+
+    for id in [None, Some("   ")] {
+        assert_eq!(
+            details_with_request_id(id, Some(serde_json::json!({ "attempt": 2 }))),
+            None,
+            "request ID {id:?}"
+        );
+    }
 }
 
 #[test]

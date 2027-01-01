@@ -1,7 +1,6 @@
 package origin
 
 import (
-	"encoding/xml"
 	"net/http"
 	"net/url"
 	"strings"
@@ -31,27 +30,7 @@ func FuzzFormRetryDeck(f *testing.F) {
 		}, strings.TrimSpace(name))
 		for _, form := range []string{"login", "register"} {
 			response := perform(app.Handler(), http.MethodPost, "/"+form+"?s=1", body, "application/x-www-form-urlencoded")
-			if response.Code != http.StatusOK {
-				t.Fatalf("%s retry returned status %d", form, response.Code)
-			}
-			var deck struct {
-				XMLName xml.Name `xml:"wml"`
-				Card    struct {
-					ID     string `xml:"id,attr"`
-					Inputs []struct {
-						Name  string `xml:"name,attr"`
-						Value string `xml:"value,attr"`
-					} `xml:"p>input"`
-				} `xml:"card"`
-			}
-			if err := xml.Unmarshal(response.Body.Bytes(), &deck); err != nil {
-				t.Fatalf("%s returned unreadable WML: %v", form, err)
-			}
-			inputs := deck.Card.Inputs
-			if deck.Card.ID != form || len(inputs) != 2 || inputs[0].Name != "username" ||
-				inputs[0].Value != want || inputs[1].Name != "pin" || inputs[1].Value != "" {
-				t.Fatalf("%s retry with prefill %q got %+v", form, want, deck.Card)
-			}
+			assertFormDeck(t, response, form, want)
 		}
 	})
 }

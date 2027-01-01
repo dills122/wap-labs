@@ -419,38 +419,6 @@ fn transport_map_success_payload_unsupported_content_type_maps_error() {
 }
 
 #[test]
-fn transport_fixture_mapped_unsupported_content_type() {
-    let input: FixtureMapInput =
-        read_json_fixture("unsupported_content_type_mapped", "map_input.json");
-    let expected: FixtureExpected =
-        read_json_fixture("unsupported_content_type_mapped", "expected.json");
-    let body = input.body_bytes();
-    let response = map_success_payload_response(SuccessPayloadParams {
-        status: input.status,
-        is_wap_scheme: input.is_wap_scheme,
-        request_url: &input.request_url,
-        upstream_url: &input.upstream_url,
-        final_url: input.final_url,
-        content_type: input.content_type,
-        body: &body,
-        attempt: input.attempt,
-        elapsed_ms: input.elapsed_ms,
-        request_id: None,
-    });
-    assert_eq!(response.ok, expected.ok);
-    assert_eq!(response.status, expected.status);
-    assert_eq!(response.final_url, expected.final_url);
-    assert_eq!(response.content_type, expected.content_type);
-    assert_eq!(
-        response.error.as_ref().map(|err| err.code.as_str()),
-        expected.error_code.as_deref()
-    );
-    if let Some(expected_wml) = expected.wml.as_deref() {
-        assert_eq!(response.wml.as_deref(), Some(expected_wml));
-    }
-}
-
-#[test]
 fn transport_map_success_payload_wmlc_decode_failure_maps_error() {
     let response = map_success_payload_response(SuccessPayloadParams {
         status: 200,
@@ -610,10 +578,10 @@ fn transport_map_success_payload_wap_protocol_error_uses_original_url() {
     assert_eq!(response.final_url, "wap://example.test/start.wml");
 }
 
-#[test]
-fn transport_fixture_mapped_protocol_error_5xx() {
-    let input: FixtureMapInput = read_json_fixture("protocol_error_5xx_mapped", "map_input.json");
-    let expected: FixtureExpected = read_json_fixture("protocol_error_5xx_mapped", "expected.json");
+#[track_caller]
+fn assert_mapped_fixture(name: &str) {
+    let input: FixtureMapInput = read_json_fixture(name, "map_input.json");
+    let expected: FixtureExpected = read_json_fixture(name, "expected.json");
     let body = input.body_bytes();
     let response = map_success_payload_response(SuccessPayloadParams {
         status: input.status,
@@ -635,72 +603,27 @@ fn transport_fixture_mapped_protocol_error_5xx() {
         response.error.as_ref().map(|err| err.code.as_str()),
         expected.error_code.as_deref()
     );
-    if let Some(expected_wml) = expected.wml.as_deref() {
-        assert_eq!(response.wml.as_deref(), Some(expected_wml));
-    }
+    assert_eq!(response.wml, expected.wml);
+}
+
+#[test]
+fn transport_fixture_mapped_unsupported_content_type() {
+    assert_mapped_fixture("unsupported_content_type_mapped");
+}
+
+#[test]
+fn transport_fixture_mapped_protocol_error_5xx() {
+    assert_mapped_fixture("protocol_error_5xx_mapped");
 }
 
 #[test]
 fn transport_fixture_mapped_utf16le_textual_wml_ok() {
-    let input: FixtureMapInput = read_json_fixture("utf16le_textual_wml_mapped", "map_input.json");
-    let expected: FixtureExpected =
-        read_json_fixture("utf16le_textual_wml_mapped", "expected.json");
-    let body = input.body_bytes();
-    let response = map_success_payload_response(SuccessPayloadParams {
-        status: input.status,
-        is_wap_scheme: input.is_wap_scheme,
-        request_url: &input.request_url,
-        upstream_url: &input.upstream_url,
-        final_url: input.final_url,
-        content_type: input.content_type,
-        body: &body,
-        attempt: input.attempt,
-        elapsed_ms: input.elapsed_ms,
-        request_id: None,
-    });
-    assert_eq!(response.ok, expected.ok);
-    assert_eq!(response.status, expected.status);
-    assert_eq!(response.final_url, expected.final_url);
-    assert_eq!(response.content_type, expected.content_type);
-    assert_eq!(
-        response.error.as_ref().map(|err| err.code.as_str()),
-        expected.error_code.as_deref()
-    );
-    if let Some(expected_wml) = expected.wml.as_deref() {
-        assert_eq!(response.wml.as_deref(), Some(expected_wml));
-    }
+    assert_mapped_fixture("utf16le_textual_wml_mapped");
 }
 
 #[test]
 fn transport_fixture_mapped_utf16_odd_length_protocol_error() {
-    let input: FixtureMapInput =
-        read_json_fixture("utf16_odd_length_protocol_error_mapped", "map_input.json");
-    let expected: FixtureExpected =
-        read_json_fixture("utf16_odd_length_protocol_error_mapped", "expected.json");
-    let body = input.body_bytes();
-    let response = map_success_payload_response(SuccessPayloadParams {
-        status: input.status,
-        is_wap_scheme: input.is_wap_scheme,
-        request_url: &input.request_url,
-        upstream_url: &input.upstream_url,
-        final_url: input.final_url,
-        content_type: input.content_type,
-        body: &body,
-        attempt: input.attempt,
-        elapsed_ms: input.elapsed_ms,
-        request_id: None,
-    });
-    assert_eq!(response.ok, expected.ok);
-    assert_eq!(response.status, expected.status);
-    assert_eq!(response.final_url, expected.final_url);
-    assert_eq!(response.content_type, expected.content_type);
-    assert_eq!(
-        response.error.as_ref().map(|err| err.code.as_str()),
-        expected.error_code.as_deref()
-    );
-    if let Some(expected_wml) = expected.wml.as_deref() {
-        assert_eq!(response.wml.as_deref(), Some(expected_wml));
-    }
+    assert_mapped_fixture("utf16_odd_length_protocol_error_mapped");
 }
 
 #[test]

@@ -54,6 +54,11 @@ func newTestApp(t *testing.T, mutate func(*Config)) (*App, *testClock) {
 	return app, clock
 }
 
+func enableE2EFixtures(config *Config) {
+	config.E2EFixtureMode = true
+	config.OriginInstanceID = "origin-run-7"
+}
+
 func perform(handler http.Handler, method, target, body, contentType string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, target, strings.NewReader(body))
 	if contentType != "" {
@@ -158,10 +163,7 @@ func TestE2EActionCorrelationIsDisabledByDefault(t *testing.T) {
 }
 
 func TestE2ERecoveryDeckUsesCanonicalWML13Doctype(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 	response := perform(app.Handler(), http.MethodGet, "/e2e/recovery.wml", "", "")
 	if response.Code != http.StatusOK {
 		t.Fatalf("recovery fixture status = %d, want 200", response.Code)
@@ -186,8 +188,7 @@ func TestE2ERecoveryDeckUsesCanonicalWML13Doctype(t *testing.T) {
 
 func TestE2ESlowBodyFlushesBeforeClientCancellation(t *testing.T) {
 	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
+		enableE2EFixtures(config)
 		config.E2ENavigationDelay = time.Minute
 	})
 	server := httptest.NewServer(app.Handler())
@@ -220,8 +221,7 @@ func TestE2ESlowBodyFlushesBeforeClientCancellation(t *testing.T) {
 
 func TestE2ESlowBodyCompletesValidDeck(t *testing.T) {
 	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
+		enableE2EFixtures(config)
 		config.E2ENavigationDelay = time.Millisecond
 	})
 	response := perform(app.Handler(), http.MethodGet, "/e2e/navigation/slow-body-a1/slow-body.wml", "", "")
@@ -235,14 +235,15 @@ func TestE2ESlowBodyCompletesValidDeck(t *testing.T) {
 	assertActionOracle(t, app, "slow-body-a1", "navigation", 1, "success")
 }
 
-func TestE2ESlowBodyRejectsInvalidActionID(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
-	response := perform(app.Handler(), http.MethodGet, "/e2e/navigation/not-valid/slow-body.wml", "", "")
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid slow-body action status = %d, want 400", response.Code)
+func TestE2ENavigationRejectsInvalidActionID(t *testing.T) {
+	for _, route := range []string{"slow-body.wml", "slow.wml", "invalid.wmlc"} {
+		t.Run(route, func(t *testing.T) {
+			app, _ := newTestApp(t, enableE2EFixtures)
+			response := perform(app.Handler(), http.MethodGet, "/e2e/navigation/not-valid/"+route, "", "")
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("invalid action status = %d, want 400", response.Code)
+			}
+		})
 	}
 }
 
@@ -251,10 +252,7 @@ func TestE2ESlowBodyRejectsInvalidActionID(t *testing.T) {
 type noFlushWriter struct{ http.ResponseWriter }
 
 func TestE2ESlowBodyReportsUnsupportedFlush(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 	request := httptest.NewRequest(http.MethodGet, "/e2e/navigation/slow-body-a1/slow-body.wml", nil)
 	response := httptest.NewRecorder()
 	app.Handler().ServeHTTP(noFlushWriter{response}, request)
@@ -278,8 +276,7 @@ func waitForActionPhase(t *testing.T, app *App, actionID, phase string) {
 
 func TestE2ESlowNavigationRecordsOneSuccessfulRequest(t *testing.T) {
 	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
+		enableE2EFixtures(config)
 		config.E2ENavigationDelay = time.Millisecond
 	})
 
@@ -290,22 +287,9 @@ func TestE2ESlowNavigationRecordsOneSuccessfulRequest(t *testing.T) {
 	assertActionOracle(t, app, "slow-case-a1", "navigation", 1, "success")
 }
 
-func TestE2ESlowNavigationRejectsInvalidActionID(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
-
-	response := perform(app.Handler(), http.MethodGet, "/e2e/navigation/not-valid/slow.wml", "", "")
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid slow navigation action status = %d, want 400", response.Code)
-	}
-}
-
 func TestE2ESlowNavigationRecordsClientCancellation(t *testing.T) {
 	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
+		enableE2EFixtures(config)
 		config.E2ENavigationDelay = time.Minute
 	})
 	request := httptest.NewRequest(
@@ -322,22 +306,79 @@ func TestE2ESlowNavigationRecordsClientCancellation(t *testing.T) {
 	assertActionOracle(t, app, "cancel-case-a1", "navigation", 1, "cancelled")
 }
 
-func TestFormsReloadSameDeckBeforeSubmittingPostfields(t *testing.T) {
-	app, _ := newTestApp(t, nil)
+// Parse the submitted fields from the accept action, regardless of XML attribute order.
+func assertFormDeck(t *testing.T, response *httptest.ResponseRecorder, form, username string) string {
+	t.Helper()
+	if response.Code != http.StatusOK {
+		t.Fatalf("%s form returned status %d", form, response.Code)
+	}
+	type field struct {
+		Name  string `xml:"name,attr"`
+		Value string `xml:"value,attr"`
+	}
+	var deck struct {
+		XMLName xml.Name `xml:"wml"`
+		Card    struct {
+			ID     string `xml:"id,attr"`
+			Inputs []struct {
+				Name  string `xml:"name,attr"`
+				Value string `xml:"value,attr"`
+				Type  string `xml:"type,attr"`
+			} `xml:"p>input"`
+			Actions []struct {
+				Type string `xml:"type,attr"`
+				Go   struct {
+					Method string  `xml:"method,attr"`
+					Cache  string  `xml:"cache-control,attr"`
+					Href   string  `xml:"href,attr"`
+					Fields []field `xml:"postfield"`
+				} `xml:"go"`
+			} `xml:"do"`
+		} `xml:"card"`
+	}
+	if err := xml.Unmarshal(response.Body.Bytes(), &deck); err != nil {
+		t.Fatalf("%s returned unreadable WML: %v", form, err)
+	}
+	inputs := deck.Card.Inputs
+	if deck.Card.ID != form || len(inputs) != 2 || inputs[0].Name != "username" ||
+		inputs[0].Value != username || inputs[1].Name != "pin" ||
+		inputs[1].Type != "password" || inputs[1].Value != "" {
+		t.Fatalf("%s with prefill %q got card %q inputs %+v", form, username, deck.Card.ID, inputs)
+	}
+	for _, action := range deck.Card.Actions {
+		if action.Type != "accept" {
+			continue
+		}
+		post := action.Go
+		want := []field{{"username", "$(username)"}, {"pin", "$(pin)"}}
+		if post.Method != "post" || post.Cache != "no-cache" || post.Href == "" || !slices.Equal(post.Fields, want) {
+			t.Fatalf("%s invalid accept action: %+v", form, post)
+		}
+		return post.Href
+	}
+	t.Fatalf("%s missing accept action", form)
+	return ""
+}
 
-	for _, path := range []string{"/register", "/login"} {
-		t.Run(path, func(t *testing.T) {
-			response := perform(app.Handler(), http.MethodGet, path, "", "")
-			if response.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d", path, response.Code)
+// Kannel strips no-cache. Posting to the current deck would drop the postfields,
+// including on a validation retry, so the target must change on each response.
+func TestFormDecksNeverPostToTheirOwnURL(t *testing.T) {
+	for _, form := range []string{"register", "login"} {
+		t.Run(form, func(t *testing.T) {
+			app, _ := newTestApp(t, nil)
+			handler := app.Handler()
+			path := "/" + form
+			page := perform(handler, http.MethodGet, path, "", "")
+			target := assertFormDeck(t, page, form, "")
+			if target != path+"?s=1" {
+				t.Fatalf("initial target = %q, want %s?s=1", target, path)
 			}
-			body := response.Body.String()
-			if !strings.Contains(body, `method="post" cache-control="no-cache" href="`+path+`?s=1"`) {
-				t.Fatalf("GET %s omitted reload policy or distinct submit target: %s", path, body)
-			}
-			for _, name := range []string{"username", "pin"} {
-				if !strings.Contains(body, `<postfield name="`+name+`" value="$(`+name+`)"/>`) {
-					t.Fatalf("GET %s omitted %s postfield: %s", path, name, body)
+			for attempt := 1; attempt <= 3; attempt++ {
+				current := target
+				page = perform(handler, http.MethodPost, current, "username=&pin=", "application/x-www-form-urlencoded")
+				target = assertFormDeck(t, page, form, "")
+				if target == current {
+					t.Fatalf("retry %d posts to its own URL %q", attempt, current)
 				}
 			}
 		})
@@ -345,10 +386,7 @@ func TestFormsReloadSameDeckBeforeSubmittingPostfields(t *testing.T) {
 }
 
 func TestE2EFormGETPreservesStrictActionIDIntoPOST(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 
 	for _, test := range []struct {
 		path string
@@ -359,22 +397,16 @@ func TestE2EFormGETPreservesStrictActionIDIntoPOST(t *testing.T) {
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			response := perform(app.Handler(), http.MethodGet, test.path+"?e2e_action="+test.id, "", "")
-			if response.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d", test.path, response.Code)
-			}
-			want := `method="post" cache-control="no-cache" href="` + test.path + `?s=1&amp;e2e_action=` + test.id + `"`
-			if !strings.Contains(response.Body.String(), want) {
-				t.Fatalf("GET %s did not preserve a reload-safe action ID: %s", test.path, response.Body.String())
+			target := assertFormDeck(t, response, strings.TrimPrefix(test.path, "/"), "")
+			if want := test.path + "?s=1&e2e_action=" + test.id; target != want {
+				t.Fatalf("GET %s submit target = %q, want %q", test.path, target, want)
 			}
 		})
 	}
 }
 
 func TestE2EActionCorrelationRejectsInvalidAndOversizedIDs(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 
 	invalid := []string{
 		"UPPER-a1",
@@ -405,10 +437,7 @@ func TestE2EActionCorrelationRejectsInvalidAndOversizedIDs(t *testing.T) {
 }
 
 func TestE2EValidationAdvancesToFreshAttemptAndCountsEachPOST(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 	handler := app.Handler()
 
 	firstID := "register-flow-a1"
@@ -442,10 +471,7 @@ func TestE2EValidationAdvancesToFreshAttemptAndCountsEachPOST(t *testing.T) {
 }
 
 func TestE2ELoginValidationAdvancesAttempt(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 
 	failed := perform(app.Handler(), http.MethodPost, "/login?e2e_action=login-flow-a1", "username=unknown&pin=9876", "application/x-www-form-urlencoded")
 	if failed.Code != http.StatusOK || !strings.Contains(failed.Body.String(), `href="/login?s=1&amp;e2e_action=login-flow-a2"`) {
@@ -456,10 +482,7 @@ func TestE2ELoginValidationAdvancesAttempt(t *testing.T) {
 }
 
 func TestE2EActionCorrelationCountsRejectedPOSTAttempts(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 
 	response := perform(app.Handler(), http.MethodPost, "/register?e2e_action=register-rejected-a1", `{}`, "application/json")
 	if response.Code != http.StatusUnsupportedMediaType {
@@ -470,8 +493,7 @@ func TestE2EActionCorrelationCountsRejectedPOSTAttempts(t *testing.T) {
 
 func TestE2EActionCorrelationIsBoundedAndExpires(t *testing.T) {
 	app, clock := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
+		enableE2EFixtures(config)
 		config.MaxE2EActions = 2
 		config.E2EActionTTL = time.Minute
 	})
@@ -499,10 +521,7 @@ func TestE2EActionCorrelationIsBoundedAndExpires(t *testing.T) {
 }
 
 func TestE2EConcurrentActionsHaveIndependentCounts(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 	handler := app.Handler()
 	ids := []string{"parallel-one-a1", "parallel-two-a1"}
 	for _, id := range ids {
@@ -681,21 +700,6 @@ func TestHostProfilesLinkToTheirExamples(t *testing.T) {
 		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `href="`+test.link+`"`) {
 			t.Errorf("GET http://%s/ does not link %s: %d %s", test.host, test.link, response.Code, response.Body.String())
 		}
-	}
-}
-
-func TestAuthFormsRenderPINAsPasswordInput(t *testing.T) {
-	app, _ := newTestApp(t, nil)
-	for _, path := range []string{"/login", "/register"} {
-		t.Run(path, func(t *testing.T) {
-			response := perform(app.Handler(), http.MethodGet, path, "", "")
-			if response.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d", path, response.Code)
-			}
-			if !strings.Contains(response.Body.String(), `<input name="pin" type="password"`) {
-				t.Fatalf("GET %s PIN input is not a password control", path)
-			}
-		})
 	}
 }
 
@@ -1058,10 +1062,7 @@ func TestE2EInvalidDeckIsFixtureOnlyAndCorrelated(t *testing.T) {
 	if got := perform(ordinary.Handler(), http.MethodGet, path, "", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("ordinary origin exposed invalid deck fixture: %d", got.Code)
 	}
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
+	app, _ := newTestApp(t, enableE2EFixtures)
 	response := perform(app.Handler(), http.MethodGet, path, "", "")
 	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/vnd.wap.wmlc" {
 		t.Fatalf("invalid deck response = %d content-type %q", response.Code, response.Header().Get("Content-Type"))
@@ -1072,24 +1073,13 @@ func TestE2EInvalidDeckIsFixtureOnlyAndCorrelated(t *testing.T) {
 	assertActionOracle(t, app, "invalid-deck-a1", "navigation", 1, "success")
 }
 
-func TestE2EInvalidDeckRejectsInvalidActionID(t *testing.T) {
-	app, _ := newTestApp(t, func(config *Config) {
-		config.E2EFixtureMode = true
-		config.OriginInstanceID = "origin-run-7"
-	})
-	response := perform(app.Handler(), http.MethodGet, "/e2e/navigation/not-valid/invalid.wmlc", "", "")
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("invalid deck action status = %d, want 400", response.Code)
-	}
-}
-
 func TestE2ETimeoutNavigationIsFixtureOnlyAndCorrelated(t *testing.T) {
 	const path = "/e2e/navigation/timeout-case-a1/timeout.wml"
 	ordinary, _ := newTestApp(t, nil)
 	if got := perform(ordinary.Handler(), http.MethodGet, path, "", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("ordinary origin exposed timeout fixture: %d", got.Code)
 	}
-	app, _ := newTestApp(t, func(config *Config) { config.E2EFixtureMode = true; config.OriginInstanceID = "origin-run-7" })
+	app, _ := newTestApp(t, enableE2EFixtures)
 	request := httptest.NewRequest(http.MethodGet, path, nil)
 	ctx, cancel := context.WithCancel(request.Context())
 	cancel()
@@ -1103,7 +1093,7 @@ func TestE2ESlowPostIsFixtureOnlyAndCorrelated(t *testing.T) {
 	if got := perform(ordinary.Handler(), http.MethodPost, path, "", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("ordinary origin exposed slow POST fixture: %d", got.Code)
 	}
-	app, _ := newTestApp(t, func(config *Config) { config.E2EFixtureMode = true; config.OriginInstanceID = "origin-run-7" })
+	app, _ := newTestApp(t, enableE2EFixtures)
 	request := httptest.NewRequest(http.MethodPost, path, nil)
 	ctx, cancel := context.WithCancel(request.Context())
 	cancel()
@@ -1119,7 +1109,7 @@ func TestE2EFailureResponsesAreFixtureOnlyAndCorrelated(t *testing.T) {
 			if got := perform(ordinary.Handler(), http.MethodGet, path, "", ""); got.Code != http.StatusNotFound {
 				t.Fatalf("ordinary origin exposed fixture: %d", got.Code)
 			}
-			app, _ := newTestApp(t, func(config *Config) { config.E2EFixtureMode = true; config.OriginInstanceID = "origin-run-7" })
+			app, _ := newTestApp(t, enableE2EFixtures)
 			server := httptest.NewServer(app.Handler())
 			defer server.Close()
 			response, err := server.Client().Get(server.URL + path)
@@ -1146,7 +1136,7 @@ func TestE2EPostHistoryFixtureRequiresOriginalFieldsAndCountsReceipts(t *testing
 	if response := perform(ordinary.Handler(), http.MethodGet, base+"form.wml", "", ""); response.Code != http.StatusNotFound {
 		t.Fatalf("history fixture exposed outside fixture mode: %d", response.Code)
 	}
-	app, _ := newTestApp(t, func(config *Config) { config.E2EFixtureMode = true; config.OriginInstanceID = "origin-run-7" })
+	app, _ := newTestApp(t, enableE2EFixtures)
 	for _, endpoint := range []string{"form.wml", "next.wml"} {
 		response := perform(app.Handler(), http.MethodGet, base+endpoint, "", "")
 		if response.Code != http.StatusOK {
@@ -1173,45 +1163,10 @@ func TestE2EScriptFailureDeckIsFixtureOnlyAndCorrelated(t *testing.T) {
 	if response := perform(ordinary.Handler(), http.MethodGet, path, "", ""); response.Code != http.StatusNotFound {
 		t.Fatalf("script fixture exposed outside fixture mode: %d", response.Code)
 	}
-	app, _ := newTestApp(t, func(config *Config) { config.E2EFixtureMode = true; config.OriginInstanceID = "origin-run-7" })
+	app, _ := newTestApp(t, enableE2EFixtures)
 	response := perform(app.Handler(), http.MethodGet, path, "", "")
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "script:missing.wmlsc#main") {
 		t.Fatalf("script fixture missing expected action: status %d", response.Code)
 	}
 	assertActionOracle(t, app, "script-native-001-a1", "navigation", 1, "success")
-}
-
-// A WML user agent drops postfields when a go targets the current deck unless cache-control is
-// "no-cache", and Kannel's WML compiler strips that attribute, so a form deck must never post to
-// the URL it was served from (including a deck returned by a previous POST).
-func TestFormDecksNeverPostToTheirOwnURL(t *testing.T) {
-	app, _ := newTestApp(t, nil)
-	handler := app.Handler()
-	goHref := func(body string) string {
-		const marker = `<go method="post"`
-		start := strings.Index(body, marker)
-		if start < 0 {
-			t.Fatalf("deck has no POST go: %s", body)
-		}
-		rest := body[start:]
-		hrefStart := strings.Index(rest, `href="`) + len(`href="`)
-		hrefEnd := strings.Index(rest[hrefStart:], `"`)
-		return strings.ReplaceAll(rest[hrefStart:hrefStart+hrefEnd], "&amp;", "&")
-	}
-	for _, form := range []string{"/register", "/login"} {
-		page := perform(handler, http.MethodGet, form, "", "")
-		current := form
-		for attempt := 0; attempt < 3; attempt++ {
-			target := goHref(page.Body.String())
-			if target == current {
-				t.Fatalf("%s attempt %d posts to its own URL %q", form, attempt, target)
-			}
-			current = target
-			// Empty submission re-renders the form with a validation error.
-			page = perform(handler, http.MethodPost, target, "username=&pin=", "application/x-www-form-urlencoded")
-			if page.Code != http.StatusOK {
-				t.Fatalf("%s POST status = %d", form, page.Code)
-			}
-		}
-	}
 }

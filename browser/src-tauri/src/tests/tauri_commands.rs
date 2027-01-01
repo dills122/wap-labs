@@ -1189,115 +1189,114 @@ fn tauri_frame_command_wrappers_handle_focused_select_edit_commands() {
     assert_eq!(cancelled.snapshot.focused_select_edit_name, None);
 }
 
-#[test]
-fn tauri_command_wrappers_submit_two_input_post_payload_after_edit_flow() {
-    let state = AppState::default();
-    let wml = r##"
+fn login_request(user_field: &str, pin_field: &str) -> LoadDeckContextRequest {
+    let wml = format!(
+        r#"
     <wml>
       <card id="login">
         <do type="accept">
           <go method="post" href="/login">
-            <postfield name="username" value="$(username)"/>
-            <postfield name="pin" value="$(pin)"/>
+            <postfield name="username" value="{user_field}"/>
+            <postfield name="pin" value="{pin_field}"/>
           </go>
         </do>
         <p>User: <input name="username" value="" type="text"/></p>
         <p>PIN: <input name="pin" value="" type="password"/></p>
       </card>
     </wml>
-    "##;
+    "#
+    );
+    LoadDeckContextRequest {
+        wml_xml: canonical_text_wml(&wml),
+        base_url: "wap://localhost/login".to_string(),
+        content_type: "text/vnd.wap.wml".to_string(),
+        raw_bytes_base64: None,
+        referring_url: None,
+        navigation_url: None,
+        navigation_kind: None,
+    }
+}
 
-    super::super::engine_load_deck_context(
-        borrowed_state(&state),
-        LoadDeckContextRequest {
-            wml_xml: canonical_text_wml(wml),
-            base_url: "wap://localhost/login".to_string(),
-            content_type: "text/vnd.wap.wml".to_string(),
-            raw_bytes_base64: None,
-            referring_url: None,
-            navigation_url: None,
-            navigation_kind: None,
-        },
-    )
-    .expect("load should succeed");
+#[track_caller]
+fn edit_login_until_pin_draft(state: &AppState, request: LoadDeckContextRequest, username: &str) {
+    super::super::engine_load_deck_context(borrowed_state(state), request)
+        .expect("load should succeed");
 
-    super::super::engine_begin_focused_input_edit(borrowed_state(&state))
+    super::super::engine_begin_focused_input_edit(borrowed_state(state))
         .expect("begin username edit should succeed");
     super::super::engine_set_focused_input_edit_draft(
-        borrowed_state(&state),
+        borrowed_state(state),
         SetFocusedInputEditDraftRequest {
-            value: "usern1220".to_string(),
+            value: username.to_string(),
         },
     )
     .expect("username draft should succeed");
     super::super::engine_handle_key(
-        borrowed_state(&state),
+        borrowed_state(state),
         HandleKeyRequest {
             key: EngineKey::Down,
         },
     )
     .expect("down key should commit username and move focus");
 
-    super::super::engine_begin_focused_input_edit(borrowed_state(&state))
+    super::super::engine_begin_focused_input_edit(borrowed_state(state))
         .expect("begin pin edit should succeed");
-    super::super::engine_set_focused_input_edit_draft(
-        borrowed_state(&state),
+    let draft = super::super::engine_set_focused_input_edit_draft(
+        borrowed_state(state),
         SetFocusedInputEditDraftRequest {
             value: "1220".to_string(),
         },
     )
     .expect("pin draft should succeed");
-    super::super::engine_commit_focused_input_edit(borrowed_state(&state))
-        .expect("pin commit should succeed");
+    assert_eq!(draft.focused_input_edit_name.as_deref(), Some("pin"));
+}
 
+#[track_caller]
+fn assert_login_submission(state: &AppState, payload: &str) {
     let submitted = super::super::engine_handle_key(
-        borrowed_state(&state),
+        borrowed_state(state),
         HandleKeyRequest {
             key: EngineKey::Enter,
         },
     )
     .expect("enter should execute accept action");
-    let policy = submitted
+    assert_eq!(submitted.focused_input_edit_name, None);
+    assert_eq!(submitted.focused_input_edit_value, None);
+    let post = submitted
         .external_navigation_request_policy
-        .expect("submit should emit external navigation request policy");
-    let post_context = policy
+        .expect("submit should emit external navigation request policy")
         .post_context
         .expect("submit should include post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=usern1220&pin=1220")
-    );
+    assert_eq!(post.payload.as_deref(), Some(payload));
+}
+
+#[test]
+fn tauri_command_wrappers_submit_two_input_post_payload_after_edit_flow() {
+    let state = AppState::default();
+    let request = login_request("$(username)", "$(pin)");
+    edit_login_until_pin_draft(&state, request, "usern1220");
+    let committed = super::super::engine_commit_focused_input_edit(borrowed_state(&state))
+        .expect("pin commit should succeed");
+    assert_eq!(committed.focused_input_edit_name, None);
+    assert!(committed.external_navigation_request_policy.is_none());
+
+    assert_login_submission(&state, "username=usern1220&pin=1220");
+}
+
+#[test]
+fn tauri_command_wrappers_submit_uses_name_fallback_for_empty_templates() {
+    let state = AppState::default();
+    edit_login_until_pin_draft(&state, login_request("", ""), "tester");
+
+    assert_login_submission(&state, "username=tester&pin=1220");
 }
 
 #[test]
 fn tauri_frame_submit_commits_active_pin_before_building_post_payload() {
     let state = AppState::default();
-    let wml = r##"
-    <wml>
-      <card id="login">
-        <do type="accept">
-          <go method="post" href="/login">
-            <postfield name="username" value="$(username)"/>
-            <postfield name="pin" value="$(pin)"/>
-          </go>
-        </do>
-        <p>User: <input name="username" value="" type="text"/></p>
-        <p>PIN: <input name="pin" value="" type="password"/></p>
-      </card>
-    </wml>
-    "##;
-
     super::super::engine_load_deck_context_frame(
         borrowed_state(&state),
-        LoadDeckContextRequest {
-            wml_xml: canonical_text_wml(wml),
-            base_url: "wap://localhost/login".to_string(),
-            content_type: "text/vnd.wap.wml".to_string(),
-            raw_bytes_base64: None,
-            referring_url: None,
-            navigation_url: None,
-            navigation_kind: None,
-        },
+        login_request("$(username)", "$(pin)"),
     )
     .expect("frame load should succeed");
 
@@ -1362,83 +1361,6 @@ fn tauri_frame_submit_commits_active_pin_before_building_post_payload() {
     assert_eq!(
         post_context.payload.as_deref(),
         Some("username=dills122&pin=1220")
-    );
-}
-
-#[test]
-fn tauri_command_wrappers_submit_uses_name_fallback_for_empty_templates() {
-    let state = AppState::default();
-    let wml = r##"
-    <wml>
-      <card id="login">
-        <do type="accept">
-          <go method="post" href="/login">
-            <postfield name="username" value=""/>
-            <postfield name="pin" value=""/>
-          </go>
-        </do>
-        <p>User: <input name="username" value="" type="text"/></p>
-        <p>PIN: <input name="pin" value="" type="password"/></p>
-      </card>
-    </wml>
-    "##;
-
-    super::super::engine_load_deck_context(
-        borrowed_state(&state),
-        LoadDeckContextRequest {
-            wml_xml: canonical_text_wml(wml),
-            base_url: "wap://localhost/login".to_string(),
-            content_type: "text/vnd.wap.wml".to_string(),
-            raw_bytes_base64: None,
-            referring_url: None,
-            navigation_url: None,
-            navigation_kind: None,
-        },
-    )
-    .expect("load should succeed");
-
-    super::super::engine_begin_focused_input_edit(borrowed_state(&state))
-        .expect("begin username edit should succeed");
-    super::super::engine_set_focused_input_edit_draft(
-        borrowed_state(&state),
-        SetFocusedInputEditDraftRequest {
-            value: "tester".to_string(),
-        },
-    )
-    .expect("username draft should succeed");
-    super::super::engine_handle_key(
-        borrowed_state(&state),
-        HandleKeyRequest {
-            key: EngineKey::Down,
-        },
-    )
-    .expect("down key should commit username and move focus");
-
-    super::super::engine_begin_focused_input_edit(borrowed_state(&state))
-        .expect("begin pin edit should succeed");
-    super::super::engine_set_focused_input_edit_draft(
-        borrowed_state(&state),
-        SetFocusedInputEditDraftRequest {
-            value: "1220".to_string(),
-        },
-    )
-    .expect("pin draft should succeed");
-    let submitted = super::super::engine_handle_key(
-        borrowed_state(&state),
-        HandleKeyRequest {
-            key: EngineKey::Enter,
-        },
-    )
-    .expect("enter should execute accept action");
-    let policy = submitted
-        .external_navigation_request_policy
-        .expect("submit should emit external navigation request policy");
-    let post_context = policy
-        .post_context
-        .expect("submit should include post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=tester&pin=1220")
     );
 }
 

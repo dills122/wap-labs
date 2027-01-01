@@ -77,8 +77,21 @@ fn enter_accept_post_action_sets_external_navigation_post_context() {
     );
 }
 
-#[test]
-fn focused_input_commit_feeds_accept_postfield_payload_resolution() {
+#[track_caller]
+fn assert_login_post(engine: &WmlEngine, payload: &str) {
+    assert_eq!(
+        engine.external_navigation_intent().as_deref(),
+        Some("wap://localhost/login")
+    );
+    let post = engine
+        .external_navigation_request_policy()
+        .expect("accept should emit a request policy")
+        .post_context
+        .expect("POST should include a post context");
+    assert_eq!(post.payload.as_deref(), Some(payload));
+}
+
+fn username_draft(value: &str) -> WmlEngine {
     let mut engine = WmlEngine::new();
     let xml = r##"
         <wml>
@@ -99,10 +112,14 @@ fn focused_input_commit_feeds_accept_postfield_payload_resolution() {
     engine
         .begin_focused_input_edit()
         .expect("begin focused input edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("BOB".to_string()));
-    assert!(engine
-        .commit_focused_input_edit()
-        .expect("commit focused input should succeed"));
+    assert!(engine.set_focused_input_edit_draft(value.to_string()));
+    engine
+}
+
+#[test]
+fn focused_input_commit_feeds_accept_postfield_payload_resolution() {
+    let mut engine = username_draft("BOB");
+    assert!(engine.commit_focused_input_edit().expect("commit username"));
 
     let accept_action = engine
         .active_do_action_internal("accept")
@@ -112,222 +129,96 @@ fn focused_input_commit_feeds_accept_postfield_payload_resolution() {
         .execute_card_task_action(&accept_action)
         .expect("accept action execution should succeed");
 
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(post_context.payload.as_deref(), Some("username=BOB"));
+    assert_login_post(&engine, "username=BOB");
 }
 
 #[test]
 fn enter_on_input_with_accept_action_submits_post_context_payload() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <input name="UserName" value="AHMED" type="text"/>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(UserName)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+    let mut engine = username_draft("BOB");
+    assert!(engine.commit_focused_input_edit().expect("commit username"));
 
-    engine
-        .begin_focused_input_edit()
-        .expect("begin focused input edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("BOB".to_string()));
-    assert!(engine
-        .commit_focused_input_edit()
-        .expect("commit focused input should succeed"));
-
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should submit accept action");
-    assert_eq!(
-        engine.external_navigation_intent().as_deref(),
-        Some("wap://localhost/login")
-    );
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(post_context.payload.as_deref(), Some("username=BOB"));
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=BOB");
 }
 
 #[test]
 fn enter_while_input_edit_active_commits_and_submits_accept_in_one_keypress() {
+    let mut engine = username_draft("dylan");
+    engine
+        .handle_key("enter".to_string())
+        .expect("commit and submit");
+
+    assert_eq!(
+        engine.get_var("UserName".to_string()).as_deref(),
+        Some("dylan")
+    );
+    assert_eq!(engine.focused_input_edit_name(), None);
+    assert_login_post(&engine, "username=dylan");
+}
+
+fn login_form((user, pin): (&str, &str), (user_field, pin_field): (&str, &str)) -> WmlEngine {
     let mut engine = WmlEngine::new();
-    let xml = r##"
+    let xml = format!(
+        r#"
         <wml>
-          <card id="home">
-            <input name="UserName" value="AHMED" type="text"/>
+          <card id="login">
+            <p>User: <input name="username" value="{user}" type="text"/></p>
+            <p>PIN: <input name="pin" value="{pin}" type="password"/></p>
             <do type="accept">
               <go method="post" href="/login">
-                <postfield name="username" value="$(UserName)"/>
+                <postfield name="username" value="{user_field}"/>
+                <postfield name="pin" value="{pin_field}"/>
               </go>
             </do>
           </card>
         </wml>
-        "##;
+    "#
+    );
     engine
-        .load_deck_context(xml, "wap://localhost/", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+        .load_deck_context(&xml, "wap://localhost/login", "text/vnd.wap.wml", None)
+        .expect("login form should load");
+    engine
+}
 
+#[track_caller]
+fn edit_login_until_pin_draft(engine: &mut WmlEngine, user: &str, pin: &str) {
     engine
         .begin_focused_input_edit()
-        .expect("begin focused input edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("dylan".to_string()));
-
-    engine
-        .handle_key("enter".to_string())
-        .expect("single enter should commit draft and submit accept action");
-
+        .expect("begin username edit");
+    assert!(engine.set_focused_input_edit_draft(user.to_string()));
+    engine.handle_key("down".to_string()).expect("move to PIN");
     assert_eq!(
-        engine.external_navigation_intent().as_deref(),
-        Some("wap://localhost/login")
+        engine.get_var("username".to_string()).as_deref(),
+        Some(user)
     );
-    assert_eq!(
-        engine.get_var("UserName".to_string()),
-        Some("dylan".to_string())
-    );
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(post_context.payload.as_deref(), Some("username=dylan"));
+
+    engine.begin_focused_input_edit().expect("begin PIN edit");
+    assert!(engine.set_focused_input_edit_draft(pin.to_string()));
+    assert_eq!(engine.focused_input_edit_name().as_deref(), Some("pin"));
 }
 
 #[test]
 fn two_input_focus_move_and_submit_preserves_username_and_pin_payload() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="" type="text"/></p>
-            <p>PIN: <input name="pin" value="" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(username)"/>
-                <postfield name="pin" value="$(pin)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+    let mut engine = login_form(("", ""), ("$(username)", "$(pin)"));
+    edit_login_until_pin_draft(&mut engine, "dylan", "1234");
 
-    engine
-        .begin_focused_input_edit()
-        .expect("begin username edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("dylan".to_string()));
-    engine
-        .handle_key("down".to_string())
-        .expect("moving to pin should commit username");
-
-    engine
-        .begin_focused_input_edit()
-        .expect("begin pin edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("1234".to_string()));
     engine
         .handle_key("enter".to_string())
-        .expect("enter should commit pin and submit accept");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=dylan&pin=1234")
-    );
+        .expect("commit PIN and submit");
+    assert_login_post(&engine, "username=dylan&pin=1234");
 }
 
 #[test]
 fn submit_uses_card_input_values_when_postfield_vars_are_unset() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="usern1220" type="text"/></p>
-            <p>PIN: <input name="pin" value="1220" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(username)"/>
-                <postfield name="pin" value="$(pin)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
-
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should submit accept action");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=usern1220&pin=1220")
-    );
+    let mut engine = login_form(("usern1220", "1220"), ("$(username)", "$(pin)"));
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=usern1220&pin=1220");
 }
 
 #[test]
 fn wml_fx_variable_commit_before_task_commits_active_input_before_accept() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="" type="text"/></p>
-            <p>PIN: <input name="pin" value="" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(username)"/>
-                <postfield name="pin" value="$(pin)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
-
-    engine
-        .begin_focused_input_edit()
-        .expect("begin username edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("usern1220".to_string()));
-    engine
-        .handle_key("down".to_string())
-        .expect("moving to pin should commit username");
-
-    engine
-        .begin_focused_input_edit()
-        .expect("begin pin edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("1220".to_string()));
+    let mut engine = login_form(("", ""), ("$(username)", "$(pin)"));
+    edit_login_until_pin_draft(&mut engine, "usern1220", "1220");
 
     let accept_action = engine
         .active_do_action_internal("accept")
@@ -337,17 +228,8 @@ fn wml_fx_variable_commit_before_task_commits_active_input_before_accept() {
         .execute_card_task_action(&accept_action)
         .expect("accept action execution should succeed");
 
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=usern1220&pin=1220")
-    );
-    assert_eq!(engine.get_var("pin".to_string()), Some("1220".to_string()));
+    assert_login_post(&engine, "username=usern1220&pin=1220");
+    assert_eq!(engine.get_var("pin".to_string()).as_deref(), Some("1220"));
     assert_eq!(engine.focused_input_edit_name(), None);
 }
 
@@ -449,176 +331,41 @@ fn wml_fx_variable_commit_before_task_commits_active_select_before_accept() {
 
 #[test]
 fn submit_falls_back_to_postfield_name_when_template_value_is_empty() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="" type="text"/></p>
-            <p>PIN: <input name="pin" value="" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value=""/>
-                <postfield name="pin" value=""/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+    let mut engine = login_form(("", ""), ("", ""));
+    edit_login_until_pin_draft(&mut engine, "tester", "1220");
 
-    engine
-        .begin_focused_input_edit()
-        .expect("begin username edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("tester".to_string()));
-    engine
-        .handle_key("down".to_string())
-        .expect("moving to pin should commit username");
-
-    engine
-        .begin_focused_input_edit()
-        .expect("begin pin edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("1220".to_string()));
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should commit pin and submit accept");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=tester&pin=1220")
-    );
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=tester&pin=1220");
 }
 
 #[test]
-fn submit_falls_back_to_postfield_name_when_postfield_var_expression_name_is_whitespace_padded() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="" type="text"/></p>
-            <p>PIN: <input name="pin" value="" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$( username )"/>
-                <postfield name="pin" value="$( pin )"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+fn submit_trims_expression_names_before_trying_postfield_fallback() {
+    let mut engine = login_form(("", ""), ("$( alias )", "$( missing_pin )"));
+    assert!(engine.set_var("alias".to_string(), "other-user".to_string()));
+    edit_login_until_pin_draft(&mut engine, "tester", "1200");
 
-    engine
-        .begin_focused_input_edit()
-        .expect("begin username edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("tester".to_string()));
-    engine
-        .handle_key("down".to_string())
-        .expect("moving to pin should commit username");
-
-    engine
-        .begin_focused_input_edit()
-        .expect("begin pin edit should succeed");
-    assert!(engine.set_focused_input_edit_draft("1200".to_string()));
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should commit pin and submit accept");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=tester&pin=1200")
-    );
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=other-user&pin=1200");
 }
 
 #[test]
 fn submit_falls_back_to_postfield_name_when_expression_name_is_unresolved() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="tester" type="text"/></p>
-            <p>PIN: <input name="pin" value="1220" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(missing_user_var)"/>
-                <postfield name="pin" value="$(missing_pin_var)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
-
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should submit accept action");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=tester&pin=1220")
+    let mut engine = login_form(
+        ("tester", "1220"),
+        ("$(missing_user_var)", "$(missing_pin_var)"),
     );
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=tester&pin=1220");
 }
 
 #[test]
 fn submit_prefers_non_empty_expression_resolution_over_postfield_name_fallback() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="login">
-            <p>User: <input name="username" value="local-user" type="text"/></p>
-            <p>PIN: <input name="pin" value="1111" type="password"/></p>
-            <do type="accept">
-              <go method="post" href="/login">
-                <postfield name="username" value="$(alias)"/>
-                <postfield name="pin" value="$(pin_alias)"/>
-              </go>
-            </do>
-          </card>
-        </wml>
-        "##;
-    engine
-        .load_deck_context(xml, "wap://localhost/login", "text/vnd.wap.wml", None)
-        .expect("deck should load");
+    let mut engine = login_form(("local-user", "1111"), ("$(alias)", "$(pin_alias)"));
     assert!(engine.set_var("alias".to_string(), "var-user".to_string()));
     assert!(engine.set_var("pin_alias".to_string(), "2222".to_string()));
 
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should submit accept action");
-
-    let policy = engine
-        .external_navigation_request_policy()
-        .expect("post action should emit request policy");
-    let post_context = policy
-        .post_context
-        .expect("post action should populate post context");
-    assert_eq!(
-        post_context.payload.as_deref(),
-        Some("username=var-user&pin=2222")
-    );
+    engine.handle_key("enter".to_string()).expect("submit");
+    assert_login_post(&engine, "username=var-user&pin=2222");
 }
 
 #[test]

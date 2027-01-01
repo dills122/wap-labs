@@ -26,9 +26,7 @@ pub(super) use crate::fetch_policy::{
     DestinationHostClass,
 };
 pub(super) use crate::gateway::{build_gateway_request, build_gateway_request_with_endpoint};
-pub(super) use crate::request_meta::{
-    details_with_request_id, log_transport_event, normalized_request_id,
-};
+pub(super) use crate::request_meta::{details_with_request_id, normalized_request_id};
 pub(super) use crate::responses::{
     invalid_request_response, is_supported_wml_content_type, map_success_payload_response,
     map_terminal_send_error, normalize_content_type, payload_too_large_response,
