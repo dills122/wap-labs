@@ -167,7 +167,9 @@ Address field:
 - Back behaves per route, as it does today. It does not cross from one route to the other.
 
 The separate Load button, the mode segment, the example dropdown, and the context header are
-removed. The deck title moves to the native window title.
+removed. The native window title names what is loaded. WML has no deck title, so the name is
+the example's title for a bundled deck, and for a network deck the current card's title when the
+engine supplies one, otherwise the last part of the address.
 
 ### Stage and handset
 
@@ -457,7 +459,7 @@ Added by this design:
    kept on the card, and not in the frame. Putting it on the handset is engine work across the
    parser, the runtime, and the frame contract. It is a separate engine work item and nothing in
    this design waits for it. The title bar appears when the frame supplies a title and is absent
-   until then. The window title carries the deck title throughout.
+   until then. The plan for that work is [BENCH_ENGINE_CARD_TITLE_PLAN.md](BENCH_ENGINE_CARD_TITLE_PLAN.md).
 4. **Example groups.** The examples manifest has no category field. Grouping needs either one
    added field in the manifest or a mapping derived from existing fields.
 5. **Nothing else.** The trace rail uses only what the runtime snapshot and the frame already
