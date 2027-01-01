@@ -204,6 +204,8 @@ export interface WmlEngineCommon {
   // other thrown script failures remain errors at this boundary.
   // Enter on a focused input validates its draft or current value before Accept.
   // A rejected value stays editable and produces no navigation intent.
+  // If a task fails after committing an active edit, both the draft and the
+  // previous control value survive. Cancel discards the draft, retry uses it.
   handleKey(key: EngineKey): void;
   // Primary typed input boundary for keys, frame-bound logical clicks/actions,
   // and signed row scrolling. Hosts normalize physical wheel input without

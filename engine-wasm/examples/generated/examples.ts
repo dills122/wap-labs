@@ -7727,7 +7727,8 @@ export const EXAMPLES: HostExample[] = [
     "testingAc": [
       "Load the example and confirm the recognized text nested in the vendor wrapper remains visible.",
       "Activate Failure policy and confirm the failure-policy card becomes active.",
-      "Press Select again and confirm the card remains active while the host reports only the safe task-failure message."
+      "Press Select again and confirm the card remains active while the host reports only the safe task-failure message.",
+      "Append X to ADA and press Enter. After the failure, cancel with Escape and type Y. The draft should read ADAY."
     ],
     "flows": [
       {
@@ -7805,11 +7806,64 @@ export const EXAMPLES: HostExample[] = [
                 ]
               }
             }
+          },
+          {
+            "action": {
+              "type": "type-text",
+              "text": "X"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditName": "alias",
+                "focusedInputEditValue": "ADAX"
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "failure",
+                "focusedInputEditValue": "ADAX",
+                "externalNavigationIntent": null
+              },
+              "statusIncludes": "The requested page action could not be completed."
+            }
+          },
+          {
+            "action": {
+              "type": "keyboard",
+              "key": "Escape"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditName": null
+              },
+              "render": {
+                "textIncludes": [
+                  "ADA"
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "type-text",
+              "text": "Y"
+            },
+            "expect": {
+              "state": {
+                "focusedInputEditValue": "ADAY"
+              }
+            }
           }
         ]
       }
     ],
-    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//VENDOR//DTD WML 1.3 POLICY//EN\"\n  \"http://vendor.test/wml13-policy.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>\n      Before vendor policy.\n      <vendor:policy mode=\"constrained\">\n        Recognized content remains available.\n        <a href=\"#failure\">Failure policy</a>\n      </vendor:policy>\n      After vendor policy.\n    </p>\n  </card>\n  <card id=\"failure\">\n    <do type=\"accept\">\n      <go href=\"#missing\">\n        <setvar name=\"PrivateState\" value=\"must-roll-back\"/>\n      </go>\n    </do>\n    <p>Failed actions keep this card active.</p>\n  </card>\n</wml>\n"
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//VENDOR//DTD WML 1.3 POLICY//EN\"\n  \"http://vendor.test/wml13-policy.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>\n      Before vendor policy.\n      <vendor:policy mode=\"constrained\">\n        Recognized content remains available.\n        <a href=\"#failure\">Failure policy</a>\n      </vendor:policy>\n      After vendor policy.\n    </p>\n  </card>\n  <card id=\"failure\">\n    <do type=\"accept\">\n      <go href=\"#missing\">\n        <setvar name=\"PrivateState\" value=\"must-roll-back\"/>\n      </go>\n    </do>\n    <p>Failed actions keep this card active.</p>\n    <p>Name: <input name=\"alias\" value=\"ADA\"/></p>\n  </card>\n</wml>\n"
   },
   {
     "key": "wml307TextEntities",
