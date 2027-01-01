@@ -72,6 +72,54 @@ fn wml_fx_select_init_order_precedence_validation_and_serialization() {
 }
 
 #[test]
+fn wml_204_select_values_distinguish_literal_semicolons_and_duplicate_choices() {
+    let mut engine = WmlEngine::new();
+    let xml = r##"
+      <wml>
+        <card id="pick">
+          <select name="colors" iname="indices" multiple="true" value="red;red">
+            <option value="red" onpick="#removed">Cherry</option>
+            <option value="blue">Sky</option>
+            <option value="red">Rose</option>
+          </select>
+          <select name="single" iname="index" value="red;blue">
+            <option value="red">Red</option>
+            <option value="red;blue">Both</option>
+          </select>
+        </card>
+        <card id="removed"><p>Cherry toggled</p></card>
+      </wml>"##;
+    engine
+        .load_deck(xml)
+        .expect("single and multiple choice controls");
+
+    // WML 11.6.2.1 treats semicolons literally for a single choice. Repeated
+    // defaults in a multiple choice select the first matching index only once.
+    assert_eq!(engine.get_var("single".into()).as_deref(), Some("red;blue"));
+    assert_eq!(engine.get_var("index".into()).as_deref(), Some("2"));
+    assert_eq!(engine.get_var("indices".into()).as_deref(), Some("1"));
+    assert_eq!(engine.get_var("colors".into()).as_deref(), Some("red"));
+
+    // Up wraps to Rose. Distinct selected indices must preserve duplicate
+    // values. The wire order of a multiple choice list is unspecified.
+    for key in ["enter", "up", "enter"] {
+        engine.handle_key(key.into()).unwrap();
+    }
+    let indices = engine.get_var("indices".into()).unwrap();
+    let mut selected = indices.split(';').collect::<Vec<_>>();
+    selected.sort_unstable();
+    assert_eq!(selected, ["1", "3"]);
+    assert_eq!(engine.get_var("colors".into()).as_deref(), Some("red;red"));
+
+    // The onpick target identifies which of the two equal values was toggled.
+    engine.handle_key("enter".into()).unwrap();
+    engine.handle_key("enter".into()).unwrap();
+    assert_eq!(engine.active_card_id().as_deref(), Ok("removed"));
+    assert_eq!(engine.get_var("indices".into()).as_deref(), Some("3"));
+    assert_eq!(engine.get_var("colors".into()).as_deref(), Some("red"));
+}
+
+#[test]
 fn wml_fx_select_value_and_ivalue_references_are_evaluated_before_assignment() {
     // WML-CL-OPTION-VALUE-EVALUATION and WML-CL-SELECT-DEFAULT-PRECEDENCE,
     // WAP-191_104-WML sections 11.6.2.1-11.6.2.2.

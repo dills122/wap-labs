@@ -1110,16 +1110,7 @@ fn fatal_invocation_failure_keeps_engine_recoverable() {
     );
 }
 
-#[test]
-fn invoke_script_ref_publishes_dialog_and_timer_effects_only_for_that_invocation() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home"><p>Home</p></card>
-        </wml>
-        "##;
-    engine.load_deck(xml).expect("deck should load");
-
+pub(super) fn register_dialog_and_timer_fixture(engine: &mut WmlEngine) {
     let mut unit = Vec::new();
     push_string(&mut unit, "wake up");
     unit.push(0x20);
@@ -1136,8 +1127,16 @@ fn invoke_script_ref_publishes_dialog_and_timer_effects_only_for_that_invocation
     unit.push(0x09);
     unit.push(0x01); // clearTimer(token)
     unit.push(0x00);
-    register_legacy_script_fixture(&mut engine, "effects.wmlsc", unit);
+    register_legacy_script_fixture(engine, "effects.wmlsc", unit);
+}
 
+#[test]
+fn invoke_script_ref_publishes_dialog_and_timer_effects_only_for_that_invocation() {
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck(r#"<wml><card id="home"><p>Home</p></card></wml>"#)
+        .unwrap();
+    register_dialog_and_timer_fixture(&mut engine);
     let outcome = engine
         .invoke_script_ref("effects.wmlsc".into())
         .expect("invoke should succeed");
