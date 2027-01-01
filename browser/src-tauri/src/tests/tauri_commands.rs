@@ -283,6 +283,99 @@ fn host_fetch_admission_is_bounded_and_cancel_command_marks_active_work() {
 }
 
 #[test]
+fn queued_fetch_replacements_survive_reordered_completions() {
+    const PADDED: &str = " \tpage\u{2003}";
+    let orders = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    tauri::async_runtime::block_on(async {
+        for ids in [
+            [PADDED, "page", PADDED],
+            ["page", "image", PADDED],
+            [PADDED, "page", "image"],
+            ["image", "page", PADDED],
+        ] {
+            for order in orders {
+                for cancel_at in 0..=ids.len() {
+                    check_fetch_schedule(ids, order, cancel_at).await;
+                }
+            }
+        }
+    });
+}
+
+async fn check_fetch_schedule(raw_ids: [&str; 3], order: [usize; 3], cancel_at: usize) {
+    use std::future::Future;
+    use std::task::{Context, Waker};
+
+    // Stop each real command at admission. Closing the gate lets us choose
+    // completion order without sleeps, network traffic or worker races.
+    let case = format!("ids={raw_ids:?}, order={order:?}, cancel_at={cancel_at}");
+    let state = HostFetchState::default();
+    let _permits = state
+        .admission
+        .try_acquire_many(crate::MAX_CONCURRENT_HOST_FETCHES as u32)
+        .unwrap();
+    let mut queued = [0, 1, 2].map(|index| {
+        let request = FetchDeckRequest {
+            url: format!("http://example.test/{index}.wml"),
+            method: None,
+            headers: None,
+            timeout_ms: None,
+            retries: None,
+            request_id: Some(raw_ids[index].into()),
+            request_policy: None,
+        };
+        let mut fetch = Box::pin(crate::fetch_deck(borrowed_fetch_state(&state), request));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(fetch.as_mut().poll(&mut context).is_pending(), "{case}");
+        fetch
+    });
+    state.admission.close();
+
+    // Only the last registration of an ID can be cancelled. Finishing a
+    // predecessor must neither retire it nor bring an older one back.
+    let ids = raw_ids.map(str::trim);
+    let latest = ids.iter().rposition(|id| *id == "page").unwrap();
+    for step in 0..=order.len() {
+        if step == cancel_at {
+            let found = crate::cancel_fetch(borrowed_fetch_state(&state), "page ".into()).unwrap();
+            assert_eq!(found, !order[..step].contains(&latest), "{case}");
+        }
+        let Some(&index) = order.get(step) else { break };
+        let id = ids[index];
+        let superseded = ids[index + 1..].contains(&id);
+        let outcome = queued[index].as_mut().await;
+        if superseded || (id == "page" && step >= cancel_at) {
+            let response = outcome.expect(&case);
+            assert_eq!(
+                response.final_url,
+                format!("http://example.test/{index}.wml"),
+                "{case}"
+            );
+            assert_eq!(
+                detail_string(&response, "requestId").as_deref(),
+                Some(id),
+                "{case}"
+            );
+            assert_eq!(response.error.unwrap().code, "CANCELLED", "{case}");
+        } else {
+            assert_eq!(
+                outcome.expect_err(&case).code,
+                crate::host_contract::HostCommandErrorCode::TaskSpawnFailed,
+                "{case}"
+            );
+        }
+    }
+    assert!(state.active().is_empty(), "{case}");
+}
+
+#[test]
 fn replacement_fetch_waits_briefly_for_a_cancelled_slot() {
     let state = HostFetchState::default();
     let first = state.admission.clone().try_acquire_owned().unwrap();
