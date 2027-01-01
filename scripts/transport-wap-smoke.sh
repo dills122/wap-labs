@@ -133,7 +133,7 @@ AUTH_FORM_SMOKE_RAN=1
   cd "${ROOT_DIR}/browser/src-tauri"
   export WAP_SMOKE_LOGIN_URL WAP_SMOKE_REGISTER_URL TRANSPORT_WAP_TIMEOUT_MS TRANSPORT_WAP_RETRIES
   run_and_tee "${SMOKE_ARTIFACT_DIR}/browser-auth-forms-smoke.log" \
-    cargo test kannel_public_auth_forms_conceal_pin_and_submit_actual_value -- --ignored --test-threads=1
+    cargo test --test kannel_smoke kannel_public_auth_forms_ -- --ignored --test-threads=1
 )
 
 echo "transport-wap-smoke: PASS (artifacts: ${SMOKE_ARTIFACT_DIR})"

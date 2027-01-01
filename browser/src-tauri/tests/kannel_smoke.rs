@@ -1,7 +1,6 @@
 use lowband_transport_rust::{
-    fetch_deck_in_process_with_profile, FetchCacheControlPolicy, FetchDeckRequest,
-    FetchDestinationPolicy, FetchRequestIntent, FetchRequestMethod, FetchRequestPolicy,
-    FetchRequestPostField, FetchTransportProfile,
+    fetch_deck_in_process_with_profile, FetchDeckRequest, FetchDestinationPolicy,
+    FetchRequestMethod, FetchRequestPolicy, FetchTransportProfile,
 };
 use wavenav_engine::{DrawCmd, WmlEngine};
 
@@ -24,41 +23,23 @@ fn request(url: &str) -> FetchDeckRequest {
     }
 }
 
-fn post_request(url: &str, payload: &str) -> FetchDeckRequest {
+fn post_request(engine: &WmlEngine) -> FetchDeckRequest {
+    let target = engine.external_navigation_intent().expect("POST target");
+    // Cross the same JSON contract as the host. Splitting the encoded payload
+    // into fields here would double-encode '+' and '&' on the wire.
+    let mut policy: FetchRequestPolicy = serde_json::from_value(
+        serde_json::to_value(engine.external_navigation_request_policy()).unwrap(),
+    )
+    .expect("engine policy must decode as a transport policy");
+    let intent = policy.request_intent.as_mut().expect("form request intent");
+    assert_eq!(intent.method, FetchRequestMethod::Post);
+    assert!(!intent.same_deck);
+    intent.source_content_type = Some(engine.content_type());
+    policy.destination_policy = Some(FetchDestinationPolicy::AllowPrivate);
     FetchDeckRequest {
-        url: url.to_string(),
-        method: Some("POST".to_string()),
-        headers: None,
-        timeout_ms: Some(15000),
-        retries: Some(1),
-        request_id: None,
-        request_policy: Some(FetchRequestPolicy {
-            destination_policy: Some(FetchDestinationPolicy::AllowPrivate),
-            cache_control: Some(FetchCacheControlPolicy::NoCache),
-            referer_url: Some(url.to_string()),
-            post_context: None,
-            request_intent: Some(FetchRequestIntent {
-                method: FetchRequestMethod::Post,
-                enctype: "application/x-www-form-urlencoded".to_string(),
-                send_referer: true,
-                accept_charset: Some("utf-8".to_string()),
-                same_deck: false,
-                post_fields: payload
-                    .split('&')
-                    .map(|pair| {
-                        let (name, value) = pair
-                            .split_once('=')
-                            .expect("smoke form payload should contain name/value pairs");
-                        FetchRequestPostField {
-                            name: name.to_string(),
-                            value: value.to_string(),
-                        }
-                    })
-                    .collect(),
-                source_content_type: Some("text/vnd.wap.wml; charset=utf-8".to_string()),
-            }),
-            ua_capability_profile: None,
-        }),
+        method: Some("POST".into()),
+        request_policy: Some(policy),
+        ..request(&target)
     }
 }
 
@@ -100,14 +81,17 @@ fn render_contains(engine: &WmlEngine, expected_text: &str) -> bool {
 }
 
 fn unique_smoke_username(prefix: &str) -> String {
-    let nonce = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock should be monotonic enough for test ids")
-        .as_millis();
+    // A timestamp can contain the test PIN and trip the whole-screen masking check.
+    let nonce: String = uuid::Uuid::new_v4()
+        .as_bytes()
+        .iter()
+        .take(12)
+        .map(|byte| char::from(b'a' + byte % 26))
+        .collect();
     format!("{prefix}{nonce}")
 }
 
-fn edit_auth_form_and_build_payload(url: &str, username: &str, pin: &str) -> String {
+fn edit_auth_form(url: &str, username: &str, pin: &str) -> WmlEngine {
     let transport =
         fetch_deck_in_process_with_profile(request(url), FetchTransportProfile::WapNetCore);
     assert!(
@@ -130,7 +114,7 @@ fn edit_auth_form_and_build_payload(url: &str, username: &str, pin: &str) -> Str
         .expect("PIN edit should begin"));
     assert!(engine.set_focused_input_edit_draft(pin.to_string()));
     assert!(
-        render_contains(&engine, "****"),
+        render_contains(&engine, &"*".repeat(pin.len())),
         "password render should conceal the PIN during editing"
     );
     assert!(
@@ -141,7 +125,7 @@ fn edit_auth_form_and_build_payload(url: &str, username: &str, pin: &str) -> Str
         .commit_focused_input_edit()
         .expect("PIN edit should commit"));
     assert!(
-        render_contains(&engine, "****"),
+        render_contains(&engine, &"*".repeat(pin.len())),
         "password render should conceal the committed PIN"
     );
     assert!(
@@ -156,10 +140,6 @@ fn edit_auth_form_and_build_payload(url: &str, username: &str, pin: &str) -> Str
         .handle_key("enter".to_string())
         .expect("accept action should submit the auth form");
     engine
-        .external_navigation_request_policy()
-        .and_then(|policy| policy.post_context)
-        .and_then(|post_context| post_context.payload)
-        .expect("auth form should produce a POST payload")
 }
 
 #[test]
@@ -291,30 +271,26 @@ fn kannel_public_auth_forms_conceal_pin_and_submit_actual_value() {
     let username = unique_smoke_username("enginesmoke");
     let pin = "1274";
 
-    let register_payload = edit_auth_form_and_build_payload(&register_url, &username, pin);
-    if register_payload != format!("username={username}&pin={pin}") {
-        panic!("registration form POST did not retain the actual PIN");
-    }
-
-    let register = fetch_deck_in_process_with_profile(
-        post_request(&register_url, &register_payload),
-        FetchTransportProfile::WapNetCore,
-    );
+    let submit = |url: &str| {
+        let engine = edit_auth_form(url, &username, pin);
+        let request = post_request(&engine);
+        let payload = request
+            .request_policy
+            .as_ref()
+            .and_then(|policy| policy.post_context.as_ref())
+            .and_then(|context| context.payload.as_deref());
+        if payload != Some(&format!("username={username}&pin={pin}")) {
+            panic!("form POST did not retain the actual PIN");
+        }
+        fetch_deck_in_process_with_profile(request, FetchTransportProfile::WapNetCore)
+    };
+    let register = submit(&register_url);
     assert!(
         register.ok,
-        "expected native register POST to succeed: {:?}",
+        "registration request failed: {:?}",
         register.error
     );
-
-    let login_payload = edit_auth_form_and_build_payload(&login_url, &username, pin);
-    if login_payload != register_payload {
-        panic!("login form POST did not retain the actual PIN");
-    }
-
-    let login = fetch_deck_in_process_with_profile(
-        post_request(&login_url, &login_payload),
-        FetchTransportProfile::WapNetCore,
-    );
+    let login = submit(&login_url);
     assert!(
         login.ok,
         "expected native login POST to succeed: {:?}",
@@ -332,4 +308,40 @@ fn kannel_public_auth_forms_conceal_pin_and_submit_actual_value() {
     load_transport_response_into_engine(&mut engine, login);
     assert_eq!(engine.active_card_id().as_deref(), Ok("login-ok"));
     assert!(render_contains(&engine, "Portal"));
+}
+
+#[test]
+#[ignore = "runs against external Kannel dev stack (make up)"]
+fn kannel_public_auth_forms_retry_keeps_username_and_changes_post_target() {
+    let url = std::env::var("WAP_SMOKE_REGISTER_URL")
+        .unwrap_or_else(|_| "wap://localhost/register".to_string());
+    let username = unique_smoke_username("A+B&C=");
+    let mut engine = edit_auth_form(&url, &username, "781");
+    let first = post_request(&engine);
+    let original_target = first.url.clone();
+    let rejected = fetch_deck_in_process_with_profile(first, FetchTransportProfile::WapNetCore);
+    assert!(rejected.ok, "validation must return a readable form");
+    load_transport_response_into_engine(&mut engine, rejected);
+    assert_eq!(engine.active_card_id().as_deref(), Ok("register"));
+    assert!(render_contains(&engine, "Registration error"));
+    assert_eq!(
+        engine.get_var("username".into()).as_deref(),
+        Some(username.as_str())
+    );
+    assert!(engine.get_var("pin".into()).unwrap_or_default().is_empty());
+
+    // Keep the prefilled username. Only correct the PIN and submit directly
+    // from the active draft, including the action URL supplied by the retry deck.
+    engine.handle_key("down".into()).unwrap();
+    assert!(engine.begin_focused_input_edit().unwrap());
+    assert!(engine.set_focused_input_edit_draft("4739".into()));
+    engine.handle_key("enter".into()).unwrap();
+    let second = post_request(&engine);
+    assert_ne!(second.url, original_target);
+    let accepted = fetch_deck_in_process_with_profile(second, FetchTransportProfile::WapNetCore);
+    assert!(accepted.ok, "corrected registration failed");
+    load_transport_response_into_engine(&mut engine, accepted);
+    assert_eq!(engine.active_card_id().as_deref(), Ok("register-ok"));
+    engine.set_viewport_cols(40).unwrap();
+    assert!(render_contains(&engine, &username));
 }
