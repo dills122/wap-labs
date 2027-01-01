@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 let server;
 let browser;
@@ -23,25 +24,18 @@ async function openHost(t) {
   t.after(() => page.close());
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
-  return page;
-}
-
-async function saveAndClose(page) {
-  await page.locator('#btn-save-preferences').click();
-  await page.locator('#btn-preferences-close').click();
+  return { page, waves: createWavesPage(page) };
 }
 
 test('each saved percentage selects its footer multiplier and resizes the LCD', async (t) => {
-  const page = await openHost(t);
-  const footer = page.locator('#handset-scale-select');
-  const lcd = page.locator('#viewport');
+  const { waves } = await openHost(t);
+  const footer = waves.control('scale');
+  const lcd = waves.control('deck');
   const initial = await footer.inputValue();
   await footer.selectOption('2');
   await expect(lcd).toHaveCSS('width', '640px');
   for (const percent of [75, 100, 125, 150, 200]) {
-    await page.locator('#btn-preferences').click();
-    await page.locator('#preference-display-scale').selectOption(String(percent));
-    await saveAndClose(page);
+    await waves.savePreferences({ scale: percent });
     await expect(footer).toHaveValue(String(percent / 100));
     await expect(lcd).toHaveCSS('width', (320 * percent) / 100 + 'px');
   }
@@ -49,16 +43,12 @@ test('each saved percentage selects its footer multiplier and resizes the LCD', 
 });
 
 test('detached Inspector inherits saved accessibility settings and follows later changes', async (t) => {
-  const page = await openHost(t);
+  const { page, waves } = await openHost(t);
   const tab = (surface) => surface.locator('#devtools-tab-inspector');
   const border = (surface) => tab(surface).evaluate((el) => getComputedStyle(el).borderRightColor);
-  await page.locator('#btn-inspector').click();
-  await tab(page).click();
+  await waves.openTools('events');
   const normal = await border(page);
-  await page.locator('#btn-preferences').click();
-  await page.locator('#preference-high-contrast').check();
-  await page.locator('#preference-reduced-motion').check();
-  await saveAndClose(page);
+  await waves.savePreferences({ highContrast: true, reducedMotion: true });
   const popup = page.waitForEvent('popup');
   await page.locator('#btn-open-devtools-window').click();
   const child = await popup;
@@ -73,7 +63,7 @@ test('detached Inspector inherits saved accessibility settings and follows later
     );
     expect(await border(surface)).not.toBe(normal);
   }
-  await page.locator('#btn-preferences').click();
+  await waves.openPreferences();
   await page.locator('#btn-reset-preferences').click();
   await expect(child.locator('html')).toHaveAttribute('data-high-contrast', 'false');
   await expect(child.locator('html')).toHaveAttribute('data-reduced-motion', 'false');

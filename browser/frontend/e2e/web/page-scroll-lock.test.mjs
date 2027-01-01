@@ -5,11 +5,13 @@ import { after, afterEach, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 let outDir;
 let server;
 let browser;
 let page;
+let waves;
 
 before(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -31,6 +33,7 @@ afterEach(async () => page?.close());
 
 async function open(width, height, query = '') {
   page = await browser.newPage({ viewport: { width, height } });
+  waves = createWavesPage(page);
   await page.goto(new URL('browser-story.html' + query, server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
 }
@@ -85,8 +88,8 @@ test('Welcome content scrolls inside the content area while the header stays put
 
 test('Preferences scrolls inside its surface at the minimum window height', async () => {
   await open(880, 640);
-  await page.locator('#btn-preferences').click();
-  const surface = page.locator('#preferences-surface');
+  await waves.openPreferences();
+  const surface = waves.control('preferencesView');
   await page.mouse.move(440, 400);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -105,5 +108,5 @@ test('very short viewports keep the document scroll fallback so footer controls 
   await page.mouse.move(160, 12);
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollTop)).toBeGreaterThan(0);
-  await expect(page.locator('#handset-scale-select')).toBeInViewport();
+  await expect(waves.control('scale')).toBeInViewport();
 });

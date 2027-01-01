@@ -5,11 +5,13 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 let outDir;
 let server;
 let browser;
 let page;
+let waves;
 
 before(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -29,30 +31,31 @@ after(async () => {
 });
 beforeEach(async () => {
   page = await browser.newPage();
+  waves = createWavesPage(page);
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
 });
 afterEach(async () => page?.close());
 
 async function addFavorite() {
-  await page.locator('#btn-library').press('Enter');
+  await waves.control('library').press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await expect(page.locator('#btn-add-favorite')).toBeFocused();
+  await expect(waves.control('addFavorite')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#library-favorite-list .library-row')).toHaveCount(1);
+  await expect(waves.control('favorites').locator('.library-row')).toHaveCount(1);
 }
 
 test('holding Enter on Reset preserves the favorite until a fresh confirmation', async () => {
   await addFavorite();
   await page.keyboard.press('Escape');
-  await page.locator('#btn-preferences').press('Enter');
+  await waves.control('preferences').press('Enter');
   await page.locator('#btn-request-reset-all').focus();
   await page.keyboard.down('Enter');
   await expect(page.locator('#btn-confirm-reset-all')).toBeFocused();
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
-  const favorites = page.locator('#library-favorite-list .library-row');
+  const favorites = waves.control('favorites').locator('.library-row');
   await expect(favorites).toHaveCount(1);
   await expect(page.locator('#btn-confirm-reset-all')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -62,9 +65,9 @@ test('holding Enter on Reset preserves the favorite until a fresh confirmation',
 test('a repeated Enter on Remove preserves the favorite until a fresh press', async () => {
   await addFavorite();
   // Start the hold on a harmless control, then move focus before the repeat.
-  await page.locator('#btn-add-favorite').focus();
+  await waves.control('addFavorite').focus();
   await page.keyboard.down('Enter');
-  const remove = page.locator('#library-favorite-list').getByRole('button', { name: /Remove/ });
+  const remove = waves.control('favorites').getByRole('button', { name: /Remove/ });
   await remove.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
@@ -75,13 +78,13 @@ test('a repeated Enter on Remove preserves the favorite until a fresh press', as
 
 for (const action of ['cancel', 'confirm']) {
   test(`focus and forward Tab stay in Preferences after ${action}`, async () => {
-    await page.locator('#btn-preferences').press('Enter');
+    await waves.control('preferences').press('Enter');
     await page.locator('#btn-request-reset-all').press('Enter');
     if (action === 'cancel') await page.keyboard.press('Tab');
     await expect(page.locator(`#btn-${action}-reset-all`)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#reset-all-confirmation')).toBeHidden();
-    const focusedControl = page.locator('#preferences-surface :focus');
+    const focusedControl = waves.control('preferencesView').locator(':focus');
     await expect(focusedControl).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(focusedControl).toBeVisible();
@@ -89,7 +92,7 @@ for (const action of ['cancel', 'confirm']) {
 }
 
 test('Escape returns to the Library opener before and after adding a favorite', async () => {
-  const library = page.locator('#btn-library');
+  const library = waves.control('library');
   await library.press('Enter');
   await page.keyboard.press('Escape');
   await expect(library).toBeFocused();

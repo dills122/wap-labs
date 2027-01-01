@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const url = 'http://fixtures.test/examples/basic.wml';
@@ -33,26 +34,24 @@ async function openStory(t) {
   t.after(() => page.close());
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
-  return page;
+  return { page, waves: createWavesPage(page) };
 }
 
-async function visit(page, address) {
-  await page.locator('#btn-mode-network').click();
-  await page.locator('#fetch-url').fill(address);
-  await page.locator('#btn-fetch-url').click();
+async function visit(waves, address) {
+  await waves.openAddress(address);
   await expect
-    .poll(() => page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.baseUrl))
+    .poll(async () => (await waves.evidence()).snapshot.baseUrl)
     .toBe(address.split('#')[0]);
 }
 
-async function save(page) {
-  await page.locator('#btn-library').click();
-  await page.locator('#btn-add-favorite').click();
+async function save(waves) {
+  await waves.openLibrary();
+  await waves.control('addFavorite').click();
 }
 
-async function exported(page) {
+async function exported(page, waves) {
   const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-favorites').click();
+  await waves.control('exportFavorites').click();
   return JSON.parse(await readFile(await (await pending).path(), 'utf8'));
 }
 
@@ -64,60 +63,56 @@ async function importFile(page, data) {
   });
 }
 
-function card(page) {
-  return expect.poll(() =>
-    page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId)
-  );
+function card(waves) {
+  return expect.poll(async () => (await waves.evidence()).snapshot.activeCardId);
 }
 
 test('switching to Examples before Load saves the displayed network deck', async (t) => {
-  const page = await openStory(t);
+  const { page, waves } = await openStory(t);
   const deck = 'http://fixtures.test/examples/acceptErrorRollback.wml';
-  await visit(page, deck + '#accept-broken');
-  await card(page).toBe('accept-broken');
-  await page.locator('#btn-mode-local').click();
-  await save(page);
-  const row = page.locator('#library-favorite-list');
+  await visit(waves, deck + '#accept-broken');
+  await card(waves).toBe('accept-broken');
+  await waves.switchRoute('bundled');
+  await save(waves);
+  const row = waves.control('favorites');
   await expect(row).toContainText(deck);
   await row.getByRole('button', { name: 'Open' }).click();
-  await card(page).toBe('accept-broken');
-  await expect(page.locator('#btn-mode-network')).toHaveAttribute('aria-pressed', 'true');
+  await card(waves).toBe('accept-broken');
+  await expect(waves.control('routeNetwork')).toHaveAttribute('aria-pressed', 'true');
 });
 
 for (const route of ['link', 'fragment']) {
   test('network favorite round-trips the card reached by ' + route, async (t) => {
-    const page = await openStory(t);
-    await visit(page, route === 'fragment' ? url + '#next' : url);
-    if (route === 'link') await page.locator('#btn-enter').click();
-    await card(page).toBe('next');
-    await save(page);
-    const data = await exported(page);
+    const { page, waves } = await openStory(t);
+    await visit(waves, route === 'fragment' ? url + '#next' : url);
+    if (route === 'link') await waves.control('ok').click();
+    await card(waves).toBe('next');
+    await save(waves);
+    const data = await exported(page, waves);
     assert.equal(data.favorites[0].target.url, url + '#next');
-    const list = page.locator('#library-favorite-list');
+    const list = waves.control('favorites');
     await list.getByRole('button', { name: 'Remove' }).click();
     await importFile(page, data);
-    await page.locator('#btn-library-close').click();
-    await visit(page, url);
-    await card(page).toBe('home');
-    await page.locator('#btn-library').click();
+    await waves.closeLibrary();
+    await visit(waves, url);
+    await card(waves).toBe('home');
+    await waves.openLibrary();
     await list.getByRole('button', { name: 'Open' }).click();
-    await card(page).toBe('next');
+    await card(waves).toBe('next');
   });
 }
 
 for (const choice of ['Replace', 'Keep Both', 'Cancel']) {
   test('duplicate import waits for ' + choice, async (t) => {
-    const page = await openStory(t);
-    await visit(page, url);
-    await save(page);
-    const original = await exported(page);
+    const { page, waves } = await openStory(t);
+    await visit(waves, url);
+    await save(waves);
+    const original = await exported(page, waves);
     const incoming = { ...original.favorites[0], id: 'another-browser-favorite' };
     await importFile(page, { ...original, favorites: [incoming] });
     const button = page.getByRole('button', { name: choice, exact: true });
     await expect(button).toBeVisible();
-    await expect(
-      page.locator('#library-favorite-list').getByText('Open', { exact: true })
-    ).toHaveCount(1);
+    await expect(waves.control('favorites').getByText('Open', { exact: true })).toHaveCount(1);
     await button.click();
     const expected =
       choice === 'Cancel'
@@ -125,17 +120,17 @@ for (const choice of ['Replace', 'Keep Both', 'Cancel']) {
         : choice === 'Replace'
           ? [incoming]
           : [...original.favorites, incoming];
-    assert.deepEqual((await exported(page)).favorites, expected);
+    assert.deepEqual((await exported(page, waves)).favorites, expected);
   });
 }
 
 test('an unloaded Network selection preserves the local favorite and unrelated imports need no choice', async (t) => {
-  const page = await openStory(t);
-  await page.locator('#btn-enter').click();
-  await card(page).toBe('next');
-  await page.locator('#btn-mode-network').click();
-  await save(page);
-  const local = await exported(page);
+  const { page, waves } = await openStory(t);
+  await waves.control('ok').click();
+  await card(waves).toBe('next');
+  await waves.switchRoute('network');
+  await save(waves);
+  const local = await exported(page, waves);
   assert.deepEqual(local.favorites[0].target, {
     kind: 'local-example',
     exampleId: 'basic',
@@ -148,27 +143,27 @@ test('an unloaded Network selection preserves the local favorite and unrelated i
   };
   await importFile(page, { ...local, favorites: [incoming] });
   await expect(
-    page.locator('#library-favorite-list button').filter({ hasText: 'Open' })
+    waves.control('favorites').locator('button').filter({ hasText: 'Open' })
   ).toHaveCount(2);
-  assert.deepEqual((await exported(page)).favorites, [...local.favorites, incoming]);
+  assert.deepEqual((await exported(page, waves)).favorites, [...local.favorites, incoming]);
 });
 
 test('Replace preserves a previously kept copy and Cancel discards earlier staged records', async (t) => {
-  const page = await openStory(t);
-  await visit(page, url);
-  await save(page);
-  const original = await exported(page);
+  const { page, waves } = await openStory(t);
+  await visit(waves, url);
+  await save(waves);
+  const original = await exported(page, waves);
   const favorite = original.favorites[0];
   const kept = { ...favorite, id: 'kept-copy' };
   await importFile(page, { ...original, favorites: [kept] });
   await page.getByRole('button', { name: 'Keep Both' }).click();
   await expect(
-    page.locator('#library-favorite-list button').filter({ hasText: 'Open' })
+    waves.control('favorites').locator('button').filter({ hasText: 'Open' })
   ).toHaveCount(2);
   const replacement = { ...favorite, id: 'replacement' };
   await importFile(page, { ...original, favorites: [replacement] });
   await page.getByRole('button', { name: 'Replace' }).click();
-  assert.deepEqual((await exported(page)).favorites, [replacement, kept]);
+  assert.deepEqual((await exported(page, waves)).favorites, [replacement, kept]);
   const unrelated = {
     ...favorite,
     id: 'different-card',
@@ -177,5 +172,5 @@ test('Replace preserves a previously kept copy and Cancel discards earlier stage
   await importFile(page, { ...original, favorites: [unrelated, favorite] });
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  assert.deepEqual((await exported(page)).favorites, [replacement, kept]);
+  assert.deepEqual((await exported(page, waves)).favorites, [replacement, kept]);
 });

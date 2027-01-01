@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build } from 'vite';
 import { createOriginObserver } from '../native/origin-observer.mjs';
+import { createWavesPage, STATUS_TEXT } from './waves-page.mjs';
 
 import { parseExampleMetadata } from '../../../../engine-wasm/host-sample/scripts/generate-example-manifest.mjs';
 
@@ -74,21 +75,21 @@ async function handset(t) {
   );
   await page.goto(web + '/' + entry);
   await expect(page.locator('body')).toHaveAttribute('data-form-journey', 'ready');
-  return page;
+  return { page, waves: createWavesPage(page) };
 }
 
-async function open(page, route) {
-  await page.locator('#fetch-url').fill('http://localhost' + route);
-  await page.locator('#btn-fetch-url').click();
+// This host has no story evidence to wait on, so each caller waits for the deck's text.
+function open(waves, route) {
+  return waves.openAddress('http://localhost' + route, { wait: false });
 }
 
-async function deck(page, expected, label) {
+async function deck(waves, expected, label) {
   // Boolean-only failures: an auth deck can contain a username or session handle.
   await expect
     .poll(
       () =>
-        page
-          .locator('#viewport')
+        waves
+          .control('deck')
           .evaluate(
             (node, value) => node.textContent.replace(/\s/g, '').includes(value.replace(/\s/g, '')),
             expected
@@ -98,27 +99,20 @@ async function deck(page, expected, label) {
     .toBe(true);
 }
 
-async function privatePin(page, pin) {
+async function privatePin(page, waves, pin) {
   for (let i = 0; i < pin.length; i++) {
     await page.keyboard.press(pin[i]);
     await expect
       .poll(
-        () =>
-          page.evaluate(
-            ({ count, digit }) => {
-              const mirror = document.querySelector('#viewport').textContent;
-              const status = document
-                .querySelector('#status')
-                .shadowRoot.querySelector('#status-root').textContent;
-              return (
-                (mirror.match(/\*+/) ?? [''])[0].length === count &&
-                !mirror.includes(digit) &&
-                status.includes('Editing private input.') &&
-                document.querySelector('#live-announcer').textContent === 'Editing private input.'
-              );
-            },
-            { count: i + 1, digit: pin[i] }
-          ),
+        async () => {
+          const mirror = await waves.control('deck').textContent();
+          return (
+            (mirror.match(/\*+/) ?? [''])[0].length === i + 1 &&
+            !mirror.includes(pin[i]) &&
+            (await waves.readStatus()).includes('Editing private input.') &&
+            (await waves.readAnnouncement()) === 'Editing private input.'
+          );
+        },
         { message: 'Masked draft and neutral status' }
       )
       .toBe(true);
@@ -127,26 +121,26 @@ async function privatePin(page, pin) {
 }
 
 test('same account registers, retries a rejected PIN, opens portal and logs out', async (t) => {
-  const page = await handset(t);
+  const { page, waves } = await handset(t);
   const username = 'journeyuser';
   const pin = '8376';
-  await open(page, '/register?e2e_action=form-register-a1');
-  await deck(page, 'Create account', 'Registration form');
-  const viewport = page.locator('#viewport');
+  await open(waves, '/register?e2e_action=form-register-a1');
+  await deck(waves, 'Create account', 'Registration form');
+  const viewport = waves.control('deck');
   await viewport.focus();
   await page.keyboard.type(username);
   await page.keyboard.press('ArrowDown');
-  await privatePin(page, pin);
-  await deck(page, 'User ' + username + ' created.', 'Registration accepted');
+  await privatePin(page, waves, pin);
+  await deck(waves, 'User ' + username + ' created.', 'Registration accepted');
   await observer.waitForActionExactlyOnce('form-register-a1', { kind: 'register' });
 
-  await open(page, '/login?e2e_action=form-login-a1');
-  await deck(page, 'Enter username', 'Login form');
+  await open(waves, '/login?e2e_action=form-login-a1');
+  await deck(waves, 'Enter username', 'Login form');
   await viewport.focus();
   await page.keyboard.type(username);
   await page.keyboard.press('ArrowDown');
-  await privatePin(page, '4925');
-  await deck(page, 'Invalid username or PIN.', 'Incorrect PIN rejected');
+  await privatePin(page, waves, '4925');
+  await deck(waves, 'Invalid username or PIN.', 'Incorrect PIN rejected');
   await observer.waitForActionExactlyOnce('form-login-a1', { kind: 'login', phase: 'validation' });
   await viewport.focus();
   await page.keyboard.press('ArrowDown');
@@ -154,16 +148,16 @@ test('same account registers, retries a rejected PIN, opens portal and logs out'
     (node) => (node.textContent.match(/\*+/) ?? [''])[0].length
   );
   for (let i = 0; i < retainedLength; i++) await page.keyboard.press('Backspace');
-  await privatePin(page, pin);
-  await deck(page, 'Authenticated as ' + username, 'Corrected PIN accepted');
+  await privatePin(page, waves, pin);
+  await deck(waves, 'Authenticated as ' + username, 'Corrected PIN accepted');
   await observer.waitForActionExactlyOnce('form-login-a2', { kind: 'login' });
-  await page.locator('#btn-enter').click();
-  await deck(page, 'Welcome, ' + username, 'Same account in protected portal');
-  const portal = await page.locator('#fetch-url').inputValue();
-  await page.locator('#btn-down').click();
-  await page.locator('#btn-down').click();
-  await page.locator('#btn-enter').click();
-  await deck(page, 'Your session has ended.', 'Logged out');
+  await waves.control('ok').click();
+  await deck(waves, 'Welcome, ' + username, 'Same account in protected portal');
+  const portal = await waves.control('address').inputValue();
+  await waves.control('down').click();
+  await waves.control('down').click();
+  await waves.control('ok').click();
+  await deck(waves, 'Your session has ended.', 'Logged out');
   const response = await fetch(web + '/deck/portal' + new URL(portal).search);
   assert.ok(
     response.status === 401 && (await response.text()).includes('invalid or expired'),
@@ -172,10 +166,10 @@ test('same account registers, retries a rejected PIN, opens portal and logs out'
 });
 
 test('composition and supplementary characters survive Backspace immediately followed by submit', async (t) => {
-  const page = await handset(t);
-  await open(page, '/unicode');
-  await deck(page, 'Sample:', 'Unicode form');
-  await page.locator('#viewport').focus();
+  const { page, waves } = await handset(t);
+  await open(waves, '/unicode');
+  await deck(waves, 'Sample:', 'Unicode form');
+  await waves.control('deck').focus();
   await page.keyboard.type('x');
   const ime = await page.context().newCDPSession(page);
   try {
@@ -185,7 +179,7 @@ test('composition and supplementary characters survive Backspace immediately fol
     await ime.detach();
   }
   await page.keyboard.insertText('😀');
-  await deck(page, 'xé😀😀', 'Draft before deletion');
+  await deck(waves, 'xé😀😀', 'Draft before deletion');
   await page.evaluate(() => {
     for (const key of ['Backspace', 'Enter']) {
       document.activeElement.dispatchEvent(
@@ -193,6 +187,6 @@ test('composition and supplementary characters survive Backspace immediately fol
       );
     }
   });
-  await deck(page, 'Exact UTF-8 submission received', 'Origin received exact encoded bytes');
-  await expect(page.locator('#status #status-root')).toContainText('Fetched and loaded');
+  await deck(waves, 'Exact UTF-8 submission received', 'Origin received exact encoded bytes');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.loadedNetwork);
 });
