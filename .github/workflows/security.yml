@@ -217,7 +217,10 @@ jobs:
         with:
           context: docker/kannel
           target: production
-          no-cache-filters: runtime-base
+          # A cached production stage can restore the old packages after the upgrade.
+          no-cache-filters: |
+            runtime-base
+            production
           load: true
           tags: wap-labs/wap-gateway:security
           cache-from: |
