@@ -31,6 +31,9 @@ actionable affordances, and Back availability. Hit rectangles use unsigned logic
 column/row coordinates with half-open bounds: left/top are included and right/bottom are excluded.
 The input selection includes a `privateInput` boolean on native and WASM frames. Hosts use it
 to suppress keystroke details in announcements and diagnostics.
+The optional `card.title` is the active card's advisory WML title with its variables resolved for
+that frame, and is absent (`undefined` in WASM, `null` in native JSON) when the title is missing,
+blank, or cannot be evaluated; it may contain user-entered values, and the engine does not shorten it.
 Wrapped focusables expose one ordered rectangle per visible row chunk with the same action ID.
 `EngineInputEvent` accepts key input, frame-bound logical clicks, frame-bound action activation,
 and frame-bound signed row scrolling. Hosts return the current `frameId` with click coordinates,

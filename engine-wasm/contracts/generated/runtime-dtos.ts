@@ -145,7 +145,7 @@ export const ENGINE_RENDER_LIMITS = {
 
 export type EngineDeckDisplayMetadata = { baseUrl: string, contentType: string, language?: string, };
 
-export type EngineCardDisplayMetadata = { id: string, language?: string, };
+export type EngineCardDisplayMetadata = { id: string, language?: string, title?: string, };
 
 export type EngineFrameRow = { index: number, segments: Array<EngineFrameSegment>, };
 

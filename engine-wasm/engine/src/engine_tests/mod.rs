@@ -337,6 +337,7 @@ fn assert_trace_kinds_subsequence(engine: &WmlEngine, expected: &[&str]) {
 }
 
 mod actions_timers;
+mod card_title;
 mod debug_recorder;
 mod f2_01_click;
 mod f2_02_scroll;

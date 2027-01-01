@@ -195,6 +195,9 @@ export interface WmlEngineCommon {
   // available until the F1/F4 host cutover is complete. Input row text uses the
   // evaluated WML title, falling back to the name when it is empty or absent.
   // The input selection still identifies the variable by name.
+  // card.title is the active card's advisory WML title with its variables resolved
+  // for this frame. It is absent (undefined here, null in native JSON) when the card
+  // has no usable title; hosts must treat both as no title.
   /** Native and WASM input selections carry the engine-owned privateInput classification. */
   renderFrame(): EnginePresentationFrame;
   // Legacy compatibility surface retained until F4. Primary hosts translate
