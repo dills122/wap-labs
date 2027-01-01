@@ -37,6 +37,8 @@ export function runSoundingsVisual(frontend, dist, output, update, progress = fa
       '-v',
       path.join(frontend, 'scripts') + ':/runner/scripts:ro',
       '-v',
+      path.join(frontend, 'e2e/web/waves-page.mjs') + ':/runner/e2e/web/waves-page.mjs:ro',
+      '-v',
       baseline + ':/baseline:' + (update ? 'rw' : 'ro'),
       '-v',
       output + ':/results:rw',

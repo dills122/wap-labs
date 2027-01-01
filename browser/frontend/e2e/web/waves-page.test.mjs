@@ -34,6 +34,30 @@ test('openExample leaves the Network route, loads another deck once, and waits f
   );
   assert.equal(loads.length, 1);
 });
+test('openExample rejects a failed load, of the selected example and of another one', async (t) => {
+  const { waves } = await openStory(t);
+  // The app refuses to load a deck at zero columns, and keeps the last deck and its "loaded" status.
+  await waves.control('columns').fill('0');
+  for (const key of ['basic', 'yourFirstDeck']) {
+    await assert.rejects(waves.openExample(key), /did not load: Error: viewport cols/);
+    const { session, snapshot } = await waves.evidence();
+    assert.deepEqual(
+      [session.navigationStatus, snapshot.baseUrl],
+      ['loaded', 'http://local.test/examples/basic.wml']
+    );
+  }
+  await waves.control('columns').fill('20');
+  await waves.openExample('yourFirstDeck');
+  const { snapshot } = await waves.evidence();
+  assert.equal(snapshot.baseUrl, 'http://local.test/examples/yourFirstDeck.wml');
+});
+test('openExample rejects when choosing an example leaves the last deck in place', async (t) => {
+  const { page, waves } = await openStory(t);
+  await page.evaluate(() => {
+    addEventListener('change', (event) => event.stopImmediatePropagation(), true);
+  });
+  await assert.rejects(waves.openExample('yourFirstDeck'), /yourFirstDeck did not load/);
+});
 test('openAddress switches route and reports the outcome', async (t) => {
   const { waves } = await openStory(t);
   assert.equal(await waves.openAddress('http://fixtures.test/examples/basic.wml'), 'loaded');
@@ -48,6 +72,39 @@ test('openTools shows one tab and closeTools hides the panel', async (t) => {
   await expect(page.locator('#devtools-panel-source')).toBeVisible();
   await waves.closeTools();
   await expect(page.locator('#devtools-panel-source')).toBeHidden();
+});
+test('closeTools waits until the panel is hidden', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openTools('source');
+  await page.evaluate(() => {
+    const closeLate = (event) => {
+      if (!event.isTrusted) return;
+      event.stopImmediatePropagation();
+      setTimeout(() => event.target.click(), 300);
+    };
+    addEventListener('click', closeLate, true);
+  });
+  await waves.closeTools();
+  assert.equal(await page.locator('#devtools-panel-source').isVisible(), false);
+});
+test('forceFailure shows the failure bar without a request, and clearForcedFailure hides it', async (t) => {
+  const { waves } = await openStory(t);
+  await waves.forceFailure({ title: 'gateway · GATEWAY_TIMEOUT', message: 'Navigation failed' });
+  await expect(waves.control('failureTitle')).toHaveText('gateway · GATEWAY_TIMEOUT');
+  await expect(waves.control('failureMessage')).toHaveText('Navigation failed');
+  await expect(waves.control('retry')).toBeVisible();
+  assert.equal((await waves.evidence()).session.navigationStatus, 'loaded');
+  await waves.clearForcedFailure();
+  await expect(waves.control('failure')).toBeHidden();
+  await expect(waves.control('retry')).toBeHidden();
+});
+test('timeExampleLoad measures until the chosen deck has loaded', async (t) => {
+  const { waves } = await openStory(t, '?host-delay=engineLoadDeckContextFrame:300');
+  const elapsed = await waves.timeExampleLoad('yourFirstDeck');
+  assert.ok(elapsed >= 300 && elapsed < 5000, `${elapsed} ms`);
+  const { snapshot } = await waves.evidence();
+  assert.equal(snapshot.baseUrl, 'http://local.test/examples/yourFirstDeck.wml');
+  await assert.rejects(waves.timeExampleLoad('nope'), /missing example: nope/);
 });
 test('control rejects an unknown name', async (t) => {
   const { waves } = await openStory(t);
@@ -72,9 +129,17 @@ test('controls carry the accessible names that NAMES lists', async (t) => {
 // Later slices move or remove these. They may be named in the driver only.
 const MOVING =
   /#(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
-const FILES = globSync(['e2e/*.mjs', 'e2e/web/**/*.mjs'], { cwd: frontendRoot }).filter(
-  (file) => !/waves-page(\.test)?\.mjs$/.test(file)
-);
+const FILES = globSync(
+  [
+    'e2e/*.mjs',
+    'e2e/web/**/*.mjs',
+    'scripts/*.mjs',
+    'scripts/soundings/*.mjs',
+    '../../engine-wasm/host-sample/scripts/{test-story,measure-waves-baseline}.mjs'
+  ],
+  { cwd: frontendRoot }
+  // keyboard-focus.mjs is left out because its job is to list the Tab order.
+).filter((file) => !/(?:waves-page(?:\.test)?|keyboard-focus)\.mjs$/.test(file));
 test('only the driver names a control that later slices move', () => {
   assert.deepEqual(
     FILES.filter((file) => MOVING.test(readFileSync(join(frontendRoot, file), 'utf8'))),

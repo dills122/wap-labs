@@ -1,5 +1,5 @@
-// The only file that knows how the web tests find and work the Waves host controls.
-// It imports nothing, because the visual container runs it without @playwright/test.
+// The only file that knows how the web tests and gate scripts find and work the Waves host
+// controls. It imports nothing, because the visual container runs it without @playwright/test.
 
 // Accessible names, for tests that look a control up by role or check its name.
 export const NAMES = Object.freeze({
@@ -23,7 +23,8 @@ export const STATUS_TEXT = Object.freeze({
   deckFailed: 'Deck parse failed',
   health: 'Health:',
   rendered: 'Rendered current card.',
-  rawLoaded: 'Raw WML loaded'
+  rawLoaded: 'Raw WML loaded',
+  error: 'Error:'
 });
 
 const CONTROLS = Object.freeze({
@@ -38,6 +39,7 @@ const CONTROLS = Object.freeze({
   library: '#btn-library',
   preferences: '#btn-preferences',
   tools: '#btn-inspector',
+  toolsView: '#developer-tools-workspace',
   help: '#btn-welcome-toggle',
   deck: '#viewport',
   deckCanvas: '.viewport-canvas',
@@ -48,6 +50,7 @@ const CONTROLS = Object.freeze({
   status: '#status',
   statusMessage: '#status-root',
   announcer: '#live-announcer',
+  toast: '#toast',
   failure: '#navigation-phase-bar',
   failureTitle: '#navigation-error-title',
   failureMessage: '#navigation-error-message',
@@ -78,6 +81,8 @@ const PREFERENCES = Object.freeze({
   retention: ['#preference-retention', (field, value) => field.fill(String(value))]
 });
 
+const exampleUrl = (key) => `http://local.test/examples/${key}.wml`;
+
 export function createWavesPage(page) {
   const control = (name) => {
     if (!Object.hasOwn(CONTROLS, name)) throw new Error(`unknown Waves control: ${name}`);
@@ -99,21 +104,62 @@ export function createWavesPage(page) {
     await waitForOutcome('loaded');
   };
 
+  const waitForIdle = () => page.locator('body:not([data-engine-action-state="busy"])').waitFor();
+
   const switchRoute = async (route) => {
     const button = control(ROUTES[route]);
     if ((await button.getAttribute('aria-pressed')) === 'true') return;
     await button.click();
-    await page.locator('body:not([data-engine-action-state="busy"])').waitFor();
+    await waitForIdle();
   };
 
   // Choosing another example loads it. Pressing Load as well would start a second load, which
   // lands in the middle of the test's next step.
+  //
+  // A failed load keeps the last deck and its "loaded" session status, so only the status message
+  // reports it. That message is never left over: a load that succeeds writes its own.
   const openExample = async (key) => {
     await switchRoute('bundled');
     if ((await control('example').inputValue()) === key) await control('loadExample').click();
     else await control('example').selectOption(key);
-    await waitForLoaded();
+    await waitForIdle();
+    const { status, snapshot } = await evidence();
+    if (status.startsWith(STATUS_TEXT.error) || snapshot?.baseUrl !== exampleUrl(key)) {
+      throw new Error(`example ${key} did not load: ${status}`);
+    }
   };
+
+  // Milliseconds from choosing an example to its deck being on screen. The clock runs inside the
+  // page, so the time Playwright takes is not counted.
+  const timeExampleLoad = (key) =>
+    control('example').evaluate(
+      (select, { key, baseUrl }) => {
+        if (![...select.options].some((option) => option.value === key)) {
+          throw new Error(`missing example: ${key}`);
+        }
+        select.value = key;
+        const startedAt = performance.now();
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error(`navigation timeout: ${key}`)), 5000);
+          const check = () => {
+            const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
+            if (
+              evidence?.activeExampleKey === key &&
+              evidence.snapshot?.baseUrl === baseUrl &&
+              evidence.session?.navigationStatus === 'loaded'
+            ) {
+              clearTimeout(timeout);
+              resolve(performance.now() - startedAt);
+              return;
+            }
+            requestAnimationFrame(check);
+          };
+          requestAnimationFrame(check);
+        });
+      },
+      { key, baseUrl: exampleUrl(key) }
+    );
 
   const openAddress = async (url, { submit = 'go', wait = true } = {}) => {
     await switchRoute('network');
@@ -150,15 +196,37 @@ export function createWavesPage(page) {
   const toolsAreOpen = async () =>
     (await control('tools').getAttribute('aria-expanded')) === 'true';
   const openTools = async (tab) => {
-    if (!(await toolsAreOpen())) await control('tools').click();
+    if (!(await toolsAreOpen())) await openView('tools', 'toolsView');
     if (tab === undefined) return;
     const id = tab === 'events' ? 'inspector' : tab;
     await page.locator(`#devtools-tab-${id}`).click();
     await page.locator(`#devtools-panel-${id}`).waitFor();
   };
   const closeTools = async () => {
-    if (await toolsAreOpen()) await control('tools').click();
+    if (await toolsAreOpen()) await closeView('tools', 'toolsView');
   };
+
+  // Shows the failure bar as the app would, but without a request, and waits for the new layout.
+  const forceFailure = ({ title = '', message = '' } = {}) =>
+    control('failure').evaluate(
+      async (bar, texts) => {
+        for (const [selector, text] of texts) bar.querySelector(selector).textContent = text;
+        bar.querySelector('#navigation-recovery').hidden = false;
+        bar.dataset.navigationState = 'error';
+        bar.hidden = false;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      },
+      [
+        [CONTROLS.failureTitle, title],
+        [CONTROLS.failureMessage, message]
+      ]
+    );
+  const clearForcedFailure = () =>
+    control('failure').evaluate((bar) => {
+      bar.querySelector('#navigation-recovery').hidden = true;
+      bar.dataset.navigationState = 'idle';
+      bar.hidden = true;
+    });
 
   const readStatus = () => control('statusMessage').textContent();
   const readAnnouncement = () => control('announcer').textContent();
@@ -168,6 +236,7 @@ export function createWavesPage(page) {
     evidence,
     waitForLoaded,
     openExample,
+    timeExampleLoad,
     openAddress,
     switchRoute,
     openLibrary,
@@ -177,6 +246,8 @@ export function createWavesPage(page) {
     savePreferences,
     openTools,
     closeTools,
+    forceFailure,
+    clearForcedFailure,
     readStatus,
     readAnnouncement
   };

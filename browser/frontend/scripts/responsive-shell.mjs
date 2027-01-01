@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import axe from 'axe-core';
+import { createWavesPage } from '../e2e/web/waves-page.mjs';
 
-async function centerHit(control) {
+// What covers the middle of a control, or null when a click there would reach it.
+async function coveredBy(control) {
   return control.evaluate((el) => {
     const rect = el.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
     return el.contains(hit)
-      ? el.id
+      ? null
       : JSON.stringify({ hit: hit?.outerHTML.split('>')[0], rect: rect.toJSON() });
   });
 }
 
-export async function checkResponsiveShell(browser, baseUrl, ready) {
+export async function checkResponsiveShell(browser, baseUrl) {
   async function scenario(label, width, height, run, options = {}) {
     const page = await browser.newPage({ viewport: { width, height }, ...options });
     page.setDefaultTimeout(5000);
+    const waves = createWavesPage(page);
     try {
       await page.goto(new URL('browser-story.html', baseUrl).href);
-      await ready(page);
-      await run(page);
+      await waves.waitForLoaded();
+      await run(page, waves);
     } catch (cause) {
       throw new Error(label + ': ' + cause.message, { cause });
     } finally {
@@ -27,11 +30,11 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
     }
   }
 
-  async function failAddress(page, suffix) {
-    await page.locator('#btn-mode-network').click();
-    await page.locator('#fetch-url').fill('http://fixtures.test/examples/' + suffix + '.wml');
-    await page.locator('#fetch-url').press('Enter');
-    await expect(page.locator('#toast.toast-error')).toBeVisible();
+  async function failAddress(waves, suffix) {
+    const url = 'http://fixtures.test/examples/' + suffix + '.wml';
+    assert.equal(await waves.openAddress(url, { submit: 'enter' }), 'error');
+    await expect(waves.control('toast')).toHaveClass(/toast-error/);
+    await expect(waves.control('toast')).toBeVisible();
   }
 
   for (const zoom of [1, 2, 2.5, 3]) {
@@ -39,23 +42,19 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
       '#747 zoom ' + zoom,
       Math.round(880 / zoom),
       Math.round(640 / zoom),
-      async (page) => {
+      async (page, waves) => {
         const main = await page.locator('.browser-main').boundingBox();
         assert.ok(main.height > 0, 'browsing area height ' + main.height);
-        await page.locator('#viewport').focus();
-        for (const id of ['btn-up', 'btn-enter', 'btn-down']) {
+        await waves.control('deck').focus();
+        for (const name of ['up', 'ok', 'down']) {
           await page.keyboard.press('Tab');
-          const key = page.locator('#' + id);
+          const key = waves.control(name);
           await expect(key).toBeFocused();
           await expect(key).toHaveCSS('outline-style', 'solid');
-          assert.equal(await centerHit(key), id, 'softkey reachable at zoom ' + zoom);
+          assert.equal(await coveredBy(key), null, 'softkey reachable at zoom ' + zoom);
         }
-        await page.locator('#btn-enter').click({ timeout: 2000 });
-        await expect
-          .poll(() =>
-            page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId)
-          )
-          .toBe('next');
+        await waves.control('ok').click({ timeout: 2000 });
+        await expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe('next');
       },
       { deviceScaleFactor: zoom }
     );
@@ -69,48 +68,51 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
       '#761 focus ' + w,
       w,
       h,
-      async (page) => {
-        const toggle = page.locator('#btn-inspector');
+      async (page, waves) => {
+        const toggle = waves.control('tools');
         await toggle.focus();
         await toggle.press('Enter');
         for (let i = 0; i < 30; i++) {
           await page.keyboard.press('Tab');
           const focus = page.locator(':focus');
-          const id = (await focus.getAttribute('id')) ?? '';
-          assert.equal(await centerHit(focus), id, 'obscured focus ' + id);
-          if (id === 'handset-scale-select') break;
+          const id = await focus.getAttribute('id');
+          assert.equal(await coveredBy(focus), null, 'obscured focus ' + id);
+          if (await focus.and(waves.control('scale')).count()) break;
         }
-        await expect(page.locator('#handset-scale-select')).toBeFocused();
+        await expect(waves.control('scale')).toBeFocused();
         await toggle.press('Enter');
         await toggle.press('Tab');
-        await expect(page.locator('#btn-welcome-toggle')).toBeFocused();
+        await expect(waves.control('help')).toBeFocused();
       },
       { deviceScaleFactor: zoom }
     );
   }
-  await scenario('#774 landmarks', 880, 640, async (page) => {
+  await scenario('#774 landmarks', 880, 640, async (page, waves) => {
     const main = page.getByRole('main');
-    for (const surface of ['library', 'preferences']) {
+    const deck = main.locator(waves.control('deck'));
+    for (const [open, title, close] of [
+      [waves.openLibrary, '#library-title', waves.closeLibrary],
+      [waves.openPreferences, '#preferences-title', waves.closePreferences]
+    ]) {
       await expect(main).toHaveCount(1);
-      await expect(main.locator('#viewport')).toBeVisible();
-      await page.locator('#btn-' + surface).click();
+      await expect(deck).toBeVisible();
+      await open();
       await expect(main).toHaveCount(1, { timeout: 1000 });
-      await expect(main).toHaveAccessibleName(
-        await page.locator('#' + surface + '-title').innerText()
-      );
-      await page.locator('#btn-' + surface + '-close').click();
+      await expect(main).toHaveAccessibleName(await page.locator(title).innerText());
+      await close();
     }
-    await expect(main.locator('#viewport')).toBeVisible();
+    await expect(deck).toBeVisible();
   });
   for (const scheme of ['light', 'dark']) {
     await scenario(
       '#762 contrast ' + scheme,
       880,
       640,
-      async (page) => {
+      async (page, waves) => {
         await page.addScriptTag({ content: axe.source });
-        async function measure(selector) {
-          const nodes = await page.locator(selector).all();
+        async function measure(target) {
+          const selector = String(target);
+          const nodes = await target.all();
           assert.ok(nodes.length, selector);
           for (const node of nodes) {
             await node.scrollIntoViewIfNeeded();
@@ -134,8 +136,9 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
           }
         }
         // Icon-only utility buttons carry no text: hold their glyph to the 3:1 non-text ratio.
-        async function measureIcons(selector) {
-          for (const node of await page.locator(selector).all()) {
+        async function measureIcons(...names) {
+          for (const name of names) {
+            const node = waves.control(name);
             const ratio = await node.evaluate((el) => {
               const channels = (css) => {
                 const values = css
@@ -157,8 +160,8 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
               );
               return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
             });
-            console.log(scheme, selector, 'icon', ratio);
-            assert.ok(ratio >= 3, selector + ' icon contrast ' + ratio);
+            console.log(scheme, name, 'icon', ratio);
+            assert.ok(ratio >= 3, name + ' icon contrast ' + ratio);
           }
         }
         // The printed deck label keeps the Soundings sea-glass finish in both appearances.
@@ -166,28 +169,32 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
           'background-color',
           'rgb(233, 239, 234)'
         );
-        await measure('.softkey-row button');
-        await measure('#active-deck-title, .stage-heading-actions > span');
-        await measure('#btn-load-local');
-        await measureIcons('#btn-library, #btn-preferences, #btn-inspector');
-        await failAddress(page, 'contrast-default');
-        await measure(
-          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
-        );
-        await page.locator('#btn-navigation-return').click();
-        await page.locator('#btn-welcome-toggle').click();
-        await measure('.welcome-help-body p, .welcome-startup-option span');
-        await page.locator('#btn-preferences').click();
-        await measure('#preferences-surface .application-surface-header p');
-        await page.locator('#preference-high-contrast').check();
-        await page.locator('#btn-save-preferences').click();
+        const failureText = waves
+          .control('failureTitle')
+          .or(waves.control('toast'))
+          .or(page.locator('#navigation-phase-label, .phase-bar-actions button'));
+        const preferencesIntro = waves
+          .control('preferencesView')
+          .locator('.application-surface-header p');
+        await measure(page.locator('.softkey-row button'));
+        await measure(page.locator('#active-deck-title, .stage-heading-actions > span'));
+        await measure(waves.control('loadExample'));
+        await measureIcons('library', 'preferences', 'tools');
+        await failAddress(waves, 'contrast-default');
+        await measure(failureText);
+        await waves.control('dismiss').click();
+        await waves.control('help').click();
+        await measure(page.locator('.welcome-help-body p, .welcome-startup-option span'));
+        await waves.openPreferences();
+        await measure(preferencesIntro);
+        await waves.closePreferences();
+        await waves.savePreferences({ highContrast: true });
         await expect(page.locator('html')).toHaveAttribute('data-high-contrast', 'true');
-        await measure('#preferences-surface .application-surface-header p');
-        await page.locator('#btn-preferences-close').click();
-        await failAddress(page, 'contrast-error');
-        await measure(
-          '#navigation-error-title, #navigation-phase-label, #toast, .phase-bar-actions button'
-        );
+        await waves.openPreferences();
+        await measure(preferencesIntro);
+        await waves.closePreferences();
+        await failAddress(waves, 'contrast-error');
+        await measure(failureText);
       },
       { colorScheme: scheme }
     );
@@ -196,27 +203,26 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
     [880, 640],
     [1200, 900]
   ]) {
-    await scenario('#752 recovery ' + w, w, h, async (page) => {
-      for (const action of ['details', 'retry', 'change-route', 'return']) {
-        await failAddress(page, 'missing-' + action);
-        const id = 'btn-navigation-' + action;
-        const button = page.locator('#' + id);
-        const request = page.locator('#navigation-correlation-id');
+    await scenario('#752 recovery ' + w, w, h, async (page, waves) => {
+      for (const action of ['details', 'retry', 'editAddress', 'dismiss']) {
+        await failAddress(waves, 'missing-' + action);
+        const button = waves.control(action);
+        const request = waves.control('failureRequest');
         const previous = await request.innerText();
-        assert.equal(await centerHit(button), id);
+        assert.equal(await coveredBy(button), null, action);
         await button.click({ timeout: 1000 });
         if (action === 'details')
           await expect(page.locator('[data-devtools-value="navigation-status"]')).toBeFocused();
         if (action === 'retry') await expect(request).not.toHaveText(previous);
-        if (action === 'change-route') await expect(page.locator('#fetch-url')).toBeFocused();
-        if (action === 'return') await expect(page.locator('#viewport')).toBeFocused();
+        if (action === 'editAddress') await expect(waves.control('address')).toBeFocused();
+        if (action === 'dismiss') await expect(waves.control('deck')).toBeFocused();
       }
     });
   }
-  await scenario('#776 long address', 880, 640, async (page) => {
+  await scenario('#776 long address', 880, 640, async (page, waves) => {
     const suffix = 'long'.repeat(120);
-    await failAddress(page, suffix);
-    const toast = page.locator('#toast');
+    await failAddress(waves, suffix);
+    const toast = waves.control('toast');
     await expect(toast).toContainText(suffix);
     const [content, box, documentWidth] = await toast.evaluate((el) => [
       el.scrollWidth,
@@ -225,10 +231,10 @@ export async function checkResponsiveShell(browser, baseUrl, ready) {
     ]);
     assert.ok(content <= box, content + 'px content inside ' + box + 'px toast');
     assert.equal(documentWidth, 880);
-    const fullStatus = await page.locator('#status').evaluate((el) => el.message);
+    const fullStatus = await waves.control('status').evaluate((el) => el.message);
     assert.equal(await toast.innerText(), fullStatus);
     await expect(toast).toBeHidden({ timeout: 10000 });
-    const persistent = page.locator('#navigation-error-message');
+    const persistent = waves.control('failureMessage');
     await expect(persistent).toBeVisible();
     await expect(persistent).toHaveText(fullStatus);
   });

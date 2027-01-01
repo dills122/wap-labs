@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { PNG } from 'playwright-core/lib/utilsBundle';
 import { checkSoundingsContrast } from './contrast.mjs';
 import { panelNames } from '../keyboard-focus.mjs';
+import { createWavesPage } from '../../e2e/web/waves-page.mjs';
 
 const progress = process.argv.includes('--progress');
 const update = process.argv.includes('--update');
@@ -69,8 +70,11 @@ async function run(viewport, colorScheme) {
     reducedMotion: 'reduce'
   });
   page.setDefaultTimeout(8000);
+  // Hover and focus are in the pictures, so this file takes only locators from the driver and
+  // spells out its own clicks.
+  const { control } = createWavesPage(page);
   const byId = (id) => page.locator('#' + id);
-  const click = (id) => byId(id).click();
+  const click = (name) => control(name).click();
   const state = (predicate, value) => page.waitForFunction(predicate, value);
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await page.addInitScript(() => {
@@ -99,7 +103,7 @@ async function run(viewport, colorScheme) {
     });
     const prefix = viewport.width + '-' + scene;
     const options = { animations: 'disabled', caret: 'hide' };
-    const screen = byId('viewport');
+    const screen = control('deck');
     if (progress) {
       if (lcd) await screen.scrollIntoViewIfNeeded();
       await page.screenshot({
@@ -127,62 +131,63 @@ async function run(viewport, colorScheme) {
       window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId === 'home' &&
       window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.focusedLinkIndex === 0
   );
-  const framePixels = () =>
-    byId('viewport')
-      .locator('canvas')
-      .evaluate((canvas) => canvas.toDataURL());
-  await byId('viewport').focus();
+  const framePixels = () => control('deckCanvas').evaluate((canvas) => canvas.toDataURL());
+  await control('deck').focus();
   await capture('basic', true);
-  await click('btn-library');
-  assert.equal(await byId('library-favorite-list').getByRole('button').count(), 0);
+  await click('library');
+  assert.equal(await control('favorites').getByRole('button').count(), 0);
   await byId('library-favorites-summary').scrollIntoViewIfNeeded();
   await capture('library-empty');
-  await click('btn-add-favorite');
-  await byId('library-favorite-list').getByRole('button').first().waitFor();
+  await click('addFavorite');
+  await control('favorites').getByRole('button').first().waitFor();
   await byId('library-favorites-summary').scrollIntoViewIfNeeded();
   await capture('library-populated');
-  await click('btn-library-close');
-  await click('btn-preferences');
+  await click('libraryClose');
+  await click('preferences');
   await capture('preferences');
-  await click('btn-request-reset-all');
+  await byId('btn-request-reset-all').click();
   await byId('reset-all-confirmation').waitFor();
   await capture('reset-confirmation');
-  await click('btn-cancel-reset-all');
-  await click('btn-preferences-close');
-  await byId('local-example').selectOption('yourFirstDeck');
-  await click('btn-load-local');
+  await byId('btn-cancel-reset-all').click();
+  await click('preferencesClose');
+  await control('example').selectOption('yourFirstDeck');
+  await click('loadExample');
   await state(() => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId === 'start');
   await capture('first-deck', true);
-  await byId('local-example').selectOption('formsSelectLocal');
-  await click('btn-load-local');
+  await control('example').selectOption('formsSelectLocal');
+  await click('loadExample');
   await state(
     () => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId === 'profile'
   );
-  await byId('viewport').press('Enter');
+  await control('deck').press('Enter');
   await state(
     () => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.focusedSelectEditName === 'Country'
   );
   await capture('forms-select', true);
   const selectedFrame = await framePixels();
-  await click('btn-inspector');
+  await click('tools');
   for (const tab of panelNames) {
-    await click('devtools-tab-' + tab);
+    await byId('devtools-tab-' + tab).click();
     await byId('devtools-panel-' + tab).waitFor();
     assert.equal(await byId('devtools-tab-' + tab).getAttribute('aria-selected'), 'true');
     await capture('dock-' + tab);
   }
-  await click('btn-inspector');
-  await click('btn-mode-network');
-  await byId('fetch-url').fill(
+  await click('tools');
+  await click('routeNetwork');
+  await control('address').fill(
     'http://fixtures.test/examples/unregistered-long-recovery-location.wml'
   );
-  await click('btn-fetch-url');
-  await byId('btn-navigation-retry').waitFor();
-  await byId('btn-navigation-retry').scrollIntoViewIfNeeded();
-  await byId('btn-navigation-retry').click({ trial: true });
+  await click('go');
+  await control('retry').waitFor();
+  await control('retry').scrollIntoViewIfNeeded();
+  await control('retry').click({ trial: true });
   assert.equal(await framePixels(), selectedFrame, 'failed request retains the edited field frame');
   await capture('error');
   if (progress) {
+    const goButtonIs = (action) =>
+      control('go')
+        .and(page.locator(`[data-navigation-action="${action}"]`))
+        .waitFor();
     await page.goto(
       'http://story.test/browser-story.html?host-delay=engineLoadDeckContextFrame:4500'
     );
@@ -191,24 +196,21 @@ async function run(viewport, colorScheme) {
         document.body.dataset.bootPhase === 'deck-ready' &&
         window.__WAVENAV_STORY_EVIDENCE__?.collect().session.navigationStatus === 'loaded'
     );
-    await click('btn-mode-network');
+    await click('routeNetwork');
     const committedFrame = await framePixels();
-    await byId('fetch-url').fill('http://fixtures.test/examples/yourFirstDeck.wml');
-    await click('btn-fetch-url');
-    await state(
-      () =>
-        document.querySelector('#viewport').getAttribute('aria-busy') === 'true' &&
-        document.querySelector('#btn-fetch-url').dataset.navigationAction === 'stop'
-    );
+    await control('address').fill('http://fixtures.test/examples/yourFirstDeck.wml');
+    await click('go');
+    await control('deck').and(page.locator('[aria-busy="true"]')).waitFor();
+    await goButtonIs('stop');
     assert.equal(await framePixels(), committedFrame, 'pending load preserves the last frame');
     if (viewport.width === 880) {
-      const address = byId('fetch-url');
+      const address = control('address');
       assert.ok((await address.boundingBox()).width >= 600, 'loading address has a full row');
       assert.equal(await address.inputValue(), 'http://fixtures.test/examples/yourFirstDeck.wml');
     }
     await capture('loading');
-    await click('btn-fetch-url');
-    await state(() => document.querySelector('#btn-fetch-url').dataset.navigationAction === 'go');
+    await click('go');
+    await goButtonIs('go');
     assert.equal(await framePixels(), committedFrame, 'Stop preserves the last frame');
     await capture('cancelled');
   }
