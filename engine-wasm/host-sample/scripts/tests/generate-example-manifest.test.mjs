@@ -125,6 +125,32 @@ test('rejects invalid render row expectations', () => {
   }
 });
 
+test('parses an optional frame card title without modifying it', () => {
+  const frame = {
+    contractVersion: 3,
+    profileId: 'class-c-reference',
+    cardId: 'home',
+    affordances: []
+  };
+  const parseFrame = (cardTitle) =>
+    parseExecutableFlow(
+      JSON.stringify(
+        validFlow({
+          initial: { state: { activeCardId: 'home' }, frame: { ...frame, ...cardTitle } }
+        })
+      ),
+      'test-example.flow.json',
+      'testExample'
+    ).flows[0].initial.frame;
+
+  assert.equal(parseFrame({ cardTitle: ' Inbox\u00a0(Ada) ' }).cardTitle, ' Inbox\u00a0(Ada) ');
+  assert.equal(parseFrame({ cardTitle: null }).cardTitle, null);
+  assert.equal(parseFrame({}).cardTitle, undefined);
+  for (const cardTitle of ['', '  ', 7, false]) {
+    assert.throws(() => parseFrame({ cardTitle }), /frame\.cardTitle must be a non-empty string/);
+  }
+});
+
 test('parses Waves command delays and no-wait interaction sequences', () => {
   const document = validFlow({
     target: 'waves-browser',

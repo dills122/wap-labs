@@ -264,6 +264,45 @@ test('asserts the canonical frame contract and ordered affordances', () => {
   assert.throws(() => assertStoryExpectation(evidence, expectation, 'frame'), /frame.affordances/);
 });
 
+test('asserts the reported card title only when a story asks for it', () => {
+  const check = (title, cardTitle) =>
+    assertStoryExpectation(
+      {
+        snapshot: { activeCardId: 'home' },
+        traceEntries: [],
+        frame: {
+          contractVersion: 3,
+          profileId: 'class-c-reference',
+          card: { id: 'home', ...title },
+          affordances: []
+        }
+      },
+      {
+        state: { activeCardId: 'home' },
+        frame: {
+          contractVersion: 3,
+          profileId: 'class-c-reference',
+          cardId: 'home',
+          affordances: [],
+          ...cardTitle
+        }
+      },
+      'frame'
+    );
+
+  assert.doesNotThrow(() => check({ title: 'Inbox (Ada)' }, { cardTitle: 'Inbox (Ada)' }));
+  for (const title of [{}, { title: undefined }, { title: null }]) {
+    assert.doesNotThrow(() => check(title, { cardTitle: null }));
+    assert.throws(() => check(title, { cardTitle: 'Inbox' }), /frame\.card\.title/);
+  }
+  assert.throws(
+    () => check({ title: 'Inbox ()' }, { cardTitle: 'Inbox (Ada)' }),
+    /frame\.card\.title/
+  );
+  assert.throws(() => check({ title: 'Inbox' }, { cardTitle: null }), /frame\.card\.title/);
+  assert.doesNotThrow(() => check({ title: 'Inbox' }, {}));
+});
+
 test('normalizes undefined optional fields in structured snapshot expectations', () => {
   const evidence = {
     snapshot: {
