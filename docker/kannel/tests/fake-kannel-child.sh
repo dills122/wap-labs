@@ -24,6 +24,7 @@ case "$process_name" in
     ;;
 esac
 
+printf '%s\n' "$@" >"$state_dir/$process_name.args"
 printf '%s\n' "$$" >"$state_dir/$process_name.pid"
 
 case "$mode" in

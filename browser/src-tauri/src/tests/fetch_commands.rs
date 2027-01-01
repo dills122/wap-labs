@@ -35,56 +35,6 @@ fn typed_post_intent(payload: &str) -> FetchRequestIntent {
 }
 
 #[test]
-fn fetch_deck_assigns_request_id_when_missing_or_blank() {
-    let mut missing = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: None,
-        request_policy: None,
-    };
-    ensure_request_id(&mut missing);
-    let generated = missing.request_id.clone().unwrap_or_default();
-    assert!(
-        generated.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "expected generated request id to use waves-fetch-* prefix"
-    );
-
-    let mut blank = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: Some("   ".to_string()),
-        request_policy: None,
-    };
-    ensure_request_id(&mut blank);
-    let generated_blank = blank.request_id.unwrap_or_default();
-    assert!(
-        generated_blank.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "blank request id should be replaced with generated id"
-    );
-}
-
-#[test]
-fn fetch_deck_preserves_non_blank_request_id() {
-    let mut request = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: Some("req-123".to_string()),
-        request_policy: None,
-    };
-    ensure_request_id(&mut request);
-    assert_eq!(request.request_id.as_deref(), Some("req-123"));
-}
-
-#[test]
 fn default_fetch_destination_policy_defaults_to_public_only() {
     let policy = with_env_removed_locked(super::waves_config::FETCH_DESTINATION_POLICY_ENV, || {
         default_fetch_destination_policy()
@@ -161,54 +111,51 @@ fn default_fetch_transport_fallback_reads_gateway_bridge() {
 }
 
 #[test]
-fn next_request_id_sequence_has_expected_prefix() {
-    let first = super::next_request_id();
-    let second = super::next_request_id();
-    assert!(first.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX));
-    assert!(second.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX));
-    assert_ne!(first, second, "request ids should be unique");
-}
-
-#[test]
 fn health_command_returns_expected_string() {
     assert_eq!(health(), super::waves_config::HEALTH_RESPONSE);
 }
 
-#[test]
-fn fetch_deck_command_keeps_caller_request_id_in_error_details() {
+fn rejected_fetch_request_id(request_id: Option<&str>) -> String {
+    // A POST without an intent fails before network I/O and carries the host correlation ID.
     let response = fetch_deck(FetchDeckRequest {
         url: "http://example.test".to_string(),
         method: Some("POST".to_string()),
         headers: None,
         timeout_ms: None,
         retries: None,
-        request_id: Some("caller-id-7".to_string()),
+        request_id: request_id.map(str::to_owned),
         request_policy: None,
     });
     assert!(!response.ok);
     assert_eq!(
-        detail_string(&response, "requestId").as_deref(),
-        Some("caller-id-7")
+        response.error.as_ref().map(|err| err.code.as_str()),
+        Some("INVALID_REQUEST")
+    );
+    detail_string(&response, "requestId").expect("rejection should identify its request")
+}
+
+#[test]
+fn fetch_deck_command_keeps_caller_request_id_in_error_details() {
+    assert_eq!(
+        rejected_fetch_request_id(Some("caller-id-7")),
+        "caller-id-7"
     );
 }
 
 #[test]
-fn fetch_deck_command_generates_request_id_when_missing() {
-    let response = fetch_deck(FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: Some("POST".to_string()),
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: None,
-        request_policy: None,
-    });
-    assert!(!response.ok);
-    let generated = detail_string(&response, "requestId").unwrap_or_default();
-    assert!(
-        generated.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "expected generated request id in transport error details"
-    );
+fn fetch_deck_command_assigns_distinct_ids_to_missing_and_blank_requests() {
+    let mut seen = std::collections::HashSet::new();
+    for input in [None, Some("   "), None, Some("")] {
+        let id = rejected_fetch_request_id(input);
+        assert!(
+            id.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
+            "unexpected request ID {id:?}"
+        );
+        assert!(
+            seen.insert(id.clone()),
+            "reused request ID {id:?} for {input:?}"
+        );
+    }
 }
 
 #[test]

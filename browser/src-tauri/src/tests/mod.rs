@@ -18,17 +18,14 @@ pub(super) use crate::engine_bridge::{
     apply_load_deck_context_frame, apply_move_focused_select_edit_frame, apply_navigate_back,
     apply_navigate_back_frame, apply_navigate_back_to_card_frame, apply_navigate_to_card,
     apply_navigate_to_card_frame, apply_render, apply_render_frame,
-    apply_set_focused_input_edit_draft_frame, apply_set_viewport_cols,
-    command_engine_advance_time_ms, command_engine_clear_external_navigation_intent,
-    command_engine_handle_key, command_engine_load_deck, command_engine_load_deck_context,
-    command_engine_navigate_back, command_engine_navigate_back_to_card_frame,
-    command_engine_navigate_to_card, command_engine_render, command_engine_set_viewport_cols,
+    apply_set_focused_input_edit_draft_frame, apply_set_viewport_cols, command_engine_handle_key,
+    command_engine_load_deck_context, command_engine_navigate_back,
+    command_engine_navigate_back_to_card_frame, command_engine_navigate_to_card,
     command_engine_snapshot, force_next_frame_failure, AppState,
 };
 pub(super) use crate::fetch_host::{
     default_fetch_destination_policy, default_fetch_transport_fallback,
-    default_fetch_transport_profile, ensure_request_id, next_request_id,
-    HostFetchTransportFallback, HostFetchTransportProfile,
+    default_fetch_transport_profile, HostFetchTransportFallback, HostFetchTransportProfile,
 };
 pub(super) use crate::fetch_host::{fetch_deck, fetch_deck_cancellable};
 pub(super) use crate::waves_config;
