@@ -44,6 +44,7 @@
     "eslint-config-prettier": "catalog:",
     "globals": "catalog:",
     "jsdom": "^31.3.0",
+    "playwright-visual-core": "npm:playwright-core@1.65.1",
     "prettier": "catalog:",
     "selenium-webdriver": "^4.55.0",
     "typescript": "catalog:",

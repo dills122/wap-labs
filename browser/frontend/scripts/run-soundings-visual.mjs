@@ -5,13 +5,14 @@ import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
+// Keep the v1.65.1-noble image and playwright-visual-core pinned together.
+// Upgrading the browser changes the pixels in the reviewed visual baselines.
 const image =
   'mcr.microsoft.com/playwright@sha256:766137e2d9caad4744187e53cdc89320ba6f2eb57cff097374020944b44dd0a9';
 
 export function runSoundingsVisual(frontend, dist, output, update, progress = false) {
   const require = createRequire(import.meta.url);
-  const playwright = createRequire(require.resolve('@playwright/test/package.json'));
-  const core = createRequire(playwright.resolve('playwright/package.json'));
+  const core = path.dirname(require.resolve('playwright-visual-core/package.json'));
   const baseline = path.join(frontend, 'visual-baselines');
   mkdirSync(output, { recursive: true });
   execFileSync(
@@ -32,8 +33,7 @@ export function runSoundingsVisual(frontend, dist, output, update, progress = fa
       '-v',
       dist + ':/story:ro',
       '-v',
-      path.dirname(core.resolve('playwright-core/package.json')) +
-        ':/runner/node_modules/playwright-core:ro',
+      core + ':/runner/node_modules/playwright-core:ro',
       '-v',
       path.join(frontend, 'scripts') + ':/runner/scripts:ro',
       '-v',
