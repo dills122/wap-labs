@@ -18,7 +18,9 @@ import { fileURLToPath } from 'node:url';
 
 const production = fileURLToPath(new URL('../production/', import.meta.url));
 const processes = ['bearerbox', 'wapbox'];
+const adminPassword = 'a'.repeat(64);
 const statusPassword = 'b'.repeat(64);
+const productionProbeLimit = 20;
 
 async function waitFor(path) {
   for (let attempt = 0; attempt < 250; attempt++) {
@@ -28,7 +30,7 @@ async function waitFor(path) {
   assert.fail(`timed out waiting for ${path}`);
 }
 
-async function startGateway(t, { status = 200, profile = 'production' } = {}) {
+async function startGateway(t, { status = 200, profile = 'production', failures = 0 } = {}) {
   const supervisor = profile === 'production' ? 'entrypoint.sh' : '../start.sh';
   const password = profile === 'production' ? statusPassword : 'changeme';
   const dir = mkdtempSync(join(tmpdir(), 'kannel-production-'));
@@ -43,15 +45,19 @@ async function startGateway(t, { status = 200, profile = 'production' } = {}) {
     KANNEL_TEST_STATE_DIR: dir,
     KANNEL_TEST_TEMPLATE: join(production, 'kannel.conf.tmpl')
   };
-  writeFileSync(env.KANNEL_ADMIN_PASSWORD_FILE, 'a'.repeat(64));
+  writeFileSync(env.KANNEL_ADMIN_PASSWORD_FILE, adminPassword);
   writeFileSync(env.KANNEL_STATUS_PASSWORD_FILE, statusPassword);
   for (const name of processes) {
     copyFileSync(new URL('fake-kannel-child.sh', import.meta.url), join(dir, name));
   }
-  // The first sleep marks a completed probe and lets us signal during retry.
+  // Only skip backoff for scripted failures. Keep real sleeps for the TERM
+  // test and the process monitor after a successful probe.
+  const skipBackoff = failures ? '[ -f "$KANNEL_TEST_STATE_DIR/ready" ] || exit 0\n' : '';
   writeFileSync(
     join(dir, 'sleep'),
-    '#!/usr/bin/env sh\n: >"$KANNEL_TEST_STATE_DIR/sleeping"\nPATH=${PATH#*:}\nexec sleep "$@"\n',
+    '#!/usr/bin/env sh\n' +
+      skipBackoff +
+      ': >"$KANNEL_TEST_STATE_DIR/sleeping"\nPATH=${PATH#*:}\nexec sleep "$@"\n',
     { mode: 0o755 }
   );
 
@@ -59,7 +65,8 @@ async function startGateway(t, { status = 200, profile = 'production' } = {}) {
   const server = createServer((request, response) => {
     gateway.probes++;
     const valid = request.method === 'GET' && request.url === `/status?password=${password}`;
-    const code = valid ? gateway.status : 400;
+    const statusCode = gateway.probes <= failures ? 503 : gateway.status;
+    const code = valid ? statusCode : 400;
     if (code === 200) writeFileSync(join(dir, 'ready'), '');
     response.writeHead(code).end();
   });
@@ -110,23 +117,51 @@ async function startGateway(t, { status = 200, profile = 'production' } = {}) {
     const pid = Number(readFileSync(join(dir, `${name}.pid`)));
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `${name} still running`);
   };
+  // Do not read or signal either fake child until its PID has been published.
+  await waitFor(join(dir, 'bearerbox.pid'));
   return gateway;
+}
+
+function assertProductionConfig(gateway) {
+  const configPath = join(gateway.runtime, 'kannel.conf');
+  const config = readFileSync(configPath, 'utf8').split('\n');
+  assert.ok(
+    config.includes(`admin-password = ${adminPassword}`),
+    'missing rendered admin password'
+  );
+  assert.ok(
+    config.includes(`status-password = ${statusPassword}`),
+    'missing rendered status password'
+  );
+  for (const name of processes) {
+    const args = readFileSync(join(gateway.dir, `${name}.args`), 'utf8')
+      .trim()
+      .split('\n');
+    assert.equal(args.at(-1), configPath, `${name} must receive the rendered config`);
+  }
 }
 
 for (const profile of ['production', 'development']) {
   test(`${profile} delays wapbox after a 503 until the status endpoint recovers`, async (t) => {
-    const gateway = await startGateway(t, { status: 503, profile });
-    await waitFor(join(gateway.dir, 'sleeping'));
-    assert.equal(existsSync(join(gateway.dir, 'wapbox.pid')), false);
-    gateway.status = 200;
+    const failures = profile === 'production' ? productionProbeLimit - 1 : 1;
+    const gateway = await startGateway(t, { profile, failures });
     await waitFor(join(gateway.dir, 'wapbox.pid'));
-    assert.ok(gateway.probes >= 2);
+    assert.equal(gateway.probes, failures + 1);
     assert.equal(existsSync(join(gateway.dir, 'early-wapbox')), false);
+    if (profile === 'production') assertProductionConfig(gateway);
     gateway.child.kill('SIGTERM');
     assert.deepEqual(await gateway.exit, [143, null]);
     for (const name of processes) gateway.assertStopped(name);
   });
 }
+
+test('production exhausts its readiness retries without starting wapbox', async (t) => {
+  const gateway = await startGateway(t, { failures: Infinity });
+  assert.deepEqual(await gateway.exit, [1, null]);
+  assert.equal(gateway.probes, productionProbeLimit);
+  assert.equal(existsSync(join(gateway.dir, 'wapbox.pid')), false);
+  gateway.assertStopped('bearerbox');
+});
 
 test('TERM during retry ends startup without probing or starting another child', async (t) => {
   const gateway = await startGateway(t, { status: 503 });
@@ -167,9 +202,17 @@ test('production health rejects HTTP errors and requires two live child PIDs', a
   }
   assert.equal(gateway.probes, before);
   assert.equal(await gateway.health(), 0);
-
-  process.kill(Number(readFileSync(join(gateway.dir, 'wapbox.pid'))), 'SIGTERM');
-  assert.deepEqual(await gateway.exit, [1, null]);
-  for (const name of processes) gateway.assertStopped(name);
-  assert.notEqual(await gateway.health(), 0);
+  gateway.child.kill('SIGTERM');
+  assert.deepEqual(await gateway.exit, [143, null]);
 });
+
+for (const failed of processes) {
+  test(`production stops the remaining child when ${failed} exits`, async (t) => {
+    const gateway = await startGateway(t);
+    await waitFor(join(gateway.dir, 'wapbox.pid'));
+    process.kill(Number(readFileSync(join(gateway.dir, `${failed}.pid`))), 'SIGTERM');
+    assert.deepEqual(await gateway.exit, [1, null]);
+    for (const name of processes) gateway.assertStopped(name);
+    assert.notEqual(await gateway.health(), 0);
+  });
+}
