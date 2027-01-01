@@ -3,7 +3,7 @@ use crate::runtime::variable::{checked_apply_assignments, is_valid_name};
 use crate::*;
 use url::Url;
 
-use super::{evaluate_href, evaluate_vdata};
+use super::{evaluate_href, evaluate_vdata, node_lookup};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CardTaskExecutionOutcome {
@@ -54,7 +54,7 @@ impl WmlEngine {
         };
 
         self.push_trace("ACTION_BACK_OVERRIDE", String::new());
-        match self.execute_card_task_action_with_outcome(&action) {
+        match self.execute_card_task_action_with_outcome(&action, false) {
             Ok(CardTaskExecutionOutcome::BackNavigation(handled)) => handled,
             Ok(CardTaskExecutionOutcome::Completed) => true,
             Err(error) => {
@@ -300,16 +300,34 @@ impl WmlEngine {
         &mut self,
         action: &CardTaskAction,
     ) -> Result<(), String> {
-        self.execute_card_task_action_with_outcome(action)
+        self.execute_card_task_action_with_outcome(action, false)
+            .map(|_| ())
+    }
+
+    pub(super) fn execute_key_accept(&mut self, action: &CardTaskAction) -> Result<(), String> {
+        self.execute_card_task_action_with_outcome(action, true)
             .map(|_| ())
     }
 
     fn execute_card_task_action_with_outcome(
         &mut self,
         action: &CardTaskAction,
+        key_accept: bool,
     ) -> Result<CardTaskExecutionOutcome, String> {
         self.last_runtime_failure = None;
-        let result = self.execute_card_task_action_once(action);
+        let task = TaskRollbackGuard::new(self);
+        if key_accept {
+            // Validate before announcing Accept, but keep the draft commit
+            // inside the same rollback boundary as the task it triggers.
+            task.engine.commit_focused_input_edit_internal()?;
+            task.engine.push_trace("ACTION_ACCEPT", String::new());
+            task.engine
+                .debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
+                    action_type: "accept".to_string(),
+                    name: None,
+                });
+        }
+        let result = task.execute(action);
         if !result
             .as_ref()
             .is_err_and(|error| is_context_memory_error(error))
@@ -327,7 +345,7 @@ impl WmlEngine {
         // tells the host to discard its request-shaped history as well.
         self.nav_stack.clear();
         self.push_trace("LOW_MEMORY_RECLAIM", "history=cleared".to_string());
-        let retry = self.execute_card_task_action_once(action);
+        let retry = TaskRollbackGuard::new(self).execute(action);
         if !retry
             .as_ref()
             .is_err_and(|error| is_context_memory_error(error))
@@ -344,21 +362,9 @@ impl WmlEngine {
         // safe notification whether the retry succeeds or fails.
         self.reset_browser_context_state();
         self.push_trace("LOW_MEMORY_CONTEXT_RESET", String::new());
-        let retry_after_reset = self.execute_card_task_action_once(action);
+        let retry_after_reset = TaskRollbackGuard::new(self).execute(action);
         self.last_runtime_failure = Some(RuntimeFailure::context_reset());
         retry_after_reset
-    }
-
-    fn execute_card_task_action_once(
-        &mut self,
-        action: &CardTaskAction,
-    ) -> Result<CardTaskExecutionOutcome, String> {
-        let task = TaskRollbackGuard::new(self);
-        let result = task.engine.execute_card_task_action_bounded(action);
-        if result.is_ok() {
-            task.commit();
-        }
-        result
     }
 
     fn execute_card_task_action_bounded(
@@ -821,19 +827,32 @@ impl Drop for NavRollbackGuard<'_> {
 struct TaskRollbackGuard<'a> {
     engine: &'a mut WmlEngine,
     rollback: Option<NavStateRollback>,
+    original_selection: Option<Vec<usize>>,
 }
 
 impl<'a> TaskRollbackGuard<'a> {
     fn new(engine: &'a mut WmlEngine) -> Self {
         let rollback = NavStateRollback::capture(engine);
+        // The input edit already remembers its original value. A select draft
+        // has only a cursor, so retain the full pre-task selection separately.
+        let original_selection = engine.active_select_edit.as_ref().and_then(|edit| {
+            let card = engine.active_card_internal().ok()?;
+            let select = node_lookup::find_select(card, &edit.select_name)?;
+            Some(select.selected_indices.to_vec())
+        });
         Self {
             engine,
             rollback: Some(rollback),
+            original_selection,
         }
     }
 
-    fn commit(mut self) {
-        self.rollback = None;
+    fn execute(mut self, action: &CardTaskAction) -> Result<CardTaskExecutionOutcome, String> {
+        let result = self.engine.execute_card_task_action_bounded(action);
+        if result.is_ok() {
+            self.rollback = None;
+        }
+        result
     }
 }
 
@@ -843,6 +862,31 @@ impl Drop for TaskRollbackGuard<'_> {
             return;
         };
         rollback.restore(self.engine);
+        // Draft commits write through to the card as well as the variable
+        // store. Otherwise cancellation exposes a value from the failed task.
+        let Some(card) = self
+            .engine
+            .deck
+            .as_mut()
+            .and_then(|deck| deck.cards.get_mut(self.engine.active_card_idx))
+        else {
+            return;
+        };
+        if let Some(edit) = &self.engine.active_input_edit {
+            if let Some(input) = node_lookup::find_input_mut(card, &edit.control_id) {
+                input.value.clone_from(&edit.original_value);
+            }
+        }
+        if let (Some(edit), Some(indices)) = (
+            &self.engine.active_select_edit,
+            self.original_selection.take(),
+        ) {
+            if let Some(select) =
+                node_lookup::selects_with_control_id_mut(card, &edit.select_name).next()
+            {
+                *select.selected_indices = indices;
+            }
+        }
     }
 }
 

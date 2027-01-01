@@ -143,6 +143,11 @@ make smoke
 make smoke-transport-wap
 ```
 
+The native smoke suite uses the engine's actual form targets and ordered POST fields.
+It submits a short PIN with a username containing `+`, `&` and `=`, then checks that
+the retry deck keeps the username, clears the PIN and accepts a corrected submission
+at a different URL.
+
 Stop everything:
 
 ```bash

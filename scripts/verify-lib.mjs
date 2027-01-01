@@ -92,11 +92,26 @@ export const LANES = Object.freeze([
   },
   {
     id: 'kannel-supervisor',
-    label: 'offline Kannel supervisor lifecycle',
+    label: 'Kannel supervisor lifecycle without Docker',
     profiles: ['change', 'full', 'extended'],
-    paths: ['docker/kannel/start.sh', 'docker/kannel/tests/', 'docker/kannel/Dockerfile'],
-    prerequisites: [prerequisite('sh', 'install a POSIX shell')],
-    commands: [command('Kannel supervisor tests', 'sh', ['docker/kannel/tests/start.test.sh'])]
+    paths: [
+      'docker/kannel/start.sh',
+      'docker/kannel/production/',
+      'docker/kannel/tests/',
+      'docker/kannel/Dockerfile'
+    ],
+    prerequisites: [
+      prerequisite('sh', 'install a POSIX shell'),
+      prerequisite('node', 'install the repository Node version'),
+      prerequisite('curl', 'install curl')
+    ],
+    commands: [
+      command('Kannel development supervisor', 'sh', ['docker/kannel/tests/start.test.sh']),
+      command('Kannel production supervisor', 'node', [
+        '--test',
+        'docker/kannel/tests/production.test.mjs'
+      ])
+    ]
   },
   {
     id: 'local-compose-security',

@@ -286,12 +286,7 @@ impl WmlEngine {
             "enter" => {
                 if target_total == 0 {
                     if let Some(action) = accept_action {
-                        self.push_trace("ACTION_ACCEPT", String::new());
-                        self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
-                            action_type: "accept".to_string(),
-                            name: None,
-                        });
-                        self.execute_card_task_action(&action)?;
+                        self.execute_key_accept(&action)?;
                     }
                     return Ok(());
                 }
@@ -314,18 +309,12 @@ impl WmlEngine {
                         if needs_correction {
                             self.begin_focused_input_edit_internal()?;
                         }
-                        if self.active_input_edit.is_some() {
-                            self.commit_focused_input_edit_internal()?;
-                        } else if accept_action.is_none() {
-                            self.begin_focused_input_edit_internal()?;
-                        }
                         if let Some(action) = accept_action {
-                            self.push_trace("ACTION_ACCEPT", String::new());
-                            self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
-                                action_type: "accept".to_string(),
-                                name: None,
-                            });
-                            self.execute_card_task_action(&action)?;
+                            self.execute_key_accept(&action)?;
+                        } else if self.active_input_edit.is_some() {
+                            self.commit_focused_input_edit_internal()?;
+                        } else {
+                            self.begin_focused_input_edit_internal()?;
                         }
                         return Ok(());
                     }

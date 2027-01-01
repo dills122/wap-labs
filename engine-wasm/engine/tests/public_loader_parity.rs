@@ -2,7 +2,7 @@
 #![cfg(any(not(target_arch = "wasm32"), feature = "wasm-bindings"))]
 
 use serde_json::{json, Value};
-use wavenav_engine::WmlEngine;
+use wavenav_engine::{EngineInputEvent, WmlEngine};
 
 const URL: &str = "https://example.test/deck.wml";
 const MEDIA: &str = "text/vnd.wap.wml";
@@ -117,18 +117,18 @@ fn public_loader_semantic_snapshots() {
     }
 }
 
+fn enter(engine: &mut WmlEngine) -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return engine.handle_key("enter".into());
+    #[cfg(target_arch = "wasm32")]
+    return engine
+        .handle_key_wasm("enter".into())
+        .map_err(|error| error.as_string().unwrap());
+}
+
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 fn focused_required_input_rejects_empty_accept_regardless_of_edit_history() {
-    fn enter(engine: &mut WmlEngine) -> Result<(), String> {
-        #[cfg(not(target_arch = "wasm32"))]
-        return engine.handle_key("enter".into());
-        #[cfg(target_arch = "wasm32")]
-        return engine
-            .handle_key_wasm("enter".into())
-            .map_err(|error| error.as_string().unwrap());
-    }
-
     for (required, edited) in [(true, false), (true, true), (false, false)] {
         let mut engine = WmlEngine::new();
         let xml = format!(
@@ -161,5 +161,143 @@ fn focused_required_input_rejects_empty_accept_regardless_of_edit_history() {
                 "username="
             }
         );
+    }
+}
+
+fn activate(engine: &mut WmlEngine, name: &str) -> Result<(), String> {
+    let event = EngineInputEvent::ActivateAction {
+        frame_id: engine.render_frame().unwrap().frame_id,
+        action_id: format!("do:{name}"),
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    return engine.handle_input(event);
+    #[cfg(target_arch = "wasm32")]
+    return engine
+        .handle_input_wasm(serde_wasm_bindgen::to_value(&event).unwrap())
+        .map_err(|error| error.as_string().unwrap());
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Draft {
+    Text(&'static str),
+    Selection(i32),
+}
+
+// A failed task prepares the draft before resolving its destination. Both
+// cancelling and retrying must behave as if the failed attempts never happened.
+fn check_form_rollback(control: &str, edit: Draft, original_payload: &str, retry_payload: &str) {
+    let xml = format!(
+        r##"{PROLOGUE}<wml><card id="form">
+      <do name="broken" type="accept">
+        <go href="#missing"><setvar name="attempted" value="yes"/></go>
+      </do>
+      <do name="submit" type="options">
+        <go method="post" href="/submit">
+          <postfield name="field" value="$(field)"/>
+          <postfield name="index" value="$(index)"/>
+        </go>
+      </do>
+      <p>{control}</p>
+    </card></wml>"##
+    );
+    let mut engine = WmlEngine::new();
+    load(&mut engine, &xml).unwrap();
+    let original = observe(&engine);
+    let values = |e: &WmlEngine| [e.get_var("field".into()), e.get_var("index".into())];
+    let committed = values(&engine);
+    match edit {
+        Draft::Text(text) => {
+            assert!(engine.begin_focused_input_edit().unwrap());
+            assert!(engine.set_focused_input_edit_draft(text.into()));
+        }
+        Draft::Selection(delta) => {
+            assert!(engine.begin_focused_select_edit().unwrap());
+            assert!(engine.move_focused_select_edit(delta));
+        }
+    }
+    let draft = observe(&engine);
+    for attempt in 0..2 {
+        engine.clear_trace_entries();
+        let result = match (attempt, edit) {
+            // Enter submits an input, but toggles the editor on a select.
+            (1, Draft::Text(_)) => enter(&mut engine),
+            _ => activate(&mut engine, "broken"),
+        };
+        assert_eq!(result.unwrap_err(), "Card id not found");
+        assert_eq!(
+            engine.last_runtime_failure_code().as_deref(),
+            Some("WML_TASK_FAILED")
+        );
+        assert_eq!(engine.get_var("attempted".into()), None);
+        assert_eq!(values(&engine), committed);
+        assert_eq!(engine.external_navigation_intent(), None);
+        assert_eq!(observe(&engine), draft, "{control}");
+        if matches!((attempt, edit), (1, Draft::Text(_))) {
+            let trace = engine.trace_entries();
+            let kinds: Vec<_> = trace.iter().map(|entry| entry.kind.as_str()).collect();
+            assert!(
+                kinds
+                    .windows(2)
+                    .any(|pair| pair == ["INPUT_EDIT_COMMIT", "ACTION_ACCEPT"]),
+                "{kinds:?}"
+            );
+        }
+
+        let mut cancelled = engine.clone();
+        assert!(match edit {
+            Draft::Text(_) => cancelled.cancel_focused_input_edit(),
+            Draft::Selection(_) => cancelled.cancel_focused_select_edit(),
+        });
+        assert_eq!(observe(&cancelled), original, "{control}");
+        for (mut form, expected) in [
+            (cancelled, original_payload),
+            (engine.clone(), retry_payload),
+        ] {
+            activate(&mut form, "submit").unwrap();
+            assert_eq!(
+                form.external_navigation_intent().as_deref(),
+                Some("https://example.test/submit")
+            );
+            assert_eq!(
+                observe(&form).2["postContext"]["payload"],
+                expected,
+                "{control}, {edit:?}"
+            );
+            assert_eq!(form.last_runtime_failure_code(), None);
+        }
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn failed_task_restores_input_before_cancel_or_retry() {
+    check_form_rollback(
+        r#"<input name="field" value="old"/>"#,
+        Draft::Text("A + B"),
+        "field=old&index=",
+        "field=A+%2B+B&index=",
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn failed_task_restores_select_before_cancel_or_retry() {
+    let alpha = "field=alpha&index=1";
+    let beta = "field=beta&index=2";
+    let both = "field=alpha%3Bbeta&index=1%3B2";
+    let empty = "field=&index=0";
+    for (multiple, initial, delta, original, retry) in [
+        (false, "1", 1, alpha, beta),
+        (true, "1", 1, alpha, both),
+        (true, "1", 0, alpha, empty),
+        (true, "1;2", 0, both, beta),
+        (true, "0", 1, empty, beta),
+    ] {
+        let control = format!(
+            r#"<select name="field" iname="index" ivalue="{initial}" multiple="{multiple}">
+            <option value="alpha">Alpha</option><option value="beta">Beta</option>
+        </select>"#
+        );
+        check_form_rollback(&control, Draft::Selection(delta), original, retry);
     }
 }

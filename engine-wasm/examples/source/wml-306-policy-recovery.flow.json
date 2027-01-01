@@ -48,6 +48,29 @@
             "render": { "textIncludes": ["Failed actions keep this card active."] },
             "traceKinds": ["ACTION_ACCEPT", "ACTION_FRAGMENT"]
           }
+        },
+        {
+          "action": { "type": "type-text", "text": "X" },
+          "expect": { "state": { "focusedInputEditName": "alias", "focusedInputEditValue": "ADAX" } }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Enter" },
+          "expect": {
+            "state": {
+              "activeCardId": "failure",
+              "focusedInputEditValue": "ADAX",
+              "externalNavigationIntent": null
+            },
+            "statusIncludes": "The requested page action could not be completed."
+          }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Escape" },
+          "expect": { "state": { "focusedInputEditName": null }, "render": { "textIncludes": ["ADA"] } }
+        },
+        {
+          "action": { "type": "type-text", "text": "Y" },
+          "expect": { "state": { "focusedInputEditValue": "ADAY" } }
         }
       ]
     }

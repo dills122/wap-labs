@@ -529,7 +529,10 @@ impl AtomicApplicationStateBackend {
         before_replace: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
         let bytes = serde_json::to_vec_pretty(state).map_err(io::Error::other)?;
-        if bytes.len() as u64 > MAX_APPLICATION_STATE_BYTES {
+        // Clearing recoveryPending changes "true" to "false". Reserve that
+        // extra byte so a successful save can also be closed cleanly.
+        let json_len = bytes.len() as u64;
+        if json_len + u64::from(state.safe_session.recovery_pending) > MAX_APPLICATION_STATE_BYTES {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "application state exceeds the bounded file size",
@@ -550,7 +553,9 @@ impl AtomicApplicationStateBackend {
                 .write(true)
                 .open(&temporary_path)?;
             temporary.write_all(&bytes)?;
-            temporary.write_all(b"\n")?;
+            if json_len < MAX_APPLICATION_STATE_BYTES {
+                temporary.write_all(b"\n")?;
+            }
             temporary.sync_all()?;
             drop(temporary);
             before_replace()?;
@@ -819,6 +824,63 @@ mod tests {
 
         assert_eq!(restarted.status, ApplicationStateLoadStatus::Loaded);
         assert_eq!(restarted.state, expected);
+    }
+
+    // Size the actual encoded JSON, including UTF-8 and escaping, independent of
+    // the number of fields in the state schema.
+    fn state_at_size(json_bytes: usize, pending: bool) -> ApplicationStateV1 {
+        let mut state = state_with_changes();
+        state.safe_session.recovery_pending = pending;
+        state.favorites.entries[0].title = "Café \"Waves\"".into();
+        let used = serde_json::to_vec_pretty(&state).unwrap().len();
+        state.favorites.entries[0]
+            .title
+            .push_str(&"a".repeat(json_bytes - used));
+        state
+    }
+
+    #[test]
+    fn full_state_stays_readable_across_crash_and_clean_restarts() {
+        let limit = MAX_APPLICATION_STATE_BYTES as usize;
+        for pending in [false, true] {
+            let directory = TestDirectory::new("full-restart");
+            let backend = AtomicApplicationStateBackend::new(&directory.0);
+            let mut expected = state_at_size(limit - usize::from(pending), pending);
+            backend.save(expected.clone(), &monitors()).unwrap();
+            for clean_exit in [false, true, true] {
+                let restarted = AtomicApplicationStateBackend::new(&directory.0);
+                if clean_exit {
+                    restarted.mark_clean_exit().unwrap();
+                    expected.safe_session.recovery_pending = false;
+                }
+                let len = fs::metadata(restarted.path()).unwrap().len();
+                assert!(
+                    len <= MAX_APPLICATION_STATE_BYTES,
+                    "pending={pending}, clean exit={clean_exit}, file bytes={len}"
+                );
+                let loaded = restarted.load(&monitors());
+                assert_eq!(loaded.status, ApplicationStateLoadStatus::Loaded);
+                assert!(loaded.write_allowed && loaded.state == expected);
+            }
+        }
+    }
+
+    #[test]
+    fn unsavable_state_never_replaces_the_last_readable_snapshot() {
+        let directory = TestDirectory::new("full-reject");
+        let backend = AtomicApplicationStateBackend::new(&directory.0);
+        let previous = backend.save(state_with_changes(), &monitors()).unwrap();
+        let bytes = fs::read(backend.path()).unwrap();
+        let limit = MAX_APPLICATION_STATE_BYTES as usize;
+        for (size, pending) in [(limit + 1, false), (limit, true)] {
+            let result = backend.save(state_at_size(size, pending), &monitors());
+            assert!(
+                result.is_err(),
+                "unexpected save at {size} bytes, pending={pending}"
+            );
+            assert_eq!(fs::read(backend.path()).unwrap(), bytes);
+            assert_eq!(backend.load(&monitors()).state, previous);
+        }
     }
 
     #[test]
