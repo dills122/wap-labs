@@ -47,6 +47,16 @@ const wml308InputTitleClause = {
   obligationSynopsis:
     'Allow presentation to use the input title, with runtime substitution for its vdata content.'
 };
+const wmlCardTitleClause = {
+  id: 'WML-CL-CARD-TITLE-PRESENTATION',
+  key: 'card_title_presentation',
+  parentRows: ['WML-C-25'],
+  section: '11.5.2',
+  normativeForce: 'explicit-may',
+  fixtureKind: 'rendering',
+  obligationSynopsis:
+    'Allow presentation to use the advisory card title, with runtime substitution for its vdata content.'
+};
 const strictWcmpImplemented = true;
 const strictWcmpFixtureEvidence = {
   path: 'transport-rust/tests/fixtures/transport/wcmp_cdpd_icmp_profile/icmp_fixture.json',
@@ -934,6 +944,7 @@ const aggregateContextClauseIdsByWorkItem = new Map([
       'WML-CL-CARD-CONTENT-ORDER',
       'WML-CL-CARD-CONTEXT-ATTRIBUTE',
       'WML-CL-CARD-STRUCTURE',
+      wmlCardTitleClause.id,
       'WAE-CL-WML-LANGUAGE-DELEGATE',
       'WAE-CL-WML-USER-AGENT-COMPOSITION',
       'WAE-CL-WMLSCRIPT-LANGUAGE-DELEGATE'
@@ -1819,6 +1830,44 @@ function refreshWml306OptionalCapability(wmlFamily, parentLedger) {
   wmlFamily.capabilityClauses = capabilityClauses;
 }
 
+// Refresh mode runs without the recovered spec texts, so a new clause reuses the
+// source anchor of an already selected clause from the same section.
+function insertSelectedWmlClause(wmlFamily, definition, anchorClauseId) {
+  if (wmlFamily.clauses.some((candidate) => candidate.id === definition.id)) {
+    return;
+  }
+  const anchorIndex = wmlFamily.clauses.findIndex((candidate) => candidate.id === anchorClauseId);
+  const anchorClause = wmlFamily.clauses[anchorIndex];
+  const parents = definition.parentRows.map((parentId) =>
+    wmlFamily.parents.find((parent) => parent.id === parentId)
+  );
+  if (anchorClause?.sourceAnchor.section !== definition.section || parents.some((parent) => !parent)) {
+    throw new Error(
+      `${definition.id} requires the selected WAP-191 section ${definition.section} source anchor from ${anchorClauseId}`
+    );
+  }
+  wmlFamily.clauses.splice(anchorIndex + 1, 0, {
+    id: definition.id,
+    family: 'wml',
+    parentRows: definition.parentRows,
+    sourceAnchor: anchorClause.sourceAnchor,
+    normativeForce: definition.normativeForce,
+    obligationLevel: 'permitted',
+    obligationSynopsis: definition.obligationSynopsis,
+    fixturePlan: {
+      id: definition.id.replace('-CL-', '-FX-'),
+      kind: definition.fixtureKind,
+      status: 'planned',
+      assertion: definition.obligationSynopsis
+    },
+    mapping: { evidenceGate: anchorClause.mapping.evidenceGate }
+  });
+  for (const parent of parents) {
+    parent.clauseIds.push(definition.id);
+    parent.clauseIds.sort();
+  }
+}
+
 function refreshManifestTotals(manifest) {
   for (const family of manifest.families) {
     family.clauseCount = family.clauses.length;
@@ -1903,33 +1952,8 @@ if (refreshDirectWorkItems) {
   const manifest = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
   refreshStrictWcmpFamily(manifest);
   const wml = manifest.families.find((family) => family.family === 'wml');
-  const titleClause = wml308InputTitleClause;
-  if (!wml.clauses.some((candidate) => candidate.id === titleClause.id)) {
-    const inputIndex = wml.clauses.findIndex((candidate) => candidate.id === 'WML-CL-INPUT-STRUCTURE');
-    const inputStructure = wml.clauses[inputIndex];
-    const inputParent = wml.parents.find((parent) => parent.id === 'WML-C-33');
-    if (inputStructure?.sourceAnchor.section !== titleClause.section || !inputParent) {
-      throw new Error('WML-308 input title requires the selected WAP-191 input source anchor');
-    }
-    wml.clauses.splice(inputIndex + 1, 0, {
-      id: titleClause.id,
-      family: 'wml',
-      parentRows: titleClause.parentRows,
-      sourceAnchor: inputStructure.sourceAnchor,
-      normativeForce: titleClause.normativeForce,
-      obligationLevel: 'permitted',
-      obligationSynopsis: titleClause.obligationSynopsis,
-      fixturePlan: {
-        id: 'WML-FX-INPUT-TITLE-PRESENTATION',
-        kind: titleClause.fixtureKind,
-        status: 'planned',
-        assertion: titleClause.obligationSynopsis
-      },
-      mapping: { evidenceGate: inputStructure.mapping.evidenceGate }
-    });
-    inputParent.clauseIds.push(titleClause.id);
-    inputParent.clauseIds.sort();
-  }
+  insertSelectedWmlClause(wml, wmlCardTitleClause, 'WML-CL-CARD-TABLE-BOUNDARIES');
+  insertSelectedWmlClause(wml, wml308InputTitleClause, 'WML-CL-INPUT-STRUCTURE');
   for (const family of manifest.families) {
     const parentLedger = JSON.parse(fs.readFileSync(family.parentLedger, 'utf8'));
     const parentById = new Map(parentLedger.obligations.map((parent) => [parent.id, parent]));
@@ -4063,6 +4087,15 @@ clause(
   'explicit-must',
   'rendering',
   'Insert table boundary line breaks unless the table is respectively the first or last significant card content.'
+);
+clause(
+  'wml',
+  wmlCardTitleClause.key,
+  wmlCardTitleClause.parentRows,
+  wmlCardTitleClause.section,
+  wmlCardTitleClause.normativeForce,
+  wmlCardTitleClause.fixtureKind,
+  wmlCardTitleClause.obligationSynopsis
 );
 
 clause(

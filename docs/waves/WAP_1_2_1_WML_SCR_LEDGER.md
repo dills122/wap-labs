@@ -30,7 +30,7 @@ pnpm wap-graph:check
 The generated WML-201 projection treats this ledger as the direct 76-row
 matrix authority. Every row retains its spec anchor and one conservative
 evidence state: 34 `direct-test-linked`, 14 `gap-work-item-mapped`, or 28
-`optional-not-assessed`. All 176 selected WML clauses directly map to
+`optional-not-assessed`. All 177 selected WML clauses directly map to
 `WML-201`; the graph does not infer implementation from family ownership or
 prose.
 
@@ -131,7 +131,7 @@ evidence. Across the 39 required Class C client rows, the audit currently record
 clauses, optional capabilities, cross-target parity, and release evidence
 still have separate gates.
 
-The first `CONF-003` slice now expands all 39 selected WML rows into 176
+The first `CONF-003` slice now expands all 39 selected WML rows into 177
 deduplicated, section-hash-anchored clauses. Every clause has an inherited
 owner/work mapping and a direct fixture plan. The WML family now has 162
 implemented clause fixtures with reviewed direct evidence, including the
@@ -145,7 +145,7 @@ engine coverage, with host-owned Prev history integration still open.
 WML-308 adds direct input-title presentation evidence scoped to WML-C-33.
 Additional WML-201 fixtures cover nested links, invalid anchor placement and task counts, significant paragraph breaks, default left paragraph alignment, discretionary soft-hyphen rendering, and nonbreaking spaces across inline fragments.
 WML-201 also verifies paragraph wrap mode, card-local inheritance, and ignored empty paragraphs in the engine and the Waves panning story.
-Shared clauses are deduplicated. The other 14 clauses stay
+Shared clauses are deduplicated. The other 15 clauses stay
 `not-assessed`, and the parent-row implementation audit remains conservative.
 
 Outside the 39 required Class C rows, `WML-C-34` (`meta`) behavior and the
@@ -173,7 +173,7 @@ audit are complete, but implementation and release conformance are not.
 
 ## Next pass
 
-1. Implement and review the 176 source-derived direct clause fixtures.
+1. Implement and review the 177 source-derived direct clause fixtures.
 2. Add cross-target and cross-layer strict-mode outcomes to the linked tests.
 3. Split broad Phase R work items only where a required clause lacks a
    deterministic acceptance lane.
