@@ -72,6 +72,15 @@ wap-labs/
 The public listener intentionally has no `/gateway`, `/viewer`, or `/emulator` route. The
 browser-hosted simulator remains a separate bundled-example tool and never fetches the web.
 
+After a validation error, the login and registration decks prefill the trimmed username
+and leave the PIN empty. The origin replaces invalid UTF-8 and characters forbidden in
+XML 1.0 with U+FFFD so the device can still read the form. The Go suite replays the
+regression cases. To try more inputs locally, run the bounded fuzz test from `wml-server/`.
+
+```sh
+go test ./internal/origin -run '^$' -fuzz '^FuzzFormRetryDeck$' -fuzztime 30s
+```
+
 ## Gateway Configuration (Kannel)
 
 Configured in `docker/kannel/kannel.conf`:

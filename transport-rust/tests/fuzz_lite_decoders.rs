@@ -7,7 +7,8 @@
 //! input, seeded from real encoded bytes already in this repo's fixtures
 //! (bit flips, byte substitutions, truncation, extension). The default test
 //! replays a fixed subset per seed and compares the two decode outcomes.
-//! Run the extended panic check explicitly with:
+//! Accepted connectionless WSP mutations also check the SDU boundary.
+//! Run the extended mutation check explicitly with:
 //! `cargo test --release --test fuzz_lite_decoders -- --ignored`
 
 #[path = "support/fuzz_lite.rs"]
@@ -17,7 +18,9 @@ use lowband_transport_rust::network::wcmp::{
     decode_wcmp, decode_wdp_control_message, WdpControlProfile,
 };
 use lowband_transport_rust::network::wdp::decode_cdpd_ipv4_udp;
-use lowband_transport_rust::network::wsp::connectionless::decode_connectionless_pdu;
+use lowband_transport_rust::network::wsp::connectionless::{
+    decode_connectionless_pdu, WspConnectionlessDecodeError, WspConnectionlessPdu,
+};
 use lowband_transport_rust::network::wsp::{decode_wsp_pdu, WspHeaderBlockDecodePolicy};
 
 fn load_seeds(fixture_relative_path: &str, cases_key: &str) -> Vec<Vec<u8>> {
@@ -76,10 +79,32 @@ fn check_packet_mutations(count: usize) {
     check_mutations("WSP", &wsp_pdu_seeds, count, |input| {
         decode_wsp_pdu(input, WspHeaderBlockDecodePolicy::STRICT)
     });
+    // Exercise every PDU shape even if its sampled mutations all fail to decode.
+    for seed in &wsp_connectionless_seeds {
+        check_connectionless_suffix(seed).expect("connectionless fixture should decode");
+    }
     check_mutations(
         "connectionless WSP",
         &wsp_connectionless_seeds,
         count,
-        decode_connectionless_pdu,
+        check_connectionless_suffix,
     );
+}
+
+fn check_connectionless_suffix(
+    input: &[u8],
+) -> Result<WspConnectionlessPdu, WspConnectionlessDecodeError> {
+    let decoded = decode_connectionless_pdu(input)?;
+    let mut expected = decoded.clone();
+    // WAP-203 §8.2.3. Appending to a complete SDU may only grow its
+    // undelimited final field, even if the suffix looks like another PDU.
+    let suffix = [0xff, 0x04, 0x20, 0x01, 0x94, 0x00];
+    let tail = match &mut expected {
+        WspConnectionlessPdu::Get { headers, .. } => headers,
+        WspConnectionlessPdu::Post { body, .. } | WspConnectionlessPdu::Reply { body, .. } => body,
+    };
+    tail.extend_from_slice(&suffix);
+    let extended = [input, &suffix].concat();
+    assert_eq!(decode_connectionless_pdu(&extended), Ok(expected));
+    Ok(decoded)
 }

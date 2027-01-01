@@ -170,6 +170,71 @@ fn get_serialization_merges_query_in_order_with_byte_exact_escaping() {
 }
 
 #[test]
+fn urlencoded_fields_keep_order_and_escaping_across_deck_and_cache_policies() {
+    // One submission contains a duplicate name, an empty value and text that
+    // could otherwise become query separators, an escape or a card fragment.
+    let tokens = [
+        ("", ""),
+        (" ", "+"),
+        ("+", "%2B"),
+        ("&=", "%26%3D"),
+        ("?#", "%3F%23"),
+        ("%2F", "%252F"),
+        ("é", "%C3%A9"),
+        ("東京", "%E6%9D%B1%E4%BA%AC"),
+    ];
+    let base = "wap://example.test/submit?key=old%2Bvalue";
+    let target = format!("{base}#next");
+    for (name, encoded_name) in tokens {
+        let field = format!("field{name}");
+        for (value, encoded_value) in tokens {
+            let fields =
+                [("key", value), (field.as_str(), ""), ("key", name)].map(|(name, value)| {
+                    FetchRequestPostField {
+                        name: name.into(),
+                        value: value.into(),
+                    }
+                });
+            let encoded = format!("key={encoded_value}&field{encoded_name}=&key={encoded_name}");
+            for (same_deck, no_cache, submit) in [
+                (false, false, true),
+                (false, true, true),
+                (true, false, false),
+                (true, true, true),
+            ] {
+                let serialize = |method| {
+                    let mut request = intent(method);
+                    request.post_fields = fields.to_vec();
+                    request.same_deck = same_deck;
+                    let mut policy = policy(request);
+                    policy.cache_control = no_cache.then_some(FetchCacheControlPolicy::NoCache);
+                    serialize_fetch_request(&target, "GET".into(), HashMap::new(), Some(&policy))
+                        .unwrap()
+                };
+                let case = format!("{name:?}/{value:?} same_deck={same_deck} no_cache={no_cache}");
+                let get = serialize(FetchRequestMethod::Get);
+                let post = serialize(FetchRequestMethod::Post);
+                let query = if submit {
+                    format!("&{encoded}")
+                } else {
+                    String::new()
+                };
+                assert_eq!(get.method, "GET", "{case}");
+                assert_eq!(get.url, format!("{base}{query}#next"), "{case}");
+                assert_eq!(get.body, None, "{case}");
+                assert_eq!(post.method, "POST", "{case}");
+                assert_eq!(post.url, target, "{case}");
+                assert_eq!(
+                    post.body.as_deref(),
+                    Some(if submit { encoded.as_bytes() } else { &[] }),
+                    "{case}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn post_serialization_builds_exact_body_content_type_referer_and_no_cache() {
     let mut request_intent = intent(FetchRequestMethod::Post);
     request_intent.send_referer = true;

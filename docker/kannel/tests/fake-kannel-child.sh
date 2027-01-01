@@ -11,6 +11,9 @@ case "$process_name" in
     peer_name=wapbox
     ;;
   wapbox)
+    if [ ! -f "$state_dir/ready" ]; then
+      : >"$state_dir/early-wapbox"
+    fi
     mode=${FAKE_WAPBOX_MODE:-run}
     exit_status=${FAKE_WAPBOX_STATUS:-0}
     peer_name=bearerbox

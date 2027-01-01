@@ -64,7 +64,7 @@ fn mutate_once(rng: &mut Xorshift64, seed: &[u8]) -> Vec<u8> {
 pub const DEFAULT_MUTATIONS: usize = 8;
 pub const FULL_MUTATIONS: usize = 500_000;
 
-pub fn check_mutations<T, E: std::fmt::Debug + PartialEq>(
+pub fn check_mutations<T: std::fmt::Debug + PartialEq, E: std::fmt::Debug + PartialEq>(
     label: &str,
     seeds: &[Vec<u8>],
     mutations_per_seed: usize,
@@ -76,17 +76,17 @@ pub fn check_mutations<T, E: std::fmt::Debug + PartialEq>(
         let mut rng = Xorshift64(0x9E3779B97F4A7C15);
         for iteration in 0..mutations_per_seed {
             let input = mutate(&mut rng, seed);
-            let decode_error = || {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode(&input).err()))
+            let decode_once = || {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode(&input)))
                     .unwrap_or_else(|_| {
                         panic!("{label} seed {seed_index}, mutation {iteration}: decoder panicked on {input:?}")
                     })
             };
-            let error = decode_error();
+            let outcome = decode_once();
             if iteration < DEFAULT_MUTATIONS {
                 assert_eq!(
-                    error,
-                    decode_error(),
+                    outcome,
+                    decode_once(),
                     "{label} seed {seed_index}, mutation {iteration}"
                 );
             }

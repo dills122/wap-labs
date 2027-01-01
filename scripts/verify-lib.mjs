@@ -91,6 +91,14 @@ export const LANES = Object.freeze([
     ]
   },
   {
+    id: 'kannel-supervisor',
+    label: 'offline Kannel supervisor lifecycle',
+    profiles: ['change', 'full', 'extended'],
+    paths: ['docker/kannel/start.sh', 'docker/kannel/tests/', 'docker/kannel/Dockerfile'],
+    prerequisites: [prerequisite('sh', 'install a POSIX shell')],
+    commands: [command('Kannel supervisor tests', 'sh', ['docker/kannel/tests/start.test.sh'])]
+  },
+  {
     id: 'local-compose-security',
     label: 'local Compose security contract',
     profiles: ['change', 'full', 'extended'],

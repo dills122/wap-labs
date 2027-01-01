@@ -110,7 +110,7 @@ mod tests {
 
     fn check_wbxml_mutations(count: usize) {
         fuzz_lite::check_mutations("WBXML", &wbxml_sample_corpus(), count, |input| {
-            decode_wbxml_for_content_type(input, WMLC_MEDIA_TYPE)
+            decode_wbxml_for_content_type(input, WMLC_MEDIA_TYPE).map(|doc| (doc.kind, doc.xml))
         });
     }
 

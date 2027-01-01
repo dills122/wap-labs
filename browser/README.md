@@ -146,6 +146,10 @@ engine failures, opaque host failures, and malformed responses distinguishable w
 the rejected values. The frontend invoke guard derives runtime response validators from the same
 Rust-generated TypeScript declarations and fails closed on invalid response shapes.
 
+The host checks the byte limit before trimming a fetch request ID. Registration, cancellation
+and transport diagnostics use the same trimmed ID. A blank or missing ID gets a generated
+value. Reusing an ID cancels its predecessor. A late completion leaves the replacement active.
+
 `application_commands.rs` separately owns browser application command IDs, labels, menu groups,
 default enablement, and macOS/Linux shortcut mappings. The frontend command registry and visible
 shortcut reference consume its generated TypeScript projection. Native menu events, shortcuts,

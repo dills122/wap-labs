@@ -17,7 +17,7 @@ concurrency:
 
 env:
   NODE_VERSION: '26.13.1'
-  GO_VERSION: '1.26.11'
+  GO_VERSION: '1.26.12'
   RUST_SHARED_KEY: wavenav-rust
   RUST_BROWSER_KEY: wavenav-browser-rust
   ENGINE_COV_LINES: '90'
@@ -210,6 +210,9 @@ jobs:
       - name: Local Compose security contract
         run: node --test scripts/tests/local-compose-security.test.mjs
 
+      - name: Offline Kannel supervisor lifecycle
+        run: sh docker/kannel/tests/start.test.sh
+
   compliance:
     name: WAP Compliance and Status Drift
     needs: [changes]
@@ -267,13 +270,14 @@ jobs:
           workspaces: |
             engine-wasm/engine -> target
 
+      # Resolve dependencies without compiling. Metadata with --no-deps skips lockfile checks.
       - name: Verify engine Cargo.lock
         working-directory: engine-wasm/engine
-        run: cargo metadata --locked --format-version 1 --no-deps >/dev/null
+        run: cargo tree --locked --depth 0
 
       - name: Verify engine fuzz Cargo.lock
         working-directory: engine-wasm/engine
-        run: cargo metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1 --no-deps >/dev/null
+        run: cargo tree --manifest-path fuzz/Cargo.toml --locked --depth 0
 
       - name: Rust fmt check
         working-directory: engine-wasm/engine
@@ -320,7 +324,7 @@ jobs:
 
       - name: Verify transport Cargo.lock
         working-directory: transport-rust
-        run: cargo metadata --locked --format-version 1 --no-deps >/dev/null
+        run: cargo tree --locked --depth 0
 
       - name: Rust fmt check
         working-directory: transport-rust
@@ -569,7 +573,7 @@ jobs:
 
       - name: Verify browser Cargo.lock
         working-directory: browser/src-tauri
-        run: cargo metadata --locked --format-version 1 --no-deps >/dev/null
+        run: cargo tree --locked --depth 0
 
       - name: Ensure Tauri frontendDist exists for compile-time config
         run: |

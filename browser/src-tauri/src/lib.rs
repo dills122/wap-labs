@@ -203,10 +203,13 @@ async fn fetch_deck(
     lowband_transport_rust::validate_fetch_deck_request(&request)
         .map_err(|error| HostCommandError::invalid_request(error.to_string()))?;
     fetch_host::ensure_request_id(&mut request);
+    // Match the ID used by cancel_fetch and transport diagnostics.
     let request_id = request
         .request_id
-        .clone()
-        .expect("ensure_request_id must assign a request ID");
+        .as_deref()
+        .expect("ensure_request_id must assign a request ID")
+        .trim()
+        .to_owned();
     let active_fetch = state.register(&request_id);
     let cancellation = active_fetch.cancellation.clone();
     let request_url = request.url.clone();

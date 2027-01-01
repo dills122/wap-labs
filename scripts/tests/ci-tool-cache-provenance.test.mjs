@@ -4,6 +4,19 @@ import test from 'node:test';
 
 const workflowSource = fs.readFileSync('.github/workflows/security.yml', 'utf8');
 
+for (const workflow of ['security', 'transport-wap-smoke']) {
+  test(`${workflow} rebuilds the production image on top of refreshed Kannel packages`, () => {
+    const source = fs.readFileSync(`.github/workflows/${workflow}.yml`, 'utf8');
+    const step = source
+      .split(/\n\s*- name: /)
+      .find(
+        (step) => step.includes('context: docker/kannel') && step.includes('target: production')
+      );
+    assert.ok(step, 'Kannel production build must exist');
+    assert.match(step, /no-cache-filters: \|\s+runtime-base\s+production\b/);
+  });
+}
+
 test('dependency review excepts only the accepted Zod advisory', () => {
   const job = workflowSource.match(/\n  dependency-review:\n([\s\S]*?)\n  rust-audit:/)?.[1];
   assert.ok(job, 'dependency review job must exist');

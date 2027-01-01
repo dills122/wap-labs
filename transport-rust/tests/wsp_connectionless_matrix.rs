@@ -571,3 +571,74 @@ fn bounded_codec_properties_preserve_tid_lengths_headers_and_bodies() {
         );
     }
 }
+
+#[test]
+fn post_and_reply_obey_declared_boundaries_across_uintvar_width_changes() {
+    // WAP-203 §8.2.3.2–3. Pin the wire lengths independently of the codec so
+    // matching encoder and decoder mistakes cannot cancel each other out.
+    const LENGTHS: [(usize, &[u8]); 4] = [
+        (127, &[0x7f]),
+        (128, &[0x81, 0x00]),
+        (16_383, &[0xff, 0x7f]),
+        (16_384, &[0x81, 0x80, 0x00]),
+    ];
+    let content_type = b"text/plain\0";
+    let media = DecodedWspContentType::from_text("text/plain").unwrap();
+    let body: Vec<u8> = (0..=255).collect();
+    for (section_len, section_wire) in LENGTHS {
+        let headers = vec![0x80; section_len - content_type.len()];
+        let check = |prefix: &[u8], expected: WspConnectionlessPdu| {
+            let wire = [prefix, content_type, &headers, &body].concat();
+            let boundary = prefix.len() + section_len;
+            let case = format!(
+                "pdu={:#x}, prefix={}, section={section_len}",
+                prefix[1],
+                prefix.len()
+            );
+            assert_eq!(
+                decode_connectionless_pdu(&wire[..boundary - 1]),
+                Err(WspConnectionlessDecodeError::TruncatedHeaderSection),
+                "{case}"
+            );
+            let decoded = decode_connectionless_pdu(&wire)
+                .unwrap_or_else(|error| panic!("decode {case}: {error}"));
+            assert!(
+                decoded == expected,
+                "unexpected field boundaries for {case}"
+            );
+            let encoded = encode_connectionless_pdu(&expected)
+                .unwrap_or_else(|error| panic!("encode {case}: {error}"));
+            assert!(encoded == wire, "unexpected wire bytes for {case}");
+        };
+
+        check(
+            &[&[42, 0x04, 0x44][..], section_wire].concat(),
+            WspConnectionlessPdu::Reply {
+                transaction_id: 42,
+                status_code: 404,
+                content_type: media.clone(),
+                headers: headers.clone(),
+                body: body.clone(),
+            },
+        );
+        for (uri_len, uri_wire) in LENGTHS {
+            let uri = format!("/{}", "u".repeat(uri_len - 1));
+            let prefix = [&[42, 0x60][..], uri_wire, section_wire, uri.as_bytes()].concat();
+            assert_eq!(
+                decode_connectionless_pdu(&prefix[..prefix.len() - 1]),
+                Err(WspConnectionlessDecodeError::TruncatedUri),
+                "uri={uri_len}, section={section_len}"
+            );
+            check(
+                &prefix,
+                WspConnectionlessPdu::Post {
+                    transaction_id: 42,
+                    uri,
+                    content_type: media.clone(),
+                    headers: headers.clone(),
+                    body: body.clone(),
+                },
+            );
+        }
+    }
+}

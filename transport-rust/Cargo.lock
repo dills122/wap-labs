@@ -496,7 +496,7 @@ dependencies = [
  "base64 0.23.1",
  "encoding_rs",
  "mime",
- "quick-xml 0.42.0",
+ "quick-xml",
  "reqwest",
  "serde",
  "serde_json",
@@ -577,15 +577,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "quick-xml"
-version = "0.43.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
-dependencies = [
- "memchr",
 ]
 
 [[package]]
@@ -1311,7 +1302,7 @@ name = "wavenav_engine"
 version = "0.3.0"
 dependencies = [
  "percent-encoding",
- "quick-xml 0.43.0",
+ "quick-xml",
  "serde",
  "serde_json",
  "url",
