@@ -1,6 +1,7 @@
 # Bench display spike: a shorter, more period display
 
-Status: spike finished; waiting for the owner's decision
+Status: decided by the owner on 2027-01-01. Waves opens on 20 columns by 6 rows; the 20 by 20
+display stays as the engine's test reference and stays selectable in Preferences.
 Date: 2027-01-01
 Owner lane: `engine-wasm`, with host sizing in `browser`
 Measured against: `feat/waves-bench-ui` at `445f73d69`

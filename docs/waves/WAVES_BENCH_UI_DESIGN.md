@@ -501,12 +501,22 @@ The owner sees real screens after slice 2b. Slices 3 and 4 do not depend on each
 Made on 2027-01-01.
 
 1. The bench is the direction.
-2. The engine frame may gain a card title. The review found this is larger than first stated:
-   the engine does not parse card titles today. The owner is being asked again with that scope.
-   (Engine touchpoint 3.)
+2. The engine frame may gain a card title. The review found the engine does not parse card
+   titles today; the owner confirmed the work with that scope (decision 7). (Engine touchpoint 3.)
 3. The work lives on one long-lived feature branch, `feat/waves-bench-ui`.
 4. The owner approves this spec and the implementation plan. Design calls and reviews in
    between are the design lead's.
+
+Made later on 2027-01-01, after the architecture, the plans, and the two engine tracks reported:
+
+5. The [delivery plan](BENCH_DELIVERY_PLAN.md) and the [slice 1 plan](BENCH_SLICE_1_PLAN.md) are
+   approved.
+6. Waves opens on a shorter display of 20 columns by 6 rows. The 20 by 20 display stays in the
+   engine as the test reference and stays selectable in Preferences. See the
+   [display spike](BENCH_DISPLAY_PROFILE_SPIKE.md).
+7. The card-title engine work is built from [its plan](BENCH_ENGINE_CARD_TITLE_PLAN.md).
+8. The Bench branch is pushed, and each slice lands as a draft pull request into it. The owner
+   merges.
 
 ## Answers to the architecture
 

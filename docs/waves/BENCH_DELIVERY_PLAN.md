@@ -1,6 +1,7 @@
 # Bench delivery plan
 
-Status: for the owner's approval. Nothing here has started. The design lead has answered D1 to D6
+Status: approved by the owner on 2027-01-01, with the short display (engine item 3) decided as 20 by 6
+and the card title (item 4) cleared to build. The design lead has answered D1 to D6
 in the spec under "Answers to the delivery plan": all accepted, and the line role splits in slice 2a.
 Date: 2027-01-01
 For: the owner, the design lead, and the engineers.

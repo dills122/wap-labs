@@ -11,7 +11,7 @@
 - **Open questions:** five, each with an assumed answer, in
   [Risks and open questions](#risks-and-open-questions). None blocks the start.
 
-Status: plan, not started. Date: 2027-01-01. Proposed ticket: `C5-07`.
+Status: approved by the owner on 2027-01-01; cleared to build. Date: 2027-01-01. Proposed ticket: `C5-07`.
 
 The steps below were tried end to end in a throwaway copy of the repository at `445f73d69`. Engine
 tests, Clippy, coverage, WASM tests, both contract generators, all 82 stories, and
