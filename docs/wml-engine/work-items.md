@@ -453,7 +453,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 5. `Build`:
 - Retain the authored card `title` without evaluating it, and add no parser validation.
 - Resolve its variables for every presentation frame and report the result as the optional `card.title`.
-- Omit the title when it is missing, blank, or cannot be evaluated. An advisory attribute never stops a card that renders today.
+- Omit the title when it is missing, blank, or cannot be evaluated. A title that cannot be evaluated does not stop the card from rendering. A reported title still counts toward the 2 MiB render output limit, as card text does.
 6. `Tests`:
 - Parser retention, per-frame evaluation across `refresh`, committed input and Back, blank, undefined, escaped and invalid references, and the substitution limit.
 - Native/WASM frame parity, the Tauri response shape, and an executable story.

@@ -1514,6 +1514,11 @@ function wml305FixtureEvidence(clauseId) {
   };
 }
 
+function obligationLevelForForce(normativeForce) {
+  if (normativeForce === 'explicit-should') return 'recommended';
+  return normativeForce === 'explicit-may' ? 'permitted' : 'required';
+}
+
 function directWorkItemsForClause(clauseId) {
   const mappedWorkItems = [...directWorkItemClauseIds]
     .filter(([, clauseIds]) => clauseIds.has(clauseId))
@@ -1570,12 +1575,7 @@ function refreshStrictWcmpFamily(manifest) {
       ...(directWorkItems.length ? { directWorkItems } : {}),
       sourceAnchor: definition.sourceAnchor,
       normativeForce: definition.normativeForce,
-      obligationLevel:
-        definition.normativeForce === 'explicit-should'
-          ? 'recommended'
-          : definition.normativeForce === 'explicit-may'
-            ? 'permitted'
-            : 'required',
+      obligationLevel: obligationLevelForForce(definition.normativeForce),
       obligationSynopsis: definition.obligationSynopsis,
       fixturePlan: {
         id: `WCMP-FX-${definition.key.toUpperCase().replaceAll('_', '-')}`,
@@ -1635,12 +1635,7 @@ function refreshStrictWcmpFamily(manifest) {
       directWorkItems,
       sourceAnchor: definition.sourceAnchor,
       normativeForce: definition.normativeForce,
-      obligationLevel:
-        definition.normativeForce === 'explicit-should'
-          ? 'recommended'
-          : definition.normativeForce === 'explicit-may'
-            ? 'permitted'
-            : 'required',
+      obligationLevel: obligationLevelForForce(definition.normativeForce),
       obligationSynopsis: definition.obligationSynopsis,
       fixturePlan: {
         id: `WCMP-FX-GENERAL-${definition.key.toUpperCase().replaceAll('_', '-')}`,
@@ -1845,7 +1840,10 @@ function insertSelectedWmlClause(wmlFamily, definition, anchorClauseId) {
   const parents = definition.parentRows.map((parentId) =>
     wmlFamily.parents.find((parent) => parent.id === parentId)
   );
-  if (anchorClause?.sourceAnchor.section !== definition.section || parents.some((parent) => !parent)) {
+  if (
+    anchorClause?.sourceAnchor.section !== definition.section ||
+    parents.some((parent) => !parent)
+  ) {
     throw new Error(
       `${definition.id} requires the selected WAP-191 section ${definition.section} source anchor from ${anchorClauseId}`
     );
@@ -1856,7 +1854,7 @@ function insertSelectedWmlClause(wmlFamily, definition, anchorClauseId) {
     parentRows: definition.parentRows,
     sourceAnchor: anchorClause.sourceAnchor,
     normativeForce: definition.normativeForce,
-    obligationLevel: 'permitted',
+    obligationLevel: obligationLevelForForce(definition.normativeForce),
     obligationSynopsis: definition.obligationSynopsis,
     fixturePlan: {
       id: definition.id.replace('-CL-', '-FX-'),
@@ -2957,12 +2955,7 @@ function clause(
     ...(aggregateContextWorkItems.length ? { aggregateContextWorkItems } : {}),
     sourceAnchor: sectionAnchors.get(`${anchorFamily}:${section}`),
     normativeForce,
-    obligationLevel:
-      normativeForce === 'explicit-should'
-        ? 'recommended'
-        : normativeForce === 'explicit-may'
-          ? 'permitted'
-          : 'required',
+    obligationLevel: obligationLevelForForce(normativeForce),
     obligationSynopsis,
     fixturePlan: {
       id: `${family.toUpperCase()}-FX-${key.toUpperCase().replaceAll('_', '-')}`,

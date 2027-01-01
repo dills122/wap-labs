@@ -759,8 +759,9 @@ impl WmlEngine {
 
     /// The active card's title with its variables resolved against the current
     /// browser context, or `None` when it is absent, blank, or cannot be
-    /// evaluated. WML 1.3 section 11.5.2 makes the title advisory, so it must
-    /// never stop a card that would otherwise be displayed.
+    /// evaluated. WML 1.3 section 11.5.2 makes the title advisory, so a title
+    /// that cannot be evaluated must not stop the card from rendering. A
+    /// reported title still counts toward the serialized render output limit.
     pub(crate) fn active_card_title(&self) -> Option<String> {
         let title = self.active_card_internal().ok()?.title.as_deref()?;
         evaluate_vdata(title, &self.vars)
