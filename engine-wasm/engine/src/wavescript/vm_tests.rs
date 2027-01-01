@@ -1,5 +1,5 @@
 use super::{pop_int32, ExecutionLimits, Vm, VmHost, VmTrap};
-use crate::wavescript::decoder::{decode_compilation_unit, DecodeError};
+use crate::wavescript::decoder::decode_compilation_unit;
 use crate::wavescript::value::ScriptValue;
 
 #[derive(Default)]
@@ -27,18 +27,6 @@ fn execute_returns_empty_string_on_halt_opcode() {
 
     let value = vm.execute(&unit).expect("halt-only unit must execute");
     assert_eq!(value, ScriptValue::empty_string());
-}
-
-#[test]
-fn execute_rejects_unknown_opcode() {
-    let err = decode_compilation_unit(&[0xff]).expect_err("unknown opcode should fail at decode");
-    assert_eq!(
-        err,
-        DecodeError::UnsupportedOpcode {
-            pc: 0,
-            opcode: 0xff
-        }
-    );
 }
 
 #[test]
@@ -101,18 +89,6 @@ fn execute_add_without_operands_traps_underflow() {
 
     let err = vm.execute(&unit).expect_err("must trap on underflow");
     assert_eq!(err, VmTrap::StackUnderflow);
-}
-
-#[test]
-fn execute_traps_on_truncated_push_immediate() {
-    let err = decode_compilation_unit(&[0x01]).expect_err("missing immediate must fail");
-    assert_eq!(
-        err,
-        DecodeError::TruncatedImmediate {
-            pc: 0,
-            opcode: 0x01
-        }
-    );
 }
 
 #[test]
@@ -254,12 +230,6 @@ fn execute_invalid_local_index_traps() {
 
     let err = vm.execute(&unit).expect_err("missing local must trap");
     assert_eq!(err, VmTrap::InvalidLocalIndex { index: 0 });
-}
-
-#[test]
-fn execute_invalid_call_target_traps() {
-    let err = decode_compilation_unit(&[0x12, 255, 0, 0]).expect_err("invalid target must fail");
-    assert_eq!(err, DecodeError::InvalidCallTarget { pc: 0, target: 255 });
 }
 
 #[test]

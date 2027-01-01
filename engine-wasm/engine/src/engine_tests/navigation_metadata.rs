@@ -920,90 +920,51 @@ fn moving_focus_down_exits_current_edit_and_allows_editing_next_input() {
     assert_eq!(engine.get_var("pin".to_string()), Some("1234".to_string()));
 }
 
+#[track_caller]
+fn assert_external_navigation(base: &str, href: &str, expected: &str) {
+    let mut engine = WmlEngine::new();
+    let xml = format!(r#"<wml><card id="home"><a href="{href}">Go</a></card></wml>"#);
+    engine
+        .load_deck_context(&xml, base, "text/vnd.wap.wml", None)
+        .expect("load link deck");
+    engine.handle_key("enter".to_string()).expect("follow link");
+    assert_eq!(
+        engine.external_navigation_intent().as_deref(),
+        Some(expected),
+        "resolving {href:?} against {base:?}"
+    );
+}
+
 #[test]
 fn external_navigation_query_only_uses_base_document() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="?q=1">Query</a>
-          </card>
-        </wml>
-        "##;
-
-    engine
-        .load_deck_context(
-            xml,
-            "http://local.test/dir/start.wml",
-            "text/vnd.wap.wml",
-            None,
-        )
-        .expect("deck should load");
-    engine
-        .handle_key("enter".to_string())
-        .expect("external enter should succeed");
-
-    assert_eq!(
-        engine.external_navigation_intent(),
-        Some("http://local.test/dir/start.wml?q=1".to_string())
+    assert_external_navigation(
+        "http://local.test/dir/start.wml",
+        "?q=1",
+        "http://local.test/dir/start.wml?q=1",
     );
 }
 
 #[test]
 fn external_navigation_parent_segment_resolves() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="../next.wml">Parent</a>
-          </card>
-        </wml>
-        "##;
-
-    engine
-        .load_deck_context(
-            xml,
-            "http://local.test/dir/start.wml",
-            "text/vnd.wap.wml",
-            None,
-        )
-        .expect("deck should load");
-    engine
-        .handle_key("enter".to_string())
-        .expect("external enter should succeed");
-
-    assert_eq!(
-        engine.external_navigation_intent(),
-        Some("http://local.test/next.wml".to_string())
+    assert_external_navigation(
+        "http://local.test/dir/start.wml",
+        "../next.wml",
+        "http://local.test/next.wml",
     );
 }
 
 #[test]
 fn external_navigation_scheme_relative_inherits_base_scheme() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="//cdn.example.org/deck.wml">CDN</a>
-          </card>
-        </wml>
-        "##;
-
-    engine
-        .load_deck_context(
-            xml,
-            "http://local.test/dir/start.wml",
-            "text/vnd.wap.wml",
-            None,
-        )
-        .expect("deck should load");
-    engine
-        .handle_key("enter".to_string())
-        .expect("external enter should succeed");
-
-    assert_eq!(
-        engine.external_navigation_intent(),
-        Some("http://cdn.example.org/deck.wml".to_string())
+    let href = "//cdn.example.org/deck.wml";
+    assert_external_navigation(
+        "http://local.test/dir/start.wml",
+        href,
+        "http://cdn.example.org/deck.wml",
+    );
+    assert_external_navigation(
+        "https://local.test/dir/start.wml",
+        href,
+        "https://cdn.example.org/deck.wml",
     );
 }
 

@@ -308,6 +308,13 @@ mod tests {
     }
 
     #[test]
+    fn decode_rejects_call_target_outside_unit() {
+        let err =
+            decode_compilation_unit(&[0x12, 255, 0, 0]).expect_err("invalid target must fail");
+        assert_eq!(err, DecodeError::InvalidCallTarget { pc: 0, target: 255 });
+    }
+
+    #[test]
     fn decode_rejects_call_target_not_on_instruction_boundary() {
         // 0: CALL target=2 arg=0 locals=0
         // 4: HALT

@@ -418,59 +418,6 @@ fn registered_wap_dataflow_failures_preserve_error_trace_taxonomy_and_recovery()
 }
 
 #[test]
-fn vm_trap_classification_matrix_is_explicit() {
-    fn expected_class(trap: &VmTrap) -> ScriptErrorClassLiteral {
-        match trap {
-            VmTrap::EmptyUnit
-            | VmTrap::InvalidEntryPoint { .. }
-            | VmTrap::UnsupportedOpcode(_)
-            | VmTrap::TruncatedImmediate { .. }
-            | VmTrap::StackOverflow { .. }
-            | VmTrap::StackUnderflow
-            | VmTrap::TypeError(_)
-            | VmTrap::InvalidLocalIndex { .. }
-            | VmTrap::InvalidCallTarget { .. }
-            | VmTrap::CallDepthExceeded { .. }
-            | VmTrap::ReturnFromRootFrame
-            | VmTrap::ExecutionLimitExceeded { .. }
-            | VmTrap::Utf8ImmediateDecode
-            | VmTrap::HostCallUnavailable { .. }
-            | VmTrap::HostCallError { .. } => ScriptErrorClassLiteral::Fatal,
-        }
-    }
-
-    let matrix = vec![
-        VmTrap::EmptyUnit,
-        VmTrap::InvalidEntryPoint { entry_pc: 1 },
-        VmTrap::UnsupportedOpcode(0xff),
-        VmTrap::TruncatedImmediate { opcode: 0x01 },
-        VmTrap::StackOverflow { limit: 1 },
-        VmTrap::StackUnderflow,
-        VmTrap::TypeError("expected int32"),
-        VmTrap::InvalidLocalIndex { index: 0 },
-        VmTrap::InvalidCallTarget { target: 0 },
-        VmTrap::CallDepthExceeded { limit: 1 },
-        VmTrap::ReturnFromRootFrame,
-        VmTrap::ExecutionLimitExceeded { limit: 1 },
-        VmTrap::Utf8ImmediateDecode,
-        VmTrap::HostCallUnavailable { function_id: 1 },
-        VmTrap::HostCallError {
-            function_id: 1,
-            message: "x".to_string(),
-        },
-    ];
-
-    for trap in matrix {
-        let expected = expected_class(&trap);
-        assert_eq!(
-            classify_vm_trap(&trap),
-            expected,
-            "trap class mismatch for {trap:?}"
-        );
-    }
-}
-
-#[test]
 fn vm_trap_error_category_matrix_is_explicit() {
     fn expected_category(trap: &VmTrap) -> ScriptErrorCategoryLiteral {
         match trap {
@@ -493,7 +440,7 @@ fn vm_trap_error_category_matrix_is_explicit() {
         }
     }
 
-    let matrix = vec![
+    let matrix = [
         VmTrap::EmptyUnit,
         VmTrap::InvalidEntryPoint { entry_pc: 1 },
         VmTrap::UnsupportedOpcode(0xff),
@@ -515,10 +462,14 @@ fn vm_trap_error_category_matrix_is_explicit() {
     ];
 
     for trap in matrix {
-        let expected = expected_category(&trap);
+        assert_eq!(
+            classify_vm_trap(&trap),
+            ScriptErrorClassLiteral::Fatal,
+            "trap class mismatch for {trap:?}"
+        );
         assert_eq!(
             classify_vm_trap_category(&trap),
-            expected,
+            expected_category(&trap),
             "trap category mismatch for {trap:?}"
         );
     }

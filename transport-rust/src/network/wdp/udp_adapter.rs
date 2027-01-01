@@ -123,37 +123,44 @@ impl DatagramTransport for UdpDatagramTransport {
 mod tests {
     use super::*;
 
-    fn bind_or_return(config: UdpDatagramTransportConfig) -> Option<UdpDatagramTransport> {
-        UdpDatagramTransport::new(config).ok()
+    fn loopback_sender(allowed_peer: Option<SocketAddr>) -> UdpDatagramTransport {
+        UdpDatagramTransport::new(UdpDatagramTransportConfig {
+            bind_address: "127.0.0.1:0".to_string(),
+            read_timeout_ms: None,
+            allowed_peer,
+        })
+        .expect("bind an ephemeral UDP loopback socket")
     }
 
-    fn make_loopback_ipv4_address(_port: u16) -> WdpAddress {
-        WdpAddress::ipv4([127, 0, 0, 1])
+    fn datagram_to(peer: SocketAddr, payload: Vec<u8>) -> WdpDatagram {
+        WdpDatagram {
+            src_addr: WdpAddress::ipv4([127, 0, 0, 1]),
+            dst_addr: WdpAddress::from_socket_addr(peer),
+            src_port: 0,
+            dst_port: peer.port(),
+            payload,
+        }
+    }
+
+    #[test]
+    fn udp_adapter_reports_an_occupied_bind_address() {
+        let occupied = loopback_sender(None);
+        let result = UdpDatagramTransport::new(UdpDatagramTransportConfig {
+            bind_address: occupied.local_addr().to_string(),
+            ..Default::default()
+        });
+        assert!(matches!(result, Err(WdpError::TransportUnavailable(_))));
     }
 
     #[test]
     fn udp_adapter_rejects_unknown_destination_port() {
-        let mut transport = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:0".to_string(),
-            read_timeout_ms: None,
-            allowed_peer: None,
-        }) {
-            Some(transport) => transport,
-            None => return,
-        };
-
-        let outbound = WdpDatagram {
-            src_addr: make_loopback_ipv4_address(9200),
-            dst_addr: make_loopback_ipv4_address(9000),
-            src_port: 12345,
-            dst_port: 9000,
-            payload: b"hello".to_vec(),
-        };
-
-        let error = transport
-            .send(&outbound)
-            .expect_err("unknown port should be rejected");
-        assert!(matches!(error, WdpError::DestinationPortUnsupported(9000)));
+        let mut transport = loopback_sender(None);
+        let peer = "127.0.0.1:9000".parse().expect("literal socket address");
+        let outbound = datagram_to(peer, b"hello".to_vec());
+        assert_eq!(
+            transport.send(&outbound),
+            Err(WdpError::DestinationPortUnsupported(9000))
+        );
     }
 
     #[test]
@@ -178,117 +185,48 @@ mod tests {
 
     #[test]
     fn udp_adapter_rejects_oversize_payloads() {
-        let mut transport = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:0".to_string(),
-            read_timeout_ms: None,
-            allowed_peer: None,
-        }) {
-            Some(transport) => transport,
-            None => return,
-        };
-        let destination = make_loopback_ipv4_address(9200);
-        let outbound = WdpDatagram {
-            src_addr: destination.clone(),
-            dst_addr: destination,
-            src_port: 12345,
-            dst_port: 9200,
-            payload: vec![0xFF; WDP_MAX_UDP_PAYLOAD_BYTES + 1],
-        };
-
-        let error = transport
-            .send(&outbound)
-            .expect_err("payload should be rejected when too large");
-        assert!(matches!(
-            error,
-            WdpError::PayloadOversize {
-                actual: _,
+        let mut transport = loopback_sender(None);
+        let peer = "127.0.0.1:9200".parse().expect("literal socket address");
+        let outbound = datagram_to(peer, vec![0xff; WDP_MAX_UDP_PAYLOAD_BYTES + 1]);
+        assert_eq!(
+            transport.send(&outbound),
+            Err(WdpError::PayloadOversize {
+                actual: 65_508,
                 max: 65_507
-            }
-        ));
+            })
+        );
     }
 
     #[test]
-    fn udp_send_and_receive_roundtrip_with_known_service_ports() {
-        let mut receiver = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:9200".to_string(),
-            read_timeout_ms: Some(1000),
-            allowed_peer: None,
-        }) {
-            Some(receiver) => receiver,
-            None => return,
-        };
-        let recv_port = receiver.local_addr().port();
-        if recv_port != 9200 {
-            return;
+    fn udp_adapter_accepts_registered_ports_without_peer_override() {
+        // Kannel may already own 9200. Check port policy without binding a service port.
+        let address = WdpAddress::ipv4([127, 0, 0, 1]);
+        for port in WdpServicePort::ALL {
+            let expected = SocketAddr::from(([127, 0, 0, 1], port));
+            assert_eq!(socket_addr_from_wdp(&address, port, None), Ok(expected));
         }
-
-        let mut sender = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:0".to_string(),
-            read_timeout_ms: None,
-            allowed_peer: None,
-        }) {
-            Some(sender) => sender,
-            None => return,
-        };
-
-        let outbound = WdpDatagram {
-            src_addr: make_loopback_ipv4_address(recv_port),
-            dst_addr: make_loopback_ipv4_address(recv_port),
-            src_port: 0,
-            dst_port: 9200,
-            payload: b"payload-bytes".to_vec(),
-        };
-        sender.send(&outbound).expect("send should succeed");
-
-        let observed = receiver.receive().expect("receiver should get payload");
-        assert_eq!(observed.payload, b"payload-bytes".to_vec());
-        assert_eq!(observed.src_port, sender.local_addr().port());
-        assert_eq!(observed.dst_port, recv_port);
-        assert_eq!(observed.dst_addr, make_loopback_ipv4_address(recv_port));
     }
 
     #[test]
     fn udp_send_and_receive_roundtrip_with_exact_dynamic_peer_override() {
-        let mut receiver = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:0".to_string(),
+        let mut receiver = UdpDatagramTransport::new(UdpDatagramTransportConfig {
             read_timeout_ms: Some(1000),
-            allowed_peer: None,
-        }) {
-            Some(receiver) => receiver,
-            None => return,
-        };
+            ..Default::default()
+        })
+        .expect("bind a loopback receiver");
         let peer = receiver.local_addr();
-        assert!(
-            WdpServicePort::from_u16(peer.port()).is_none(),
-            "ephemeral test peer unexpectedly used a registered WDP port"
-        );
-        let mut sender = match bind_or_return(UdpDatagramTransportConfig {
-            bind_address: "127.0.0.1:0".to_string(),
-            read_timeout_ms: Some(1000),
-            allowed_peer: Some(peer),
-        }) {
-            Some(sender) => sender,
-            None => return,
-        };
-        let sender_address = sender.local_addr();
-        let outbound = WdpDatagram {
-            src_addr: WdpAddress::from_socket_addr(sender_address),
-            dst_addr: WdpAddress::from_socket_addr(peer),
-            src_port: sender_address.port(),
-            dst_port: peer.port(),
-            payload: b"mapped-gateway".to_vec(),
-        };
+        assert!(!WdpServicePort::is_known(peer.port()));
+        let mut sender = loopback_sender(Some(peer));
+        let outbound = datagram_to(peer, b"mapped-gateway".to_vec());
 
-        sender
-            .send(&outbound)
-            .expect("the exact dynamic peer should be reachable");
-        let observed = receiver
-            .receive()
-            .expect("receiver should get the datagram");
-        assert_eq!(observed.payload, b"mapped-gateway");
+        sender.send(&outbound).expect("send to configured peer");
+        let observed = receiver.receive().expect("receive loopback datagram");
         assert_eq!(
-            observed.src_addr,
-            WdpAddress::from_socket_addr(sender_address)
+            observed,
+            WdpDatagram {
+                src_port: sender.local_addr().port(),
+                ..outbound
+            }
         );
     }
 }
