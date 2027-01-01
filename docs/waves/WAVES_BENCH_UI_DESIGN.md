@@ -1,6 +1,6 @@
 # Waves bench UI design
 
-Status: direction and owner decisions approved 2027-01-01; spec under architect review
+Status: direction and owner decisions approved 2027-01-01; revised after the first architect review (see [Review changes](#review-changes))
 Code name: Bench. Branch: `feat/waves-bench-ui` (long-lived).
 Date: 2027-01-01
 Owner lane: `browser` (host interface). One optional addition in `engine-wasm`.
@@ -57,7 +57,9 @@ The owner approved the direction on 2027-01-01.
 
 These would make the result a failure even if it looked right.
 
-- Host text inside the LCD's content area. The LCD is an emulation boundary.
+- Host status, help, or diagnostics inside the LCD's content area. The LCD is an emulation
+  boundary. The handset's own Options list is the one thing that may cover it, as a separate
+  layer that never alters the engine's frame.
 - A second source of truth for WML behaviour in TypeScript. The host draws what the engine
   reports and sends typed input back.
 - Decoration that makes layout or input depend on host timing.
@@ -80,11 +82,11 @@ These would make the result a failure even if it looked right.
 
 Three directions were sketched and compared.
 
-| Direction | Idea | Why not chosen as-is |
-| --- | --- | --- |
-| A. Instrument | A calm analyzer: handset beside an always-visible signal path | Chosen as the base. On its own the handset stayed modest in size. |
-| B. Handset | The device fills the window; chrome almost gone; full keypad | Tools end up hidden, and a keypad implies a specific device the reference profile does not model. |
-| C. Toolkit | Period desktop software with panes, menus, and a deck tree | The handset becomes one small pane. The product design already turned this down. |
+| Direction     | Idea                                                          | Why not chosen as-is                                                                              |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| A. Instrument | A calm analyzer: handset beside an always-visible signal path | Chosen as the base. On its own the handset stayed modest in size.                                 |
+| B. Handset    | The device fills the window; chrome almost gone; full keypad  | Tools end up hidden, and a keypad implies a specific device the reference profile does not model. |
+| C. Toolkit    | Period desktop software with panes, menus, and a deck tree    | The handset becomes one small pane. The product design already turned this down.                  |
 
 Chosen: **the bench**. It is A with B's priority on handset size, and without the keypad. The
 owner picked it.
@@ -120,8 +122,13 @@ Sizing rules:
 - The stage takes all space the other regions do not.
 - The trace rail has a fixed width and can be collapsed to a narrow edge control. It starts open
   when the window is at least 1024 px wide and collapsed below that. The choice persists.
-- The Tools panel docks at the bottom across the full width, has an adjustable height that
-  persists, and never takes the stage below the height of the handset at its smallest size.
+- A collapsed rail opens by itself, over the stage, whenever it has something that needs an
+  answer: a failed load, a captured external link, or the coach. That does not change the saved
+  choice, and closing it puts it back.
+- The Tools panel docks at the bottom across the full width and has an adjustable height that
+  persists. The handset never goes below its smallest scale to make room. When the window is too
+  short for both, the panel covers the lower part of the stage instead; closing or detaching the
+  panel uncovers it.
 - At the 880×640 minimum, the bar, the handset, and the status strip must all be fully visible
   with the rail collapsed and the panel closed.
 
@@ -129,20 +136,23 @@ Sizing rules:
 
 One row. Left to right:
 
-| Control | Behaviour |
-| --- | --- |
-| Back | As today: engine card history first, then host deck history. Disabled when neither has an entry. |
-| Reload | Repeats the current request. While a load is pending and can be cancelled, this control becomes **Stop**. |
-| Address | A text field containing a route chip, described below. |
-| Library | Opens the Library. |
-| Tools | Toggles the Tools panel. Shown pressed while open. |
-| More | Menu: Preferences, Help, Import favorites, Export favorites. |
+| Control | Behaviour                                                                                                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Back    | As today: engine card history first, then host deck history. It is never disabled, because WML requires Back to stay reachable. It is dimmed when there is nothing to go back to. |
+| Reload  | Repeats the current request. While a load is pending and can be cancelled, this control becomes **Stop**.                                                                         |
+| Address | A text field containing a route chip, described below.                                                                                                                            |
+| Library | Opens the Library.                                                                                                                                                                |
+| Tools   | Toggles the Tools panel. Shown pressed while open.                                                                                                                                |
+| More    | Menu: Preferences, Help, Import favorites, Export favorites.                                                                                                                      |
 
 Address field:
 
 - The **route chip** at its left end reads `Bundled` or `Network`. It is today's Examples/Network
   mode, moved. It is a two-item menu for switching explicitly.
-- In Network mode the field shows the address. In Bundled mode it shows the example's title.
+- The field shows the deck that is loaded: its address for a network deck, its title for a
+  bundled example. Switching the chip does not change the deck on the handset. It empties the
+  field and shows a prompt for the new route; the loaded deck is still named in the window title
+  and the trace rail.
 - Enter loads. While the text differs from the loaded location, a **Go** control appears at the
   right end of the field, so there is a pointer path as well as Enter.
 - A favorite toggle sits at the right end. It does what Add Favorite does today.
@@ -150,7 +160,10 @@ Address field:
   the field. Choosing a bundled example sets the route to Bundled. Entering an address sets it
   to Network.
 - Run-mode semantics do not change. In Bundled mode an external link is still captured and not
-  fetched. The trace rail reports the captured address and offers **Open over network**.
+  fetched. The trace rail reports the captured address and offers **Open over network**. That
+  action exists for GET requests only. For a captured form post the rail shows the address
+  without the action.
+- Back behaves per route, as it does today. It does not cross from one route to the other.
 
 The separate Load button, the mode segment, the example dropdown, and the context header are
 removed. The deck title moves to the native window title.
@@ -159,7 +172,8 @@ removed. The deck title moves to the native window title.
 
 The handset is centred on the stage. From top to bottom:
 
-1. **Title bar.** One line naming the current card. See [Engine touchpoints](#engine-touchpoints).
+1. **Title bar.** One line naming the current card. It appears only when the engine's frame
+   supplies a title, which it does not today. See [Engine touchpoints](#engine-touchpoints).
 2. **Content area.** The engine frame, drawn as today. Nothing else is ever drawn here.
 3. **Softkey row.** One line with a left label and a right label.
 4. **Keys.** A left softkey, a navigation cluster (Up, OK, Down), and a right softkey.
@@ -171,23 +185,37 @@ unaffected.
 Softkeys come from the frame's `affordances`. Each affordance carries a label, an enabled flag,
 and a control association of `primary`, `task`, or `back`.
 
-| Association | Where it appears |
-| --- | --- |
-| `primary` | The OK key. Its label is shown in the centre of the softkey row only if it is not the default select action. |
-| `task` | The left softkey. With one task, the softkey shows its label. With several, it shows **Options** and opens a list of them. |
-| `back` | The right softkey, shown when the frame says back is available. |
+| Association | Where it appears                                                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `primary`   | The OK key. Its label is shown in the centre of the softkey row only if it is not the default select action.                                                |
+| `task`      | The left softkey. With one task, the softkey shows its label. With several, it shows **Options** and opens a list of them.                                  |
+| `back`      | The right softkey. It takes its label from the engine and runs the same Back command as the bar, so engine card history and host deck history stay in step. |
 
-Activating any of them sends the engine an `activate-action` input with the frame and action
-ids. The host never works out what a softkey means from rendered text.
+Activating a `primary` or `task` affordance sends the engine an `activate-action` input with
+the frame and action ids. The host never works out what a softkey means from rendered text.
 
-The Options list is drawn by the host over the handset display, lists the task labels in engine
-order, moves with Up and Down, activates with OK, and closes with the right softkey or Escape.
-Disabled affordances are shown and cannot be activated.
+The Options list is the handset's own menu. The host draws it as a layer over the handset
+display. It lists the task labels in engine order, moves with Up and Down, activates with OK,
+and closes with the right softkey, Escape, or any change of frame. Disabled affordances are
+shown and cannot be activated.
 
-Sizing: the handset uses the largest allowed scale step that fits the stage. This is the new
-**Fit** setting and the default. A fixed step can still be chosen. When the stage shrinks, for
-example when the Tools panel opens, the handset moves down to the next step that fits. Content
-never reflows because of host size; only the scale changes.
+Sizing: the handset uses the largest scale that fits the stage. This is the new **Fit** setting
+and the default. Fit is not limited to today's fixed steps; it may use finer ones, between 0.75×
+and 3×. A fixed size from 75% to 200% can still be chosen. When the stage shrinks, the handset
+scales down to fit. Content never reflows because of host size; only the scale changes.
+
+What Fit can deliver is bounded by the display. The engine's reference profile is 20 columns by
+20 rows, so the handset is tall and its size is limited by window height, not width. The body
+around the display is kept thin enough that:
+
+- at the 880×640 minimum the handset fits at 1×;
+- at 1024×768 it fits at 1.25× or better.
+
+That takes the display from about 16% of a 1024×768 window today to about 25%. Going further
+needs a taller window or a display with fewer rows. The default window is made taller where the
+screen allows, so a first launch shows the handset larger than 1.25×; the exact default is left
+to the architects. A display with fewer rows is an engine profile question and is out of scope
+here.
 
 Startup: the handset is drawn at first paint with an empty, lit display. The status strip says
 what is starting. The stage is never blank.
@@ -202,34 +230,48 @@ A fixed-width column on the right with three sections.
 
 **Load.** The last navigation, as five stages in order:
 
-| Stage | Covers today's phases |
-| --- | --- |
+| Stage   | Covers today's phases         |
+| ------- | ----------------------------- |
 | Request | Preparing request, Connecting |
-| Gateway | Gateway exchange |
-| Decode | Decoding response |
-| Deck | Loading deck |
-| Card | Preparing card |
+| Gateway | Gateway exchange              |
+| Decode  | Decoding response             |
+| Deck    | Loading deck                  |
+| Card    | Preparing card                |
 
-- While loading, finished stages show their time, the current stage is marked as in progress,
-  and later stages are dimmed.
-- When loaded, every stage shows its time, with a total and the payload size underneath. These
-  stay until the next load.
+The rail never shows a number or a step that was not measured. What can be measured today:
+
+- The fetch is one call into the transport. The host cannot see progress inside it. While it
+  runs, Request, Gateway, and Decode are shown together as one span in progress.
+- When it returns, the transport reports one round-trip time for the whole fetch, and a decode
+  time only when it decoded WBXML. The rail shows the round trip across Request and Gateway, and
+  the decode time on Decode when there is one. Textual WML reads as "no decoding needed".
+- Deck and Card times are measured in the host.
 - A bundled deck has no network stages. Request, Gateway, and Decode read as not applicable.
-- When a load fails, the failing stage is marked as failed. Below the stages: a one-line reason
-  in plain words, a second line with the layer and category, and the actions **Retry**,
-  **Edit address**, **Details**, and **Dismiss**. Details opens Tools at Transport. Edit address
-  focuses and selects the address. The previous deck stays on the handset.
-- The warning about a form that may already have been submitted is kept, shown with Retry.
-- A stopped load reads as stopped, not failed.
+
+When loaded, a total and the payload size sit underneath. These stay until the next load.
+
+When a load fails, the stage that failed is marked as failed. The transport's error code and
+the engine's error category already say which stage that is, so this needs no new timing.
+Below the stages: a one-line reason in plain words, a second line with the layer and category,
+and the actions **Retry**, **Edit address**, **Details**, and **Dismiss**. Details opens Tools at
+Transport. Edit address focuses and selects the address. The previous deck stays on the handset.
+The warning about a form that may already have been submitted is kept, shown with Retry. A
+stopped load reads as stopped, not failed.
+
+Finer progress inside the fetch would need the transport to report it. That is out of scope
+here and is noted as a possible follow-up.
 
 This replaces the hidden phase bar, the red failure bar, and the failure toast.
 
-**Card.** The current deck and card, link count, and any running timer. For a bundled example,
+**Card.** The current deck and card, the focused item, and the next timer, all of which the
+runtime snapshot already reports. For a bundled example,
 an **About this example** disclosure holds its description, goal, and testing criteria, which
 today live in Tools under Overview.
 
-**History.** The decks visited this session, newest first. Choosing one navigates to it as a
-normal request.
+**History.** The decks loaded this session, newest first, one entry per deck, from either route.
+This is a new in-memory list; it is separate from the Back history and is not saved. Choosing
+an entry opens it again as a normal load. A deck that came from a form post is listed and
+cannot be reopened from here.
 
 First run replaces the rail's content with the coach, described under
 [First run and Help](#first-run-and-help).
@@ -238,13 +280,18 @@ First run replaces the rail's content with the coach, described under
 
 One line along the bottom, always filled in.
 
-- Left: the current state and the latest message. Every message the app sets today appears
-  here, not only errors. Failures use the failure colour and an icon and always include words.
+- Left: the current state and the latest message. Messages the app sets today appear here, not
+  only errors. Failures use the failure colour and an icon and always include words.
+- Key echoes such as "Keyboard: down" are no longer status messages. They go to the Timeline
+  only.
+- A warning, an error, or a script message stays until the next navigation or a message of the
+  same or higher importance. A routine message never replaces one.
 - Right: a readout of profile, columns, and scale, for example `Class C · 20 cols · 2×`. It is
   a button that opens Preferences at Display.
 
-There are no toasts. Confirmations such as "Exported timeline JSON." are strip messages. The
-polite live region for screen readers stays as it is.
+There are no toasts. Confirmations such as "Exported timeline JSON." are strip messages, and so
+are script dialog outcomes and script errors, which are toasts today. The polite live region for
+screen readers stays as it is.
 
 ### Library
 
@@ -266,13 +313,13 @@ The Services column is removed until a published service exists.
 
 A bottom dock with one row of five tabs and the content directly under it.
 
-| Tab | Contents | From |
-| --- | --- | --- |
-| Transport | Status, type, size, final address, timings; raw response | Transport |
-| Runtime | Card, focus, timer, base address; runtime snapshot; session state; Snapshot; Clear external intent | Runtime, plus Session State from Overview |
-| Events | Start, Stop, group, filter, refresh, export, counters, event stream, bounded snapshot | Inspector |
-| Timeline | Event log; Export; Clear | Timeline |
-| Source | Base address, raw WML, Load | Source |
+| Tab       | Contents                                                                                           | From                                      |
+| --------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Transport | Status, type, size, final address, timings; raw response                                           | Transport                                 |
+| Runtime   | Card, focus, timer, base address; runtime snapshot; session state; Snapshot; Clear external intent | Runtime, plus Session State from Overview |
+| Events    | Start, Stop, group, filter, refresh, export, counters, event stream, bounded snapshot              | Inspector                                 |
+| Timeline  | Event log; Export; Clear                                                                           | Timeline                                  |
+| Source    | Base address, raw WML, Load                                                                        | Source                                    |
 
 - The Overview tab goes. Its summary is the trace rail; its document notes are in the rail's
   Card section; its Session State is in Runtime.
@@ -288,24 +335,32 @@ A bottom dock with one row of five tabs and the content directly under it.
 A centred sheet. Changes save as they are made, with a brief confirmation in the sheet. There
 is no Save button.
 
-| Group | Setting | Notes |
-| --- | --- | --- |
-| Launch | Start in | Bundled or Network. Today's default run mode. |
-| Launch | On launch | Open home, or offer to restore the last session. |
-| Launch | Show the coach on launch | Today's welcome-on-launch preference. |
-| Display | Theme | Match the system, Night, or Day. New. |
-| Display | Handset size | Fit the window, or a fixed step. Fit is new and the default. |
-| Display | Columns | The viewport column count, marked as a diagnostic setting. Moved from the footer. |
-| Display | High contrast | As today. |
-| Display | Reduce motion | As today. |
-| Data | Offer to restore the last session | As today. |
-| Developer | Developer mode on next launch | As today. |
-| Developer | Timeline retention | As today. |
-| — | Reset preferences; Reset all application data… | Reset all keeps its inline confirmation. |
+| Group     | Setting                                        | Notes                                                                                                                           |
+| --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Launch    | Start in                                       | Bundled or Network. Today this is saved and not applied at launch; it becomes applied.                                          |
+| Launch    | On launch                                      | Open home, or offer to restore the last session.                                                                                |
+| Launch    | Show the coach on launch                       | Today's welcome-on-launch preference. Finishing or dismissing the coach turns it off.                                           |
+| Display   | Theme                                          | Match the system, Night, or Day. The setting is already stored and applied; only the control is new.                            |
+| Display   | Handset size                                   | Fit the window, or a fixed size from 75% to 200%. Fit is new and the default. A saved 100% becomes Fit; other saved sizes stay. |
+| Display   | Columns                                        | The viewport column count, marked as a diagnostic setting. Moved from the footer. Not saved; it resets each launch, as today.   |
+| Display   | High contrast                                  | As today.                                                                                                                       |
+| Display   | Reduce motion                                  | As today.                                                                                                                       |
+| Data      | Offer to restore the last session              | As today.                                                                                                                       |
+| Developer | Developer mode on next launch                  | As today.                                                                                                                       |
+| Developer | Timeline retention                             | As today.                                                                                                                       |
+| —         | Reset preferences; Reset all application data… | Reset all keeps its inline confirmation.                                                                                        |
 
 Each setting has exactly one control, here. The footer's scale and column controls are removed.
 
+Fit, the rail's open state, and the panel's height are new saved values. The saved-state file
+rejects fields it does not know, so an older build would treat a newer file as unusable. The
+architects plan that change as a versioned migration.
+
 ### First run and Help
+
+What loads at launch, in order of precedence: a session recovery offer if there is one; then,
+while the coach preference is on, the tutorial deck with the coach; otherwise whatever **Start
+in** says.
 
 First run: the bundled tutorial deck loads on the handset, and the trace rail's place is taken
 by a coach with three steps: move and select, use a softkey, open the Library. It also offers
@@ -340,15 +395,15 @@ restyled. Behaviour is unchanged.
 
 ### Names
 
-| Today | From now on |
-| --- | --- |
-| Developer Tools, Inspector (command) | Tools |
-| Inspector (tab) | Events |
-| Examples, Local | Bundled |
-| Load, Go | Go |
-| Change route | Edit address |
-| Return | Dismiss |
-| Welcome | Coach (first run), Help (reference) |
+| Today                                | From now on                         |
+| ------------------------------------ | ----------------------------------- |
+| Developer Tools, Inspector (command) | Tools                               |
+| Inspector (tab)                      | Events                              |
+| Examples, Local                      | Bundled                             |
+| Load, Go                             | Go                                  |
+| Change route                         | Edit address                        |
+| Return                               | Dismiss                             |
+| Welcome                              | Coach (first run), Help (reference) |
 
 ### Accessibility
 
@@ -366,23 +421,23 @@ Added by this design:
 
 ## Where everything goes
 
-| Today | In this design |
-| --- | --- |
-| Toolbar | Bar |
-| Examples/Network switch | Route chip in the address |
-| Example dropdown; Library examples list | Library |
-| Context header | Native window title; handset title bar |
-| Handset with Up, Select, Down | Handset with title bar, softkey row, and keys |
-| Welcome view | Coach and Help sheet |
-| Library view | Library sheet |
-| Preferences view | Preferences sheet |
-| Developer Tools dock, six tabs | Trace rail and Tools panel with five tabs |
-| Detached Developer Tools window | Detached Tools window |
-| Navigation phase bar; failure bar; toast | Trace rail, Load section |
-| Footer status | Status strip |
-| Footer scale and column controls | Preferences, Display |
-| Session recovery banner | Same, under the bar |
-| Services column | Removed |
+| Today                                    | In this design                                |
+| ---------------------------------------- | --------------------------------------------- |
+| Toolbar                                  | Bar                                           |
+| Examples/Network switch                  | Route chip in the address                     |
+| Example dropdown; Library examples list  | Library                                       |
+| Context header                           | Native window title; handset title bar        |
+| Handset with Up, Select, Down            | Handset with title bar, softkey row, and keys |
+| Welcome view                             | Coach and Help sheet                          |
+| Library view                             | Library sheet                                 |
+| Preferences view                         | Preferences sheet                             |
+| Developer Tools dock, six tabs           | Trace rail and Tools panel with five tabs     |
+| Detached Developer Tools window          | Detached Tools window                         |
+| Navigation phase bar; failure bar; toast | Trace rail, Load section                      |
+| Footer status                            | Status strip                                  |
+| Footer scale and column controls         | Preferences, Display                          |
+| Session recovery banner                  | Same, under the bar                           |
+| Services column                          | Removed                                       |
 
 ## Engine touchpoints
 
@@ -390,27 +445,31 @@ Added by this design:
    `enabled`, `source`, and `control`, plus `backAvailable`, and the engine accepts
    `activate-action`. No production frontend code reads `affordances` today. No engine change is
    needed.
-2. **Load timings.** The transport response already carries encode, round-trip, and decode
-   timings. Deck and card timings are measured in the host.
-3. **Card title.** The frame carries the card's id and not its title. Showing the title on the
-   handset needs one added field in the engine's frame contract. This is the only change outside
-   the browser layer. The owner has approved it as a small, separate engine change that lands
-   before the handset slice. Until it exists, the title bar shows the card id, and the window
-   title carries the deck title.
+2. **Load timings.** The transport response has a timing field, but only part of it is filled
+   in: the round trip is the whole fetch, encode is always zero, and decode is set only when
+   WBXML was decoded. The trace rail is designed around that. Deck and card timings are measured
+   in the host.
+3. **Card title.** The engine does not know a card's title at all today: it is not parsed, not
+   kept on the card, and not in the frame. Putting it on the handset is engine work across the
+   parser, the runtime, and the frame contract. It is a separate engine work item and nothing in
+   this design waits for it. The title bar appears when the frame supplies a title and is absent
+   until then. The window title carries the deck title throughout.
 4. **Example groups.** The examples manifest has no category field. Grouping needs either one
    added field in the manifest or a mapping derived from existing fields.
+5. **Nothing else.** The trace rail uses only what the runtime snapshot and the frame already
+   report. It does not show a link count, because the contract has none.
 
 ## Delivery
 
 Five slices. Each lands on its own with its tests and re-recorded baselines.
 
-| Slice | Contents | Done when |
-| --- | --- | --- |
-| 1. Foundations | Theme tokens for Night, Day, and high contrast on every existing surface. Status strip that shows every message. Names changed. | Dark mode covers every surface; no status message is invisible; the old names are gone. |
-| 2. Bench layout | Bar with route chip. Stage and trace rail. Fit sizing. Startup state. Old header, mode segment, and dropdown removed. | The inventory's browser-view, loading, stopped, and failed states all appear in the new layout. |
-| 3. Handset | Softkey row and keys from engine affordances. Options list. Title bar. | Every example with `do` actions shows its labels, and pointer, softkey, and keyboard activation produce the same engine trace. |
-| 4. Library and sheets | Library sheet and address suggestions. Preferences and Help sheets. Coach. | The Library, Preferences, and Welcome views are gone with no lost function. |
-| 5. Tools panel | Bottom panel with five tabs, panel menu, detach. Failure handling fully in the trace. | The dock and the toast are gone with no lost function. |
+| Slice                 | Contents                                                                                                                        | Done when                                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Foundations        | Theme tokens for Night, Day, and high contrast on every existing surface. Status strip that shows every message. Names changed. | Dark mode covers every surface; no status message is invisible; the old names are gone.                                                                                                                                              |
+| 2. Bench layout       | Bar with route chip. Stage and trace rail. Fit sizing. Startup state. Old header, mode segment, and dropdown removed.           | The inventory's browser-view, loading, stopped, and failed states all appear in the new layout.                                                                                                                                      |
+| 3. Handset            | Softkey row and keys from engine affordances. Options list. Title bar.                                                          | Every example with `do` actions shows its labels, and pointer, softkey, and keyboard activation of the same action end in the same card, focus, and navigation. The engine logs a different input entry for each, which is expected. |
+| 4. Library and sheets | Library sheet and address suggestions. Preferences and Help sheets. Coach.                                                      | The Library, Preferences, and Welcome views are gone with no lost function.                                                                                                                                                          |
+| 5. Tools panel        | Bottom panel with five tabs, panel menu, detach. Failure handling fully in the trace.                                           | The dock and the toast are gone with no lost function.                                                                                                                                                                               |
 
 The owner sees real screens after slice 2.
 
@@ -433,15 +492,42 @@ The owner sees real screens after slice 2.
 Made on 2027-01-01.
 
 1. The bench is the direction.
-2. The engine frame may gain a card title, as a small separate engine change before the handset
-   slice. (Engine touchpoint 3.)
+2. The engine frame may gain a card title. The review found this is larger than first stated:
+   the engine does not parse card titles today. The owner is being asked again with that scope.
+   (Engine touchpoint 3.)
 3. The work lives on one long-lived feature branch, `feat/waves-bench-ui`.
 4. The owner approves this spec and the implementation plan. Design calls and reviews in
    between are the design lead's.
 
+## Review changes
+
+The first architect review, on 2027-01-01, checked this document against the code. These
+statements were wrong and are now corrected above.
+
+| The document said                                            | The code says                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Back is disabled when there is no history                    | Back is deliberately never disabled                                              |
+| The transport reports encode, round-trip, and decode timings | Only the round trip is always real; encode is zero; decode is set for WBXML only |
+| Scale steps run from 0.75 to 3                               | Only the footer offers 3×; saved sizes are 75% to 200%                           |
+| "Start in" is today's default run mode                       | The setting is saved and not applied at launch                                   |
+| Theme choice is new                                          | The setting is stored and applied; only the control is missing                   |
+| The card title needs one added field                         | The engine does not parse or keep card titles                                    |
+| The card title is the only change outside the browser layer  | A link count was also not in the contract; it has been dropped                   |
+| Pointer, softkey, and keyboard give the same engine trace    | The outcome matches; the logged input entry differs                              |
+
+The review also raised design questions. Their answers are now in the sections above: what a
+collapsed rail does on failure; Back and the right softkey; what the trace shows when a stage is
+not measured; what Fit can deliver; what the route chip changes; what a History entry is; launch
+precedence; form posts and **Open over network**; what is saved; the Options list; and which
+strip messages persist.
+
 ## Corrections to the deck
 
-- The deck says the handset scales in whole multiples. The allowed steps today include
-  fractions (0.75 to 3). The rule is the largest allowed step that fits.
+- The deck says the handset scales in whole multiples. The rule is the largest scale that fits.
+- The deck's "about 12%" is the display's share of a 1280×800 window today. At the default
+  1024×768 it is about 16%, and this design takes it to about 25%, not to most of the window.
+- The deck shows a time against every stage of a load. Only some stages are measured.
+- The deck says softkey labels and load timings need no new plumbing. True for softkeys; only
+  partly true for timings.
 - The deck says the two developer settings move into the Tools panel's menu. They stay in
   Preferences, so that every setting has one home.
