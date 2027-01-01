@@ -1440,7 +1440,7 @@ Evidence commands:
   - Source: `WAP-191_104-WML` §11.5.2 (11.5.2 The Card Element)
   - Parents: `WML-C-25`
   - Requirements: `RQ-RMK-001`
-  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `planned`)
+  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `implemented`)
 
 ## Explicit mapping gaps
 

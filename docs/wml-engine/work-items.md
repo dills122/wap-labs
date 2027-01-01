@@ -430,7 +430,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 ### C5-07 Card title presentation metadata
 
 1. `Requirement IDs`: `WML-R-002`, `WML-R-015`, `WML-R-016`
-2. `Status`: `in-progress`
+2. `Status`: `done`
 3. `Depends On`: `C5-03`
 4. `Files`:
 - `docs/waves/BENCH_ENGINE_CARD_TITLE_PLAN.md`
@@ -439,7 +439,17 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - `engine-wasm/engine/src/engine_runtime_internal.rs`
 - `engine-wasm/engine/src/engine_public_api.rs`
 - `engine-wasm/engine/src/render/frame.rs`
+- `engine-wasm/engine/src/engine_tests/card_title.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
 - `engine-wasm/contracts/wml-engine.ts`
+- `engine-wasm/contracts/generated/runtime-dtos.ts`
+- `engine-wasm/examples/source/card-title.wml`
+- `engine-wasm/examples/source/card-title.flow.json`
+- `engine-wasm/host-sample/scripts/generate-example-manifest.mjs`
+- `engine-wasm/host-sample/scripts/story-runner-lib.mjs`
+- `browser/contracts/generated/engine-host.ts`
+- `browser/contracts/generated/tauri-host-client.ts`
+- `browser/src-tauri/src/tests/tauri_commands.rs`
 5. `Build`:
 - Retain the authored card `title` without evaluating it, and add no parser validation.
 - Resolve its variables for every presentation frame and report the result as the optional `card.title`.
@@ -453,6 +463,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - Spec anchor refs: WAP-191 sections `11.5.2`, `8.3`, `10.3`. Ledger clause: `WML-CL-CARD-TITLE-PRESENTATION` under `WML-C-25`, mapped to `WML-201`.
 - Additive to `C5-03`, which retained the other card attributes but not `title`. Form-control titles stay with `WML-308`.
 - The frame contract version stays at 3 because the field is optional.
+- Evidence: `cargo test --manifest-path engine-wasm/engine/Cargo.toml wml_fx_card_title_presentation`, `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, `cargo test --manifest-path browser/src-tauri/Cargo.toml card_title`, and `pnpm test:story C5-07`. Example: `engine-wasm/examples/source/card-title.wml`.
 
 ## Suggested First Sprint (7 tickets)
 

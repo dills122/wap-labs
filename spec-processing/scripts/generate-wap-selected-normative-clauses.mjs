@@ -1212,6 +1212,10 @@ const wml201FixtureEvidence = new Map(
     [
       'WML-CL-PARAGRAPH-EMPTY-IGNORED',
       ['engine-wasm/engine/src/layout/flow_layout.rs', 'wml_fx_paragraph_empty_ignored']
+    ],
+    [
+      wmlCardTitleClause.id,
+      ['engine-wasm/engine/src/engine_tests/card_title.rs', 'wml_fx_card_title_presentation']
     ]
   ].map(([id, [testPath, filter]]) => [
     id,

@@ -982,7 +982,7 @@ Evidence commands:
   - Source: `WAP-191_104-WML` §11.5.2 (11.5.2 The Card Element)
   - Parents: `WML-C-25`
   - Requirements: `RQ-RMK-001`
-  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `planned`)
+  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `implemented`)
 - **WML-CL-CONTEXT-SINGLE-SCOPE** — Store WML runtime state in one browser-context scope.
   - Family: `wml`; force: `implicit-must`; level: `required`
   - Source: `WAP-191_104-WML` §10.1 (10.1 The Browser Context)

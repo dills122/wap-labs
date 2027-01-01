@@ -25,7 +25,7 @@
         "sha256": "654284270a068b427ab05166247cb8e0644a99cf6af511f9b9c477d18ea36faa"
       },
       "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json": {
-        "sha256": "c8988ce475bf036b00bf64fb1c4ad99ca979c3d783432de3c7257c5150d9b080"
+        "sha256": "3c8ede41fe182643db6259b2e8f517817857ddad094c17dcb15bcbc4ef9e6bf0"
       },
       "spec-processing/source-manifests/wap-1.2.1-successor-delta.json": {
         "sha256": "f928d30ad77956a2e26c383e7d46093eb4b313e978709889bc5ff045f2422273"
@@ -1377,7 +1377,7 @@
         "requirementIds": [
           "RQ-RMK-001"
         ],
-        "implementationStatus": "not-assessed",
+        "implementationStatus": "implemented",
         "evidenceGate": "A source-derived direct fixture and reviewed code/test evidence are required before this clause may be marked implemented.",
         "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
       }
@@ -6613,7 +6613,7 @@
       "title": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
       "properties": {
         "kind": "rendering",
-        "status": "planned",
+        "status": "implemented",
         "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
         "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
       }

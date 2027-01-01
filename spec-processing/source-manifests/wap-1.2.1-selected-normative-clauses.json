@@ -43,7 +43,7 @@
     "recommendedClauseCount": 29,
     "permittedClauseCount": 13,
     "plannedFixtureCount": 764,
-    "assessedClauseCount": 391
+    "assessedClauseCount": 392
   },
   "families": [
     {
@@ -7676,8 +7676,13 @@
           "fixturePlan": {
             "id": "WML-FX-CARD-TITLE-PRESENTATION",
             "kind": "rendering",
-            "status": "planned",
-            "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content."
+            "status": "implemented",
+            "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+            "evidence": {
+              "path": "engine-wasm/engine/src/engine_tests/card_title.rs",
+              "testPath": "engine-wasm/engine/src/engine_tests/card_title.rs",
+              "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wml_fx_card_title_presentation"
+            }
           },
           "mapping": {
             "evidenceGate": "A source-derived direct fixture and reviewed code/test evidence are required before this clause may be marked implemented.",
@@ -7697,7 +7702,7 @@
             "parentImplementationSnapshot": {
               "WML-C-25": "implemented"
             },
-            "clauseImplementationStatus": "not-assessed"
+            "clauseImplementationStatus": "implemented"
           },
           "directWorkItems": [
             "WML-201"
