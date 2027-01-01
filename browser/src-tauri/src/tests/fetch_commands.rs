@@ -478,10 +478,11 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
         },
     ];
 
-    let _guard = env_lock().lock().expect("env lock should succeed");
+    let guard = env_lock().lock().expect("env lock should succeed");
     let previous_profile = std::env::var(super::waves_config::FETCH_TRANSPORT_PROFILE_ENV).ok();
     let previous_fallback = std::env::var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV).ok();
 
+    let mut results = Vec::new();
     for case in cases {
         if let Some(profile) = case.configured_profile {
             std::env::set_var(super::waves_config::FETCH_TRANSPORT_PROFILE_ENV, profile);
@@ -497,33 +498,28 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
             std::env::remove_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV);
         }
 
-        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::<
-            Option<lowband_transport_rust::FetchTransportProfile>,
-        >::new()));
-        let calls_for_closure = std::sync::Arc::clone(&calls);
+        let request = FetchDeckRequest {
+            url: case.url.to_string(),
+            method: Some(case.method.to_string()),
+            headers: None,
+            timeout_ms: Some(100),
+            retries: Some(0),
+            request_id: Some(format!("req-fallback-{}", case.name.replace(' ', "-"))),
+            request_policy: Some(FetchRequestPolicy {
+                destination_policy: Some(FetchDestinationPolicy::AllowPrivate),
+                cache_control: Some(FetchCacheControlPolicy::NoCache),
+                referer_url: None,
+                post_context: None,
+                request_intent: None,
+                ua_capability_profile: None,
+            }),
+        };
+        let calls = std::cell::RefCell::new(Vec::new());
         let response = super::super::fetch_host::fetch_deck_with_transport_executor(
-            FetchDeckRequest {
-                url: case.url.to_string(),
-                method: Some(case.method.to_string()),
-                headers: None,
-                timeout_ms: Some(100),
-                retries: Some(0),
-                request_id: Some(format!("req-fallback-{}", case.name.replace(' ', "-"))),
-                request_policy: Some(FetchRequestPolicy {
-                    destination_policy: Some(FetchDestinationPolicy::AllowPrivate),
-                    cache_control: None,
-                    referer_url: None,
-                    post_context: None,
-                    request_intent: None,
-                    ua_capability_profile: None,
-                }),
-            },
-            move |_request, profile| {
-                let attempt = {
-                    let mut recorded = calls_for_closure.lock().expect("calls lock should succeed");
-                    recorded.push(profile);
-                    recorded.len()
-                };
+            request.clone(),
+            |sent, profile| {
+                calls.borrow_mut().push((sent, profile));
+                let attempt = calls.borrow().len();
                 if (attempt == 1 && case.initial_response_ok) || attempt == 2 {
                     return mock_fetch_ok(case.url, "text/vnd.wap.wml", BASIC_NAV_WML);
                 }
@@ -548,20 +544,7 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
             },
         );
 
-        let recorded = calls.lock().expect("calls lock should succeed");
-        assert_eq!(response.ok, case.expected_ok, "{} response", case.name);
-        assert_eq!(
-            recorded.as_slice(),
-            case.expected_profiles,
-            "{} transport sequence",
-            case.name
-        );
-        assert_eq!(
-            recorded.len(),
-            case.expected_profiles.len(),
-            "{} request count",
-            case.name
-        );
+        results.push((case, request, response.ok, calls.into_inner()));
     }
 
     if let Some(old) = previous_profile {
@@ -573,6 +556,27 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
         std::env::set_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV, old);
     } else {
         std::env::remove_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV);
+    }
+    // Restore the environment before any failed assertion can poison other fetch tests.
+    drop(guard);
+
+    for (case, request, ok, calls) in results {
+        assert_eq!(ok, case.expected_ok, "{} response", case.name);
+        let profiles: Vec<_> = calls.iter().map(|(_, profile)| *profile).collect();
+        assert_eq!(
+            profiles, case.expected_profiles,
+            "{} transport sequence",
+            case.name
+        );
+        for (sent, _) in calls {
+            // A fallback changes the route but still carries the original request.
+            assert_eq!(sent.url, request.url, "{}", case.name);
+            assert_eq!(sent.method, request.method, "{}", case.name);
+            assert_eq!(sent.request_id, request.request_id, "{}", case.name);
+            assert_eq!(sent.request_policy, request.request_policy, "{}", case.name);
+            assert_eq!(sent.timeout_ms, request.timeout_ms, "{}", case.name);
+            assert_eq!(sent.retries, request.retries, "{}", case.name);
+        }
     }
 }
 
