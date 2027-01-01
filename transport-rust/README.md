@@ -238,6 +238,10 @@ content. The decoder API returns their XML without applying document actions.
 
 - Unit tests in `src/lib.rs` cover normalization and mapping behavior.
 - Integration fixtures in `tests/fixtures/transport/` cover fixture-driven mapping expectations.
+- The WTP retransmission replay treats `max_retries` as a finite send budget, including
+  the maximum value of 255. Timer expirations and eligible negative acknowledgements
+  share that budget. Once spent, the next eligible retry returns `RetryExhausted` with
+  zero delay. The active connectionless WSP and HTTP fetch paths use separate retry loops.
 - Source-derived WML 1.3 WBXML fixtures live in
   `tests/fixtures/transport/wbxml_wml13/conformance.json` and run through the
   exact `transport_wbxml_*` tests. The corpus contains 42 fixed outcomes,

@@ -83,6 +83,16 @@ fn delay_after_attempt(policy: &WtpRetransmissionPolicy, attempt: u8) -> u64 {
     computed.min(policy.max_delay_ms).max(base)
 }
 
+/// A send consumes one retry. Check the budget before incrementing so that
+/// even `u8::MAX` is a finite limit and the last attempt cannot be repeated.
+fn spend_retry(state: &mut WtpRetransmissionState, max_retries: u8) -> WtpRetransmissionDecision {
+    if state.attempts >= max_retries {
+        return WtpRetransmissionDecision::RetryExhausted;
+    }
+    state.attempts += 1;
+    WtpRetransmissionDecision::Send(state.attempts)
+}
+
 pub fn decide_retransmission(
     policy: &WtpRetransmissionPolicy,
     state: &WtpRetransmissionState,
@@ -103,37 +113,17 @@ pub fn decide_retransmission(
             next_state.completed = true;
             WtpRetransmissionDecision::Completed
         }
-        WtpRetransmissionEvent::TimerExpired => {
-            let next_attempt = next_state.attempts.saturating_add(1);
-            if next_attempt > policy.max_retries {
-                WtpRetransmissionDecision::RetryExhausted
-            } else {
-                next_state.attempts = next_attempt;
-                WtpRetransmissionDecision::Send(next_attempt)
-            }
-        }
+        WtpRetransmissionEvent::TimerExpired => spend_retry(&mut next_state, policy.max_retries),
         WtpRetransmissionEvent::NackObserved { elapsed_ms } => {
             if !policy.sar_enabled {
-                let next_attempt = next_state.attempts.saturating_add(1);
-                if next_attempt > policy.max_retries {
-                    WtpRetransmissionDecision::RetryExhausted
-                } else {
-                    next_state.attempts = next_attempt;
-                    WtpRetransmissionDecision::Send(next_attempt)
-                }
+                spend_retry(&mut next_state, policy.max_retries)
             } else if let Some(last_nack) = next_state.last_nack_elapsed_ms {
                 let next_send_allowed = last_nack.saturating_add(policy.nack_holdoff_ms);
                 if elapsed_ms < next_send_allowed {
                     WtpRetransmissionDecision::HoldOff(next_send_allowed - elapsed_ms)
                 } else {
                     next_state.last_nack_elapsed_ms = Some(elapsed_ms);
-                    let next_attempt = next_state.attempts.saturating_add(1);
-                    if next_attempt > policy.max_retries {
-                        WtpRetransmissionDecision::RetryExhausted
-                    } else {
-                        next_state.attempts = next_attempt;
-                        WtpRetransmissionDecision::Send(next_attempt)
-                    }
+                    spend_retry(&mut next_state, policy.max_retries)
                 }
             } else {
                 next_state.last_nack_elapsed_ms = Some(elapsed_ms);
@@ -164,29 +154,53 @@ mod tests {
     use super::*;
 
     #[test]
-    fn timer_expiry_increments_attempts_until_retry_exhausted() {
-        let policy = WtpRetransmissionPolicy {
-            max_retries: 1,
-            initial_delay_ms: 100,
-            max_delay_ms: 200,
-            backoff_kind: WtpBackoffKind::Constant,
-            backoff_step_ms: 0,
-            sar_enabled: false,
-            nack_holdoff_ms: 0,
-        };
-        let mut state = WtpRetransmissionState::default();
+    fn every_retry_source_exhausts_its_budget_even_at_the_counter_limit() {
+        use WtpRetransmissionDecision::{RetryExhausted, Send};
+        use WtpRetransmissionEvent::{NackObserved, TimerExpired};
 
-        let (first, next, trace_first) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        assert_eq!(first, WtpRetransmissionDecision::Send(1));
-        assert_eq!(next.attempts, 1);
-        assert_eq!(trace_first.delay_ms, 100);
-
-        state = next;
-        let (second, next, _) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        assert_eq!(second, WtpRetransmissionDecision::RetryExhausted);
-        assert_eq!(next.attempts, 1);
+        for max_retries in [0, 1, 2, 254, 255] {
+            for (timer, sar_enabled) in [(true, false), (false, false), (false, true)] {
+                let policy = WtpRetransmissionPolicy {
+                    max_retries,
+                    sar_enabled,
+                    ..Default::default()
+                };
+                // Start SAR at the beginning of the first NACK holdoff window.
+                let mut state = WtpRetransmissionState {
+                    last_nack_elapsed_ms: sar_enabled.then_some(0),
+                    ..Default::default()
+                };
+                let budget = u16::from(max_retries);
+                for step in 1..=budget + 2 {
+                    let event = if timer {
+                        TimerExpired
+                    } else {
+                        NackObserved {
+                            elapsed_ms: if sar_enabled {
+                                u64::from(step) * policy.nack_holdoff_ms
+                            } else {
+                                u64::from(step - 1) * 10
+                            },
+                        }
+                    };
+                    let (decision, next, trace) = decide_retransmission(&policy, &state, event);
+                    let expected = if step <= budget {
+                        Send(step as u8)
+                    } else {
+                        RetryExhausted
+                    };
+                    assert_eq!(decision, expected, "{policy:?} {event:?} step {step}");
+                    assert_eq!(next.attempts, step.min(budget) as u8);
+                    assert_eq!(trace.state, next);
+                    if step == 1 && budget > 0 {
+                        assert_eq!(trace.delay_ms, policy.initial_delay_ms);
+                    } else if step > budget {
+                        assert_eq!(trace.delay_ms, 0);
+                    }
+                    state = next;
+                }
+            }
+        }
     }
 
     #[test]
@@ -252,48 +266,6 @@ mod tests {
             WtpRetransmissionEvent::NackObserved { elapsed_ms: 80 },
         );
         assert_eq!(third, WtpRetransmissionDecision::Send(1));
-    }
-
-    #[test]
-    fn nack_flood_respects_max_retries_when_sar_is_disabled() {
-        let policy = WtpRetransmissionPolicy {
-            max_retries: 2,
-            sar_enabled: false,
-            ..WtpRetransmissionPolicy::default()
-        };
-        let mut state = WtpRetransmissionState::default();
-
-        let (first, next, _) = decide_retransmission(
-            &policy,
-            &state,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 0 },
-        );
-        assert_eq!(first, WtpRetransmissionDecision::Send(1));
-        state = next;
-
-        let (second, next, _) = decide_retransmission(
-            &policy,
-            &state,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 10 },
-        );
-        assert_eq!(second, WtpRetransmissionDecision::Send(2));
-        state = next;
-
-        let (third, next, _) = decide_retransmission(
-            &policy,
-            &state,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 20 },
-        );
-        assert_eq!(third, WtpRetransmissionDecision::RetryExhausted);
-        assert_eq!(next.attempts, 2);
-
-        let (fourth, next, _) = decide_retransmission(
-            &policy,
-            &next,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 30 },
-        );
-        assert_eq!(fourth, WtpRetransmissionDecision::RetryExhausted);
-        assert_eq!(next.attempts, 2);
     }
 
     #[test]
