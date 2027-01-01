@@ -16,7 +16,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs && node --test ./e2e/web/display-preferences.test.mjs ./e2e/web/welcome-header-layout.test.mjs ./e2e/web/toolbar-button-affordance.test.mjs ./e2e/web/page-scroll-lock.test.mjs",
+    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs && node --test ./e2e/web/display-preferences.test.mjs ./e2e/web/welcome-header-layout.test.mjs ./e2e/web/toolbar-button-affordance.test.mjs ./e2e/web/page-scroll-lock.test.mjs ./e2e/web/toolbar-responsive-layout.test.mjs",
     "test:native-kannel:ui": "node ./scripts/native-tauri-kannel-e2e.mjs",
     "test:native-kannel:unit": "node --test ./e2e/native/*.test.mjs ./e2e/native/scenarios/*.test.mjs",
     "test:watch": "vitest",
@@ -26,15 +26,15 @@
     "format:check": "prettier --check \"src/**/*.{ts,css}\""
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
-    "@tauri-apps/plugin-fs": "^2.7.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
     "clsx": "^2.1.1",
     "lit": "catalog:",
     "nanoevents": "^10.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@typescript-eslint/eslint-plugin": "catalog:",
     "@typescript-eslint/parser": "catalog:",
@@ -43,9 +43,9 @@
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
     "globals": "catalog:",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "catalog:",
-    "selenium-webdriver": "^4.54.0",
+    "selenium-webdriver": "^4.55.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "^4.1.11"

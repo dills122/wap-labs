@@ -85,13 +85,13 @@ export const navigationToolbarTemplate = () => `
     </div>
 
     <div class="application-control" role="group" aria-label="${WAVES_COPY.shell.applicationControls}">
-      <button id="btn-library" class="btn chrome-btn" type="button" aria-controls="library-surface" aria-expanded="false">
+      <button id="btn-library" class="btn chrome-btn" type="button" aria-controls="library-surface" aria-expanded="false" aria-label="${WAVES_COPY.library.title}" title="${WAVES_COPY.library.title}">
         ${utilityIcon('M3 4h4v12H3z M8 4h3v12H8z M12 5l3-1 3 11-3 1z')}
-        ${WAVES_COPY.library.title}
+        <span class="toolbar-button-label">${WAVES_COPY.library.title}</span>
       </button>
-      <button id="btn-preferences" class="btn chrome-btn" type="button" aria-controls="preferences-surface" aria-expanded="false">
+      <button id="btn-preferences" class="btn chrome-btn" type="button" aria-controls="preferences-surface" aria-expanded="false" aria-label="${WAVES_COPY.preferences.title}" title="${WAVES_COPY.preferences.title}">
         ${utilityIcon('M3 6h5m4 0h5M3 14h8m4 0h2M8 4h4v4H8z M11 12h4v4h-4z')}
-        ${WAVES_COPY.preferences.title}
+        <span class="toolbar-button-label">${WAVES_COPY.preferences.title}</span>
       </button>
     </div>
 
@@ -101,6 +101,7 @@ export const navigationToolbarTemplate = () => `
       type="button"
       aria-controls="utility-rail-panel"
       aria-expanded="false"
+      aria-label="${WAVES_COPY.shell.inspector}"
       title="${WAVES_COPY.shell.inspector}"
     >
       ${utilityIcon('M2.5 3.5h15v13h-15z M12 4v12 M5 8l2 2-2 2')}
