@@ -41,7 +41,7 @@ bearerbox_pid=$!
 
 startup_attempt=0
 while [ "$startup_attempt" -lt 30 ]; do
-  if curl -sS --output /dev/null --connect-timeout 1 --max-time 2 \
+  if curl -fsS --output /dev/null --connect-timeout 1 --max-time 2 \
     --get --data-urlencode 'password=changeme' \
     'http://127.0.0.1:13000/status' \
     >/dev/null 2>&1; then

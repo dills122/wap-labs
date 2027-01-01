@@ -89,13 +89,24 @@ test('change selects Go origin checks for WML server changes', () => {
   );
 });
 
-test('Kannel supervisor and fixture changes exercise the offline lifecycle suite', () => {
-  for (const path of ['docker/kannel/start.sh', 'docker/kannel/tests/fake-curl.sh']) {
+test('Kannel supervisor and fixture changes exercise both lifecycle suites without Docker', () => {
+  for (const path of [
+    'docker/kannel/start.sh',
+    'docker/kannel/production/entrypoint.sh',
+    'docker/kannel/production/healthcheck.sh',
+    'docker/kannel/tests/fake-curl.sh',
+    'docker/kannel/tests/production.test.mjs'
+  ]) {
     const plan = buildPlan('change', [path]);
     const lane = byId(plan, 'kannel-supervisor');
     assert.equal(lane.selected, true);
-    assert.equal(lane.commands[0].executable, 'sh');
-    assert.deepEqual(lane.commands[0].args, ['docker/kannel/tests/start.test.sh']);
+    assert.deepEqual(
+      lane.commands.map(({ executable, args }) => [executable, ...args]),
+      [
+        ['sh', 'docker/kannel/tests/start.test.sh'],
+        ['node', '--test', 'docker/kannel/tests/production.test.mjs']
+      ]
+    );
     assert.equal(byId(plan, 'live-kannel').selected, false);
   }
 });

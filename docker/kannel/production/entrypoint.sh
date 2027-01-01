@@ -46,7 +46,12 @@ terminate() {
   fi
   wait 2>/dev/null || true
 }
-trap terminate EXIT HUP INT TERM
+# Signal traps must exit. Returning from cleanup would resume the readiness
+# loop and could start wapbox after bearerbox had already been stopped.
+trap terminate EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo 'Starting production Kannel bearerbox...'
 bearerbox -v 1 "$runtime_config" &
@@ -55,7 +60,7 @@ printf '%s\n' "$bearerbox_pid" >"$runtime_dir/bearerbox.pid"
 
 i=0
 while [ "$i" -lt 20 ]; do
-  if curl -sS --output /dev/null --connect-timeout 1 --max-time 2 \
+  if curl -fsS --output /dev/null --connect-timeout 1 --max-time 2 \
     --get --data-urlencode "password@$status_secret_file" \
     'http://127.0.0.1:13000/status' \
     >/dev/null 2>&1; then
