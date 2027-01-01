@@ -210,6 +210,9 @@ jobs:
       - name: Local Compose security contract
         run: node --test scripts/tests/local-compose-security.test.mjs
 
+      - name: Offline Kannel supervisor lifecycle
+        run: sh docker/kannel/tests/start.test.sh
+
   compliance:
     name: WAP Compliance and Status Drift
     needs: [changes]

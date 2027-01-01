@@ -6,6 +6,7 @@ START_SCRIPT="$ROOT_DIR/docker/kannel/start.sh"
 TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/kannel-supervisor-test.XXXXXX")
 FAKE_BIN="$TEST_DIR/bin"
 supervisor_pid=
+exit_timeout=6
 
 fail() {
   echo "FAIL: $*" >&2
@@ -53,7 +54,7 @@ wait_for_exit() {
   awaited_description="$2"
   attempts=0
 
-  while kill -0 "$awaited_pid" 2>/dev/null && [ "$attempts" -lt 6 ]; do
+  while kill -0 "$awaited_pid" 2>/dev/null && [ "$attempts" -lt "$exit_timeout" ]; do
     sleep 1
     attempts=$((attempts + 1))
   done
@@ -73,34 +74,29 @@ assert_process_gone() {
   fi
 }
 
-run_child_exit_test() {
+start_supervisor() {
   test_name="$1"
-  bearerbox_mode="$2"
-  bearerbox_status="$3"
-  wapbox_mode="$4"
-  wapbox_status="$5"
-  failed_child="$6"
-  raw_child_status="$7"
-  expected_supervisor_status="$8"
-
   state_dir="$TEST_DIR/$test_name"
   log_file="$state_dir/supervisor.log"
   mkdir -p "$state_dir"
 
   PATH="$FAKE_BIN:$PATH" \
     KANNEL_TEST_STATE_DIR="$state_dir" \
-    FAKE_BEARERBOX_MODE="$bearerbox_mode" \
-    FAKE_BEARERBOX_STATUS="$bearerbox_status" \
-    FAKE_WAPBOX_MODE="$wapbox_mode" \
-    FAKE_WAPBOX_STATUS="$wapbox_status" \
+    FAKE_BEARERBOX_MODE="$2" \
+    FAKE_BEARERBOX_STATUS="$3" \
+    FAKE_WAPBOX_MODE="$4" \
+    FAKE_WAPBOX_STATUS="$5" \
+    FAKE_CURL_FAILURES="$6" \
     sh "$START_SCRIPT" >"$log_file" 2>&1 &
   supervisor_pid=$!
 
-  wait_for_file "$state_dir/bearerbox.pid" "bearerbox startup"
-  wait_for_file "$state_dir/readiness-probe.txt" "bearerbox readiness probe"
-  wait_for_file "$state_dir/wapbox.pid" "wapbox startup"
-  wait_for_exit "$supervisor_pid" "supervisor after $failed_child exit"
+  wait_for_file "$state_dir/bearerbox.pid" "$test_name bearerbox startup"
+  wait_for_file "$state_dir/readiness-probe.txt" "$test_name readiness probe"
+}
 
+assert_supervisor_exit() {
+  expected_status="$1"
+  wait_for_exit "$supervisor_pid" "$test_name supervisor"
   if wait "$supervisor_pid"; then
     actual_status=0
   else
@@ -108,8 +104,42 @@ run_child_exit_test() {
   fi
   supervisor_pid=
 
-  if [ "$actual_status" -ne "$expected_supervisor_status" ]; then
-    fail "$test_name expected supervisor status $expected_supervisor_status, got $actual_status"
+  if [ "$actual_status" -ne "$expected_status" ]; then
+    cat "$log_file" >&2
+    fail "$test_name expected supervisor status $expected_status, got $actual_status"
+  fi
+}
+
+assert_probe_count() {
+  readiness_attempts=$(sed -n '1p' "$state_dir/readiness-probe.txt")
+  [ "$readiness_attempts" -eq "$1" ] || \
+    fail "$test_name expected $1 readiness attempts, got $readiness_attempts"
+}
+
+assert_cleanup() {
+  assert_process_gone "$state_dir/bearerbox.pid" "$test_name bearerbox"
+  if [ "$1" = both ]; then
+    assert_process_gone "$state_dir/wapbox.pid" "$test_name wapbox"
+    [ ! -f "$state_dir/early-wapbox" ] || fail "$test_name started wapbox before readiness"
+  else
+    [ ! -f "$state_dir/wapbox.pid" ] || fail "$test_name unexpectedly started wapbox"
+  fi
+  rm -f "$state_dir/bearerbox.pid" "$state_dir/wapbox.pid"
+  echo "PASS: $test_name"
+}
+
+run_child_exit_test() {
+  failed_child="$2"
+  raw_child_status="$3"
+  probe_failures=${5:-0}
+  if [ "$failed_child" = bearerbox ]; then
+    start_supervisor "$1" exit-after-peer-starts "$raw_child_status" run 0 "$probe_failures"
+  else
+    start_supervisor "$1" run 0 exit "$raw_child_status" "$probe_failures"
+  fi
+  assert_supervisor_exit "$4"
+  if [ "$probe_failures" -gt 0 ]; then
+    assert_probe_count "$((probe_failures + 1))"
   fi
 
   grep -Fq \
@@ -119,57 +149,52 @@ run_child_exit_test() {
     grep -Fq 'Treating unexpected status 0 as supervisor failure status 1.' \
       "$log_file" || fail "$test_name did not document the status conversion"
   fi
+  assert_cleanup both
+}
 
-  assert_process_gone "$state_dir/bearerbox.pid" "$test_name bearerbox"
-  assert_process_gone "$state_dir/wapbox.pid" "$test_name wapbox"
-  rm -f "$state_dir/bearerbox.pid" "$state_dir/wapbox.pid"
-  echo "PASS: $test_name"
+run_startup_exit_test() {
+  start_supervisor "$1" exit "$2" run 0 30
+  assert_supervisor_exit "$3"
+  grep -Fq "Kannel bearerbox exited during startup with status $2." "$log_file" || \
+    fail "$test_name did not identify the startup exit and status"
+  assert_cleanup bearerbox
 }
 
 run_signal_cleanup_test() {
-  state_dir="$TEST_DIR/signal-cleanup"
-  log_file="$state_dir/supervisor.log"
-  mkdir -p "$state_dir"
-
-  PATH="$FAKE_BIN:$PATH" \
-    KANNEL_TEST_STATE_DIR="$state_dir" \
-    FAKE_BEARERBOX_MODE=run \
-    FAKE_WAPBOX_MODE=run \
-    FAKE_CURL_FAILURES=2 \
-    sh "$START_SCRIPT" >"$log_file" 2>&1 &
-  supervisor_pid=$!
-
-  wait_for_file "$state_dir/bearerbox.pid" "signal test bearerbox startup"
-  wait_for_file "$state_dir/readiness-probe.txt" "signal test bearerbox readiness probe"
-  wait_for_file "$state_dir/wapbox.pid" "signal test wapbox startup"
-  readiness_attempts=$(sed -n '1p' "$state_dir/readiness-probe.txt")
-  [ "$readiness_attempts" -eq 3 ] || \
-    fail "readiness gate expected 3 attempts, got $readiness_attempts"
-  kill -TERM "$supervisor_pid"
-  wait_for_exit "$supervisor_pid" "supervisor after TERM"
-
-  if wait "$supervisor_pid"; then
-    actual_status=0
+  if [ "$1" = both ]; then
+    start_supervisor signal-cleanup run 0 run 0 2
+    wait_for_file "$state_dir/wapbox.pid" "signal test wapbox startup"
+    assert_probe_count 3
   else
-    actual_status=$?
+    start_supervisor signal-before-ready run 0 run 0 30
   fi
-  supervisor_pid=
-
-  [ "$actual_status" -eq 143 ] || fail "TERM expected status 143, got $actual_status"
+  kill -TERM "$supervisor_pid"
+  assert_supervisor_exit 143
   grep -Fq 'Received TERM; stopping Kannel...' "$log_file" || \
-    fail "TERM cleanup was not logged"
-  assert_process_gone "$state_dir/bearerbox.pid" "TERM bearerbox"
-  assert_process_gone "$state_dir/wapbox.pid" "TERM wapbox"
-  rm -f "$state_dir/bearerbox.pid" "$state_dir/wapbox.pid"
-  echo 'PASS: signal cleanup'
+    fail "$test_name TERM cleanup was not logged"
+  assert_cleanup "$1"
 }
 
-run_child_exit_test \
-  bearerbox-failure exit-after-peer-starts 23 run 0 bearerbox 23 23
-run_child_exit_test \
-  wapbox-failure run 0 exit 37 wapbox 37 37
-run_child_exit_test \
-  clean-child-exit run 0 exit 0 wapbox 0 1
-run_signal_cleanup_test
+run_child_exit_test bearerbox-failure bearerbox 23 23
+run_child_exit_test wapbox-failure wapbox 37 37
+run_child_exit_test clean-child-exit wapbox 0 1
+run_startup_exit_test startup-failure 23 23
+run_startup_exit_test startup-clean-exit 0 1
+run_signal_cleanup_test bearerbox
+run_signal_cleanup_test both
+
+# Skip the supervisor's one-second sleeps only for the retry boundary cases.
+# The harness still uses real time for its own bounded waits.
+printf '%s\n' '#!/usr/bin/env sh' 'exit 0' >"$FAKE_BIN/sleep"
+chmod +x "$FAKE_BIN/sleep"
+# Allow for spawning 30 pairs of curl and sleep processes on busy runners.
+exit_timeout=12
+run_child_exit_test ready-on-final-probe wapbox 37 37 29
+start_supervisor readiness-timeout run 0 run 0 99
+assert_supervisor_exit 1
+assert_probe_count 30
+grep -Fq 'Kannel bearerbox did not become ready' "$log_file" || \
+  fail "missing bearerbox readiness timeout diagnostic"
+assert_cleanup bearerbox
 
 echo 'PASS: Kannel supervisor tests'

@@ -89,6 +89,17 @@ test('change selects Go origin checks for WML server changes', () => {
   );
 });
 
+test('Kannel supervisor and fixture changes exercise the offline lifecycle suite', () => {
+  for (const path of ['docker/kannel/start.sh', 'docker/kannel/tests/fake-curl.sh']) {
+    const plan = buildPlan('change', [path]);
+    const lane = byId(plan, 'kannel-supervisor');
+    assert.equal(lane.selected, true);
+    assert.equal(lane.commands[0].executable, 'sh');
+    assert.deepEqual(lane.commands[0].args, ['docker/kannel/tests/start.test.sh']);
+    assert.equal(byId(plan, 'live-kannel').selected, false);
+  }
+});
+
 test('change selects the local Compose security contract for local gateway configuration', () => {
   for (const path of ['docker-compose.yml', 'docker/kannel/kannel.conf']) {
     const lane = byId(buildPlan('change', [path]), 'local-compose-security');

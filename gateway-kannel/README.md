@@ -12,6 +12,13 @@ Runtime/config files already exist in:
 
 Use this folder for future gateway-specific docs, profiles, and integration tests focused on WSP/WDP behavior.
 
+## Development supervisor tests
+
+Run `sh docker/kannel/tests/start.test.sh` from the repository root. The suite runs the
+development `start.sh` against fake Kannel processes and readiness probes without Docker
+or network access. It checks that wapbox starts only after readiness, including on the last
+allowed probe, and that startup failures, child exits and TERM leave no children running.
+
 ## Parity planning
 
 - `PARITY_PLAN.md`: prioritized Kannel-vs-embedded parity matrix and fixture format for migration readiness.
