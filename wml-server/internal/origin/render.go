@@ -1,7 +1,7 @@
 package origin
 
 import (
-	"html"
+	"encoding/xml"
 	"net/http"
 	"strings"
 	"time"
@@ -16,7 +16,10 @@ var sampleMessages = []string{
 }
 
 func xmlEscape(value string) string {
-	return html.EscapeString(value)
+	// A retry deck may echo form text that isn't legal XML, including invalid UTF-8.
+	var out strings.Builder
+	_ = xml.EscapeText(&out, []byte(value)) // strings.Builder writes cannot fail.
+	return out.String()
 }
 
 func renderHomeDeck() string {
