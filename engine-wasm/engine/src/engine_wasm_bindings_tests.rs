@@ -1277,6 +1277,63 @@ fn wasm_wml_308_input_title_frames_match_native_before_and_after_title_updates()
 }
 
 #[wasm_bindgen_test]
+fn wasm_card_title_frames_match_native_and_omit_an_absent_title() {
+    use crate::engine_tests::card_title::TITLE_DECK;
+
+    let mut native = WmlEngine::new();
+    native
+        .load_deck(TITLE_DECK)
+        .expect("native title deck should load");
+    let mut wasm = WmlEngine::wasm_new();
+    wasm.load_deck_wasm(TITLE_DECK)
+        .expect("WASM title deck should load");
+
+    let assert_parity = |native: &WmlEngine, wasm: &WmlEngine, expected: Option<&str>| {
+        let native_frame = native.render_frame().expect("native title frame");
+        let wasm_frame = wasm.render_frame_wasm().expect("WASM title frame");
+
+        let card = Reflect::get(&wasm_frame, &JsValue::from_str("card")).expect("WASM card");
+        let title = Reflect::get(&card, &JsValue::from_str("title")).expect("WASM title");
+        assert_eq!(title.as_string().as_deref(), expected);
+        assert_eq!(
+            title.is_undefined(),
+            expected.is_none(),
+            "an absent title must be undefined, not null"
+        );
+
+        let wasm_frame: serde_json::Value =
+            serde_wasm_bindgen::from_value(wasm_frame).expect("WASM frame as JSON data");
+        assert_eq!(
+            wasm_frame,
+            serde_json::to_value(&native_frame).expect("native frame as JSON data")
+        );
+        native_frame.frame_id
+    };
+
+    let frame_id = assert_parity(&native, &wasm, Some("Inbox ()"));
+
+    let sign_in = EngineInputEvent::ActivateAction {
+        frame_id,
+        action_id: "do:sign-in".to_string(),
+    };
+    native
+        .handle_input(sign_in.clone())
+        .expect("native refresh should run");
+    wasm.handle_input_wasm(
+        serde_wasm_bindgen::to_value(&sign_in).expect("action input should serialize"),
+    )
+    .expect("WASM refresh should run");
+    assert_parity(&native, &wasm, Some("Inbox (Ada)"));
+
+    native
+        .handle_key("enter".to_string())
+        .expect("native link should open the untitled card");
+    wasm.handle_key_wasm("enter".to_string())
+        .expect("WASM link should open the untitled card");
+    assert_parity(&native, &wasm, None);
+}
+
+#[wasm_bindgen_test]
 fn wasm_wml_309_frame_and_action_input_match_native_contract() {
     let mut engine = WmlEngine::wasm_new();
     engine

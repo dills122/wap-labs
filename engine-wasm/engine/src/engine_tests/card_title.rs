@@ -1,7 +1,7 @@
 use super::*;
 use crate::{EngineInputEvent, EnginePresentationFrame};
 
-const TITLE_DECK: &str = r##"
+pub(crate) const TITLE_DECK: &str = r##"
 <wml>
   <card id="inbox" title="Inbox ($(who))">
     <do name="sign-in" type="accept" label="Sign in">
