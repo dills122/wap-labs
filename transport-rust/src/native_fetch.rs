@@ -323,13 +323,14 @@ pub(crate) fn execute_native_wap_request_with_transport(
     };
 
     let mut failure = FetchAttemptFailure::default();
-
-    for attempt in 1..=plan.attempts {
-        if plan
-            .cancellation
+    let cancelled = || {
+        plan.cancellation
             .as_ref()
             .is_some_and(FetchCancellationToken::is_cancelled)
-        {
+    };
+
+    for attempt in 1..=plan.attempts {
+        if cancelled() {
             return cancelled_response(plan.request_url, plan.request_id.as_deref());
         }
         let send_start = Instant::now();
@@ -353,24 +354,17 @@ pub(crate) fn execute_native_wap_request_with_transport(
             }),
         );
 
-        if let Err(error) = transport.send(&outbound) {
-            failure.record(
-                error.to_string(),
-                matches!(error, WdpError::Timeout),
-                send_start.elapsed().as_secs_f64() * 1000.0,
-            );
-            continue;
+        // A failed final send has no next attempt to observe cancellation.
+        let sent = transport.send(&outbound);
+        if cancelled() {
+            return cancelled_response(plan.request_url, plan.request_id.as_deref());
         }
-
-        match transport.receive() {
+        let received = sent.and_then(|()| transport.receive());
+        if cancelled() {
+            return cancelled_response(plan.request_url, plan.request_id.as_deref());
+        }
+        match received {
             Ok(reply_datagram) => {
-                if plan
-                    .cancellation
-                    .as_ref()
-                    .is_some_and(FetchCancellationToken::is_cancelled)
-                {
-                    return cancelled_response(plan.request_url, plan.request_id.as_deref());
-                }
                 let elapsed_ms = send_start.elapsed().as_secs_f64() * 1000.0;
                 if reply_datagram.src_addr != WdpAddress::from_socket_addr(peer)
                     || reply_datagram.src_port != peer.port()
@@ -433,13 +427,6 @@ pub(crate) fn execute_native_wap_request_with_transport(
                 });
             }
             Err(error) => {
-                if plan
-                    .cancellation
-                    .as_ref()
-                    .is_some_and(FetchCancellationToken::is_cancelled)
-                {
-                    return cancelled_response(plan.request_url, plan.request_id.as_deref());
-                }
                 failure.record(
                     error.to_string(),
                     matches!(error, WdpError::Timeout),
@@ -672,6 +659,8 @@ fn hex_bytes(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    mod attempts;
+
     use super::*;
     use crate::fetch_policy::DestinationHostClass;
     use crate::network::wdp::transport_trait::WdpResult;

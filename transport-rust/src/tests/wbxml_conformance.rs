@@ -507,6 +507,57 @@ fn transport_wbxml_section_5_direct_clause_inventory_is_fixed_outcome_backed() {
 }
 
 #[test]
+fn transport_wbxml_text_forms_preserve_xml_context_and_exact_output_budget() {
+    // WML-307 / WAP-192 §5.8.4. An ENTITY in content remains an XML character
+    // reference. Inside a title it contributes a character before XML escaping.
+    let cases: &[(char, &[u8], &str, &str)] = &[
+        ('&', &[0x02, 0x26], "&amp;", "&amp;"),
+        ('<', &[0x02, 0x3c], "&lt;", "&lt;"),
+        ('"', &[0x02, 0x22], "&quot;", "\""),
+        ('\'', &[0x02, 0x27], "&apos;", "'"),
+        ('\t', &[0x02, 0x09], "&#9;", "\t"),
+        ('\n', &[0x02, 0x0a], "&#10;", "\n"),
+        ('é', &[0x02, 0x81, 0x69], "é", "é"),
+        ('🌊', &[0x02, 0x87, 0xe6, 0x0a], "🌊", "🌊"),
+    ];
+    for &(character, entity, title, text) in cases {
+        // The second string starts at byte 3, after a multi-byte character and NUL.
+        let table = format!("Ω\0{character}\0");
+        let inline = inline_string(&character.to_string());
+        let reference = format!("&#{};", character as u32);
+        let forms = [
+            (inline.as_slice(), text),
+            (&[0x83, 0x03][..], text),
+            (entity, reference.as_str()),
+        ];
+        for (attribute, _) in forms {
+            for (content, paragraph) in forms {
+                let body = [
+                    &[0x7f, 0xe7, 0x36][..], // wml, card with attributes and content, title
+                    attribute,
+                    &[0x01, 0x60], // end attributes, p with content
+                    content,
+                    &[0x01, 0x01, 0x01],
+                ]
+                .concat();
+                let document = page_zero_document(table.as_bytes(), &body);
+                let expected = format!(
+                    r#"<wml><card title="{title}" newcontext="false" ordered="true"><p align="left">{paragraph}</p></card></wml>"#
+                );
+                let limit = expected.len();
+                assert_eq!(
+                    decode_wml13(&document, limit),
+                    Ok(expected),
+                    "{document:02x?}"
+                );
+                let error = decode_wml13(&document, limit - 1).expect_err("one byte short");
+                assert!(error.contains("output exceeds"), "{document:02x?}: {error}");
+            }
+        }
+    }
+}
+
+#[test]
 fn transport_wbxml_native_decoder_enforces_output_and_nesting_bounds() {
     let output_error =
         decode_wml13(b"\x03\x0a\x6a\x00\x3f", 5).expect_err("output limit must apply");

@@ -281,6 +281,8 @@ content. The decoder API returns their XML without applying document actions.
 - [x] Add networking profile decision record + machine-checkable promotion gates (`T0-14`)
 
 For cancellable native WDP fetches, receive polling observes cancellation without waiting for the
-full gateway timeout. Direct HTTP sends and body reads also observe cancellation promptly. The
-configured attempt deadline and retry policy remain in force. Operating-system DNS lookups cannot be
-interrupted once started; a separate process-wide limit keeps any surviving lookup work bounded.
+full gateway timeout. Cancellation observed when a send or receive completes takes precedence
+over that result, including a failure on the last attempt. Direct HTTP sends and body reads also
+observe cancellation promptly. The configured attempt deadline and retry policy remain in force.
+Operating-system DNS lookups cannot be interrupted once started. A separate process-wide limit
+keeps any surviving lookup work bounded.
