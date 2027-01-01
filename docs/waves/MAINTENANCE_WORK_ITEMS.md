@@ -429,6 +429,42 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/SHELL_STEERING.md` and `docs/agents/SCRIPTING_STEERING.md` require POSIX-oriented shared hook scripts and favor reuse of existing tooling.
 
+### M1-30 Waves web tests copy their server and browser setup (2027-01-01)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/e2e/web/story-page.mjs` (the shared helper)
+- `browser/frontend/e2e/web/favorites.test.mjs`
+- `browser/frontend/e2e/web/first-run-keyboard.test.mjs`
+- `browser/frontend/e2e/web/library-preferences.test.mjs`
+- `browser/frontend/e2e/web/page-scroll-lock.test.mjs`
+- `browser/frontend/e2e/web/session-recovery.test.mjs`
+- `browser/frontend/e2e/web/toolbar-responsive-layout.test.mjs`
+- `browser/frontend/e2e/web/welcome-header-layout.test.mjs`
+- `browser/frontend/e2e/web/display-preferences.test.mjs`
+- `browser/frontend/e2e/detached-tool-session.test.mjs`
+- `browser/frontend/e2e/diagnostic-url.test.mjs`
+- `browser/frontend/e2e/web/input-equivalence.test.mjs`
+- `browser/frontend/e2e/web/form-login-journey.test.mjs`
+- `browser/frontend/e2e/web/flow-timers/navigation.spec.mjs`
+4. `Finding`:
+- `openStory` in `story-page.mjs` serves `timeline-export`, `tool-visibility-source`, and `waves-page`. The other web tests still carry their own setup.
+- Seven files (`favorites` through `welcome-header-layout` above) repeat one `before`/`after` pair: build the browser story into a temporary directory, serve it with Vite `preview`, launch Chromium, then close and delete everything.
+- `display-preferences` uses a `before`/`after` pair around a Vite dev server. `detached-tool-session` and `diagnostic-url` repeat the dev-server steps inside the test.
+- `input-equivalence`, `form-login-journey`, and `navigation.spec` repeat some of the same steps, but each also needs its own host page, origin server, or proxy.
+5. `Build`:
+- Add a per-file variant (one build, server, and browser for the whole file) to `story-page.mjs`, and use it in the seven built-story files and `display-preferences`.
+- Use `openStory` in `diagnostic-url`. Share the server and browser steps with `detached-tool-session`, which needs two pages in one context.
+- Share steps with the last three files only where their own host, origin, or proxy setup allows it.
+6. `Tests`:
+- `cd browser/frontend && node --test e2e/*.test.mjs e2e/web/*.test.mjs && pnpm exec playwright test e2e/web/flow-timers/navigation.spec.mjs`
+7. `Accept`:
+- The first ten test files listed above no longer start a server or browser themselves.
+- The same tests run and pass, and no assertion changes.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` ("Duplication Policy"). Deferred from the Bench slice 1 change that added `story-page.mjs`, to keep that change small.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`

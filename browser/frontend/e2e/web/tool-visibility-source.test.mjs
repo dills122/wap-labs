@@ -1,21 +1,7 @@
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium, expect } from '@playwright/test';
-import { createServer } from 'vite';
-import { createWavesPage, STATUS_TEXT } from './waves-page.mjs';
-
-async function openStory(t) {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
-  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.close());
-  await server.listen();
-  const browser = await chromium.launch();
-  t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
-  await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
-  return { page, waves: createWavesPage(page) };
-}
+import { expect } from '@playwright/test';
+import { openStory } from './story-page.mjs';
+import { STATUS_TEXT } from './waves-page.mjs';
 
 test('Details reveals and focuses Overview, including from Preferences', async (t) => {
   const { page, waves } = await openStory(t);
