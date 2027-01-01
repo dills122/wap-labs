@@ -204,84 +204,91 @@ mod tests {
     }
 
     #[test]
-    fn linear_backoff_grows_by_step_with_max_cap() {
-        let policy = WtpRetransmissionPolicy {
-            max_delay_ms: 170,
-            backoff_step_ms: 30,
-            max_retries: 4,
-            backoff_kind: WtpBackoffKind::Linear,
-            ..WtpRetransmissionPolicy::default()
-        };
-        let mut state = WtpRetransmissionState::default();
-
-        let (_, second_state, first_trace) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        state = second_state;
-        assert_eq!(first_trace.delay_ms, 100);
-
-        let (_, third_state, second_trace) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        state = third_state;
-        assert_eq!(second_trace.delay_ms, 130);
-
-        let (_, fourth_state, third_trace) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        state = fourth_state;
-        assert_eq!(third_trace.delay_ms, 160);
-
-        let (_, _, capped_trace) =
-            decide_retransmission(&policy, &state, WtpRetransmissionEvent::TimerExpired);
-        assert_eq!(capped_trace.delay_ms, 170);
+    fn replays_backoff_schedules_and_post_event_traces() {
+        use WtpBackoffKind::{Constant, Exponential, Linear};
+        let event = WtpRetransmissionEvent::TimerExpired;
+        let high = u64::MAX / 2 + 1;
+        let cap = u64::MAX - 1;
+        for (kind, initial, step, maximum, expected) in [
+            (Constant, 100, 30, 500, [100, 100, 100, 100]),
+            (Linear, 100, 30, 170, [100, 130, 160, 170]),
+            (Exponential, 100, 30, 500, [100, 200, 400, 500]),
+            // Overflow must not reduce the delay before the policy cap applies.
+            (Linear, high, high, cap, [high, cap, cap, cap]),
+            (Exponential, high, high, cap, [high, cap, cap, cap]),
+        ] {
+            let policy = WtpRetransmissionPolicy {
+                max_retries: 4,
+                backoff_kind: kind,
+                initial_delay_ms: initial,
+                backoff_step_ms: step,
+                max_delay_ms: maximum,
+                ..Default::default()
+            };
+            let mut state = WtpRetransmissionState::default();
+            for (attempt, delay_ms) in (1..=4).zip(expected) {
+                let (decision, next, trace) = decide_retransmission(&policy, &state, event);
+                assert_eq!(decision, WtpRetransmissionDecision::Send(attempt));
+                state.attempts = attempt;
+                assert_eq!(next, state);
+                assert_eq!(
+                    trace,
+                    WtpRetransmissionTrace {
+                        policy,
+                        state,
+                        event,
+                        delay_ms
+                    }
+                );
+            }
+        }
     }
 
     #[test]
-    fn nack_holdoff_blocks_redundant_retransmits_when_sar_is_enabled() {
+    fn replays_sar_deadlines_exhaustion_and_reset() {
+        use WtpRetransmissionDecision::{Completed, HoldOff, RetryExhausted, Send};
+        use WtpRetransmissionEvent::{AckObserved, NackObserved, Reset};
         let policy = WtpRetransmissionPolicy {
             sar_enabled: true,
             nack_holdoff_ms: 50,
-            ..WtpRetransmissionPolicy::default()
+            max_retries: 2,
+            ..Default::default()
         };
-        let state = WtpRetransmissionState::default();
-
-        let (first, next, first_trace) = decide_retransmission(
-            &policy,
-            &state,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 10 },
-        );
-        assert_eq!(first, WtpRetransmissionDecision::HoldOff(50));
-        assert_eq!(first_trace.delay_ms, 0);
-        assert_eq!(next.last_nack_elapsed_ms, Some(10));
-
-        let (second, next, _trace) = decide_retransmission(
-            &policy,
-            &next,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 40 },
-        );
-        assert_eq!(second, WtpRetransmissionDecision::HoldOff(20));
-        assert_eq!(next.last_nack_elapsed_ms, Some(10));
-
-        let (third, _next_state, _trace) = decide_retransmission(
-            &policy,
-            &next,
-            WtpRetransmissionEvent::NackObserved { elapsed_ms: 80 },
-        );
-        assert_eq!(third, WtpRetransmissionDecision::Send(1));
-    }
-
-    #[test]
-    fn ack_sets_complete_and_resets_holdoff_counter() {
-        let state = WtpRetransmissionState {
-            attempts: 2,
-            last_nack_elapsed_ms: Some(80),
-            completed: false,
-        };
-
-        let (decision, next_state, _) = decide_retransmission(
-            &WtpRetransmissionPolicy::default(),
-            &state,
-            WtpRetransmissionEvent::AckObserved,
-        );
-        assert_eq!(decision, WtpRetransmissionDecision::Completed);
-        assert!(next_state.completed);
+        let nack = |elapsed_ms| NackObserved { elapsed_ms };
+        let mut state = WtpRetransmissionState::default();
+        for (event, expected, attempts) in [
+            (nack(10), HoldOff(50), 0),
+            (nack(40), HoldOff(20), 0),
+            (nack(59), HoldOff(1), 0),
+            (nack(60), Send(1), 1),
+            (nack(61), HoldOff(49), 1),
+            (nack(110), Send(2), 2),
+            (nack(160), RetryExhausted, 2),
+            (Reset, Completed, 0),
+            (nack(0), HoldOff(50), 0),
+            (nack(50), Send(1), 1),
+            (nack(130), Send(2), 2),
+            (AckObserved, Completed, 2),
+            (Reset, Completed, 0),
+        ] {
+            let (decision, next, trace) = decide_retransmission(&policy, &state, event);
+            assert_eq!(decision, expected, "{event:?}");
+            assert_eq!(next.attempts, attempts);
+            assert_eq!(next.completed, event == AckObserved);
+            assert_eq!(next, trace.state);
+            if matches!(expected, HoldOff(_)) {
+                assert_eq!(trace.delay_ms, 0);
+                if let NackObserved { elapsed_ms } = event {
+                    assert_eq!(
+                        next.last_nack_elapsed_ms,
+                        state.last_nack_elapsed_ms.or(Some(elapsed_ms))
+                    );
+                }
+            }
+            if event == Reset {
+                assert_eq!(next, WtpRetransmissionState::default());
+            }
+            state = next;
+        }
     }
 }
