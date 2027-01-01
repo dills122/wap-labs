@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -492,32 +493,40 @@ func TestE2EActionCorrelationCountsRejectedPOSTAttempts(t *testing.T) {
 }
 
 func TestE2EActionCorrelationIsBoundedAndExpires(t *testing.T) {
+	const ttl = time.Minute
 	app, clock := newTestApp(t, func(config *Config) {
 		enableE2EFixtures(config)
 		config.MaxE2EActions = 2
-		config.E2EActionTTL = time.Minute
+		config.E2EActionTTL = ttl
 	})
-
-	for _, id := range []string{"first-a1", "second-a1"} {
-		response := perform(app.Handler(), http.MethodGet, "/register?e2e_action="+id, "", "")
-		if response.Code != http.StatusOK {
-			t.Fatalf("GET action %s status = %d", id, response.Code)
+	handler := app.Handler()
+	openAction := func(id string, want int) {
+		t.Helper()
+		response := perform(handler, http.MethodGet, "/register?e2e_action="+id, "", "")
+		if response.Code != want {
+			t.Fatalf("GET action %s status = %d, want %d", id, response.Code, want)
 		}
 	}
-	full := perform(app.Handler(), http.MethodGet, "/register?e2e_action=third-a1", "", "")
-	if full.Code != http.StatusServiceUnavailable {
-		t.Fatalf("over-cap action status = %d, want 503", full.Code)
-	}
 
-	clock.Advance(time.Minute + time.Nanosecond)
-	expired := perform(app.InternalHandler(), http.MethodGet, "/e2e/actions/first-a1", "", "")
+	openAction("first-a1", http.StatusOK)
+	clock.Advance(ttl / 2)
+	openAction("second-a1", http.StatusOK)
+	clock.Advance(ttl / 2)
+	openAction("third-a1", http.StatusServiceUnavailable)
+
+	// Allocation must reclaim only the expired slot before any internal
+	// status lookup gets a chance to sweep the action table.
+	clock.Advance(time.Nanosecond)
+	openAction("third-a1", http.StatusOK)
+	assertActionOracle(t, app, "second-a1", "register", 0, "form")
+	assertActionOracle(t, app, "third-a1", "register", 0, "form")
+
+	clock.Advance(ttl / 2)
+	expired := perform(app.InternalHandler(), http.MethodGet, "/e2e/actions/second-a1", "", "")
 	if expired.Code != http.StatusNotFound {
 		t.Fatalf("expired action status = %d, want 404", expired.Code)
 	}
-	newAction := perform(app.Handler(), http.MethodGet, "/register?e2e_action=third-a1", "", "")
-	if newAction.Code != http.StatusOK {
-		t.Fatalf("new action after expiry status = %d", newAction.Code)
-	}
+	assertActionOracle(t, app, "third-a1", "register", 0, "form")
 }
 
 func TestE2EConcurrentActionsHaveIndependentCounts(t *testing.T) {
@@ -1079,12 +1088,21 @@ func TestE2ETimeoutNavigationIsFixtureOnlyAndCorrelated(t *testing.T) {
 	if got := perform(ordinary.Handler(), http.MethodGet, path, "", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("ordinary origin exposed timeout fixture: %d", got.Code)
 	}
-	app, _ := newTestApp(t, enableE2EFixtures)
-	request := httptest.NewRequest(http.MethodGet, path, nil)
-	ctx, cancel := context.WithCancel(request.Context())
-	cancel()
-	app.Handler().ServeHTTP(httptest.NewRecorder(), request.WithContext(ctx))
-	assertActionOracle(t, app, "timeout-case-a1", "navigation", 1, "cancelled")
+	// The fixture must outlast both five-second transport attempts. A
+	// pre-cancelled request cannot distinguish this from ordinary latency.
+	synctest.Test(t, func(t *testing.T) {
+		app, _ := newTestApp(t, enableE2EFixtures)
+		const budget = 2 * 5 * time.Second
+		start := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), budget)
+		defer cancel()
+		response := httptest.NewRecorder()
+		app.Handler().ServeHTTP(response, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+		if elapsed := time.Since(start); elapsed != budget || response.Body.Len() != 0 {
+			t.Fatalf("timeout fixture returned after %v with %d bytes, want %v and no body", elapsed, response.Body.Len(), budget)
+		}
+		assertActionOracle(t, app, "timeout-case-a1", "navigation", 1, "cancelled")
+	})
 }
 
 func TestE2ESlowPostIsFixtureOnlyAndCorrelated(t *testing.T) {
