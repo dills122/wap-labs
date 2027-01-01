@@ -537,8 +537,8 @@ covers it.
 
 ### Starting colours
 
-Starting values for the roles. They have not been through the contrast gate. Where a pair
-fails, keep the hue and move the lightness.
+Starting values for the roles. Where a pair fails the contrast gate, keep the hue and move the
+lightness. The line colours have already moved for that reason (D6).
 
 | Role            | Night     | Day       |
 | --------------- | --------- | --------- |
@@ -556,6 +556,20 @@ fails, keep the hue and move the lightness.
 
 High contrast keeps today's approach: black and white in the chosen polarity. The LCD keeps its
 colours in every theme.
+
+## Answers to the delivery plan
+
+The [delivery plan](BENCH_DELIVERY_PLAN.md) raised six questions about slice 1. Answered
+2027-01-01. All six recommendations are accepted.
+
+| #   | Question                                                                                      | Answer                                                                                                                                                                                                                                                 |
+| --- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | Until slice 2b a failed load would show in the failure bar and the strip.                     | While the bar shows the message, the strip says only "Failed". The rule goes when the bar goes.                                                                                                                                                        |
+| D2  | The docked tools status line, the recovery banner, and "Preferences saved." repeat the strip. | Drop the docked line; keep it in the separate Tools window. The banner and the Preferences message stay where they are and are announced without going to the strip.                                                                                   |
+| D3  | The strip can keep an error that is no longer true.                                           | Running a command again clears the error it left. A rejected character's error clears when the field is next edited.                                                                                                                                   |
+| D4  | Removing toasts loses the advice to check that Kannel is running.                             | The advice joins the failure message. The design lead words it with the rest of the status copy.                                                                                                                                                       |
+| D5  | Slice 1 breaks the native test driver.                                                        | Update it in slice 1 and run the native lane once before slice 1 closes. The owner starts that run.                                                                                                                                                    |
+| D6  | Both starting line colours fail the 3:1 contrast check.                                       | Slice 1 uses Night `#5D7178` and Day `#90866B`. Slice 2a then splits the role: a quiet line for dividers and a stronger one for the edges of fields and buttons. Day's lines look heavy in the slice 1 previews, so the split is wanted, not optional. |
 
 ## Review changes
 
