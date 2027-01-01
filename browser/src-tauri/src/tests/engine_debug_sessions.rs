@@ -91,21 +91,40 @@ fn debug_session_lifecycle_activates_polls_snapshots_and_deactivates_recorder() 
     )
     .expect("deck should load while recording");
 
-    let polled = super::super::engine_debug_poll_events(
-        borrowed_state(&state),
-        EngineDebugPollEventsRequest {
-            session_id: session.session_id.clone(),
-            cursor: session.cursor.clone(),
-            max_events: 100,
-        },
-    );
-    let EngineDebugPollEventsOutcome::Success { batch } = polled else {
-        panic!("debug events should poll");
+    // A cursor must resume after the last delivered event, even when more are buffered.
+    let poll = |cursor: &str| {
+        let outcome = super::super::engine_debug_poll_events(
+            borrowed_state(&state),
+            EngineDebugPollEventsRequest {
+                session_id: session.session_id.clone(),
+                cursor: cursor.to_string(),
+                max_events: 1,
+            },
+        );
+        let EngineDebugPollEventsOutcome::Success { batch } = outcome else {
+            panic!("failed to poll after {cursor}: {outcome:?}");
+        };
+        assert_eq!(batch.dropped_count, 0);
+        batch
     };
-    assert_eq!(batch.events.len(), 2);
-    assert_eq!(batch.next_cursor, "2");
-    assert_eq!(batch.dropped_count, 0);
-    assert!(!batch.has_more);
+
+    let mut cursor = session.cursor.clone();
+    for (seq, kind, more) in [
+        ("1", wavenav_engine::EngineDebugEventKind::DeckLoad, true),
+        ("2", wavenav_engine::EngineDebugEventKind::CardEnter, false),
+    ] {
+        let batch = poll(&cursor);
+        assert_eq!(batch.events.len(), 1, "after {cursor}");
+        assert_eq!(batch.events[0].seq, seq);
+        assert_eq!(batch.events[0].kind, kind);
+        assert_eq!(batch.next_cursor, seq);
+        assert_eq!(batch.has_more, more);
+        cursor = batch.next_cursor;
+    }
+    let drained = poll(&cursor);
+    assert!(drained.events.is_empty());
+    assert!(!drained.has_more);
+    assert_eq!(drained.next_cursor, cursor);
 
     let snapshot = super::super::engine_debug_get_snapshot(
         borrowed_state(&state),

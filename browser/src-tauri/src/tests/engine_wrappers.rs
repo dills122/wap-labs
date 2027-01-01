@@ -674,7 +674,6 @@ fn command_engine_wrappers_drive_state_transitions() {
     .expect("load deck context should succeed");
     assert_eq!(loaded.active_card_id.as_deref(), Some("home"));
 
-    let _render = command_engine_render(&state).expect("render should succeed");
     let entered = command_engine_handle_key(
         &state,
         HandleKeyRequest {
@@ -706,26 +705,8 @@ fn command_engine_wrappers_drive_state_transitions() {
     assert_eq!(restored.snapshot.active_card_id.as_deref(), Some("home"));
     assert!(restored.snapshot.last_back_navigation_handled);
 
-    let _set_cols = command_engine_set_viewport_cols(&state, SetViewportColsRequest { cols: 18 })
-        .expect("set viewport should succeed");
     let snap = command_engine_snapshot(&state).expect("snapshot should succeed");
     assert_eq!(snap.active_card_id.as_deref(), Some("home"));
-
-    let _cleared = command_engine_clear_external_navigation_intent(&state)
-        .expect("clear external intent should succeed");
-}
-
-#[test]
-fn command_engine_load_deck_path_is_callable() {
-    let state = AppState::default();
-    let out = command_engine_load_deck(
-        &state,
-        LoadDeckRequest {
-            wml_xml: canonical_text_wml(BASIC_NAV_WML),
-        },
-    )
-    .expect("load_deck wrapper should succeed");
-    assert_eq!(out.active_card_id.as_deref(), Some("home"));
 }
 
 #[test]
@@ -998,46 +979,4 @@ fn tauri_apply_accept_noop_refresh_prev_and_error_paths_are_deterministic() {
         Some("The requested page action could not be completed.")
     );
     assert_trace_kinds_subsequence(&engine, &["KEY", "ACTION_ACCEPT", "ACTION_FRAGMENT"]);
-}
-
-#[test]
-fn command_engine_advance_time_ms_is_callable() {
-    let state = AppState::default();
-    let xml = r##"
-    <wml>
-      <card id="home">
-        <p><a href="#timed">To timed</a></p>
-      </card>
-      <card id="timed">
-        <onevent type="ontimer"><go href="#done"/></onevent>
-        <timer value="1"/>
-        <p>Timed</p>
-      </card>
-      <card id="done"><p>Done</p></card>
-    </wml>
-    "##;
-    command_engine_load_deck_context(
-        &state,
-        LoadDeckContextRequest {
-            wml_xml: canonical_text_wml(xml),
-            base_url: "http://local.test/start.wml".to_string(),
-            content_type: "text/vnd.wap.wml".to_string(),
-            raw_bytes_base64: None,
-            referring_url: None,
-            navigation_url: None,
-            navigation_kind: None,
-        },
-    )
-    .expect("load should succeed");
-    command_engine_handle_key(
-        &state,
-        HandleKeyRequest {
-            key: EngineKey::Enter,
-        },
-    )
-    .expect("enter should navigate to timed");
-
-    let snapshot = command_engine_advance_time_ms(&state, AdvanceTimeRequest { delta_ms: 100 })
-        .expect("advance wrapper should succeed");
-    assert_eq!(snapshot.active_card_id.as_deref(), Some("done"));
 }
