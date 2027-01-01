@@ -1,6 +1,6 @@
 # Waves bench UI design
 
-Status: direction and owner decisions approved 2027-01-01; revised after the first architect review (see [Review changes](#review-changes))
+Status: direction and owner decisions approved 2027-01-01; revised after the first architect review (see [Review changes](#review-changes)) and the architecture review (see [Answers to the architecture](#answers-to-the-architecture))
 Code name: Bench. Branch: `feat/waves-bench-ui` (long-lived).
 Date: 2027-01-01
 Owner lane: `browser` (host interface). One optional addition in `engine-wasm`.
@@ -8,6 +8,8 @@ Audience: the architects who will plan the implementation.
 
 Related:
 
+- [Bench UI architecture](WAVES_BENCH_UI_ARCHITECTURE.md): how this design is built. It owns
+  structure, sizes, and slice boundaries.
 - [UI inventory](ui-inventory/README.md): what exists today, with 86 screenshots.
 - [Waves desktop product and interaction design](WAVES_DESKTOP_PRODUCT_DESIGN.md): the standing
   product decision, "Authentic Core, Modern Console". This design carries it out; it does not
@@ -127,8 +129,7 @@ Sizing rules:
   choice, and closing it puts it back.
 - The Tools panel docks at the bottom across the full width and has an adjustable height that
   persists. The handset never goes below its smallest scale to make room. When the window is too
-  short for both, the panel covers the lower part of the stage instead; closing or detaching the
-  panel uncovers it.
+  short for both, the stage scrolls, so the handset and its keys stay reachable.
 - At the 880×640 minimum, the bar, the handset, and the status strip must all be fully visible
   with the rail collapsed and the panel closed.
 
@@ -208,14 +209,17 @@ What Fit can deliver is bounded by the display. The engine's reference profile i
 20 rows, so the handset is tall and its size is limited by window height, not width. The body
 around the display is kept thin enough that:
 
-- at the 880×640 minimum the handset fits at 1×;
-- at 1024×768 it fits at 1.25× or better.
+- at the 880×640 minimum the handset fits at about 1.2×;
+- at 1024×768 it fits at about 1.4×.
 
-That takes the display from about 16% of a 1024×768 window today to about 25%. Going further
-needs a taller window or a display with fewer rows. The default window is made taller where the
-screen allows, so a first launch shows the handset larger than 1.25×; the exact default is left
-to the architects. A display with fewer rows is an engine profile question and is out of scope
-here.
+The display's height comes from the frame's row count and its width from the column count, with
+a minimum width that starts at today's 320 px. Today's display is a fixed box with unused space
+at the bottom; removing that is what lifts the default from 1.25× to about 1.4×. The minimum
+width is revisited when the display spike reports.
+
+On a first launch the window grows taller where the screen allows, which takes the handset to
+about 1.9×. Going further needs a display with fewer rows. That is the display spike's question
+and is out of scope here.
 
 Startup: the handset is drawn at first paint with an empty, lit display. The status strip says
 what is starting. The stage is never blank.
@@ -352,9 +356,9 @@ is no Save button.
 
 Each setting has exactly one control, here. The footer's scale and column controls are removed.
 
-Fit, the rail's open state, and the panel's height are new saved values. The saved-state file
-rejects fields it does not know, so an older build would treat a newer file as unusable. The
-architects plan that change as a versioned migration.
+Fit, the rail's open state, and the panel's height are new saved values, added in one versioned
+change to the saved-state file. An older build that meets the newer file starts with defaults,
+says so, and leaves the file untouched.
 
 ### First run and Help
 
@@ -461,17 +465,20 @@ Added by this design:
 
 ## Delivery
 
-Five slices. Each lands on its own with its tests and re-recorded baselines.
+Six slices. Each lands on its own with its tests and re-recorded baselines. The architecture
+revised the boundaries first proposed here; its section 10 is the authority and gives the
+reasons.
 
-| Slice                 | Contents                                                                                                                        | Done when                                                                                                                                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Foundations        | Theme tokens for Night, Day, and high contrast on every existing surface. Status strip that shows every message. Names changed. | Dark mode covers every surface; no status message is invisible; the old names are gone.                                                                                                                                              |
-| 2. Bench layout       | Bar with route chip. Stage and trace rail. Fit sizing. Startup state. Old header, mode segment, and dropdown removed.           | The inventory's browser-view, loading, stopped, and failed states all appear in the new layout.                                                                                                                                      |
-| 3. Handset            | Softkey row and keys from engine affordances. Options list. Title bar.                                                          | Every example with `do` actions shows its labels, and pointer, softkey, and keyboard activation of the same action end in the same card, focus, and navigation. The engine logs a different input entry for each, which is expected. |
-| 4. Library and sheets | Library sheet and address suggestions. Preferences and Help sheets. Coach.                                                      | The Library, Preferences, and Welcome views are gone with no lost function.                                                                                                                                                          |
-| 5. Tools panel        | Bottom panel with five tabs, panel menu, detach. Failure handling fully in the trace.                                           | The dock and the toast are gone with no lost function.                                                                                                                                                                               |
+| Slice                 | Contents                                                                                                                                                                                                                           | Done when                                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundations        | A shared driver for the web tests. Theme roles on every existing surface; Theme control. Status strip with message priority; toasts removed. Names changed, except Welcome and Select. Status copy reviewed.                       | Every surface follows Night, Day, and high contrast in both windows. No message is invisible or shown twice.                                                    |
+| 2a. Bar               | State moved out of the page into one store; route and loaded deck separated. Bar, address with flat suggestions, favorite toggle, More menu. Old header, mode segment, dropdown, and Load removed.                                 | Every deck can be opened from the bar.                                                                                                                          |
+| 2b. Stage and rail    | Saved-state change. Handset sized from the frame; Fit; startup state. Trace rail with Load, failures, Card, and History. Phase bar and footer controls removed. Banner under the bar. Old tools dock moved to the bottom as it is. | The inventory's browser-view, loading, stopped, and failed states all appear in the new layout. Both Fit targets hold.                                          |
+| 3. Handset            | Softkey row and keys from engine affordances. Options list. Title bar. "OK".                                                                                                                                                       | Every example with `do` actions shows its labels, and pointer, softkey, and keyboard activation of the same action end in the same card, focus, and navigation. |
+| 4. Library and sheets | Library sheet with groups. Preferences and Help sheets. Coach. Launch order and Start in.                                                                                                                                          | The Library, Preferences, and Welcome views are gone with no lost function.                                                                                     |
+| 5. Tools panel        | Five tabs, panel menu, resize, detach. Old styles deleted.                                                                                                                                                                         | The old dock is gone with no lost function.                                                                                                                     |
 
-The owner sees real screens after slice 2.
+The owner sees real screens after slice 2b. Slices 3 and 4 do not depend on each other.
 
 ## Left to the architects
 
@@ -498,6 +505,55 @@ Made on 2027-01-01.
 3. The work lives on one long-lived feature branch, `feat/waves-bench-ui`.
 4. The owner approves this spec and the implementation plan. Design calls and reviews in
    between are the design lead's.
+
+## Answers to the architecture
+
+The architecture raised eleven questions for the design lead. Answered 2027-01-01.
+
+| #   | Question                                                                                               | Answer                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | When the route chip and the loaded deck disagree, which governs?                                       | The loaded deck's own route governs Back, Reload, and keys. The chip governs what Enter in the address does and whether an external link is fetched or captured.                                                                                |
+| L2  | A softkey can submit a form that OK refuses, because the engine checks the field on the key path only. | This is an engine defect. It gets its own small engine work item and lands before slice 3 closes. The host does not work around it.                                                                                                             |
+| L3  | A card can have several `back` actions.                                                                | The first goes on the right softkey. The others join the tasks on the left.                                                                                                                                                                     |
+| L4  | 30 of the 42 example `do` elements have no label, so the engine sends the raw type.                    | When the label equals the type, the handset shows a short word for the type: accept "OK", prev "Back", help "Help", reset "Reset", options "Options", delete "Delete". Anything else is shown as sent.                                          |
+| L5  | The tutorial deck has no softkey action and says "Select".                                             | It gains one labelled action on its second card and its wording changes to "OK". The design lead writes that copy before slice 4.                                                                                                               |
+| L6  | Dropping key echoes from status also silences them for screen readers.                                 | They leave the strip and keep being announced.                                                                                                                                                                                                  |
+| L7  | The display has permanent blank space.                                                                 | Height comes from the row count now. Width comes from the column count with a minimum of today's 320 px, revisited after the display spike.                                                                                                     |
+| L8  | Launch, in the cases left open.                                                                        | "Start in: Bundled" opens Basic Navigation. "Start in: Network" opens no deck, with a lit empty display and the address ready. While a recovery offer shows, the coach waits for the next launch. Build-time start settings override all of it. |
+| L9  | An `http://` address uses no gateway.                                                                  | The Gateway stage reads "not used", the round trip sits on Request, and a server error marks Request as failed.                                                                                                                                 |
+| L10 | Colour values.                                                                                         | See [Starting colours](#starting-colours).                                                                                                                                                                                                      |
+| L11 | Slice boundaries change.                                                                               | Accepted. See [Delivery](#delivery).                                                                                                                                                                                                            |
+
+The architecture's table of fourteen smaller gaps is accepted with its defaults. Two of them
+need the design lead: the wording of status messages nobody has seen until now, which the design
+lead reviews in slice 1; and a rail that opens by itself at 880 px, where the handset moves left
+at the same size.
+
+Build decisions the design accepts as made: softkeys on Alt+Left and Alt+Right, subject to a
+check in the native app; native dialogs for sheets; and a stage that scrolls, not a panel that
+covers it.
+
+### Starting colours
+
+Starting values for the roles. They have not been through the contrast gate. Where a pair
+fails, keep the hue and move the lightness.
+
+| Role            | Night     | Day       |
+| --------------- | --------- | --------- |
+| Stage           | `#14191B` | `#ECEAE3` |
+| Surface         | `#1E2528` | `#F7F5EE` |
+| Line            | `#333E42` | `#C8C3B5` |
+| Text            | `#E2E8E6` | `#1B2524` |
+| Muted text      | `#8C9C99` | `#5D6B68` |
+| Signal          | `#5FD4C4` | `#0E7C72` |
+| Text on signal  | `#0B1213` | `#FBFAF6` |
+| Failure         | `#FF9B85` | `#B5402F` |
+| Failure surface | `#3A2420` | `#F8E1DC` |
+| Warning         | `#F2C265` | `#8A5A1E` |
+| Focus ring      | `#5FD4C4` | `#0E7C72` |
+
+High contrast keeps today's approach: black and white in the chosen polarity. The LCD keeps its
+colours in every theme.
 
 ## Review changes
 
