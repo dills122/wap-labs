@@ -118,55 +118,6 @@ pub(crate) fn link_label_fallback(href: &str) -> &str {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn with_set_vars_merges_instead_of_nesting_when_called_twice() {
-        let action = CardTaskAction::Go {
-            href: "#next".to_string(),
-            request: CardGoRequest::default(),
-        }
-        .with_set_vars(vec![CardSetVar {
-            name: "a".to_string(),
-            value: "1".to_string(),
-        }])
-        .with_set_vars(vec![CardSetVar {
-            name: "b".to_string(),
-            value: "2".to_string(),
-        }]);
-
-        let (base, set_vars) = action.base_and_set_vars();
-        assert_eq!(
-            base,
-            &CardTaskAction::Go {
-                href: "#next".to_string(),
-                request: CardGoRequest::default(),
-            }
-        );
-        assert_eq!(
-            set_vars,
-            &[
-                CardSetVar {
-                    name: "a".to_string(),
-                    value: "1".to_string(),
-                },
-                CardSetVar {
-                    name: "b".to_string(),
-                    value: "2".to_string(),
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn with_set_vars_is_a_noop_for_an_empty_list() {
-        let action = CardTaskAction::Prev.with_set_vars(Vec::new());
-        assert_eq!(action, CardTaskAction::Prev);
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardEventBindingKind {
     Do {
@@ -231,4 +182,53 @@ pub struct Card {
     pub nodes: Vec<Node>,
     pub event_bindings: Vec<CardEventBinding>,
     pub timer: Option<CardTimer>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_set_vars_merges_instead_of_nesting_when_called_twice() {
+        let action = CardTaskAction::Go {
+            href: "#next".to_string(),
+            request: CardGoRequest::default(),
+        }
+        .with_set_vars(vec![CardSetVar {
+            name: "a".to_string(),
+            value: "1".to_string(),
+        }])
+        .with_set_vars(vec![CardSetVar {
+            name: "b".to_string(),
+            value: "2".to_string(),
+        }]);
+
+        let (base, set_vars) = action.base_and_set_vars();
+        assert_eq!(
+            base,
+            &CardTaskAction::Go {
+                href: "#next".to_string(),
+                request: CardGoRequest::default(),
+            }
+        );
+        assert_eq!(
+            set_vars,
+            &[
+                CardSetVar {
+                    name: "a".to_string(),
+                    value: "1".to_string(),
+                },
+                CardSetVar {
+                    name: "b".to_string(),
+                    value: "2".to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn with_set_vars_is_a_noop_for_an_empty_list() {
+        let action = CardTaskAction::Prev.with_set_vars(Vec::new());
+        assert_eq!(action, CardTaskAction::Prev);
+    }
 }
