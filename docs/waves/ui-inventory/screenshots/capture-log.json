@@ -1,0 +1,771 @@
+[
+  {
+    "name": "a00-boot-skeleton",
+    "note": "Startup before first deck render",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Deck View",
+    "status": "Local mode enabled. Network fetches are disabled.",
+    "toast": ""
+  },
+  {
+    "name": "a00a-boot-welcome-pending",
+    "note": "Startup: Welcome shown while engine still loading",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Local mode enabled. Network fetches are disabled.",
+    "toast": ""
+  },
+  {
+    "name": "a01-welcome-first-run",
+    "note": "Welcome/Help view on first launch",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "a02-welcome-shortcuts-scrolled",
+    "note": "Welcome view lower half: controls, shortcuts, troubleshooting",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "a03-tour-your-first-deck",
+    "note": "Take the Tour loads Your First Deck",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Your First Deck",
+    "status": "Loaded local example: Your First Deck",
+    "toast": ""
+  },
+  {
+    "name": "a04-welcome-connect-network",
+    "note": "Connect to a WAP Server: network mode, address focused",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "Your First Deck",
+    "status": "Ready. WAP gateway responded at http://local.test/examples/basic.wml.",
+    "toast": ""
+  },
+  {
+    "name": "b01-viewport-examples-basic",
+    "note": "Default browser view, Examples mode, Basic Navigation",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "b02-viewport-focus-moved",
+    "note": "Down moves focus to second link",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Keyboard: down",
+    "toast": ""
+  },
+  {
+    "name": "b03-viewport-next-card",
+    "note": "Select follows link to next card",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "b04-viewport-back",
+    "note": "Back returns through card history",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "navigateBack invoked (engine history).",
+    "toast": ""
+  },
+  {
+    "name": "b05-back-no-history",
+    "note": "Back with no history",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "No back history available.",
+    "toast": ""
+  },
+  {
+    "name": "b06-handset-scale-larger",
+    "note": "Footer display scale increased",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "No back history available.",
+    "toast": ""
+  },
+  {
+    "name": "b07-viewport-cols-12",
+    "note": "Viewport columns reduced to 12",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "No back history available.",
+    "toast": ""
+  },
+  {
+    "name": "b08-viewport-cols-invalid",
+    "note": "Invalid viewport columns",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "No back history available.",
+    "toast": ""
+  },
+  {
+    "name": "b10-example-your-first-deck",
+    "note": "Tutorial deck (yourFirstDeck)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Your First Deck",
+    "status": "Loaded local example: Your First Deck",
+    "toast": ""
+  },
+  {
+    "name": "b11-example-forms-select",
+    "note": "Select control deck (formsSelectLocal)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Forms Select (Local)",
+    "status": "Loaded local example: Forms Select (Local)",
+    "toast": ""
+  },
+  {
+    "name": "b12-select-edit-open",
+    "note": "Select control in edit mode",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Forms Select (Local)",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "b13-example-forms-text",
+    "note": "Text input deck (formsTextSubmitLocal)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Forms Text Submit (Local)",
+    "status": "Loaded local example: Forms Text Submit (Local)",
+    "toast": ""
+  },
+  {
+    "name": "b14-text-edit-open",
+    "note": "Text input in edit mode with draft",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Forms Text Submit (Local)",
+    "status": "Keyboard: e",
+    "toast": ""
+  },
+  {
+    "name": "b15-text-edit-committed",
+    "note": "Text input committed",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Forms Text Submit (Local)",
+    "status": "Local mode captured external intent: http://local.test/login (not fetched).",
+    "toast": ""
+  },
+  {
+    "name": "b16-example-actions-softkeys",
+    "note": "do-element actions / softkeys (wml303ActionsSoftkeys)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML-303 Actions and Softkey Precedence",
+    "status": "Loaded local example: WML-303 Actions and Softkey Precedence",
+    "toast": ""
+  },
+  {
+    "name": "b17-example-frame-affordances",
+    "note": "Frame affordances (wml309FrameAffordances)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML-309 Frame Affordances",
+    "status": "Loaded local example: WML-309 Frame Affordances",
+    "toast": ""
+  },
+  {
+    "name": "b18-example-table",
+    "note": "Table rendering (wml201TableCombinedVerification)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML-201 Table Combined Verification",
+    "status": "Loaded local example: WML-201 Table Combined Verification",
+    "toast": ""
+  },
+  {
+    "name": "b19-example-wrap-stress",
+    "note": "Wrap stress (wrapStress)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Long Token Wrap",
+    "status": "Loaded local example: Long Token Wrap",
+    "toast": ""
+  },
+  {
+    "name": "b20-example-long-scroll",
+    "note": "Long deck scroll (f202DeterministicScroll)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Deterministic Viewport Scroll",
+    "status": "Loaded local example: Deterministic Viewport Scroll",
+    "toast": ""
+  },
+  {
+    "name": "b21-example-nowrap-pan",
+    "note": "Horizontal panning (wml201NowrapPanning)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML-201 Nowrap Panning",
+    "status": "Loaded local example: WML-201 Nowrap Panning",
+    "toast": ""
+  },
+  {
+    "name": "b22-example-script-dialog",
+    "note": "WMLScript dialog + timer (timerScriptDialog)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Timer Script Dialog",
+    "status": "Loaded local example: Timer Script Dialog",
+    "toast": ""
+  },
+  {
+    "name": "b22b-script-dialog-after-select",
+    "note": "After activating script link",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Timer Script Dialog",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "b23-example-external-intent",
+    "note": "External intent in local mode (externalNavigationIntent)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "External Navigation Intent",
+    "status": "Loaded local example: External Navigation Intent",
+    "toast": ""
+  },
+  {
+    "name": "b23b-external-intent-captured",
+    "note": "External intent captured, not fetched",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "External Navigation Intent",
+    "status": "Local mode captured external intent: http://local.test/examples/next.wml?from=home (not fetched).",
+    "toast": ""
+  },
+  {
+    "name": "b24-example-missing-fragment",
+    "note": "Missing fragment (missingFragment)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Missing Fragment Error",
+    "status": "Loaded local example: Missing Fragment Error",
+    "toast": ""
+  },
+  {
+    "name": "b25-example-parser-robustness",
+    "note": "Parser robustness (parserRobustness)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Parser Robustness",
+    "status": "Loaded local example: Parser Robustness",
+    "toast": ""
+  },
+  {
+    "name": "b26-example-error-recovery",
+    "note": "Error recovery deck (wml205ErrorRecovery)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML 1.3 Deterministic Error Recovery",
+    "status": "Loaded local example: WML 1.3 Deterministic Error Recovery",
+    "toast": ""
+  },
+  {
+    "name": "b27-example-input-title",
+    "note": "Input title (wml308InputTitle)",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "WML 1.3 Input Titles",
+    "status": "Loaded local example: WML 1.3 Input Titles",
+    "toast": ""
+  },
+  {
+    "name": "c01-network-idle",
+    "note": "Network mode, address field",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "Basic Navigation",
+    "status": "Ready. WAP gateway responded at http://local.test/examples/basic.wml.",
+    "toast": ""
+  },
+  {
+    "name": "c02-network-empty-url",
+    "note": "Go with empty address",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "Basic Navigation",
+    "status": "Error: URL is required",
+    "toast": ""
+  },
+  {
+    "name": "c03-network-loaded",
+    "note": "Network fetch loaded",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Fetched and loaded deck from http://fixtures.test/examples/yourFirstDeck.wml",
+    "toast": ""
+  },
+  {
+    "name": "c04-network-error-recovery",
+    "note": "Failed navigation: recovery bar + toast",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml",
+    "toast": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml"
+  },
+  {
+    "name": "c05-network-error-details",
+    "note": "Details opens Developer Tools",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml",
+    "toast": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml"
+  },
+  {
+    "name": "c06-network-error-change-route",
+    "note": "Change route",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Choose another address or route, then press Go.",
+    "toast": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml"
+  },
+  {
+    "name": "c07-network-error-returned",
+    "note": "Return to last committed deck",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Returned to the last committed deck.",
+    "toast": "Fetch failed: No deterministic Waves fixture is registered for http://fixtures.test/examples/unregistered-long-recovery-location.wml"
+  },
+  {
+    "name": "c08-network-loading",
+    "note": "Pending navigation: phase bar, Stop",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "Basic Navigation",
+    "status": "Ready. WAP gateway responded at http://local.test/examples/basic.wml.",
+    "toast": ""
+  },
+  {
+    "name": "c09-network-stopped",
+    "note": "Navigation stopped",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "Basic Navigation",
+    "status": "Navigation stopped.",
+    "toast": ""
+  },
+  {
+    "name": "d01-library-empty",
+    "note": "Library, no favorites",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Library opened.",
+    "toast": ""
+  },
+  {
+    "name": "d02-library-services",
+    "note": "Library scrolled to Services",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Library opened.",
+    "toast": ""
+  },
+  {
+    "name": "d03-library-favorite-added",
+    "note": "Favorite added",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Added favorite: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "d04-library-imported",
+    "note": "Favorites imported",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Imported 1 favorites; quarantined 0 unsafe or invalid records.",
+    "toast": ""
+  },
+  {
+    "name": "d05-library-import-conflict",
+    "note": "Import conflict dialog",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Imported 1 favorites; quarantined 0 unsafe or invalid records.",
+    "toast": ""
+  },
+  {
+    "name": "d06-library-export",
+    "note": "Export favorites result",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Exported 2 favorites.",
+    "toast": ""
+  },
+  {
+    "name": "d07-library-open-example",
+    "note": "Open example from Library returns to viewport",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Do + Onevent Actions",
+    "status": "Loaded local example: Do + Onevent Actions",
+    "toast": ""
+  },
+  {
+    "name": "e01-preferences",
+    "note": "Preferences",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "e02-preferences-lower",
+    "note": "Preferences lower half",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "e03-preferences-saved-high-contrast",
+    "note": "Saved with high contrast",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences saved.",
+    "toast": ""
+  },
+  {
+    "name": "e04-viewport-high-contrast",
+    "note": "Browser view, high contrast chrome",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Preferences saved.",
+    "toast": ""
+  },
+  {
+    "name": "e05-preferences-reset-confirmation",
+    "note": "Reset all confirmation",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "e06-preferences-after-reset",
+    "note": "After reset all",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "All application data reset safely. The current deck remains open.",
+    "toast": ""
+  },
+  {
+    "name": "f01-devtools-overview",
+    "note": "Developer Tools docked, Overview",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "f02-devtools-overview-expanded",
+    "note": "Overview with Document and Session State open",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "f03-devtools-transport",
+    "note": "Developer Tools transport",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Keyboard: enter",
+    "toast": ""
+  },
+  {
+    "name": "f04-devtools-runtime",
+    "note": "Developer Tools runtime",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Snapshot refreshed.",
+    "toast": ""
+  },
+  {
+    "name": "f05-devtools-inspector",
+    "note": "Developer Tools inspector",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Snapshot refreshed.",
+    "toast": ""
+  },
+  {
+    "name": "f06-devtools-inspector-start",
+    "note": "Inspector after Start, scrolled",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Snapshot refreshed.",
+    "toast": ""
+  },
+  {
+    "name": "f07-devtools-timeline",
+    "note": "Developer Tools timeline",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Snapshot refreshed.",
+    "toast": ""
+  },
+  {
+    "name": "f08-devtools-source",
+    "note": "Developer Tools source",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Snapshot refreshed.",
+    "toast": ""
+  },
+  {
+    "name": "f09-devtools-source-loaded",
+    "note": "Raw WML loaded",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "start.wml",
+    "status": "Raw WML loaded and rendered (debug mode).",
+    "toast": ""
+  },
+  {
+    "name": "f10-devtools-source-invalid",
+    "note": "Invalid raw WML",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "start.wml",
+    "status": "Error: Malformed XML: unclosed tag",
+    "toast": ""
+  },
+  {
+    "name": "f11-devtools-health",
+    "note": "Health action",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "start.wml",
+    "status": "Health: waves-browser-test-host:ok",
+    "toast": ""
+  },
+  {
+    "name": "f12-devtools-open-window-attempt",
+    "note": "Open in Window outside native host",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "start.wml",
+    "status": "Health: waves-browser-test-host:ok",
+    "toast": ""
+  },
+  {
+    "name": "f13-devtools-detached-window",
+    "note": "Detached Developer Tools page without a live session"
+  },
+  {
+    "name": "g01-session-recovery-offer",
+    "note": "Safe session recovery banner",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "g02-session-recovery-restored",
+    "note": "After Restore GET",
+    "view": "viewport",
+    "mode": "network",
+    "heading": "yourFirstDeck.wml",
+    "status": "Safe session restored.",
+    "toast": ""
+  },
+  {
+    "name": "h01-dark-viewport",
+    "note": "OS dark scheme, browser view",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h02-dark-devtools",
+    "note": "OS dark scheme, Developer Tools",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h03-dark-library",
+    "note": "OS dark scheme, Library",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Library opened.",
+    "toast": ""
+  },
+  {
+    "name": "h04-dark-preferences",
+    "note": "OS dark scheme, Preferences",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "h05-dark-welcome",
+    "note": "OS dark scheme, Welcome",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h10-min-viewport",
+    "note": "880x640 browser view",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h10-narrow-viewport",
+    "note": "375x780 browser view",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h11-min-devtools",
+    "note": "880x640 Developer Tools",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h11-narrow-devtools",
+    "note": "375x780 Developer Tools",
+    "view": "viewport",
+    "mode": "local",
+    "heading": "Basic Navigation",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h12-min-library",
+    "note": "880x640 Library",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Library opened.",
+    "toast": ""
+  },
+  {
+    "name": "h12-narrow-library",
+    "note": "375x780 Library",
+    "view": "library",
+    "mode": "local",
+    "heading": "Library",
+    "status": "Library opened.",
+    "toast": ""
+  },
+  {
+    "name": "h13-min-preferences",
+    "note": "880x640 Preferences",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "h13-narrow-preferences",
+    "note": "375x780 Preferences",
+    "view": "preferences",
+    "mode": "local",
+    "heading": "Preferences",
+    "status": "Preferences opened.",
+    "toast": ""
+  },
+  {
+    "name": "h14-min-welcome",
+    "note": "880x640 Welcome",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  },
+  {
+    "name": "h14-narrow-welcome",
+    "note": "375x780 Welcome",
+    "view": "welcome",
+    "mode": "local",
+    "heading": "Welcome",
+    "status": "Loaded local example: Basic Navigation",
+    "toast": ""
+  }
+]
