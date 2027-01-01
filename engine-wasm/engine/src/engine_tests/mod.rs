@@ -94,6 +94,7 @@ pub(crate) fn engine_with_empty_select() -> WmlEngine {
         vec![Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: false,
             nodes: vec![Node::Paragraph {

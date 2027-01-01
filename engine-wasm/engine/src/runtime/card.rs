@@ -177,6 +177,7 @@ impl CardEventBinding {
 pub struct Card {
     pub id: String,
     pub language: Option<String>,
+    pub title: Option<String>,
     pub new_context: bool,
     pub ordered: bool,
     pub nodes: Vec<Node>,
