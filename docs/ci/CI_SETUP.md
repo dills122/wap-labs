@@ -204,7 +204,9 @@ Triggers and classification:
     engine/contract/build inputs. It preserves the deterministic unit accessibility test and adds
     the production-built Chromium/axe rendered check. It also runs the Waves web tests, which need
     Go for the loopback WML origin, and the six Waves Bombadil suites, 30 seconds each, which explore
-    the UI in a random order. A Bombadil violation fails the job.
+    the UI in a random order. A Bombadil violation fails the job. The keyboard focus tests run once
+    more in WebKit, the engine of the desktop app on macOS. That step is advisory until it has been
+    seen green in CI (`M1-36`), so its failure shows in the log and does not fail the job.
   - `Extended Quality Required Gate` is the stable required aggregate. It succeeds when selected
     jobs pass and permits only intentional path-filter skips.
 - Weekly schedule (`17 7 * * 0`) and `workflow_dispatch`
@@ -218,7 +220,7 @@ Triggers and classification:
 Prerequisites and artifacts:
 
 - Use Node.js from `.nvmrc` (26.13.1), pnpm from the root `package.json` (12.21.0), stable Rust,
-  `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium version. Before running the browser
+  `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium and WebKit versions. Before running the browser
   checks, run `wasm-pack build --target web --out-dir ../pkg` from `engine-wasm/engine`.
 - Rendered accessibility failures upload JSON, screenshots, and Playwright traces when a page was
   available. The dedicated failure artifact is retained for 14 days. It also holds the Bombadil

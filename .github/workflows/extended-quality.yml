@@ -146,8 +146,8 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Install pinned Playwright Chromium
-        run: pnpm --dir browser/frontend exec playwright install --with-deps chromium
+      - name: Install pinned Playwright Chromium and WebKit
+        run: pnpm --dir browser/frontend exec playwright install --with-deps chromium webkit
 
       - name: Deterministic accessibility unit tests
         run: pnpm --dir browser/frontend exec vitest run src/app/accessibility-audit.test.ts
@@ -160,6 +160,12 @@ jobs:
 
       - name: Waves web tests
         run: pnpm --dir browser/frontend run test:web
+
+      # Advisory until it has been seen green here. Then take out continue-on-error (M1-36 in
+      # docs/waves/MAINTENANCE_WORK_ITEMS.md), and it is required like the step above.
+      - name: Waves focus tests in WebKit (advisory)
+        continue-on-error: true
+        run: pnpm --dir browser/frontend run test:web:webkit
 
       - name: Waves Bombadil suites
         env:

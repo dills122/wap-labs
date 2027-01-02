@@ -632,6 +632,26 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 9 of the QA pass of Bench slice 1.
 
+### M1-36 Make the focus tests in WebKit a required check (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`
+3. `Files`:
+- `.github/workflows/extended-quality.yml`
+- `docs/ci/CI_SETUP.md`
+- `browser/frontend/README.md`
+4. `Finding`:
+- The desktop app on macOS is a WebKit view. A click of the pointer there does not focus a button, so a focus test that passes in Chromium can fail in the app. Two such defects reached a review.
+- `test:web:webkit` runs the focus tests in Playwright's WebKit. In CI the step has `continue-on-error: true`, because it has not run on the Linux runner yet.
+5. `Build`:
+- Take out `continue-on-error: true` and the comment above it once the step has passed on CI. If it fails there and not on macOS, find out why first.
+6. `Tests`:
+- `pnpm --dir browser/frontend run test:web:webkit`
+7. `Accept`:
+- A focus test that fails in WebKit fails the rendered accessibility job, and the documents say that it is required.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Ruling of the design lead on Bench slice 1, 2027-01-02.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`
