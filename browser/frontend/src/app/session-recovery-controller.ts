@@ -172,7 +172,7 @@ export class SessionRecoveryController {
       this.candidate = undefined;
       await this.persistLatest();
       this.hide();
-      this.options.notify(WAVES_COPY.recovery.restored);
+      this.options.notify(WAVES_COPY.recovery.restored, 'routine', MESSAGE_SOURCE);
     } catch {
       if (automaticLocal) {
         this.candidate = undefined;
@@ -193,7 +193,7 @@ export class SessionRecoveryController {
     this.candidate = undefined;
     await this.persistLatest();
     this.hide();
-    this.options.notify(WAVES_COPY.recovery.dismissed);
+    this.options.notify(WAVES_COPY.recovery.dismissed, 'routine', MESSAGE_SOURCE);
   }
 
   private hide(): void {

@@ -59,7 +59,6 @@ const WAP_ACCEPT_HEADER = 'text/vnd.wap.wml, application/vnd.wap.wmlc, applicati
 const COMMANDS: Record<string, string> = {
   'handle-key-enter': 'activate',
   'keyboard-enter': 'activate',
-  'viewport-click': 'activate',
   'handle-key-up': 'up',
   'keyboard-up': 'up',
   'handle-key-down': 'down',
@@ -785,10 +784,32 @@ export class BrowserController {
       x: coordinates.x,
       y: coordinates.y
     };
-    const deckGeneration = this.committedDeckGeneration;
-    void this.keyboardIntentRouter.serializeEngineAction(() =>
-      this.withAction('viewport-click', async () => this.applyEngineClick(input, deckGeneration))()
+    // A click on an item is the OK command. A click beside the items runs nothing in the deck.
+    const onItem = committedFrame.presentation.hitRegions.some(
+      ({ x, y, width, height }) =>
+        input.x >= x && input.x < x + width && input.y >= y && input.y < y + height
     );
+    const command = onItem ? 'activate' : 'viewport-click';
+    const deckGeneration = this.committedDeckGeneration;
+    void this.keyboardIntentRouter.serializeEngineAction(async () => {
+      // The display can change while the click waits. What the user clicked is then gone.
+      if (
+        this.committedDeckGeneration !== deckGeneration ||
+        this.committedFrame?.presentation.frameId !== input.frameId
+      ) {
+        return;
+      }
+      await this.withAction(
+        'viewport-click',
+        () =>
+          this.applyEngineMutation(
+            () => this.hostClient.engineHandleInputFrame({ event: input }),
+            () => this.navigation.applyEngineInput(input),
+            command
+          ),
+        command
+      )();
+    });
   };
 
   private readonly handleViewportWheel = (event: WheelEvent): void => {
@@ -813,7 +834,8 @@ export class BrowserController {
         };
         await this.applyEngineMutation(
           () => this.hostClient.engineHandleInputFrame({ event: input }),
-          () => this.navigation.applyEngineInput(input)
+          () => this.navigation.applyEngineInput(input),
+          'viewport-scroll'
         );
       })()
     );
@@ -1104,10 +1126,27 @@ export class BrowserController {
     await this.hostClient.engineSetViewportCols({ cols });
   }
 
+  // The command that an action runs, whichever key or button started it.
+  private commandOf(actionName: string): string {
+    // In a field, Backspace deletes a character. Elsewhere it goes back.
+    if (actionName === 'keyboard-backspace' && this.isFieldFocused())
+      return 'keyboard-control-edit';
+    return COMMANDS[actionName] ?? actionName;
+  }
+
+  private isFieldFocused(): boolean {
+    const snapshot = this.presenter.getSnapshot();
+    return (
+      !snapshot?.focusedSelectEditName &&
+      (Boolean(snapshot?.focusedInputEditName) ||
+        this.committedFrame?.presentation.focus?.targetKind === 'input')
+    );
+  }
+
   private withAction =
-    (actionName: string, action: (event?: Event) => Promise<void>) =>
+    (actionName: string, action: (event?: Event) => Promise<void>, command?: string) =>
     async (event?: Event): Promise<void> => {
-      const source = COMMANDS[actionName] ?? actionName;
+      const source = command ?? this.commandOf(actionName);
       this.presenter.clearStatus(source);
       if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
       try {
@@ -1137,39 +1176,20 @@ export class BrowserController {
     await this.applyEngineMutation(
       () => this.hostClient.engineHandleInputFrame({ event: input }),
       () => this.navigation.applyEngineInput(input),
-      key === 'enter'
-    );
-  }
-
-  private async applyEngineClick(
-    input: Extract<EngineInputEvent, { type: 'click' }>,
-    deckGeneration: number
-  ): Promise<void> {
-    if (
-      this.committedDeckGeneration !== deckGeneration ||
-      this.committedFrame?.presentation.frameId !== input.frameId
-    ) {
-      return;
-    }
-    const onItem = this.committedFrame.presentation.hitRegions.some(
-      ({ x, y, width, height }) =>
-        input.x >= x && input.x < x + width && input.y >= y && input.y < y + height
-    );
-    await this.applyEngineMutation(
-      () => this.hostClient.engineHandleInputFrame({ event: input }),
-      () => this.navigation.applyEngineInput(input),
-      onItem
+      key === 'enter' ? 'activate' : key
     );
   }
 
   private async applyEngineMutation(
     mutateLocal: () => Promise<EngineFrame>,
     mutateNetwork: () => Promise<EngineRuntimeSnapshot | null>,
-    activates = false
+    command: string
   ): Promise<void> {
     if (this.navigation.isNavigationInFlight()) {
       return;
     }
+    // A handset key waits its turn, and the press before it can leave an error meanwhile.
+    this.presenter.clearStatus(command);
     const startingRunMode = this.runMode;
     const startingGeneration = this.navigation.captureNavigationGeneration();
     const previousSnapshot = this.presenter.getSnapshot();
@@ -1210,24 +1230,27 @@ export class BrowserController {
       );
     }
     this.timerRuntime.applySnapshot(snapshot);
-    const runtimeFailureMessage = runtimeFailureCopy(
-      snapshot.lastRuntimeFailureCode,
-      snapshot.focusedInputEditName
-    );
-    if (runtimeFailureMessage) {
-      this.presenter.setStatus(
-        WAVES_COPY.status.error(runtimeFailureMessage),
-        'error',
-        runtimeFailureSource(snapshot.lastRuntimeFailureCode)
-      );
-    }
+    const failed = this.reportRuntimeFailure(snapshot, command);
     if (snapshot.externalNavigationIntent) {
       // The user ran the waiting link again, so answer again.
-      if (activates && !runtimeFailureMessage && leadsOut(previousFrame, localFrame)) {
+      if (command === 'activate' && !failed && leadsOut(previousFrame, localFrame)) {
         this.reportedExternalIntent = undefined;
       }
       await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
     }
+  }
+
+  // The presenter reports a runtime failure from any frame. This adds the command that raised it.
+  private reportRuntimeFailure(snapshot: EngineRuntimeSnapshot, command: string): boolean {
+    const code = snapshot.lastRuntimeFailureCode;
+    const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
+    if (!message) return false;
+    this.presenter.setStatus(
+      WAVES_COPY.status.error(message),
+      'error',
+      runtimeFailureSource(code, command)
+    );
+    return true;
   }
 
   private async followExternalIntent(url: string, snapshot: EngineRuntimeSnapshot): Promise<void> {
@@ -1272,6 +1295,7 @@ export class BrowserController {
           }
           this.applyFrame(frame);
           this.syncLocalSessionFromSnapshot(after);
+          this.reportRuntimeFailure(after, 'back');
           return 'engine';
         } finally {
           this.navigation.finishNavigationOperation(generation);
@@ -1289,6 +1313,7 @@ export class BrowserController {
       }
       if (mode === 'engine') {
         const snapshot = this.presenter.getSnapshot();
+        if (snapshot) this.reportRuntimeFailure(snapshot, 'back');
         if (snapshot?.externalNavigationIntent) {
           await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
           return this.navigation.getSessionState().navigationStatus === 'error'

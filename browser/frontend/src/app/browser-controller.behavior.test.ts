@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
 import type { FetchResponse, HostSessionState } from '../../../contracts/transport';
 import type { BrowserShellRefs } from './browser-shell-template';
 import { mountBrowserShell } from './browser-shell-template';
@@ -9,7 +8,6 @@ import { BrowserPresenter } from './browser-presenter';
 import { createDeterministicFixtureFetch } from '../test-support/deterministic-fixture-fetch';
 import { defaultLocalDeckExample } from './local-examples';
 import { fetchOk, frame, renderStub, snapshot } from './navigation-state.test-helpers';
-import { createGuardedTauriInvoke } from './tauri-invoke-guard';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 import * as timelineFileSave from './timeline-file-save';
@@ -2573,16 +2571,79 @@ describe('status strip', () => {
     expect(presenter.getStrip().level).toBe('routine');
   });
 
-  it('a click on the deck clears an error that OK left, and Down does not', async () => {
-    const { refs, presenter, host, click } = await bundled();
-    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y: 0 });
-    host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
-    await click('#btn-enter');
-    host.engineHandleInputFrame.mockResolvedValue(onDeck());
-    await click('#btn-down');
-    expect(presenter.getStrip().level).toBe('error');
+  // A frame with one item on the first row, and where a click lands. jsdom lays nothing out.
+  const withItem = (
+    overrides: Parameters<typeof frame>[0] = {},
+    kind: 'link' | 'input' = 'link'
+  ) => {
+    const shown = onDeck(overrides);
+    const region = { x: 0, y: 0, width: 5, height: 1, actionId: 'focus:0', targetKind: kind };
+    const focus = { index: 0, focusId: 'focus:0', targetKind: kind };
+    return { ...shown, presentation: { ...shown.presentation, hitRegions: [region], focus } };
+  };
+  const clickRow = async ({ refs, presenter }: Awaited<ReturnType<typeof bundled>>, y: number) => {
+    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y });
     refs.viewportEl.querySelector('canvas')!.click();
     await flushAsyncWork();
+  };
+
+  it('a click on an item is the OK command, and a click beside the items is not', async () => {
+    const shell = await bundled();
+    const { presenter, host, click } = shell;
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
+    await click('#btn-down');
+    host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-enter');
+    const failed = WAVES_COPY.status.error('Card id not found');
+    for (const other of [() => click('#btn-down'), () => clickRow(shell, 3)]) {
+      await other();
+      expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    }
+    await clickRow(shell, 0);
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  it('a click that waited until the display changed runs nothing and clears nothing', async () => {
+    const shell = await bundled();
+    const { presenter, host, click } = shell;
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
+    await click('#btn-down');
+    host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-enter');
+    const calls = host.engineHandleInputFrame.mock.calls.length;
+    const changed = withItem();
+    changed.presentation = { ...changed.presentation, frameId: 'another-frame' };
+    host.engineRenderFrame.mockResolvedValueOnce(changed);
+    document.querySelector<HTMLButtonElement>('#btn-render')!.click();
+    await clickRow(shell, 0);
+    await flushAsyncWork();
+    expect(host.engineHandleInputFrame.mock.calls.length).toBe(calls);
+    expect(presenter.getStrip()).toMatchObject({ level: 'error' });
+  });
+
+  it('Backspace in a field is an edit, not Back', async () => {
+    const { presenter, host, click, press, edit } = await bundled();
+    host.engineNavigateBackFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-back');
+    const failed = WAVES_COPY.status.error('Card id not found');
+    expect(presenter.getStrip().text).toBe(failed);
+
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem({}, 'input'));
+    await click('#btn-down');
+    const edited = withItem({ ...edit, focusedInputEditValue: 'bo' }, 'input');
+    const opened = withItem({ ...edit, focusedInputEditValue: 'bob' }, 'input');
+    host.engineBeginFocusedInputEditFrame.mockResolvedValueOnce(opened);
+    host.engineSetFocusedInputEditDraftFrame.mockResolvedValue(edited);
+    await press('Backspace'); // opens the field
+    await press('Backspace'); // the field is open
+    expect(host.engineSetFocusedInputEditDraftFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip().text).toBe(failed);
+
+    // An edit that failed is dealt with by the next one, whichever key makes it.
+    host.engineSetFocusedInputEditDraftFrame.mockRejectedValueOnce(new Error('No draft'));
+    await press('b');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error('No draft'));
+    await press('Backspace');
     expect(presenter.getStrip().text).toBe('');
   });
 
@@ -2623,66 +2684,84 @@ describe('status strip', () => {
     expect(presenter.getStrip().text).toBe('');
   });
 
-  it('a runtime failure outlives keys, clicks and scrolls, until the next load', async () => {
-    const { refs, presenter, host, click, press } = await bundled();
-    host.engineHandleInputFrame.mockResolvedValueOnce(
-      onDeck({ lastRuntimeFailureCode: 'WML_CONTEXT_RESET' })
-    );
+  const reset = {
+    word: 'loaded',
+    text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset),
+    level: 'error'
+  };
+  const failing = () => withItem({ lastRuntimeFailureCode: 'WML_CONTEXT_RESET' });
+
+  it('a runtime failure outlives other keys, clicks beside the items and scrolls', async () => {
+    const shell = await bundled();
+    const { refs, presenter, host, click, press } = shell;
+    host.engineHandleInputFrame.mockResolvedValueOnce(failing());
     await click('#btn-enter');
-    const failed = {
-      word: 'loaded',
-      text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset),
-      level: 'error'
-    };
-    expect(presenter.getStrip()).toEqual(failed);
+    expect(presenter.getStrip()).toEqual(reset);
     // The engine reports a failure once. The next calls come back without it.
-    host.engineHandleInputFrame.mockResolvedValue(onDeck());
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
     const canvas = refs.viewportEl.querySelector('canvas')!;
-    // jsdom lays nothing out, so say where on the display the click lands.
-    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y: 0 });
     for (const input of [
       () => click('#btn-down'),
       () => press('ArrowUp'),
-      () => click('#btn-enter'),
-      () => canvas.click(),
+      () => clickRow(shell, 3),
       () => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true }))
     ]) {
       const calls = host.engineHandleInputFrame.mock.calls.length;
       await input();
       await flushAsyncWork();
       expect(host.engineHandleInputFrame.mock.calls.length).toBe(calls + 1);
-      expect(presenter.getStrip()).toEqual(failed);
+      expect(presenter.getStrip()).toEqual(reset);
     }
     refs.loadLocalBtnEl.click();
     await flushAsyncWork();
     expect(presenter.getStrip().level).toBe('routine');
   });
 
-  // Known gap. The native host turns every engine error into "Engine command failed.", so an empty field
-  // is not recognised there: its error outlives the correction, and the strip reads "Failed". This waits
-  // for engine lane item 5, "failure code for an empty refusal", in docs/waves/BENCH_DELIVERY_PLAN.md.
-  // The engine then sends a frame instead, this test passes, and `fails` has to go.
-  it.fails('in the native host, a corrected empty field stops being an error', async () => {
-    const { presenter, host, click, openField, type } = await bundled();
-    await openField();
-    const hasCode = !/InputRejection::Empty => "/.test(engineSource);
-    if (hasCode) host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
-    else {
-      const native = {
-        code: 'ENGINE_FAILURE',
-        message: 'Engine command failed.',
-        recoverable: true
+  it.each(['#btn-enter', 'Enter', 'item'])(
+    'a runtime failure that OK left goes when %s succeeds, and comes back when it fails',
+    async (again) => {
+      const shell = await bundled();
+      const { presenter, host, click, press } = shell;
+      const run = () => {
+        if (again === 'item') return clickRow(shell, 0);
+        return again.startsWith('#') ? click(again) : press(again);
       };
-      const invoke = createGuardedTauriInvoke(() => Promise.reject(native));
-      host.engineHandleInputFrame.mockImplementationOnce(() => invoke('engine_handle_input_frame'));
+      host.engineHandleInputFrame.mockResolvedValueOnce(failing());
+      await click('#btn-enter');
+      expect(presenter.getStrip()).toEqual(reset);
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await run();
+      expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+      host.engineHandleInputFrame.mockResolvedValueOnce(failing());
+      await run();
+      expect(presenter.getStrip()).toEqual(reset);
     }
-    await click('#btn-down');
-    const { word } = presenter.getStrip();
-    await type('b');
-    expect([word, presenter.getStrip()]).toEqual([
-      'loaded',
-      { word: 'loaded', text: '', level: 'routine' }
-    ]);
+  );
+
+  it('the second of two quick presses clears what the first one left', async () => {
+    const { presenter, host } = await bundled();
+    host.engineHandleInputFrame.mockResolvedValueOnce(failing()).mockResolvedValueOnce(withItem());
+    const ok = document.querySelector<HTMLButtonElement>('#btn-enter')!;
+    ok.click();
+    ok.click();
+    await flushAsyncWork();
+    expect(host.engineHandleInputFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  it('a runtime failure that Back left goes when Back succeeds, and not when OK does', async () => {
+    const { presenter, host, click } = await bundled();
+    const back = (code?: string) =>
+      onDeck({ lastBackNavigationHandled: true, lastRuntimeFailureCode: code });
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back('WML_CONTEXT_RESET'));
+    await click('#btn-back');
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back());
+    await click('#btn-back');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.navigateBackEngine);
   });
 
   it('a refused character stops being an error once the field is typed in', async () => {

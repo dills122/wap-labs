@@ -240,7 +240,9 @@ describe('safe session and crash recovery', () => {
       expect(shown).toMatchObject({ text: WAVES_COPY.recovery.failed, level: 'error' })
     );
     click(button);
-    await vi.waitFor(() => expect(shown).toMatchObject({ text: answer, level: 'routine' }));
+    await vi.waitFor(() =>
+      expect(shown).toEqual({ text: answer, level: 'routine', source: 'recovery' })
+    );
   });
 
   it('classifies POST context and credential headers as non-replayable', () => {

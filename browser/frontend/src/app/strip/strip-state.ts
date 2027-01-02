@@ -68,8 +68,11 @@ export const FIELD_REJECTION = 'field-rejection';
 export const isFieldRejection = (message: string): boolean =>
   /^Input '.*' rejected: /.test(message);
 
-export const runtimeFailureSource = (code: string | undefined): string =>
-  code === 'WML_INPUT_FORMAT_REJECTED' ? FIELD_REJECTION : 'runtime-failure';
+// A runtime failure belongs to the command that raised it. A timer raises one that no command can answer.
+export const runtimeFailureSource = (
+  code: string | undefined,
+  command = 'runtime-failure'
+): string => (code === 'WML_INPUT_FORMAT_REJECTED' ? FIELD_REJECTION : command);
 
 type FocusedField = Pick<
   EngineRuntimeSnapshot,

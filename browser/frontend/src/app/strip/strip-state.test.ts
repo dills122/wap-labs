@@ -82,11 +82,12 @@ describe('strip rules', () => {
     expect(isFieldRejection(message)).toBe(refused);
   });
   it.each([
-    ['WML_INPUT_FORMAT_REJECTED', 'field-rejection'],
-    ['WML_TASK_FAILED', 'runtime-failure'],
-    ['WML_CONTEXT_RESET', 'runtime-failure']
-  ])('a failure %s comes from %s', (code, source) => {
-    expect(runtimeFailureSource(code)).toBe(source);
+    ['WML_INPUT_FORMAT_REJECTED', 'down', 'field-rejection'],
+    ['WML_TASK_FAILED', 'activate', 'activate'],
+    ['WML_CONTEXT_RESET', 'back', 'back'],
+    ['WML_CONTEXT_RESET', undefined, 'runtime-failure']
+  ])('a failure %s raised by %s comes from %s', (code, command, source) => {
+    expect(runtimeFailureSource(code, command)).toBe(source);
   });
   const open = (focusedInputEditValue: string) => ({
     focusedLinkIndex: 0,
@@ -291,10 +292,12 @@ describe('strip state machine', () => {
 
 // The design gives an error four ways to leave, and no others: a navigation, a message of the same or a
 // higher level, the command that left it running again, and, for a refused field, a change to the field.
+// A failed command here is a runtime failure, which the engine reports in one frame only.
 describe('messages and engine frames', () => {
   type Operation =
     | { post: StripLevel; source?: string }
-    | { clear: string | null }
+    | { clear: null }
+    | { run: 'activate' | 'down'; fails: boolean }
     // `nothing` is a key, a click or a scroll that the user notices nothing of.
     | { frame: 'nothing' | 'edit' | 'move' | 'card' };
   const OPERATIONS: readonly Operation[] = [
@@ -303,8 +306,9 @@ describe('messages and engine frames', () => {
     { post: 'error' },
     { post: 'error', source: 'runtime-failure' },
     { post: 'error', source: FIELD_REJECTION },
-    { post: 'error', source: 'activate' },
-    { clear: 'activate' },
+    { run: 'activate', fails: true },
+    { run: 'activate', fails: false },
+    { run: 'down', fails: false },
     { clear: null },
     { frame: 'nothing' },
     { frame: 'edit' },
@@ -322,20 +326,34 @@ describe('messages and engine frames', () => {
   interface World {
     message: StripMessage | null;
     frame: typeof first;
+    // Which command left each failure, by the failure's text.
+    leftBy: Readonly<Record<string, string>>;
   }
 
-  const apply = ({ message, frame }: World, operation: Operation, text: string): World => {
+  const apply = (world: World, operation: Operation, text: string): World => {
+    const { message, frame, leftBy } = world;
     if ('post' in operation) {
       const { post, source } = operation;
-      const failed = source === 'runtime-failure';
+      const lastRuntimeFailureCode = source === 'runtime-failure' ? 'WML_CONTEXT_RESET' : undefined;
       return {
+        ...world,
         message: postStripMessage(message, { text, level: post, source }),
-        // The engine reports a failure in one frame only.
-        frame: failed ? { ...frame, lastRuntimeFailureCode: 'WML_CONTEXT_RESET' } : frame
+        frame: { ...frame, lastRuntimeFailureCode }
       };
     }
-    if ('clear' in operation) {
-      return { message: clearStripMessage(message, operation.clear ?? undefined), frame };
+    if ('clear' in operation) return { ...world, message: clearStripMessage(message) };
+    if ('run' in operation) {
+      const { run, fails } = operation;
+      const lastRuntimeFailureCode = fails ? 'WML_TASK_FAILED' : undefined;
+      const after = { ...frame, lastRuntimeFailureCode };
+      const left = messageAfterFrame(clearStripMessage(message, run), frame, after);
+      const source = runtimeFailureSource(lastRuntimeFailureCode, run);
+      const failure = { text, level: 'error', source } as const;
+      return {
+        message: fails ? postStripMessage(left, failure) : left,
+        frame: after,
+        leftBy: fails ? { ...leftBy, [text]: run } : leftBy
+      };
     }
     const next = { ...frame, lastRuntimeFailureCode: undefined };
     if (operation.frame === 'edit') {
@@ -347,7 +365,7 @@ describe('messages and engine frames', () => {
       if (operation.frame === 'move') next.focusedLinkIndex += 1;
       else next.activeCardId += '+';
     }
-    return { message: messageAfterFrame(message, frame, next), frame: next };
+    return { ...world, message: messageAfterFrame(message, frame, next), frame: next };
   };
 
   const brokenFact = (before: World, operation: Operation, text: string, after: World) => {
@@ -360,17 +378,22 @@ describe('messages and engine frames', () => {
       if (corrected) return message ? 'a corrected field is not an error' : null;
       return message === shown ? null : 'a frame on the same card keeps the message';
     }
-    if (shown?.level !== 'error' || message === shown) return null;
-    const ranBefore = 'clear' in operation && [null, shown.source].includes(operation.clear);
-    const replaced = 'post' in operation && operation.post === 'error' && message?.text === text;
-    return ranBefore || replaced ? null : 'an error stays until it is dealt with';
+    if ('run' in operation) {
+      if (operation.fails) return message?.text === text ? null : 'a command that fails says so';
+      if (shown && before.leftBy[shown.text] === operation.run) {
+        return message ? 'a command that succeeds clears what it left' : null;
+      }
+      return message === shown ? null : 'another command clears nothing';
+    }
+    if (shown?.level !== 'error' || message === shown || 'clear' in operation) return null;
+    return operation.post === 'error' ? null : 'an error stays until it is dealt with';
   };
 
   it(`keeps an error until it is dealt with, in every sequence of up to ${LENGTH}`, () => {
     const sequences = explore(
       LENGTH,
       OPERATIONS,
-      { message: null, frame: first },
+      { message: null, frame: first, leftBy: {} },
       apply,
       brokenFact
     );

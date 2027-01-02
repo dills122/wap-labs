@@ -6,8 +6,8 @@ import { STATUS_TEXT } from './waves-page.mjs';
 
 // The strip's rules, on real decks and the real engine. Nothing is drawn yet, so the strip is read from
 // the story evidence.
-const openStrip = async (t) => {
-  const { page, waves } = await openStory(t);
+const openStrip = async (t, query) => {
+  const { page, waves } = await openStory(t, query);
   const strip = async () => (await waves.evidence()).strip;
   const shows = (view) => expect.poll(strip).toMatchObject(view);
   return { page, waves, strip, shows };
@@ -97,7 +97,7 @@ const exhaustsMemory = `<?xml version="1.0"?>
 <card id="start"><do type="accept"><go href="#full"><setvar name="F" value="${'x'.repeat(60_000)}"/></go></do><p>Start</p></card>
 <card id="full"><do type="accept"><refresh>${Array.from({ length: 20 }, (_, n) => `<setvar name="V${n}" value="$(F)"/>`).join('')}</refresh></do><p>Full</p></card>
 </wml>`;
-test('a runtime failure stays until the next navigation', async (t) => {
+test('a runtime failure stays until its command succeeds, or the next navigation', async (t) => {
   const { page, waves, shows } = await openStrip(t);
   const canvas = waves.control('deckCanvas');
   const staysThroughInput = async (failed) => {
@@ -125,6 +125,10 @@ test('a runtime failure stays until the next navigation', async (t) => {
   };
   const on = (card) =>
     expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
+  const exhausted = {
+    text: 'Error: Browser memory was exhausted. The page context was reset.',
+    level: 'error'
+  };
 
   await page.evaluate((wml) => {
     document.querySelector('#wml-input').value = wml;
@@ -134,13 +138,12 @@ test('a runtime failure stays until the next navigation', async (t) => {
   await waves.control('ok').click();
   await on('full');
   await waves.control('ok').click();
-  await staysThroughInput({
-    text: 'Error: Browser memory was exhausted. The page context was reset.',
-    level: 'error'
-  });
-  // A load is a navigation.
+  await staysThroughInput(exhausted);
+  // The reset emptied the variable, so the same command now succeeds.
+  await waves.control('ok').click();
+  await shows(clear);
+
   await waves.openExample('wml306PolicyRecovery');
-  await shows({ level: 'routine' });
 
   await waves.control('ok').click();
   await on('failure');
@@ -149,7 +152,7 @@ test('a runtime failure stays until the next navigation', async (t) => {
     text: 'Error: The requested page action could not be completed.',
     level: 'error'
   });
-  // So is another card.
+  // Its command can only fail again here. Another card is a navigation.
   await waves.control('back').click();
   await on('home');
   await shows({ level: 'routine' });
@@ -270,50 +273,90 @@ test('OK on a form that is already waiting reports it again, and opening its fie
   await shows({ text: report, level: 'routine' });
 });
 
-// Known gaps. Each step that cannot work yet is expected to fail, with the engine work it waits for. When
-// that work lands the step stops failing, and this does instead: make the step a plain assertion then.
+// Known gaps. The last step, which cannot work yet, is expected to fail, and names the engine work that it
+// waits for. Every step before it holds now and will hold then, so when the work lands the test fails on
+// that last step: make it a plain assertion.
 const notYet = (step, waitsFor) =>
   assert.rejects(step, undefined, `this works now, so the gap is closed: ${waitsFor}`);
 const soon = (strip, view) => expect.poll(strip, { timeout: 500 }).toMatchObject(view);
+const EMPTY_REFUSAL = 'engine lane item 5, failure code for an empty refusal';
+// What the engine did, whatever the host makes of it.
+const traced = (waves, kind) => async () =>
+  (await waves.evidence()).traceEntries.filter((entry) => entry.kind === kind).length;
 
 test('a script that fails again after the card was left: known gap', async (t) => {
   const { waves, strip, shows } = await openStrip(t);
   const on = (card) =>
     expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
+  const runs = traced(waves, 'ACTION_SCRIPT');
   await waves.openExample('scriptLinkExecution');
   await waves.control('ok').click();
   const failed = { text: expect.stringContaining('Script error ('), level: 'error' };
   await shows(failed);
+  await expect.poll(runs).toBe(1);
   await waves.control('down').click();
   await waves.control('ok').click();
   await on('done');
   await shows(clear);
   await waves.control('back').click();
   await on('home');
-  while ((await waves.evidence()).snapshot.focusedLinkIndex !== 0) {
+  while ((await focusIndex(waves)) !== 0) {
+    const index = await focusIndex(waves);
     await waves.control('up').click();
-    await expect(waves.control('announcer')).toHaveText('Handled key: up');
+    await expect.poll(() => focusIndex(waves)).not.toBe(index);
   }
   await waves.control('ok').click();
-  await expect(waves.control('announcer')).toHaveText('Handled key: enter');
+  await expect.poll(runs).toBe(2);
   await notYet(soon(strip, failed), 'engine: script execution sequence number');
 });
 
+// This host keeps the field that OK's refusal opened, without sending the frame that shows it. The wheel
+// then refers to a frame that the engine has left, and that error outlives the correction.
 test('an untouched field refused by OK, then the wheel, then a correction: known gap', async (t) => {
-  const { page, waves, strip, shows } = await openStrip(t);
+  const { page, waves, strip } = await openStrip(t);
   await waves.openExample('formsUsernameValidation');
   await waves.control('deck').focus();
   await waves.control('ok').click();
-  await shows({ text: expect.stringContaining('empty value is not allowed'), level: 'error' });
-  // This host keeps the field that the refusal opened, without sending the frame that shows it.
+  await expect.poll(traced(waves, 'INPUT_EDIT_REJECT')).toBe(1);
   await waves.control('deckCanvas').hover();
+  const turned = page.evaluate(
+    () => new Promise((done) => addEventListener('wheel', () => done(), { once: true }))
+  );
   await page.mouse.wheel(0, 40);
-  await shows({ text: 'Error: Engine input references a stale frame', level: 'error' });
+  await turned;
+  await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
   await page.keyboard.type('bob');
   await expect
     .poll(async () => (await waves.evidence()).snapshot.focusedInputEditValue)
     .toBe('bob');
-  await notYet(soon(strip, clear), 'engine lane item 5: failure code for an empty refusal');
+  await notYet(soon(strip, clear), EMPTY_REFUSAL);
+});
+
+// The desktop app turns every engine error into "Engine command failed.", so it does not know a refused
+// empty field: the strip reads "Failed", and the error outlives the correction. With a failure code, the
+// engine's answer is a frame and not an error, as it is for a refused character.
+test('an empty field refused and corrected in the desktop app: known gap', async (t) => {
+  const story = await openStrip(t, '?native-errors');
+  const { page, waves, strip } = story;
+  await emptyUsername(story);
+  await waves.control('down').click();
+  await expect.poll(traced(waves, 'INPUT_EDIT_REJECT')).toBe(1);
+  await page.keyboard.type('bob');
+  await expect
+    .poll(async () => (await waves.evidence()).snapshot.focusedInputEditValue)
+    .toBe('bob');
+  await notYet(soon(strip, clear), EMPTY_REFUSAL);
+});
+test('a refused character in the desktop app is an error until it is corrected', async (t) => {
+  // The same path with a failure code, which is how the empty field will work.
+  const { page, waves, shows } = await openStrip(t, '?native-errors');
+  await waves.openExample('formsUsernameValidation');
+  await waves.control('deck').focus();
+  await page.keyboard.type('bobé');
+  await waves.control('down').click();
+  await shows({ word: 'loaded', level: 'error' });
+  await page.keyboard.press('Backspace');
+  await shows(clear);
 });
 
 test('the word follows a failed load, Dismiss, and the next bundled deck', async (t) => {

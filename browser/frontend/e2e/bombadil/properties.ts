@@ -146,7 +146,7 @@ export const stripWordMatchesNavigation = always(() => {
   const { word, navigation, failure, stoppable } = strip.current;
   if (failure !== null && word !== 'failed') return false;
   if (stoppable && word !== 'loading') return false;
-  return word === 'stopped' || word === words[navigation ?? ''];
+  return word === words[navigation ?? ''] || (word === 'stopped' && navigation !== 'loading');
 });
 // Only a load that was in flight can be stopped.
 export const stoppedNeedsAStop = always(() => {
@@ -157,7 +157,8 @@ export const stoppedNeedsAStop = always(() => {
 });
 // An error holds the strip while its reason stands, and only another error may take its place. A refused
 // field stays refused until it changes. A failed action stays on its card, though the engine reports it
-// once and has dropped it by the next key or scroll. A failed load stays while the failure bar shows it.
+// once and has dropped it by the next key or scroll. OK would clear it by succeeding, but the one deck here
+// that raises it fails every time. A failed load stays while the failure bar shows it.
 export const errorOutlivesRoutineMessages = always(() => {
   const before = strip.current;
   const refused = FIELD_REFUSED.test(before.text);
