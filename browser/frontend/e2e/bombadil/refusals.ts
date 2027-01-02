@@ -1,4 +1,4 @@
-import { eventually } from '@antithesishq/bombadil';
+import { always, eventually, next } from '@antithesishq/bombadil';
 import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
 import {
   buttonClicks,
@@ -26,6 +26,26 @@ export const aFieldIsRefused = eventually(() => FIELD_REFUSED.test(strip.current
   20,
   'seconds'
 );
+
+// A refused press goes nowhere: the card, the field and what was typed stay, and the field stays open. So
+// the next press is refused as well, whichever it is. From a closed field an arrow would move on.
+//
+// That second part also covers a field that OK refuses before anyone opened it. The engine opens it, but
+// sends no frame, so the evidence still calls it closed. See "known gap" in ../web/status-strip.test.mjs.
+export const refusedFieldStaysOpen = always(() => {
+  const before = strip.current;
+  return next(() => {
+    const { click, key } = shell.current;
+    const pressed =
+      [ids.ok, ids.up, ids.down].includes(click ?? '') || [13, 38, 40].includes(key ?? 0);
+    if (!pressed) return true;
+    const after = strip.current;
+    if (!FIELD_REFUSED.test(after.text)) return !FIELD_REFUSED.test(before.text);
+    const sameField = after.card === before.card && after.item === before.item;
+    const stillOpen = after.editing || !before.editing;
+    return sameField && after.draft === before.draft && stillOpen;
+  });
+});
 
 const text = (pattern: string) => actions(() => [{ TypeText: { text: { Regexp: pattern } } }]);
 const display = extract(({ document }) => {

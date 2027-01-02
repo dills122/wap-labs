@@ -1,4 +1,5 @@
 import type { EngineTraceEntry } from '../../../../engine-wasm/contracts/wml-engine';
+import type { EngineViewport } from '../../../contracts/engine';
 import type { BrowserApplication } from '../app/browser-application';
 import type { StripLevel, StripView } from '../app/strip/strip-state';
 import type { BrowserTestHostDiagnostics } from './wasm-browser-test-host';
@@ -12,7 +13,11 @@ export interface WavesStoryEvidence {
   status: string;
   strip: StripView;
   session: ReturnType<BrowserApplication['presenter']['getSessionState']>;
+  // The whole card. What is on the display is in the next field.
   render: ReturnType<BrowserApplication['presenter']['getRenderList']>;
+  // The rows on the display, and whether one of them shows the focused item: null on a card with nothing
+  // to focus. Null before the first frame.
+  display: (EngineViewport & { focusedItemShown: boolean | null }) | null;
   testHost: {
     postCount: number;
     delayedCommandCounts: ReturnType<BrowserTestHostDiagnostics['delayedCommandCounts']>;
@@ -28,6 +33,19 @@ declare global {
   }
 }
 
+// The frame that the host drew last, and that it checks clicks against. It is private to the controller,
+// because only these tests read it from outside.
+const displayEvidence = (application: BrowserApplication): WavesStoryEvidence['display'] => {
+  const frame = application.controller['committedFrame']?.presentation;
+  if (!frame) return null;
+  const { viewport, focus, hitRegions } = frame;
+  return {
+    ...viewport,
+    // The engine lists a hit region for each item that has a row on the display.
+    focusedItemShown: focus ? hitRegions.some(({ actionId }) => actionId === focus.focusId) : null
+  };
+};
+
 export const installWavesStoryObservationBridge = (
   application: BrowserApplication,
   diagnostics: BrowserTestHostDiagnostics
@@ -41,6 +59,7 @@ export const installWavesStoryObservationBridge = (
       strip: application.presenter.getStrip(),
       session: application.presenter.getSessionState(),
       render: application.presenter.getRenderList(),
+      display: displayEvidence(application),
       testHost: {
         postCount: diagnostics.postCount(),
         delayedCommandCounts: diagnostics.delayedCommandCounts()

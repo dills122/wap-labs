@@ -96,6 +96,7 @@ export const shell = extract(({ document, window, lastAction }) => {
   const link = evidence?.render?.draw.find((command) => command.type === 'link' && command.focused);
   const canvas = document.querySelector<HTMLCanvasElement>(selectors.deckCanvas);
   const lcd = document.querySelector(selectors.deckText)?.textContent;
+  const display = evidence?.display ?? null;
   const mode = evidence?.session.runMode;
   const matchesMode = (name: string, button: string, input: string, submit: string) =>
     document.getElementById(button)?.getAttribute('aria-pressed') === String(mode === name) &&
@@ -117,10 +118,21 @@ export const shell = extract(({ document, window, lastAction }) => {
     hasFocus: !!document.activeElement && document.activeElement !== document.body,
     example: evidence?.activeExampleKey ?? null,
     card: evidence?.snapshot?.activeCardId ?? null,
+    // Each deck that is loaded afresh gets the next number.
+    epoch: evidence?.snapshot?.browserContextEpoch ?? null,
     index: evidence?.snapshot?.focusedLinkIndex ?? null,
     fragment: link?.type === 'link' && link.href.startsWith('#') ? link.href.slice(1) : null,
     hasCanvas: !!canvas?.checkVisibility() && canvas.width > 0 && canvas.height > 0,
     fallbackIncludesLink: !!link && !!lcd?.includes(link.text),
+    fallbackIncludesAnyLink: !!evidence?.render?.draw.some(
+      (command) => command.type === 'link' && lcd?.includes(command.text)
+    ),
+    offset: display?.offsetRow ?? null,
+    // The offset at the card's end: 0 on a card that fits the display.
+    lastOffset: display ? Math.max(0, display.contentRows - display.rows) : null,
+    // The focused item has been scrolled away. On a card that fits the display nothing can be, so there the
+    // properties accept no excuse for it.
+    offDisplay: display?.focusedItemShown === false && display.contentRows > display.rows,
     click: action && 'Click' in action ? action.Click.fingerprint.id : null,
     key: action && 'PressKey' in action ? action.PressKey.code : null
   };
