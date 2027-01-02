@@ -140,14 +140,15 @@ fn transport_fetch_accepts_url_at_1024_octet_boundary() {
 
 #[test]
 fn transport_map_success_payload_http_success_builds_engine_deck_input() {
-    let base = "http://example.test/index.wml".to_string();
+    let request = "http://example.test/start";
+    let redirected = "http://example.test/catalog/index.wml";
     let body = b"<wml><card id=\"home\"><p>ok</p></card></wml>";
     let response = map_success_payload_response(SuccessPayloadParams {
         status: 200,
         is_wap_scheme: false,
-        request_url: &base,
-        upstream_url: &base,
-        final_url: base.clone(),
+        request_url: request,
+        upstream_url: request,
+        final_url: redirected.into(),
         content_type: "text/vnd.wap.wml".to_string(),
         body,
         attempt: 1,
@@ -156,13 +157,18 @@ fn transport_map_success_payload_http_success_builds_engine_deck_input() {
     });
     assert!(response.ok);
     assert_eq!(response.status, 200);
+    assert!(response.error.is_none());
+    assert_eq!(response.final_url, redirected);
+    assert_eq!(
+        response.wml.as_deref().map(str::as_bytes),
+        Some(body.as_slice())
+    );
     assert_eq!(response.content_type, "text/vnd.wap.wml");
-    assert!(response.engine_deck_input.is_some());
     let deck = response
         .engine_deck_input
         .as_ref()
         .expect("engine deck input should be present");
-    assert_eq!(deck.base_url, "http://example.test/index.wml");
+    assert_eq!(deck.base_url, redirected);
     assert_eq!(deck.content_type, response.content_type);
     assert_eq!(
         response.wml.as_deref(),
@@ -570,12 +576,20 @@ fn transport_map_success_payload_wap_protocol_error_uses_original_url() {
         final_url: "wap://example.test/start.wml".to_string(),
         content_type: "text/plain".to_string(),
         body: b"bad gateway",
-        attempt: 1,
+        attempt: 2,
         elapsed_ms: 4.0,
-        request_id: None,
+        request_id: Some("wap-err"),
     });
     assert!(!response.ok);
     assert_eq!(response.final_url, "wap://example.test/start.wml");
+    assert_eq!(response.status, 500);
+    assert!(response.wml.is_none() && response.engine_deck_input.is_none());
+    let error = response.error.expect("gateway error");
+    assert_eq!(error.code, "PROTOCOL_ERROR");
+    let details = error.details.expect("correlated gateway error");
+    assert_eq!(details["requestId"], "wap-err");
+    assert_eq!(details["attempt"], 2);
+    assert_eq!(details["body"], "bad gateway");
 }
 
 #[track_caller]

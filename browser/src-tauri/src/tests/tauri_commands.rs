@@ -10,6 +10,22 @@ fn borrowed_fetch_state(state: &HostFetchState) -> tauri::State<'_, HostFetchSta
     unsafe { std::mem::transmute::<&HostFetchState, tauri::State<'_, HostFetchState>>(state) }
 }
 
+#[track_caller]
+fn assert_home_render(draw: &[DrawCmd]) {
+    assert!(
+        draw.iter().any(|cmd| matches!(cmd,
+            DrawCmd::Text { text, .. } if text.contains("Hello from Waves")
+        )),
+        "home greeting is missing: {draw:?}"
+    );
+    assert!(
+        draw.iter().any(|cmd| matches!(cmd,
+            DrawCmd::Link { text, href, focused: true, .. } if text == "Next" && href == "#next"
+        )),
+        "home must expose the focused Next link: {draw:?}"
+    );
+}
+
 #[test]
 fn tauri_command_wrappers_drive_managed_state_roundtrip() {
     let state = AppState::default();
@@ -31,13 +47,7 @@ fn tauri_command_wrappers_drive_managed_state_roundtrip() {
 
     let rendered =
         super::super::engine_render(borrowed_state(&state)).expect("render should succeed");
-    assert!(
-        rendered.draw.iter().any(|cmd| match cmd {
-            DrawCmd::Text { text, .. } => text.contains("Hello from Waves"),
-            DrawCmd::Link { text, .. } => text.contains("Next"),
-        }),
-        "render output should include deck content"
-    );
+    assert_home_render(&rendered.draw);
 
     let after_enter = super::super::engine_handle_key(
         borrowed_state(&state),
@@ -82,13 +92,7 @@ fn tauri_frame_command_wrappers_return_snapshot_and_render_together() {
         loaded.presentation.focus.as_ref().map(|focus| focus.index),
         Some(0)
     );
-    assert!(
-        loaded.render.draw.iter().any(|cmd| match cmd {
-            DrawCmd::Text { text, .. } => text.contains("Hello from Waves"),
-            DrawCmd::Link { text, .. } => text.contains("Next"),
-        }),
-        "frame load render should include deck content"
-    );
+    assert_home_render(&loaded.render.draw);
 
     let rendered = super::super::engine_render_frame(borrowed_state(&state))
         .expect("frame render should succeed");
@@ -122,16 +126,6 @@ fn tauri_frame_command_wrappers_return_snapshot_and_render_together() {
         Some("next")
     );
     assert_eq!(typed_action.presentation.card.id, "next");
-
-    super::super::engine_navigate_back_frame(borrowed_state(&state))
-        .expect("second frame back should succeed");
-
-    let advanced = super::super::engine_advance_time_ms_frame(
-        borrowed_state(&state),
-        AdvanceTimeRequest { delta_ms: 50 },
-    )
-    .expect("frame advance should succeed");
-    assert_eq!(advanced.snapshot.active_card_id.as_deref(), Some("home"));
 }
 
 #[test]
@@ -175,12 +169,17 @@ fn tauri_command_wrappers_cover_viewport_and_direct_navigation_paths() {
     )
     .expect("direct frame navigation should succeed");
     assert_eq!(frame.snapshot.active_card_id.as_deref(), Some("home"));
+    assert_eq!(
+        frame.presentation.viewport.cols, 10,
+        "resize must persist across navigation"
+    );
     assert!(
-        frame.render.draw.iter().any(|cmd| match cmd {
-            DrawCmd::Text { text, .. } => text.contains("Hello from Waves"),
-            DrawCmd::Link { text, .. } => text.contains("Next"),
-        }),
-        "frame navigation render should include deck content"
+        frame.render.draw.iter().any(|cmd| matches!(cmd,
+            DrawCmd::Link { text, href, focused: true, y, .. }
+                if text == "Next" && href == "#next" && *y > 0
+        )),
+        "the focused link should wrap below the greeting: {:?}",
+        frame.render.draw
     );
 
     let backward_frame = super::super::engine_navigate_back_to_card_frame(
@@ -808,7 +807,7 @@ fn cancellable_host_fetch_stops_before_transport_work_when_pre_cancelled() {
 }
 
 #[test]
-fn tauri_command_wrappers_handle_external_intent_and_timer_paths() {
+fn tauri_command_wrappers_set_and_clear_external_intent() {
     let state = AppState::default();
 
     super::super::engine_load_deck_context(
@@ -859,7 +858,10 @@ fn tauri_command_wrappers_handle_external_intent_and_timer_paths() {
         super::super::engine_clear_external_navigation_intent_frame(borrowed_state(&state))
             .expect("frame clear should succeed");
     assert_eq!(after_clear_frame.snapshot.external_navigation_intent, None);
+}
 
+#[test]
+fn tauri_timer_commands_share_elapsed_time_and_expire_on_the_last_millisecond() {
     let timer_state = AppState::default();
     let xml = r##"
     <wml>
@@ -887,19 +889,44 @@ fn tauri_command_wrappers_handle_external_intent_and_timer_paths() {
         },
     )
     .expect("load should succeed");
-    super::super::engine_handle_key(
+    let entered = super::super::engine_handle_key(
         borrowed_state(&timer_state),
         HandleKeyRequest {
             key: EngineKey::Enter,
         },
     )
     .expect("enter should navigate to timed card");
-    let advanced = super::super::engine_advance_time_ms(
+    assert_eq!(entered.active_card_id.as_deref(), Some("timed"));
+    assert_eq!(entered.next_timer_wakeup_ms, Some(100));
+
+    let partial = super::super::engine_advance_time_ms(
         borrowed_state(&timer_state),
-        AdvanceTimeRequest { delta_ms: 100 },
+        AdvanceTimeRequest { delta_ms: 37 },
     )
-    .expect("advance should succeed");
-    assert_eq!(advanced.active_card_id.as_deref(), Some("done"));
+    .expect("advance the shared clock");
+    assert_eq!(partial.active_card_id.as_deref(), Some("timed"));
+    assert_eq!(partial.next_timer_wakeup_ms, Some(63));
+
+    let waiting = super::super::engine_advance_time_ms_frame(
+        borrowed_state(&timer_state),
+        AdvanceTimeRequest { delta_ms: 62 },
+    )
+    .expect("stop one millisecond before expiry");
+    assert_eq!(waiting.snapshot.active_card_id.as_deref(), Some("timed"));
+    assert_eq!(waiting.snapshot.next_timer_wakeup_ms, Some(1));
+    assert_eq!(waiting.presentation.card.id, "timed");
+
+    let expired = super::super::engine_advance_time_ms_frame(
+        borrowed_state(&timer_state),
+        AdvanceTimeRequest { delta_ms: 1 },
+    )
+    .expect("expire the timer");
+    assert_eq!(expired.snapshot.active_card_id.as_deref(), Some("done"));
+    assert_eq!(expired.snapshot.next_timer_wakeup_ms, None);
+    assert_eq!(expired.presentation.card.id, "done");
+    assert!(expired.render.draw.iter().any(|cmd| matches!(cmd,
+        DrawCmd::Text { text, .. } if text == "Done"
+    )));
 }
 
 #[test]

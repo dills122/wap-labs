@@ -68,6 +68,9 @@ is `pass`, `oddity`, `blocked`, or `not-applicable`; `blocked` must name the pre
   action must stay truthful.
 - Exercise address focus, Reload, Inspector, and Help through both visible controls and platform
   shortcuts. Focused host text fields must retain ordinary typing/editing shortcuts.
+- On macOS, press Command-L from a non-editing network card. The address should be selected.
+  Press Command-R from the card to reload it. While editing a WML alias or choosing a layout,
+  verify those shortcuts leave the edit intact.
 
 ### 2. Local WML runtime
 
@@ -119,6 +122,13 @@ This section is partial until `#544` merges and the controlled fault routes exis
 - Exercise invalid address, timeout, transport failure, decode failure, invalid deck, script trap,
   and a successful retry. Record the visible phase/category, correlation ID, offered recovery
   actions, and whether the last good frame survived.
+- On macOS with the native test fixtures enabled, load `wap://localhost/examples/preferences.wml`
+  and append `X` to the alias. Enter `wap://localhost/e2e/navigation/form-recovery-a1/invalid.wmlc`
+  and **click Load**. After the error appears, type `Q` without clicking anywhere. Click Retry,
+  wait for a new request ID and type `Y`. Click the error heading and type `K`.
+  The alias must still be `GUESTX`. Click Return and
+  type `Z` to confirm editing resumes as `GUESTXZ`. Repeat the failed load with the Return key
+  in the address field and verify that the field retains focus.
 - Try a second navigation while one is active. Only the current generation may commit.
 
 ### 6. Library and Preferences

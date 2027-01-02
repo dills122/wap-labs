@@ -124,6 +124,55 @@ describe('KeyboardIntentRouter', () => {
     expect(deps.applyFocusedControlEditKey).not.toHaveBeenCalled();
   });
 
+  it('leaves navigation and text editing alone when a host view owns the keyboard', async () => {
+    const deps = createDeps();
+    const router = new KeyboardIntentRouter(deps);
+    const doc = document.implementation.createHTMLDocument();
+    const panel = doc.createElement('section');
+    panel.id = 'welcome-help-panel';
+    doc.body.append(panel);
+    for (const key of ['Enter', 'ArrowDown', 'Backspace', 'a']) {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      doc.body.dispatchEvent(event);
+      router.handleWindowKeydown(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    // Escape may already have closed the view by the time the window sees it.
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    panel.dispatchEvent(escape);
+    panel.hidden = true;
+    escape.preventDefault();
+    router.handleWindowKeydown(escape);
+    await router.whenIdle();
+    expect(deps.applyEngineKey).not.toHaveBeenCalled();
+    expect(deps.applyFocusedControlEditKey).not.toHaveBeenCalled();
+    expect(deps.navigateBackWithFallback).not.toHaveBeenCalled();
+  });
+
+  it('ignores keys on the body while recovery is visible, then resumes deck input', async () => {
+    const deps = createDeps();
+    const router = new KeyboardIntentRouter(deps);
+    const doc = document.implementation.createHTMLDocument();
+    const recovery = doc.createElement('div');
+    recovery.id = 'navigation-recovery';
+    doc.body.append(recovery);
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      doc.body.dispatchEvent(event);
+      router.handleWindowKeydown(event);
+    };
+    for (const key of ['k', 'Enter', 'Backspace', 'ArrowDown']) press(key);
+    await router.whenIdle();
+    expect(deps.applyFocusedControlEditKey).not.toHaveBeenCalled();
+    expect(deps.applyEngineKey).not.toHaveBeenCalled();
+    expect(deps.navigateBackWithFallback).not.toHaveBeenCalled();
+
+    recovery.hidden = true;
+    press('z');
+    await router.whenIdle();
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('z');
+  });
+
   it('routes an engine-key intent through applyEngineKey and reports status', async () => {
     const deps = createDeps();
     const router = new KeyboardIntentRouter(deps);

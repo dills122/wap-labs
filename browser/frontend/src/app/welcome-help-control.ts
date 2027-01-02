@@ -83,8 +83,7 @@ const setRunMode = (runModeSelectEl: HTMLSelectElement, mode: 'local' | 'network
   runModeSelectEl.dispatchEvent(new Event('change'));
 };
 
-// A mode switch briefly disables the address field while it settles, and focus() on a
-// disabled control silently fails (focus would fall back to <body>), so wait for it.
+// The address field and example picker stay disabled until their mode switch settles.
 const focusWhenEnabled = (el: HTMLInputElement | HTMLSelectElement): void => {
   if (!el.disabled) {
     el.focus();
@@ -145,7 +144,7 @@ export const bindWelcomeHelpControls = (
   const handleTryLocal = (): void => {
     hideWelcome();
     setRunMode(refs.runModeSelectEl, 'local');
-    refs.localExampleSelectEl.focus();
+    focusWhenEnabled(refs.localExampleSelectEl);
   };
   const handleConnectNetwork = (): void => {
     hideWelcome();

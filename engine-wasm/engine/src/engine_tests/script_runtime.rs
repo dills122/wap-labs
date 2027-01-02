@@ -478,8 +478,12 @@ fn vm_trap_error_category_matrix_is_explicit() {
 #[test]
 fn execute_script_ref_reports_missing_unit() {
     let mut engine = WmlEngine::new();
-    let outcome = engine.execute_script_ref_internal("missing.wmlsc", "main");
-    engine.last_script_outcome = Some(outcome);
+    let outcome = engine.execute_script_ref("missing.wmlsc".into());
+    assert!(!outcome.ok);
+    assert_eq!(
+        outcome.error_category,
+        ScriptErrorCategoryLiteral::HostBinding
+    );
     assert_eq!(engine.last_script_execution_ok(), Some(false));
     assert_eq!(
         engine.last_script_execution_trap().as_deref(),
@@ -538,14 +542,30 @@ fn script_link_returns_error_when_unit_is_missing() {
 #[test]
 fn clear_script_units_removes_registered_units() {
     let mut engine = WmlEngine::new();
-    engine.register_script_unit("unit.wmlsc".to_string(), vec![0x00]);
+    register_legacy_script_fixture(&mut engine, "unit.wmlsc", vec![0x01, 7, 0x00]);
+    assert_eq!(
+        engine.execute_script_ref("unit.wmlsc".into()).result,
+        ScriptValueLiteral::Number(7.0)
+    );
     engine.clear_script_units();
 
     let outcome = engine
-        .execute_script_ref_internal("unit.wmlsc", "main")
+        .execute_script_ref("unit.wmlsc".into())
         .trap
         .expect("missing unit should trap");
     assert_eq!(outcome, "loader: script unit not registered (unit.wmlsc)");
+
+    // Reusing this source must not route a WAP-193 unit through a stale
+    // manual entry point in the legacy VM.
+    engine.register_script_unit(
+        "unit.wmlsc".into(),
+        wmls_501_fixture_bytes(WMLS_501_MINIMAL_UNIT),
+    );
+    let replacement = engine.invoke_script_ref("unit.wmlsc".into()).unwrap();
+    assert_eq!(
+        replacement.result,
+        ScriptValueLiteral::String(String::new())
+    );
 }
 
 #[test]
@@ -595,31 +615,6 @@ fn execute_script_ref_function_missing_entry_point_traps() {
         outcome.trap.as_deref(),
         Some("loader: function entry point not registered (multi.wmlsc#missing)")
     );
-}
-
-#[test]
-fn script_link_function_dispatch_uses_registered_entry_point() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="script:multi.wmlsc#alt">Run alt</a>
-          </card>
-        </wml>
-        "##;
-    engine.load_deck(xml).expect("deck should load");
-    register_legacy_script_fixture(
-        &mut engine,
-        "multi.wmlsc",
-        vec![0x01, 1, 0x00, 0x01, 9, 0x00],
-    );
-    engine.register_script_entry_point("multi.wmlsc".to_string(), "alt".to_string(), 3);
-
-    engine
-        .handle_key("enter".to_string())
-        .expect("script alt entrypoint should execute");
-    assert_eq!(engine.last_script_execution_ok(), Some(true));
-    assert_eq!(engine.last_script_execution_trap(), None);
 }
 
 #[test]
@@ -875,7 +870,7 @@ fn execute_script_ref_is_raw_and_does_not_apply_navigation_effects() {
     unit.push(0x00);
     register_legacy_script_fixture(&mut engine, "raw-nav.wmlsc", unit);
 
-    let outcome = engine.execute_script_ref_internal("raw-nav.wmlsc", "main");
+    let outcome = engine.execute_script_ref("raw-nav.wmlsc".into());
     assert!(outcome.ok);
     assert_eq!(
         outcome.navigation_intent,
@@ -884,36 +879,15 @@ fn execute_script_ref_is_raw_and_does_not_apply_navigation_effects() {
         }
     );
     assert_eq!(engine.active_card_id().expect("active card"), "home");
-}
 
-#[test]
-fn execute_script_ref_does_not_publish_dialog_or_timer_effects() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home"><p>Home</p></card>
-        </wml>
-        "##;
-    engine.load_deck(xml).expect("deck should load");
-
-    let mut unit = Vec::new();
-    push_string(&mut unit, "hello");
-    unit.push(0x20);
-    unit.push(0x05);
-    unit.push(0x01); // alert(message)
-    unit.push(0x01);
-    unit.push(25);
-    push_string(&mut unit, "otp");
-    unit.push(0x20);
-    unit.push(0x08);
-    unit.push(0x02); // setTimer(delay, token)
-    unit.push(0x00);
-    register_legacy_script_fixture(&mut engine, "raw-effects.wmlsc", unit);
-
-    let outcome = engine.execute_script_ref_internal("raw-effects.wmlsc", "main");
-    assert!(outcome.ok);
-    assert!(engine.last_script_dialog_requests().is_empty());
-    assert!(engine.last_script_timer_requests().is_empty());
+    // An unrelated invocation must not apply the previous raw execution's go.
+    engine.register_script_unit(
+        "noop.wmlsc".into(),
+        wmls_501_fixture_bytes(WMLS_501_MINIMAL_UNIT),
+    );
+    engine.invoke_script_ref("noop.wmlsc".into()).unwrap();
+    assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+    assert!(!engine.navigate_back());
 }
 
 #[test]
@@ -1136,16 +1110,7 @@ fn fatal_invocation_failure_keeps_engine_recoverable() {
     );
 }
 
-#[test]
-fn invoke_script_ref_records_dialog_and_timer_effect_traces() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home"><p>Home</p></card>
-        </wml>
-        "##;
-    engine.load_deck(xml).expect("deck should load");
-
+pub(super) fn register_dialog_and_timer_fixture(engine: &mut WmlEngine) {
     let mut unit = Vec::new();
     push_string(&mut unit, "wake up");
     unit.push(0x20);
@@ -1162,26 +1127,21 @@ fn invoke_script_ref_records_dialog_and_timer_effect_traces() {
     unit.push(0x09);
     unit.push(0x01); // clearTimer(token)
     unit.push(0x00);
-    register_legacy_script_fixture(&mut engine, "effects.wmlsc", unit);
+    register_legacy_script_fixture(engine, "effects.wmlsc", unit);
+}
 
+#[test]
+fn invoke_script_ref_publishes_dialog_and_timer_effects_only_for_that_invocation() {
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck(r#"<wml><card id="home"><p>Home</p></card></wml>"#)
+        .unwrap();
+    register_dialog_and_timer_fixture(&mut engine);
     let outcome = engine
-        .invoke_script_ref_internal("effects.wmlsc", "main", &[])
+        .invoke_script_ref("effects.wmlsc".into())
         .expect("invoke should succeed");
-    assert!(outcome.result != ScriptValueLiteral::Invalid { invalid: true });
-
-    let traces = engine.trace_entries();
-    assert!(
-        traces.iter().any(|entry| entry.kind == "DIALOG_ALERT"),
-        "missing dialog trace"
-    );
-    assert!(
-        traces.iter().any(|entry| entry.kind == "TIMER_SCHEDULE"),
-        "missing timer schedule trace"
-    );
-    assert!(
-        traces.iter().any(|entry| entry.kind == "TIMER_CANCEL"),
-        "missing timer cancel trace"
-    );
+    assert_eq!(outcome.result, ScriptValueLiteral::Bool(true));
+    assert_trace_kinds_subsequence(&engine, &["DIALOG_ALERT", "TIMER_SCHEDULE", "TIMER_CANCEL"]);
 
     assert_eq!(
         engine.last_script_dialog_requests(),
@@ -1201,15 +1161,28 @@ fn invoke_script_ref_records_dialog_and_timer_effect_traces() {
             },
         ]
     );
+
+    // Start each path with published requests. An initially empty queue
+    // cannot expose stale requests left over from a prior invocation.
+    let mut aborted = engine.clone();
+    aborted
+        .invoke_script_ref("missing.wmlsc".into())
+        .unwrap_err();
+    assert!(aborted.last_script_dialog_requests().is_empty());
+    assert!(aborted.last_script_timer_requests().is_empty());
+
+    assert!(engine.execute_script_ref("effects.wmlsc".into()).ok);
+    assert!(engine.last_script_dialog_requests().is_empty());
+    assert!(engine.last_script_timer_requests().is_empty());
 }
 
 #[test]
-fn wmlbrowser_script_go_fragment_applies_at_post_invocation_boundary() {
+fn script_link_dispatches_named_entry_point_and_applies_its_navigation() {
     let mut engine = WmlEngine::new();
     let xml = r##"
         <wml>
           <card id="home">
-            <a href="script:nav.wmlsc#main">Script go</a>
+            <a href="script:nav.wmlsc#alt">Script go</a>
           </card>
           <card id="next">
             <p>Next</p>
@@ -1217,18 +1190,26 @@ fn wmlbrowser_script_go_fragment_applies_at_post_invocation_boundary() {
         </wml>
         "##;
     engine.load_deck(xml).expect("deck should load");
-    let mut unit = Vec::new();
+    // Both entry points succeed, but only alt requests navigation.
+    let mut unit = vec![0x00]; // main: halt
     push_string(&mut unit, "#next");
     unit.push(0x20);
     unit.push(0x03);
     unit.push(0x01);
     unit.push(0x00);
     register_legacy_script_fixture(&mut engine, "nav.wmlsc", unit);
+    engine.register_script_entry_point("nav.wmlsc".into(), "alt".into(), 1);
 
     engine
         .handle_key("enter".to_string())
         .expect("script go should apply post invocation");
+    assert_eq!(engine.last_script_execution_ok(), Some(true));
+    assert_eq!(engine.last_script_execution_trap(), None);
     assert_eq!(engine.active_card_id().expect("active card"), "next");
+    assert_eq!(engine.external_navigation_intent(), None);
+    assert!(engine.navigate_back());
+    assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+    assert!(!engine.navigate_back());
 }
 
 #[test]

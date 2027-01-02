@@ -1,5 +1,4 @@
 import type { HostSessionState } from '../../../contracts/transport';
-import type { EngineRuntimeSnapshot } from '../../../contracts/engine';
 import type { TauriHostClient } from '../../../contracts/generated/tauri-host-client';
 import { isTauri } from '@tauri-apps/api/core';
 import { BrowserController } from './browser-controller';
@@ -61,10 +60,12 @@ export interface BrowserApplicationOptions {
   now?: () => number;
 }
 
+// Tauri serializes an inactive editor as null. Story snapshots can omit it.
 export const isWmlCommandEditingContext = (
-  snapshot: Pick<EngineRuntimeSnapshot, 'focusedInputEditName' | 'focusedSelectEditName'> | null
+  snapshot: { focusedInputEditName?: string | null; focusedSelectEditName?: string | null } | null
 ): boolean =>
-  snapshot?.focusedInputEditName !== undefined || snapshot?.focusedSelectEditName !== undefined;
+  typeof snapshot?.focusedInputEditName === 'string' ||
+  typeof snapshot?.focusedSelectEditName === 'string';
 
 export const composeBrowserApplication = (
   hostClient: TauriHostClient,

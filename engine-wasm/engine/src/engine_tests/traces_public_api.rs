@@ -3,32 +3,35 @@ use super::*;
 #[test]
 fn trace_entries_record_key_and_actions() {
     let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="#next">Next</a>
-          </card>
-          <card id="next">
-            <p>Next</p>
-          </card>
-        </wml>
-        "##;
-    engine.load_deck(xml).expect("deck should load");
-    engine
-        .handle_key("enter".to_string())
-        .expect("enter should navigate");
+    engine.load_deck(FIXTURE_MIXED_INLINE_TEXT_LINKS).unwrap();
+    engine.clear_trace_entries();
+    for key in ["down", "enter", "up"] {
+        engine.handle_key(key.into()).unwrap();
+    }
 
-    assert!(!engine.trace_entries.is_empty());
-    assert!(
-        engine.trace_entries.iter().any(|entry| entry.kind == "KEY"),
-        "expected KEY trace entry"
-    );
-    assert!(
-        engine
-            .trace_entries
-            .iter()
-            .any(|entry| entry.kind == "ACTION_FRAGMENT"),
-        "expected ACTION_FRAGMENT trace entry"
+    // Key and fragment entries describe the source focus at dispatch time.
+    // The next key sees the destination card and its reset focus.
+    let trace = engine.trace_entries();
+    let dispatches: Vec<_> = trace
+        .iter()
+        .filter(|entry| matches!(entry.kind.as_str(), "KEY" | "ACTION_FRAGMENT"))
+        .map(|entry| {
+            (
+                entry.kind.as_str(),
+                entry.detail.as_str(),
+                entry.active_card_id.as_deref(),
+                entry.focused_link_index,
+            )
+        })
+        .collect();
+    assert_eq!(
+        dispatches,
+        [
+            ("KEY", "key=down", Some("home"), 0),
+            ("KEY", "key=enter", Some("home"), 1),
+            ("ACTION_FRAGMENT", "final", Some("home"), 1),
+            ("KEY", "key=up", Some("final"), 0),
+        ]
     );
 }
 

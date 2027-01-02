@@ -51,7 +51,10 @@ const CONTROLS = Object.freeze({
   statusMessage: '#status-root',
   announcer: '#live-announcer',
   toast: '#toast',
+  // The error toast while it sits inside the recovery panel, in place of the error message.
+  failureToast: '#navigation-recovery #toast.toast-error',
   failure: '#navigation-phase-bar',
+  recovery: '#navigation-recovery',
   failureTitle: '#navigation-error-title',
   failureMessage: '#navigation-error-message',
   failureRequest: '#navigation-correlation-id',

@@ -7,7 +7,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 
 // Opens the browser story on its own dev server and browser. Both close when test `t` ends.
 export async function openStory(t, query = '') {
-  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0 } });
+  // Without a file watcher, rebuilding the story fixtures cannot reload the page in mid-test.
+  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0, watch: null } });
   t.after(() => server.close());
   await server.listen();
   const browser = await chromium.launch();

@@ -35,56 +35,6 @@ fn typed_post_intent(payload: &str) -> FetchRequestIntent {
 }
 
 #[test]
-fn fetch_deck_assigns_request_id_when_missing_or_blank() {
-    let mut missing = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: None,
-        request_policy: None,
-    };
-    ensure_request_id(&mut missing);
-    let generated = missing.request_id.clone().unwrap_or_default();
-    assert!(
-        generated.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "expected generated request id to use waves-fetch-* prefix"
-    );
-
-    let mut blank = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: Some("   ".to_string()),
-        request_policy: None,
-    };
-    ensure_request_id(&mut blank);
-    let generated_blank = blank.request_id.unwrap_or_default();
-    assert!(
-        generated_blank.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "blank request id should be replaced with generated id"
-    );
-}
-
-#[test]
-fn fetch_deck_preserves_non_blank_request_id() {
-    let mut request = FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: None,
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: Some("req-123".to_string()),
-        request_policy: None,
-    };
-    ensure_request_id(&mut request);
-    assert_eq!(request.request_id.as_deref(), Some("req-123"));
-}
-
-#[test]
 fn default_fetch_destination_policy_defaults_to_public_only() {
     let policy = with_env_removed_locked(super::waves_config::FETCH_DESTINATION_POLICY_ENV, || {
         default_fetch_destination_policy()
@@ -161,54 +111,51 @@ fn default_fetch_transport_fallback_reads_gateway_bridge() {
 }
 
 #[test]
-fn next_request_id_sequence_has_expected_prefix() {
-    let first = super::next_request_id();
-    let second = super::next_request_id();
-    assert!(first.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX));
-    assert!(second.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX));
-    assert_ne!(first, second, "request ids should be unique");
-}
-
-#[test]
 fn health_command_returns_expected_string() {
     assert_eq!(health(), super::waves_config::HEALTH_RESPONSE);
 }
 
-#[test]
-fn fetch_deck_command_keeps_caller_request_id_in_error_details() {
+fn rejected_fetch_request_id(request_id: Option<&str>) -> String {
+    // A POST without an intent fails before network I/O and carries the host correlation ID.
     let response = fetch_deck(FetchDeckRequest {
         url: "http://example.test".to_string(),
         method: Some("POST".to_string()),
         headers: None,
         timeout_ms: None,
         retries: None,
-        request_id: Some("caller-id-7".to_string()),
+        request_id: request_id.map(str::to_owned),
         request_policy: None,
     });
     assert!(!response.ok);
     assert_eq!(
-        detail_string(&response, "requestId").as_deref(),
-        Some("caller-id-7")
+        response.error.as_ref().map(|err| err.code.as_str()),
+        Some("INVALID_REQUEST")
+    );
+    detail_string(&response, "requestId").expect("rejection should identify its request")
+}
+
+#[test]
+fn fetch_deck_command_keeps_caller_request_id_in_error_details() {
+    assert_eq!(
+        rejected_fetch_request_id(Some("caller-id-7")),
+        "caller-id-7"
     );
 }
 
 #[test]
-fn fetch_deck_command_generates_request_id_when_missing() {
-    let response = fetch_deck(FetchDeckRequest {
-        url: "http://example.test".to_string(),
-        method: Some("POST".to_string()),
-        headers: None,
-        timeout_ms: None,
-        retries: None,
-        request_id: None,
-        request_policy: None,
-    });
-    assert!(!response.ok);
-    let generated = detail_string(&response, "requestId").unwrap_or_default();
-    assert!(
-        generated.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
-        "expected generated request id in transport error details"
-    );
+fn fetch_deck_command_assigns_distinct_ids_to_missing_and_blank_requests() {
+    let mut seen = std::collections::HashSet::new();
+    for input in [None, Some("   "), None, Some("")] {
+        let id = rejected_fetch_request_id(input);
+        assert!(
+            id.starts_with(super::waves_config::FETCH_REQUEST_ID_PREFIX),
+            "unexpected request ID {id:?}"
+        );
+        assert!(
+            seen.insert(id.clone()),
+            "reused request ID {id:?} for {input:?}"
+        );
+    }
 }
 
 #[test]
@@ -531,10 +478,11 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
         },
     ];
 
-    let _guard = env_lock().lock().expect("env lock should succeed");
+    let guard = env_lock().lock().expect("env lock should succeed");
     let previous_profile = std::env::var(super::waves_config::FETCH_TRANSPORT_PROFILE_ENV).ok();
     let previous_fallback = std::env::var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV).ok();
 
+    let mut results = Vec::new();
     for case in cases {
         if let Some(profile) = case.configured_profile {
             std::env::set_var(super::waves_config::FETCH_TRANSPORT_PROFILE_ENV, profile);
@@ -550,33 +498,28 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
             std::env::remove_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV);
         }
 
-        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::<
-            Option<lowband_transport_rust::FetchTransportProfile>,
-        >::new()));
-        let calls_for_closure = std::sync::Arc::clone(&calls);
+        let request = FetchDeckRequest {
+            url: case.url.to_string(),
+            method: Some(case.method.to_string()),
+            headers: None,
+            timeout_ms: Some(100),
+            retries: Some(0),
+            request_id: Some(format!("req-fallback-{}", case.name.replace(' ', "-"))),
+            request_policy: Some(FetchRequestPolicy {
+                destination_policy: Some(FetchDestinationPolicy::AllowPrivate),
+                cache_control: Some(FetchCacheControlPolicy::NoCache),
+                referer_url: None,
+                post_context: None,
+                request_intent: None,
+                ua_capability_profile: None,
+            }),
+        };
+        let calls = std::cell::RefCell::new(Vec::new());
         let response = super::super::fetch_host::fetch_deck_with_transport_executor(
-            FetchDeckRequest {
-                url: case.url.to_string(),
-                method: Some(case.method.to_string()),
-                headers: None,
-                timeout_ms: Some(100),
-                retries: Some(0),
-                request_id: Some(format!("req-fallback-{}", case.name.replace(' ', "-"))),
-                request_policy: Some(FetchRequestPolicy {
-                    destination_policy: Some(FetchDestinationPolicy::AllowPrivate),
-                    cache_control: None,
-                    referer_url: None,
-                    post_context: None,
-                    request_intent: None,
-                    ua_capability_profile: None,
-                }),
-            },
-            move |_request, profile| {
-                let attempt = {
-                    let mut recorded = calls_for_closure.lock().expect("calls lock should succeed");
-                    recorded.push(profile);
-                    recorded.len()
-                };
+            request.clone(),
+            |sent, profile| {
+                calls.borrow_mut().push((sent, profile));
+                let attempt = calls.borrow().len();
                 if (attempt == 1 && case.initial_response_ok) || attempt == 2 {
                     return mock_fetch_ok(case.url, "text/vnd.wap.wml", BASIC_NAV_WML);
                 }
@@ -601,20 +544,7 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
             },
         );
 
-        let recorded = calls.lock().expect("calls lock should succeed");
-        assert_eq!(response.ok, case.expected_ok, "{} response", case.name);
-        assert_eq!(
-            recorded.as_slice(),
-            case.expected_profiles,
-            "{} transport sequence",
-            case.name
-        );
-        assert_eq!(
-            recorded.len(),
-            case.expected_profiles.len(),
-            "{} request count",
-            case.name
-        );
+        results.push((case, request, response.ok, calls.into_inner()));
     }
 
     if let Some(old) = previous_profile {
@@ -626,6 +556,27 @@ fn fetch_deck_command_gateway_fallback_uses_effective_request_profile() {
         std::env::set_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV, old);
     } else {
         std::env::remove_var(super::waves_config::FETCH_TRANSPORT_FALLBACK_ENV);
+    }
+    // Restore the environment before any failed assertion can poison other fetch tests.
+    drop(guard);
+
+    for (case, request, ok, calls) in results {
+        assert_eq!(ok, case.expected_ok, "{} response", case.name);
+        let profiles: Vec<_> = calls.iter().map(|(_, profile)| *profile).collect();
+        assert_eq!(
+            profiles, case.expected_profiles,
+            "{} transport sequence",
+            case.name
+        );
+        for (sent, _) in calls {
+            // A fallback changes the route but still carries the original request.
+            assert_eq!(sent.url, request.url, "{}", case.name);
+            assert_eq!(sent.method, request.method, "{}", case.name);
+            assert_eq!(sent.request_id, request.request_id, "{}", case.name);
+            assert_eq!(sent.request_policy, request.request_policy, "{}", case.name);
+            assert_eq!(sent.timeout_ms, request.timeout_ms, "{}", case.name);
+            assert_eq!(sent.retries, request.retries, "{}", case.name);
+        }
     }
 }
 

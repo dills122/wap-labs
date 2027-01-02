@@ -1,0 +1,115 @@
+import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
+import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
+
+// The only file here that says how the suites find the Waves host controls. The suites cannot import
+// the Playwright driver, so these ids repeat the ones in ../web/waves-page.mjs, under the same names
+// where both have the control. Bombadil bundles this file into the page, so extractors can use it.
+export const ids = {
+  back: 'btn-back',
+  reload: 'btn-reload',
+  address: 'fetch-url',
+  go: 'btn-fetch-url',
+  routeBundled: 'btn-mode-local',
+  routeNetwork: 'btn-mode-network',
+  example: 'local-example',
+  loadExample: 'btn-load-local',
+  library: 'btn-library',
+  libraryView: 'library-surface',
+  libraryClose: 'btn-library-close',
+  preferences: 'btn-preferences',
+  preferencesView: 'preferences-surface',
+  preferencesClose: 'btn-preferences-close',
+  tools: 'btn-inspector',
+  toolsView: 'developer-tools-workspace',
+  snapshot: 'btn-snapshot',
+  render: 'btn-render',
+  help: 'btn-welcome-toggle',
+  helpView: 'welcome-help-panel',
+  startTour: 'btn-start-tour',
+  tryExamples: 'btn-try-local-examples',
+  connectNetwork: 'btn-connect-network',
+  deck: 'viewport',
+  deckInput: 'viewport-text-input',
+  up: 'btn-up',
+  ok: 'btn-enter',
+  down: 'btn-down',
+  recovery: 'navigation-recovery',
+  retry: 'btn-navigation-retry',
+  editAddress: 'btn-navigation-change-route',
+  details: 'btn-navigation-details',
+  dismiss: 'btn-navigation-return'
+};
+export const tabIdPrefix = 'devtools-tab-';
+export const tabIds = ['overview', 'transport', 'runtime', 'inspector', 'timeline', 'source'].map(
+  (name) => tabIdPrefix + name
+);
+// Parts that have no id.
+export const selectors = {
+  shell: '.browser-shell',
+  deckCanvas: '#viewport .viewport-canvas',
+  deckText: '[data-canvas-text-fallback]',
+  navigationStatus: '[data-devtools-value="navigation-status"]',
+  selectedTab: '[role="tab"][aria-selected="true"]',
+  tabStop: '[role="tab"][tabindex="0"]',
+  tabPanel: '[role="tabpanel"]'
+};
+
+// Only the Waves story entry exposes this bridge. Keep state small and readable in Inspect.
+export const shell = extract(({ document, window, lastAction }) => {
+  const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
+  const visible = (id: string) =>
+    document.getElementById(id)?.checkVisibility({ visibilityProperty: true }) ?? false;
+  const viewIds = {
+    viewport: ids.deck,
+    welcome: ids.helpView,
+    library: ids.libraryView,
+    preferences: ids.preferencesView
+  };
+  const action = typeof lastAction === 'object' ? lastAction : null;
+  const link = evidence?.render?.draw.find((command) => command.type === 'link' && command.focused);
+  const canvas = document.querySelector<HTMLCanvasElement>(selectors.deckCanvas);
+  const lcd = document.querySelector(selectors.deckText)?.textContent;
+  const mode = evidence?.session.runMode;
+  const matchesMode = (name: string, button: string, input: string, submit: string) =>
+    document.getElementById(button)?.getAttribute('aria-pressed') === String(mode === name) &&
+    visible(input) === (mode === name) &&
+    visible(submit) === (mode === name);
+  return {
+    ready: document.body?.dataset.storyTarget === 'waves-browser' && !!evidence?.snapshot,
+    phase: document.body?.dataset.bootPhase ?? null,
+    view: document.querySelector(selectors.shell)?.getAttribute('data-host-view') ?? null,
+    visible: Object.entries(viewIds)
+      .filter(([, id]) => visible(id))
+      .map(([name]) => name),
+    mode: mode ?? null,
+    controlsMatch:
+      matchesMode('local', ids.routeBundled, ids.example, ids.loadExample) &&
+      matchesMode('network', ids.routeNetwork, ids.address, ids.go),
+    focus: document.activeElement?.id ?? null,
+    example: evidence?.activeExampleKey ?? null,
+    card: evidence?.snapshot?.activeCardId ?? null,
+    index: evidence?.snapshot?.focusedLinkIndex ?? null,
+    fragment: link?.type === 'link' && link.href.startsWith('#') ? link.href.slice(1) : null,
+    hasCanvas: !!canvas?.checkVisibility() && canvas.width > 0 && canvas.height > 0,
+    fallbackIncludesLink: !!link && !!lcd?.includes(link.text),
+    click: action && 'Click' in action ? action.Click.fingerprint.id : null,
+    key: action && 'PressKey' in action ? action.PressKey.code : null
+  };
+});
+
+export const buttonClicks = (...wanted: string[]) =>
+  clicks.filter(
+    (action) =>
+      typeof action === 'object' &&
+      'Click' in action &&
+      wanted.includes(action.Click.fingerprint.id ?? '')
+  );
+
+export const pressKeys = (...codes: number[]) =>
+  actions(() => codes.map((code) => ({ PressKey: { code } })));
+
+export const whenReady = (interactions: ReturnType<typeof weighted>) =>
+  weighted([
+    [10, interactions.when(() => shell.current.ready)],
+    [1, 'Wait']
+  ]);

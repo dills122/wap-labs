@@ -37,6 +37,7 @@ const createRefs = (): BrowserShellRefs => {
     <div id="navigation-recovery" hidden>
       <strong id="navigation-error-title"></strong>
       <span id="navigation-error-message"></span>
+      <button id="btn-navigation-retry"></button>
       <button id="btn-navigation-return"></button>
     </div>
   `;
@@ -150,6 +151,36 @@ describe('BrowserPresenter', () => {
 
     presenter.clearNavigationPresentation();
     expect(refs.navigationPhaseBarEl?.hidden).toBe(true);
+  });
+
+  it('focuses Retry when WebKit leaves focus on the body and respects an active address field', () => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const bar = refs.navigationPhaseBarEl!;
+    document.body.append(bar, refs.fetchUrlInput);
+    const fail = () =>
+      presenter.showNavigationFailure(
+        'gateway timed out',
+        {
+          layer: 'gateway',
+          category: 'GATEWAY_TIMEOUT',
+          requestId: 'waves-navigation-2-1',
+          requestedUrl: 'wap://example.test/start.wml'
+        },
+        true
+      );
+    try {
+      expect(document.activeElement).toBe(document.body);
+      fail();
+      expect(document.activeElement).toBe(bar.querySelector('#btn-navigation-retry'));
+      presenter.clearNavigationPresentation();
+      refs.fetchUrlInput.focus();
+      fail();
+      expect(document.activeElement).toBe(refs.fetchUrlInput);
+    } finally {
+      bar.remove();
+      refs.fetchUrlInput.remove();
+    }
   });
 
   it('clears viewport skeleton after first render', () => {
@@ -368,6 +399,41 @@ describe('BrowserPresenter', () => {
     presenter.setViewportSkeleton(false);
 
     expect(refs.viewportEl.textContent).toContain('hello');
+  });
+
+  it.each(['active', 'queued'])('clears only the %s recovery error on Return', (position) => {
+    vi.useFakeTimers();
+    try {
+      const refs = createRefs();
+      const presenter = new BrowserPresenter(refs, initialSession, 20);
+      const unrelated = 'Script error in the current deck';
+      if (position === 'queued') presenter.showToast(unrelated, 'error', 1000);
+      presenter.showNavigationFailure(
+        'gateway timed out',
+        {
+          layer: 'gateway',
+          category: 'GATEWAY_TIMEOUT',
+          requestId: 'waves-navigation-2-1',
+          requestedUrl: 'wap://example.test/start.wml'
+        },
+        true
+      );
+      const failure = WAVES_COPY.status.fetchFailed('gateway timed out');
+      presenter.showToast(failure, 'error', 500, false);
+      presenter.setStatus(failure);
+      if (position === 'active') presenter.showToast(unrelated, 'error', 1000);
+
+      presenter.clearNavigationPresentation();
+      presenter.setStatus(WAVES_COPY.navigation.returnedToDeck);
+      expect(refs.toastEl.textContent).toBe(unrelated);
+      vi.advanceTimersByTime(500);
+      expect(refs.toastEl.className).toBe('toast toast-error');
+      vi.advanceTimersByTime(500);
+      expect(refs.toastEl.className).toBe('toast toast-hidden');
+      expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.navigation.returnedToDeck);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('queues a toast instead of clobbering one that is still showing', () => {

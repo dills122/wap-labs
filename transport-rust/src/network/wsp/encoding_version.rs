@@ -221,28 +221,48 @@ mod tests {
     }
 
     #[test]
-    fn outbound_extension_header_requires_negotiated_page_for_binary_encoding() {
-        let policy = WspEncodingVersionPolicy::default();
-        assert_eq!(
-            determine_outbound_header_encoding(
-                "X-Wap-Ack",
-                0x40,
-                Some(WspEncodingVersion::V1_4),
-                &[],
-                policy,
+    fn extension_headers_require_both_the_negotiated_page_and_its_minimum_version() {
+        use BinaryHeaderEncodingDecision::{UnsupportedCodePage, UseBinary, UseTextFallback};
+        use IncomingBinaryHeaderStatus::{
+            Accepted, UnsupportedCodePage as WrongPage, UnsupportedEncodingVersion,
+        };
+        let policy = WspEncodingVersionPolicy {
+            default_extension_page_version: WspEncodingVersion::V1_3,
+            ..Default::default()
+        };
+        for (pages, version, outbound, inbound) in [
+            (
+                &[][..],
+                WspEncodingVersion::V1_4,
+                UseTextFallback,
+                WrongPage,
             ),
-            BinaryHeaderEncodingDecision::UseTextFallback
-        );
-        assert_eq!(
-            determine_outbound_header_encoding(
-                "X-Wap-Ack",
-                0x40,
-                Some(WspEncodingVersion::V1_4),
+            (
+                &[0x41],
+                WspEncodingVersion::V1_4,
+                UseTextFallback,
+                WrongPage,
+            ),
+            (
                 &[0x40],
-                policy,
+                WspEncodingVersion::V1_2,
+                UnsupportedCodePage,
+                UnsupportedEncodingVersion,
             ),
-            BinaryHeaderEncodingDecision::UseBinary
-        );
+            (&[0x41, 0x40], WspEncodingVersion::V1_3, UseBinary, Accepted),
+            (&[0x40], WspEncodingVersion::V1_4, UseBinary, Accepted),
+        ] {
+            assert_eq!(
+                determine_outbound_header_encoding("X-Wap-Ack", 0x40, Some(version), pages, policy),
+                outbound,
+                "{pages:?} {version:?}"
+            );
+            assert_eq!(
+                incoming_binary_header_status("X-Wap-Ack", 0x40, Some(version), pages, policy),
+                inbound,
+                "{pages:?} {version:?}"
+            );
+        }
     }
 
     #[test]
@@ -304,6 +324,11 @@ mod tests {
         );
 
         cache.remember("gateway", WspEncodingVersion { major: 2, minor: 0 });
+        cache.remember("origin", WspEncodingVersion::V1_1);
+        assert_eq!(
+            cache.supported_version("origin", policy),
+            WspEncodingVersion::V1_1
+        );
         assert_eq!(
             cache.supported_version("gateway", policy),
             WspEncodingVersion::V1_4
@@ -315,6 +340,10 @@ mod tests {
             WspEncodingVersion::V1_3
         );
         cache.forget("gateway");
+        assert_eq!(
+            cache.supported_version("origin", policy),
+            WspEncodingVersion::V1_1
+        );
         assert_eq!(
             cache.supported_version("gateway", policy),
             WspEncodingVersion::V1_2

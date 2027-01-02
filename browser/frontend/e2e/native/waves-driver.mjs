@@ -7,6 +7,8 @@ const SELECTORS = Object.freeze({
   go: '#btn-fetch-url',
   back: '#btn-back',
   reload: '#btn-reload',
+  retry: '#btn-navigation-retry',
+  returnToDeck: '#btn-navigation-return',
   viewport: '#viewport',
   toast: '#toast',
   status: '#status',
@@ -97,6 +99,8 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
   };
   const readText = async (element) =>
     driver.executeScript('return arguments[0].textContent ?? "";', element);
+  const isVisibleError = async (toast) =>
+    (await toast.isDisplayed()) && (await toast.getAttribute('class')).split(/\s+/).includes('toast-error');
   const compactVisibleText = (value) => value.replace(/\s+/g, '');
   const readStatusText = async (element) =>
     driver.executeScript(
@@ -278,6 +282,24 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       await sendViewportKeys(value);
     },
 
+    // Use the actual keyboard target. Refocusing the viewport here can hide
+    // lost focus after a softkey or a navigation recovery action.
+    async pressFocusedKey(key) {
+      await driver.actions({ async: true }).sendKeys(keys[key] ?? key).perform();
+    },
+
+    async retryNavigation() {
+      await (await find(SELECTORS.retry)).click();
+    },
+
+    async clickNavigationErrorTitle() {
+      await (await find('#navigation-error-title')).click();
+    },
+
+    async returnToDeck() {
+      await (await find(SELECTORS.returnToDeck)).click();
+    },
+
     async goBack() {
       await (await find(SELECTORS.back)).click();
     },
@@ -386,14 +408,16 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       return { text, tone, displayed };
     },
 
+    async isErrorToastVisible() {
+      return isVisibleError(await find(SELECTORS.toast));
+    },
+
     async waitForScriptFailure() {
       const toast = await find(SELECTORS.toast);
       return waitUntil(async () => {
         const text = await readText(toast);
         if (!text.includes('Script error (host binding error):')) return false;
-        if (!(await toast.isDisplayed())) return false;
-        const className = await toast.getAttribute('class');
-        return className.split(/\s+/).includes('toast-error') ? text : false;
+        return (await isVisibleError(toast)) ? text : false;
       }, { description: 'visible fatal script error' });
     },
 

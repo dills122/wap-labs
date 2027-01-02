@@ -1,7 +1,7 @@
 import type { WvStatusPanel } from '../components/status-panel';
 import { bindHandsetScaleControl } from './handset-scale-control';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
-import { bindHostView } from './host-view';
+import { bindHostView, inspectorVisible } from './host-view';
 import { bindWelcomeHelpControls } from './welcome-help-control';
 import { WAVES_CONFIG } from './waves-config';
 import { bindDeveloperToolsWorkspace } from './developer-tools-workspace';
@@ -187,11 +187,11 @@ export const mountBrowserShell = (
 
   if (utilityRailPanelEl && inspectorButtonEl) {
     const syncInspectorPresentation = (): void => {
-      inspectorButtonEl.setAttribute('aria-expanded', String(utilityRailPanelEl.open));
+      inspectorButtonEl.setAttribute('aria-expanded', String(inspectorVisible(document)));
       devDrawerEl.open = utilityRailPanelEl.open;
     };
     inspectorButtonEl.addEventListener('click', () => {
-      utilityRailPanelEl.open = !utilityRailPanelEl.open;
+      utilityRailPanelEl.open = !inspectorVisible(document);
       syncInspectorPresentation();
     });
     const inspectorTab =

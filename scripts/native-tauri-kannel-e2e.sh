@@ -20,19 +20,27 @@ if [ "${#KANNEL_ADMIN_PASSWORD}" -lt 4 ]; then
   exit 2
 fi
 
-if [ "$(uname -s)" != "Linux" ]; then
-  echo "native Tauri WebDriver smoke requires Linux (tauri-driver does not support macOS)" >&2
-  exit 1
-fi
+MAC_MODE=""
+case "$(uname -s):${1:-}" in
+  Linux:) set -- tauri-driver WebKitWebDriver ;;
+  Darwin:--macos-ui | Darwin:--macos-address | Darwin:--macos-address-foreground)
+    MAC_MODE="$1"
+    set -- clang codesign
+    ;;
+  *)
+    echo "Use Linux for WebDriver or --macos-ui on macOS for WKWebView" >&2
+    exit 1
+    ;;
+esac
 
-for required_command in docker pnpm cargo tauri-driver WebKitWebDriver; do
+for required_command in docker pnpm cargo "$@"; do
   if ! command -v "${required_command}" >/dev/null 2>&1; then
     echo "missing required command: ${required_command}" >&2
     exit 1
   fi
 done
 
-if [ -z "${DISPLAY:-}" ]; then
+if [ -z "${MAC_MODE:-}" ] && [ -z "${DISPLAY:-}" ]; then
   echo "DISPLAY is unset; run this smoke under xvfb-run or an X11 session" >&2
   exit 1
 fi
@@ -43,6 +51,7 @@ ARTIFACT_DIR="$(mktemp -d "${ARTIFACT_ROOT}/run.XXXXXX")"
 RUN_NONCE="${NATIVE_E2E_RUN_NONCE:-$(basename "${ARTIFACT_DIR}")}"
 COMPOSE_PROJECT="$(node "${ENVIRONMENT_CLI}" run-id "${RUN_NONCE}" "$$")"
 COMPOSE_OWNED=0
+MAC_BUILD_DIR=""
 WML_ORIGIN_INSTANCE_ID="${COMPOSE_PROJECT}"
 export WML_ORIGIN_INSTANCE_ID
 export NATIVE_E2E_RUN_ID="${COMPOSE_PROJECT}"
@@ -75,6 +84,9 @@ cleanup() {
   exit_code="$?"
   cleanup_failed=0
   trap - EXIT
+  if [ -n "${MAC_BUILD_DIR}" ]; then
+    rm -rf "${MAC_BUILD_DIR}" || cleanup_failed=1
+  fi
   if [ "${COMPOSE_OWNED}" -eq 1 ]; then
     (
       compose_e2e ps --all >"${ARTIFACT_DIR}/docker-compose-ps.txt" 2>&1 || cleanup_failed=1
@@ -180,6 +192,16 @@ export NATIVE_E2E_APP_BINARY="${NATIVE_E2E_APP_BINARY:-${ROOT_DIR}/browser/src-t
 export NATIVE_E2E_ARTIFACT_DIR="${ARTIFACT_DIR}"
 export WML_METRICS_URL
 export WML_PUBLIC_BASE
+
+if [ -n "${MAC_MODE:-}" ]; then
+  echo "==> Running WKWebView UI tests ${MAC_MODE}"
+  MAC_BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/waves-address.XXXXXX")"
+  sh browser/frontend/e2e/native/macos/build.sh "${MAC_BUILD_DIR}"
+  export NATIVE_E2E_APP_BINARY="${MAC_BUILD_DIR}/Waves.app/Contents/MacOS/Waves"
+  node browser/frontend/scripts/native-tauri-kannel-e2e.mjs "${MAC_MODE}"
+  exit 0
+fi
+
 export WEBKIT_DISABLE_COMPOSITING_MODE="${WEBKIT_DISABLE_COMPOSITING_MODE:-1}"
 
 {

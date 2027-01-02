@@ -15,6 +15,8 @@ client. `browser-story.html` is a separate test-only entry that uses the same co
 and DOM shell with a WASM-backed host client. Only that entry installs
 `window.__WAVENAV_STORY_EVIDENCE__`; production builds do not expose the observation bridge.
 
+Library and Preferences keep keyboard input out of the hidden deck. From Help, switching to
+Examples or Network focuses the destination field as soon as it becomes enabled.
 Library keeps its original keyboard return point when Favorites refresh. Escape returns to the
 opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
@@ -55,6 +57,8 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - welcome/help view shown on launch by default, with a persistent stage toggle and an optional
   saved “show on launch” preference; choosing an entry action dismisses it for the current session
 - viewport-first deck rendering and softkey controls (`Up`, `Select`, `Down`)
+- clicking a softkey returns keyboard input to the deck or its active field. Keyboard
+  activation keeps focus on the button for continued Tab and Space navigation.
 - global keyboard navigation when not in text-entry fields (`ArrowUp`, `ArrowDown`, `Enter`, `Backspace`)
 - hybrid back behavior: engine card-history first, then browser URL history fallback across fetched decks
 - deterministic host session-state panel (`idle/loading/loaded/error` + URL/card/focus/error)
@@ -83,7 +87,11 @@ This frontend now includes a browser-style shell with a hidden developer harness
 Developer tools drawer:
 
 - collapsed by default
-- toggle via keyboard shortcut: `Ctrl+Shift+D`
+- opening Developer Tools from Library or Preferences reveals the last selected tab
+- on narrow screens the drawer replaces the handset. Returning to the deck closes the
+  drawer when it would cover the handset.
+- open Inspector with `Command+Option+I` on macOS or `Ctrl+Shift+I` on Linux.
+  Escape from a drawer tab closes the drawer and returns focus to Developer Tools.
 
 Session stack helpers:
 
@@ -180,6 +188,67 @@ overlap such as typing the final form character and immediately pressing keyboar
 Select softkey. The runner fails if a configured delayed command is never exercised. See
 `forms-text-submit-local.flow.json` for the canonical form-serialization regressions.
 
+### Exploring the Waves UI with Bombadil
+
+Run this locally from the repository root on Apple Silicon macOS or Linux x64/arm64.
+The runner uses the workspace dependencies, the same WASM build as the story tests and
+Playwright's full Chromium executable. Set `CHROME` to use a different Chrome binary.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --dir browser/frontend exec playwright install chromium
+(cd engine-wasm/engine && wasm-pack build --target web --out-dir ../pkg)
+pnpm --dir browser/frontend test:bombadil
+```
+
+The default run explores the `waves` suite for 30 seconds. Pick a focused suite or run
+all four in sequence. The time limit applies to each suite.
+
+```bash
+pnpm --dir browser/frontend test:bombadil --suite forms --time-limit 2m
+pnpm --dir browser/frontend test:bombadil --suite navigation
+pnpm --dir browser/frontend test:bombadil --suite devtools
+pnpm --dir browser/frontend test:bombadil --suite all
+```
+
+| Suite | What the browser checks |
+| --- | --- |
+| [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. |
+| [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
+| [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
+| [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
+
+The runner builds `browser-story.html` in a temporary directory, serves it on loopback
+and stops on the first violation. The suites use synthetic input and in-memory network
+fixtures. Form selection and address entry are staged through DOM events. The subsequent
+clicks, keys and typing use Chromium. Native Tauri, live transport and pixel comparisons
+have separate tests. A run with no completed click, key press or typing fails. A passing
+run summarizes interactions, views and card IDs.
+
+Each run prints a new trace path under the ignored `browser/frontend/test-results/bombadil/`
+directory. Replay with the suite named in the filename. The wrapper starts a fresh
+preview because the original port closes when the test ends.
+
+```bash
+trace=/absolute/path/to/forms-123.bin
+pnpm --dir browser/frontend exec bombadil browser inspect "$trace"
+pnpm --dir browser/frontend test:bombadil --suite forms --reproduce "$trace"
+```
+
+For a confirmed failure, reduce the trace to a short Playwright test in `e2e/web/`, verify
+that it fails before the fix, then rerun that test and the trace. Keep the regression in
+the relevant deterministic suite so future checks do not depend on a random sequence.
+Run [host-interactions.test.mjs](e2e/web/host-interactions.test.mjs) directly with
+`node --test browser/frontend/e2e/web/host-interactions.test.mjs` or as part of
+`pnpm --dir browser/frontend run test:web`.
+
+The suites take every control from `ids` and `selectors` in [common.ts](e2e/bombadil/common.ts).
+The web tests take theirs from [waves-page.mjs](e2e/web/waves-page.mjs). When a control moves or
+gets a new id, change both files. `e2e/web/waves-page.test.mjs` fails if another file names one of
+the controls that are due to move.
+
+### Native desktop
+
 Run from `browser/`:
 
 ```bash
@@ -193,7 +262,7 @@ Optional startup URL override:
 VITE_WAVES_DEFAULT_URL=wap://127.0.0.1:3000/ pnpm tauri:dev
 ```
 
-The Linux-only native UI suite is separate from the ordinary-browser stories. It uses Selenium
+The Linux native UI suite is separate from the ordinary-browser stories. It uses Selenium
 through `tauri-driver` to control a fresh actual Tauri WebView for every scenario. The default P0
 suite covers cold launch, gateway rendering, navigation, exactly-once requests, error recovery,
 and independent registration/login through ordinary and deterministic same-task submission paths:
@@ -205,6 +274,14 @@ xvfb-run -a make smoke-native-tauri-kannel-ui
 List or select scenarios with `pnpm test:native-kannel:ui -- --list` and
 `pnpm test:native-kannel:ui -- --scenario <id>`. Runtime output remains under the ignored artifact
 root, but CI validates and uploads only exact digest-checked `safe-upload/` bundles.
+
+`FORM-NATIVE-001` loads the Preferences WML example through Kannel. It edits an alias,
+opens a deliberately invalid deck and retries the failed load. After both the first
+failure and the retry, it sends a key to the current WebView focus and checks that
+the previous form did not change. It repeats the check after clicking the error heading.
+Return resumes typing. The test cancels and commits a layout choice, reviews the saved
+values, goes Back and checks that only the explicit retry reached the origin during
+recovery and same-deck navigation.
 
 Current priority follows the main Waves board:
 
@@ -224,4 +301,63 @@ A failed restoration keeps the entry available for Retry. Successful restoration
 clears the navigation error and announces that the previous page opened.
 
 The address bar and Reload retain an explicitly requested card fragment when
-transport returns a final deck URL without one.
+transport returns a final deck URL without one. After a failed load, Retry uses the
+failed address. Return immediately dismisses the navigation error, reveals the
+deck and restores its last successful network address, including the fragment.
+Unrelated notifications keep their normal lifetime. If Load or Retry fails with
+focus on the document body, Waves focuses Retry to protect the previous form.
+Clicking the error text can clear focus, so the keyboard router also ignores
+page-level keys while recovery is visible. A focused address field keeps focus.
+Escape in the address field stops a pending request and leaves recovery actions
+available after a failure.
+
+On macOS, Command-L selects the address and Command-R reloads the card when
+the handset is outside an edit. Native snapshots use null for inactive WML
+editors. The shortcut guard treats those fields like omitted fields and leaves
+active text and select edits alone. The [desktop audit](../../docs/waves/WAVES_BROWSER_MANUAL_AUDIT.md)
+includes both shortcut and pointer checks.
+
+### Testing the Waves UI in macOS WKWebView
+
+From a logged-in macOS desktop, run the full native suite at the repository root with
+Docker, the frontend dependencies, Rust and Xcode command line tools available.
+Keep the test windows in front. Each scenario opens a private Waves window. The runner
+can activate its own test window before a gesture and stops on lost focus during an edit.
+
+```bash
+sh scripts/native-tauri-kannel-e2e.sh --macos-ui
+```
+
+This runs the shared smoke scenarios, including registration and login, editing the
+Preferences deck, protecting drafts through a failed Load and Retry, changing the
+layout, Back, Reload, Stop and navigation recovery. Native key events go to the current
+responder for the draft protection checks. The two same-task submissions deliberately
+dispatch the final character and submit action together in the page.
+
+To isolate just the two address recovery cases, run each of these separately.
+
+```bash
+sh scripts/native-tauri-kannel-e2e.sh --macos-address
+sh scripts/native-tauri-kannel-e2e.sh --macos-address-foreground
+```
+
+All three commands use a disposable Tauri build with a private WKWebView, live Kannel
+and the same origin checks as Linux. The first focused run gives another test window
+keyboard focus during the settling interval after Stop (`RACE-NATIVE-002`) and a
+missing script (`ERR-NATIVE-005`).
+The second keeps Waves in front for comparison. The AppKit driver is linked only into
+the temporary executable. It sends events within its own process.
+
+The driver checks the native key window before clicking, then verifies address focus,
+full selection after Command-A, an empty field after Backspace and the exact replacement
+before Go. Each case must reach the recovery deck. It never sets the field value or
+focuses the field with JavaScript. A missed click stops the edit before Backspace can
+trigger handset navigation.
+
+For scenarios that retain local diagnostics, inspect
+`raw/runtime/xdg-runtime/macos-address.jsonl` in the scenario directory for focus
+flags and character counts. Authentication scenarios discard these diagnostics.
+`key` is AppKit's key window flag, `first` identifies the web view as first responder,
+`doc` is document focus and `focused` tracks the address field. Document focus alone can
+remain true after the window loses keyboard input. The portable checks run with
+`pnpm --dir browser/frontend test:native-kannel:unit`.

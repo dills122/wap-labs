@@ -45,6 +45,14 @@ test('Connect to a WAP Server leaves focus in the address field', async () => {
   await expect(waves.control('address')).toBeFocused();
 });
 
+test('trying local examples from Network moves focus to the example picker', async () => {
+  await page.locator('#btn-connect-network').press('Enter');
+  await expect(waves.control('address')).toBeFocused();
+  await waves.control('help').press('Enter');
+  await page.locator('#btn-try-local-examples').press('Enter');
+  await expect(waves.control('example')).toBeFocused();
+});
+
 test('Take the Tour leaves focus on the handset viewport', async () => {
   await page.locator('#btn-start-tour').focus();
   await page.keyboard.press('Enter');

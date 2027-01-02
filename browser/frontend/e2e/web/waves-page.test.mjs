@@ -92,11 +92,23 @@ test('forceFailure shows the failure bar without a request, and clearForcedFailu
   await waves.forceFailure({ title: 'gateway · GATEWAY_TIMEOUT', message: 'Navigation failed' });
   await expect(waves.control('failureTitle')).toHaveText('gateway · GATEWAY_TIMEOUT');
   await expect(waves.control('failureMessage')).toHaveText('Navigation failed');
+  await expect(waves.control('recovery')).toBeVisible();
   await expect(waves.control('retry')).toBeVisible();
   assert.equal((await waves.evidence()).session.navigationStatus, 'loaded');
   await waves.clearForcedFailure();
   await expect(waves.control('failure')).toBeHidden();
+  await expect(waves.control('recovery')).toBeHidden();
   await expect(waves.control('retry')).toBeHidden();
+});
+test('failureToast is the error toast inside the recovery panel, and no other toast', async (t) => {
+  const { waves } = await openStory(t);
+  await expect(waves.control('failureToast')).toHaveCount(0);
+  await waves.openAddress('http://fixtures.test/examples/missing.wml');
+  await expect(waves.control('failureToast')).toBeVisible();
+  await expect(waves.control('recovery').locator('.toast-error')).toHaveCount(1);
+  await waves.control('dismiss').click();
+  await expect(waves.control('failureToast')).toHaveCount(0);
+  await expect(waves.control('toast')).toHaveCount(1);
 });
 test('timeExampleLoad measures until the chosen deck has loaded', async (t) => {
   const { waves } = await openStory(t, '?host-delay=engineLoadDeckContextFrame:300');
@@ -126,29 +138,34 @@ test('controls carry the accessible names that NAMES lists', async (t) => {
   }
 });
 
-// Later slices move or remove these. They may be named in the driver only. An id follows "#", or a
-// quote, as in byId('btn-library'). The driver's control name "toast" and the favorites file's target
-// kind "local-example" are not ids.
+// Later slices move or remove these. They may be named in the driver only, and in the one file that
+// holds the Bombadil suites' selectors. An id follows "#", or a quote, as in byId('btn-library'). The
+// driver's control name "toast" and the favorites file's target kind "local-example" are not ids.
 const MOVING =
-  /(?:#|(?<!control\(|kind: )['"`])(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
+  /(?:#|(?<!control\(|kind: )['"`])(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|recovery|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
 const FILES = globSync(
   [
     'e2e/*.mjs',
     'e2e/web/**/*.mjs',
+    'e2e/bombadil/*.ts',
     'scripts/*.mjs',
     'scripts/soundings/*.mjs',
     '../../engine-wasm/host-sample/scripts/{test-story,measure-waves-baseline}.mjs'
   ],
   { cwd: frontendRoot }
   // keyboard-focus.mjs is left out because its job is to list the Tab order.
-).filter((file) => !/(?:waves-page(?:\.test)?|keyboard-focus)\.mjs$/.test(file));
+).filter(
+  (file) => !/(?:waves-page(?:\.test)?|keyboard-focus)\.mjs$|^e2e\/bombadil\/common\.ts$/.test(file)
+);
 test('the guard sees an id written as a selector or on its own, but not other names', () => {
   for (const source of [
     "page.locator('#btn-library')",
     "byId('btn-library')",
     'document.getElementById("fetch-url")',
     'byId(`navigation-phase-bar`)',
-    "byId('toast')"
+    "byId('toast')",
+    "click === 'btn-inspector'",
+    "getElementById('navigation-recovery')"
   ]) {
     assert.match(source, MOVING);
   }
@@ -163,7 +180,7 @@ test('the guard sees an id written as a selector or on its own, but not other na
     assert.doesNotMatch(source, MOVING);
   }
 });
-test('only the driver names a control that later slices move', () => {
+test('only the driver, or common.ts for Bombadil, names a control that later slices move', () => {
   assert.deepEqual(
     FILES.filter((file) => MOVING.test(readFileSync(join(frontendRoot, file), 'utf8'))),
     []

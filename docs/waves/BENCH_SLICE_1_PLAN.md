@@ -49,6 +49,7 @@ apart from two stale web tests that Task 1 repairs.
 | static   | `pnpm --dir browser/frontend run typecheck`, then `lint`, then `format:check` | no errors                               |
 | web      | `pnpm --dir browser/frontend run test:web` (exists after Task 3)              | `fail 0`, then `7 passed`               |
 | rendered | `pnpm --dir browser/frontend run test:accessibility:rendered` (needs Docker)  | `PASS WBP-05A rendered accessibility …` |
+| bombadil | `pnpm --dir browser/frontend run test:bombadil --suite all` (after Task 6b)   | a `completed` line for all four suites  |
 | story    | `pnpm test:story waves`                                                       | `RESULT 44 passed, 0 failed`            |
 | native   | `pnpm --dir browser/frontend run test:native-kannel:unit`                     | `fail 0`                                |
 | docs     | `pnpm docs:check`                                                             | `Active documentation links OK`         |

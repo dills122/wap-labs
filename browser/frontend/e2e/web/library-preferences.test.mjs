@@ -37,6 +37,25 @@ beforeEach(async () => {
 });
 afterEach(async () => page?.close());
 
+for (const surface of ['library', 'preferences']) {
+  test(`${surface} keeps Enter and arrow keys out of the hidden deck`, async () => {
+    const deck = async () => {
+      const { activeCardId, focusedLinkIndex } = (await waves.evidence()).snapshot;
+      return [activeCardId, focusedLinkIndex];
+    };
+    await waves.control(surface).click();
+    await expect(waves.control(`${surface}View`)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(waves.control(surface)).toBeFocused();
+    expect(await deck()).toEqual(['home', 0]);
+
+    await waves.control('deck').press('Enter');
+    await expect.poll(deck).toEqual(['next', 0]);
+  });
+}
+
 async function addFavorite() {
   await waves.control('library').press('Enter');
   await page.keyboard.press('Tab');

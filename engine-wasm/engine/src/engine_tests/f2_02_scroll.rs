@@ -1,9 +1,13 @@
 use crate::{EngineInputEvent, WmlEngine, ENGINE_VIEWPORT_ROWS};
 
-fn scroll_deck(row_count: usize) -> String {
-    let paragraphs = (0..row_count)
+fn scroll_rows(row_count: usize) -> String {
+    (0..row_count)
         .map(|index| format!("<p>Row {index:02}</p>"))
-        .collect::<String>();
+        .collect()
+}
+
+fn scroll_deck(row_count: usize) -> String {
+    let paragraphs = scroll_rows(row_count);
     format!(r#"<wml><card id="home">{paragraphs}</card></wml>"#)
 }
 
@@ -110,10 +114,69 @@ fn f2_02_scroll_rejects_stale_frames_without_mutation() {
 }
 
 #[test]
+fn f2_02_card_entry_resets_viewport_focus_and_draft_only_on_success() {
+    // Both destinations must be long enough that clamping cannot hide a stale offset.
+    let rows = scroll_rows(ENGINE_VIEWPORT_ROWS as usize + 2);
+    for (control, is_input) in [
+        (r#"<input name="field" value="original"/>"#, true),
+        (
+            r#"<select name="field">
+              <option value="original">One</option>
+              <option value="draft">Two</option>
+            </select>"#,
+            false,
+        ),
+    ] {
+        let content = format!(r#"<p><a href="first.wml">First</a>{control}</p>{rows}"#);
+        let deck = format!(
+            r##"<wml>
+                <card id="home">{content}</card>
+                <card id="next">{content}</card>
+                <card id="broken" onenterforward="#missing"><p>Broken</p></card>
+            </wml>"##
+        );
+        let mut engine = WmlEngine::new();
+        engine.load_deck(&deck).unwrap();
+        for destination in ["next", "home"] {
+            engine.handle_key("down".into()).unwrap();
+            engine.handle_key("enter".into()).unwrap();
+            if is_input {
+                assert!(engine.set_focused_input_edit_draft("draft".into()));
+            } else {
+                assert!(engine.move_focused_select_edit(1));
+            }
+            scroll(&mut engine, 2).unwrap();
+            let before = engine.render_frame().unwrap();
+            assert_eq!(before.viewport.offset_row, 2);
+            assert_eq!(engine.focused_link_index(), 1);
+
+            let error = engine.navigate_to_card("broken".into()).unwrap_err();
+            assert_eq!(error, "Card id not found");
+            assert_eq!(engine.render_frame().unwrap(), before);
+            let draft = engine
+                .focused_input_edit_value()
+                .or_else(|| engine.focused_select_edit_value());
+            assert_eq!(draft.as_deref(), Some("draft"));
+
+            if destination == "next" {
+                engine.navigate_to_card(destination.into()).unwrap();
+            } else {
+                assert!(engine.navigate_back());
+            }
+            assert_eq!(engine.active_card_id().as_deref(), Ok(destination));
+            assert_eq!(engine.render_frame().unwrap().viewport.offset_row, 0);
+            assert_eq!(engine.focused_link_index(), 0);
+            assert_eq!(engine.focused_input_edit_name(), None);
+            assert_eq!(engine.focused_select_edit_name(), None);
+            assert_eq!(engine.get_var("field".into()).as_deref(), Some("original"));
+        }
+        assert!(!engine.navigate_back());
+    }
+}
+
+#[test]
 fn f2_02_visible_hit_regions_are_viewport_relative() {
-    let paragraphs = (0..ENGINE_VIEWPORT_ROWS)
-        .map(|index| format!("<p>Row {index:02}</p>"))
-        .collect::<String>();
+    let paragraphs = scroll_rows(ENGINE_VIEWPORT_ROWS as usize);
     let deck = format!(
         r##"<wml><card id="home">{paragraphs}<p><a href="#next">Next</a></p></card><card id="next"><p>Done</p></card></wml>"##
     );

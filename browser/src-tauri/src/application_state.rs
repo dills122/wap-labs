@@ -813,17 +813,20 @@ mod tests {
     }
 
     #[test]
-    fn v1_state_survives_restart() {
+    fn v1_state_survives_repeated_writes_and_restarts() {
         let directory = TestDirectory::new("restart");
-        let backend = AtomicApplicationStateBackend::new(&directory.0);
-        let expected = backend
-            .save(state_with_changes(), &monitors())
-            .expect("state should save");
-
-        let restarted = AtomicApplicationStateBackend::new(&directory.0).load(&monitors());
-
-        assert_eq!(restarted.status, ApplicationStateLoadStatus::Loaded);
-        assert_eq!(restarted.state, expected);
+        let mut expected = state_with_changes();
+        for scale in [125, 150, 100] {
+            expected.settings.display_scale_percent = scale;
+            let backend = AtomicApplicationStateBackend::new(&directory.0);
+            assert_eq!(
+                backend.save(expected.clone(), &monitors()).unwrap(),
+                expected
+            );
+            let restarted = AtomicApplicationStateBackend::new(&directory.0).load(&monitors());
+            assert_eq!(restarted.status, ApplicationStateLoadStatus::Loaded);
+            assert_eq!(restarted.state, expected);
+        }
     }
 
     // Size the actual encoded JSON, including UTF-8 and escaping, independent of
@@ -871,6 +874,16 @@ mod tests {
         let backend = AtomicApplicationStateBackend::new(&directory.0);
         let previous = backend.save(state_with_changes(), &monitors()).unwrap();
         let bytes = fs::read(backend.path()).unwrap();
+        let incompatible = ApplicationStateV1 {
+            schema_version: APPLICATION_STATE_SCHEMA_VERSION + 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            backend.save(incompatible, &monitors()),
+            Err("application-state-schema-version-mismatch".to_string())
+        );
+        assert_eq!(fs::read(backend.path()).unwrap(), bytes);
+
         let limit = MAX_APPLICATION_STATE_BYTES as usize;
         for (size, pending) in [(limit + 1, false), (limit, true)] {
             let result = backend.save(state_at_size(size, pending), &monitors());
@@ -896,8 +909,8 @@ mod tests {
             Err("application-state-corrupt-write-blocked".to_string())
         );
 
-        fs::write(backend.path(), br#"{"schemaVersion":99,"future":true}"#)
-            .expect("future fixture should write");
+        let future_bytes = br#"{"schemaVersion":99,"future":true}"#;
+        fs::write(backend.path(), future_bytes).expect("future fixture should write");
         let future = backend.load(&monitors());
         assert_eq!(
             future.status,
@@ -909,10 +922,32 @@ mod tests {
             backend.save(ApplicationStateV1::default(), &monitors()),
             Err("application-state-future-version-write-blocked".to_string())
         );
-        let reset = backend
+        assert_eq!(
+            backend.clear_component(ApplicationStateComponent::SafeSession, &monitors()),
+            Err("application-state-future-version-write-blocked".to_string())
+        );
+        backend.mark_clean_exit().unwrap();
+        assert_eq!(fs::read(backend.path()).unwrap(), future_bytes);
+        backend
             .reset()
             .expect("explicit reset should replace future state");
-        assert_eq!(backend.load(&monitors()).state, reset);
+        assert_eq!(stored_state(&backend), ApplicationStateV1::default());
+    }
+
+    #[test]
+    fn oversized_state_file_blocks_writes_even_if_the_json_is_valid() {
+        let directory = TestDirectory::new("state-limits");
+        let backend = AtomicApplicationStateBackend::new(&directory.0);
+        let mut bytes = serde_json::to_vec(&state_with_changes()).unwrap();
+        bytes.resize(MAX_APPLICATION_STATE_BYTES as usize + 1, b' ');
+        fs::write(backend.path(), &bytes).unwrap();
+        let result = backend.load(&monitors());
+        assert_eq!(result.status, ApplicationStateLoadStatus::DefaultedCorrupt);
+        assert!(!result.write_allowed);
+        assert!(backend
+            .save(ApplicationStateV1::default(), &monitors())
+            .is_err());
+        assert_eq!(fs::read(backend.path()).unwrap(), bytes);
     }
 
     #[test]
@@ -969,137 +1004,159 @@ mod tests {
             .save(state_with_changes(), &monitors())
             .expect("state should save");
 
-        let result = backend.load(&["primary".to_string()]);
+        let primary = ["primary".to_string()];
+        let result = backend.load(&primary);
 
         assert!(result.removed_monitor_window_state);
-        assert_eq!(result.state.window_state, WindowStateV1::default());
-        assert_eq!(result.state.settings.display_scale_percent, 125);
-        assert!(!result.state.onboarding.show_welcome_on_launch);
+        let mut expected = state_with_changes();
+        expected.window_state = WindowStateV1::default();
+        assert_eq!(result.state, expected);
+
+        // A later component write must not restore stale bounds when the monitor returns.
+        backend
+            .clear_component(ApplicationStateComponent::SafeSession, &primary)
+            .unwrap();
+        expected.safe_session = SafeSessionStateV1::default();
+        assert_eq!(backend.load(&monitors()).state, expected);
+    }
+
+    fn stored_state(backend: &AtomicApplicationStateBackend) -> ApplicationStateV1 {
+        // A normal load would normalize the values again, masking incorrect writes.
+        serde_json::from_slice(&fs::read(backend.path()).unwrap()).unwrap()
     }
 
     #[test]
-    fn repeated_write_restart_cycles_are_deterministic() {
-        let directory = TestDirectory::new("cycles");
-        let mut expected = ApplicationStateV1::default();
-
-        for cycle in 0..10 {
-            expected.settings.display_scale_percent = 100 + cycle;
-            let backend = AtomicApplicationStateBackend::new(&directory.0);
-            expected = backend
-                .save(expected, &monitors())
-                .expect("cycle should save");
-            let restarted = AtomicApplicationStateBackend::new(&directory.0).load(&monitors());
-            assert_eq!(restarted.state, expected, "restart cycle {cycle}");
-        }
-    }
-
-    #[test]
-    fn unsafe_safe_sessions_are_removed_before_persistence() {
-        let directory = TestDirectory::new("safe-session");
+    fn preferences_are_bounded_on_load_and_on_disk_after_save() {
+        let directory = TestDirectory::new("preferences");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
-        for url in [
-            "https://user:password@example.test/deck.wml",
-            "https://example.test/deck.wml?token=secret",
-            "file:///tmp/deck.wml",
+        let preferences = |scale, retention, timeout, retries, bytes| {
+            let mut state = state_with_changes();
+            state.settings.display_scale_percent = scale;
+            state.settings.timeline_retention = retention;
+            state.diagnostic_preferences.timeout_ms = timeout;
+            state.diagnostic_preferences.retry_limit = retries;
+            state.diagnostic_preferences.max_response_bytes = bytes;
+            state
+        };
+        for (raw, expected) in [
+            (
+                preferences(49, 1_001, 999, 6, 1_023),
+                preferences(50, 1_000, 1_000, 5, 1_024),
+            ),
+            (
+                preferences(201, 10, 120_001, 0, 5_242_881),
+                preferences(200, 10, 120_000, 0, 5_242_880),
+            ),
         ] {
-            let state = ApplicationStateV1 {
-                safe_session: SafeSessionStateV1 {
-                    recovery_pending: true,
-                    session: Some(SafeSessionV1::NetworkGet {
-                        url: url.to_string(),
-                    }),
-                },
-                ..ApplicationStateV1::default()
-            };
-            let saved = backend.save(state, &monitors()).expect("state should save");
-            assert_eq!(saved.safe_session, SafeSessionStateV1::default());
+            fs::write(backend.path(), serde_json::to_vec(&raw).unwrap()).unwrap();
+            assert_eq!(backend.load(&monitors()).state, expected);
+            assert_eq!(backend.save(raw, &monitors()).unwrap(), expected);
+            assert_eq!(stored_state(&backend), expected);
         }
     }
 
     #[test]
-    fn safe_session_bounds_remove_oversized_recovery_material() {
-        let directory = TestDirectory::new("safe-session-bounds");
+    fn recovery_accepts_targets_at_the_byte_limits() {
+        let directory = TestDirectory::new("recovery-limits");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
+        let prefix = "wap://example.test/deck.wml?card=";
         for session in [
             SafeSessionV1::NetworkGet {
                 url: format!(
-                    "https://example.test/{}",
-                    "a".repeat(MAX_SAFE_SESSION_URL_BYTES)
+                    "{prefix}{}",
+                    "x".repeat(MAX_SAFE_SESSION_URL_BYTES - prefix.len())
                 ),
             },
             SafeSessionV1::LocalExample {
-                example_id: "a".repeat(MAX_SAFE_SESSION_EXAMPLE_ID_BYTES + 1),
-                fragment: None,
-            },
-            SafeSessionV1::LocalExample {
-                example_id: "basic".to_string(),
-                fragment: Some(format!("#{}", "a".repeat(MAX_SAFE_SESSION_FRAGMENT_BYTES))),
+                example_id: "a".repeat(MAX_SAFE_SESSION_EXAMPLE_ID_BYTES),
+                fragment: Some(format!(
+                    "#{}",
+                    "b".repeat(MAX_SAFE_SESSION_FRAGMENT_BYTES - 1)
+                )),
             },
         ] {
-            let state = ApplicationStateV1 {
-                safe_session: SafeSessionStateV1 {
-                    recovery_pending: true,
-                    session: Some(session),
-                },
-                ..ApplicationStateV1::default()
-            };
-            let saved = backend.save(state, &monitors()).expect("state should save");
-            assert_eq!(saved.safe_session, SafeSessionStateV1::default());
+            let mut state = state_with_changes();
+            state.safe_session.session = Some(session);
+            backend.save(state.clone(), &monitors()).unwrap();
+            assert_eq!(backend.load(&monitors()).state, state);
         }
     }
 
+    #[test]
+    fn invalid_or_missing_recovery_targets_clear_the_saved_crash_marker() {
+        let directory = TestDirectory::new("safe-session-bounds");
+        let backend = AtomicApplicationStateBackend::new(&directory.0);
+        let network = |url: &str| Some(SafeSessionV1::NetworkGet { url: url.into() });
+        let local = |id: &str, fragment: &str| {
+            Some(SafeSessionV1::LocalExample {
+                example_id: id.into(),
+                fragment: Some(fragment.into()),
+            })
+        };
+        for target in [
+            None,
+            network("https://user:password@example.test/deck.wml"),
+            network("https://example.test/deck.wml?view=list&ToKen=secret"),
+            network("file:///tmp/deck.wml"),
+            network(&format!(
+                "https://example.test/{}",
+                "a".repeat(MAX_SAFE_SESSION_URL_BYTES)
+            )),
+            local("", "#next"),
+            local("a/b", "#next"),
+            local("basic", "next"),
+            local(&"a".repeat(MAX_SAFE_SESSION_EXAMPLE_ID_BYTES + 1), "#next"),
+            local(
+                "basic",
+                &format!("#{}", "a".repeat(MAX_SAFE_SESSION_FRAGMENT_BYTES)),
+            ),
+        ] {
+            let mut state = state_with_changes();
+            state.safe_session.session = target.clone();
+            let saved = backend.save(state, &monitors()).unwrap();
+            assert_eq!(
+                saved.safe_session,
+                SafeSessionStateV1::default(),
+                "{target:?}"
+            );
+            assert_eq!(
+                stored_state(&backend).safe_session,
+                SafeSessionStateV1::default(),
+                "{target:?}"
+            );
+        }
+    }
     #[test]
     fn clean_exit_clears_only_the_crash_marker_and_survives_restart() {
         let directory = TestDirectory::new("clean-exit");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
-        let expected = backend
-            .save(state_with_changes(), &monitors())
-            .expect("running state should save");
-        assert!(expected.safe_session.recovery_pending);
+        let mut expected = state_with_changes();
+        backend.save(expected.clone(), &monitors()).unwrap();
+        backend.mark_clean_exit().unwrap();
 
-        backend
-            .mark_clean_exit()
-            .expect("ordinary shutdown should clear the marker");
-        let restarted = backend.load(&monitors()).state;
-
-        assert!(!restarted.safe_session.recovery_pending);
-        assert_eq!(
-            restarted.safe_session.session,
-            expected.safe_session.session
-        );
-        assert_eq!(restarted.settings, expected.settings);
-        assert_eq!(restarted.favorites, expected.favorites);
+        expected.safe_session.recovery_pending = false;
+        assert_eq!(backend.load(&monitors()).state, expected);
     }
 
     #[test]
     fn favorite_urls_are_sanitized_before_persistence() {
         let directory = TestDirectory::new("favorite-sanitization");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
-        let mut state = ApplicationStateV1::default();
-        state.favorites.entries.push(PersistedFavoriteV1 {
-            id: "favorite-1".to_string(),
-            title: "Safe favorite".to_string(),
-            target: PersistedFavoriteTargetV1::Network {
-                url: "https://user:password@example.test/deck.wml?view=compact&token=canary#card"
-                    .to_string(),
-                canonical_url:
-                    "https://user:password@example.test/deck.wml?view=compact&token=canary#card"
-                        .to_string(),
-            },
-            created_at: "2026-07-30T00:00:00Z".to_string(),
-            updated_at: "2026-07-30T00:00:00Z".to_string(),
-            profile_id: None,
-        });
+        let mut state = state_with_changes();
+        state.favorites.entries[0].target = PersistedFavoriteTargetV1::Network {
+            url: "https://user:password@example.test/deck.wml?view=compact&ToKen=canary#card"
+                .into(),
+            canonical_url: "https://stale.test/other.wml".into(),
+        };
 
-        let saved = backend.save(state, &monitors()).expect("state should save");
-        let serialized = serde_json::to_string(&saved).expect("state should serialize");
-
-        assert!(serialized.contains("view=compact"));
-        assert!(serialized.contains("#card"));
-        assert!(!serialized.contains("user"));
-        assert!(!serialized.contains("password"));
-        assert!(!serialized.contains("canary"));
-        assert!(!serialized.contains("token"));
+        let saved = backend.save(state.clone(), &monitors()).unwrap();
+        let clean = "https://example.test/deck.wml?view=compact#card";
+        state.favorites.entries[0].target = PersistedFavoriteTargetV1::Network {
+            url: clean.into(),
+            canonical_url: clean.into(),
+        };
+        assert_eq!(saved, state);
+        assert_eq!(stored_state(&backend), state);
     }
 
     #[test]
@@ -1128,69 +1185,42 @@ mod tests {
     }
 
     #[test]
-    fn component_clear_and_reset_are_explicit() {
-        let directory = TestDirectory::new("clear-reset");
+    fn reset_replaces_every_component_on_disk() {
+        let directory = TestDirectory::new("reset");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
-        backend
-            .save(state_with_changes(), &monitors())
-            .expect("state should save");
-
-        let cleared = backend
-            .clear_component(ApplicationStateComponent::SafeSession, &monitors())
-            .expect("component should clear");
-        assert_eq!(cleared.safe_session, SafeSessionStateV1::default());
-        assert_eq!(cleared.settings.display_scale_percent, 125);
-
-        let reset = backend.reset().expect("state should reset");
-        assert_eq!(reset, ApplicationStateV1::default());
-        assert_eq!(backend.load(&monitors()).state, reset);
+        backend.save(state_with_changes(), &monitors()).unwrap();
+        assert_eq!(backend.reset().unwrap(), ApplicationStateV1::default());
+        assert_eq!(stored_state(&backend), ApplicationStateV1::default());
     }
 
     #[test]
     fn every_component_has_an_independent_clear_operation() {
+        use ApplicationStateComponent::*;
+
         let directory = TestDirectory::new("component-clear-matrix");
         let backend = AtomicApplicationStateBackend::new(&directory.0);
         for component in [
-            ApplicationStateComponent::Settings,
-            ApplicationStateComponent::Onboarding,
-            ApplicationStateComponent::Favorites,
-            ApplicationStateComponent::WindowState,
-            ApplicationStateComponent::SafeSession,
-            ApplicationStateComponent::DiagnosticPreferences,
+            Settings,
+            Onboarding,
+            Favorites,
+            WindowState,
+            SafeSession,
+            DiagnosticPreferences,
         ] {
-            backend
-                .reset()
-                .expect("state should reset before each clear fixture");
-            backend
-                .save(state_with_changes(), &monitors())
-                .expect("changed state should save");
-            let cleared = backend
-                .clear_component(component, &monitors())
-                .expect("component should clear");
+            let mut expected = state_with_changes();
+            backend.save(expected.clone(), &monitors()).unwrap();
             match component {
-                ApplicationStateComponent::Settings => {
-                    assert_eq!(cleared.settings, ApplicationSettingsV1::default())
-                }
-                ApplicationStateComponent::Onboarding => {
-                    assert_eq!(cleared.onboarding, OnboardingStateV1::default())
-                }
-                ApplicationStateComponent::Favorites => {
-                    assert_eq!(cleared.favorites, FavoritesStateV1::default())
-                }
-                ApplicationStateComponent::WindowState => {
-                    assert_eq!(cleared.window_state, WindowStateV1::default())
-                }
-                ApplicationStateComponent::SafeSession => {
-                    assert_eq!(cleared.safe_session, SafeSessionStateV1::default())
-                }
-                ApplicationStateComponent::DiagnosticPreferences => assert_eq!(
-                    cleared.diagnostic_preferences,
-                    DiagnosticPreferencesV1::default()
-                ),
+                Settings => expected.settings = Default::default(),
+                Onboarding => expected.onboarding = Default::default(),
+                Favorites => expected.favorites = Default::default(),
+                WindowState => expected.window_state = Default::default(),
+                SafeSession => expected.safe_session = Default::default(),
+                DiagnosticPreferences => expected.diagnostic_preferences = Default::default(),
             }
-            if component != ApplicationStateComponent::Onboarding {
-                assert!(!cleared.onboarding.show_welcome_on_launch);
-            }
+
+            let cleared = backend.clear_component(component, &monitors()).unwrap();
+            assert_eq!(cleared, expected, "{component:?}");
+            assert_eq!(stored_state(&backend), expected, "{component:?}");
         }
     }
 }

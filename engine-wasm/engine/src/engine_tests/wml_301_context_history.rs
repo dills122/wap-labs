@@ -41,7 +41,10 @@ fn wml_301_history_push_sequence_covers_key_action_and_timer_duplicate_accesses(
     let mut action = WmlEngine::new();
     action
         .load_deck(
-            r##"<wml><card id="a"><do name="repeat" type="accept"><go href="#a"/></do><p>A</p></card></wml>"##,
+            r##"<wml><card id="a">
+                <onevent type="onenterforward"><refresh><setvar name="entered" value="yes"/></refresh></onevent>
+                <do name="repeat" type="accept"><go href="#a"/></do>
+                <p>A</p></card></wml>"##,
         )
         .expect("action fixture should load");
     let action_frame = action.render_frame().expect("action frame should render");
@@ -52,6 +55,7 @@ fn wml_301_history_push_sequence_covers_key_action_and_timer_duplicate_accesses(
         })
         .expect("same-card action access should succeed");
     assert_eq!(action.active_card_id().as_deref(), Ok("a"));
+    assert_eq!(action.get_var("entered".into()).as_deref(), Some("yes"));
     assert_eq!(action.history_push_sequence(), 1);
 
     let mut timer = WmlEngine::new();
@@ -191,6 +195,9 @@ fn wml_301_forward_load_preserves_context_selects_fragment_and_stops_after_entry
             None,
         )
         .expect("source deck should load");
+    engine.navigate_to_card("source".into()).unwrap();
+    assert_eq!(engine.history_push_sequence(), 1);
+    register_legacy_script_fixture(&mut engine, "calc.wmlsc", vec![0x01, 7, 0x00]);
     assert!(engine.set_var("token".to_string(), "kept".to_string()));
     let epoch = engine.browser_context_epoch();
 
@@ -229,6 +236,14 @@ fn wml_301_forward_load_preserves_context_selects_fragment_and_stops_after_entry
         .rposition(|kind| kind == "ACTION_EXTERNAL")
         .unwrap();
     assert!(load < event, "destination load must precede its entry task");
+    // The host carries the access counter across decks. Local card indices
+    // from the previous deck must never become Back targets in this one.
+    assert_eq!(engine.history_push_sequence(), 1);
+    assert!(!engine.navigate_back());
+    assert_eq!(
+        engine.execute_script_ref("calc.wmlsc".into()).result,
+        ScriptValueLiteral::Number(7.0)
+    );
 }
 
 #[test]
@@ -240,13 +255,14 @@ fn wml_301_forward_load_falls_back_to_first_card_for_unknown_fragment() {
 
     load_for_navigation(
         &mut engine,
-        r#"<wml><card id="first"><p>First</p></card><card id="second"><p>Second</p></card></wml>"#,
+        r#"<wml><card id="first"><timer value="7"/><p>First</p></card><card id="second"><p>Second</p></card></wml>"#,
         "http://example.test/destination.wml",
         "http://example.test/destination.wml#missing",
         DeckNavigationKind::Forward,
     );
 
     assert_eq!(engine.active_card_id().as_deref(), Ok("first"));
+    assert_eq!(engine.next_timer_wakeup_ms(), Some(700));
 }
 
 #[test]
@@ -358,7 +374,7 @@ fn wml_301_backward_load_uses_backward_entry_order_and_preserves_context() {
     load_for_navigation(
         &mut engine,
         r#"
-        <wml><card id="previous">
+        <wml><card id="previous" newcontext="true">
           <onevent type="onenterbackward"><go href="after-back.wml"/></onevent>
           <timer value="10"/>
           <p>Previous</p>
@@ -389,7 +405,7 @@ fn wml_301_reload_preserves_browser_context_without_running_forward_entry() {
     load_for_navigation(
         &mut engine,
         r#"
-        <wml><card id="home">
+        <wml><card id="home" newcontext="true">
           <onevent type="onenterforward">
             <refresh><setvar name="unexpected" value="yes"/></refresh>
           </onevent>

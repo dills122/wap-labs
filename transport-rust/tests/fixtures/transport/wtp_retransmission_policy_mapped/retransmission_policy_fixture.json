@@ -24,6 +24,23 @@
         "completed": false
       },
       "expectedDelaysMs": [100, 0]
+    },
+    {
+      "name": "timer-exhaustion-at-counter-limit",
+      "policy": {
+        "maxRetries": 255,
+        "initialDelayMs": 100,
+        "maxDelayMs": 200,
+        "backoffKind": "constant",
+        "backoffStepMs": 0,
+        "sarEnabled": false,
+        "nackHoldoffMs": 0
+      },
+      "initialState": { "attempts": 254, "lastNackElapsedMs": null, "completed": false },
+      "events": ["timer-expired", "timer-expired", "timer-expired"],
+      "expectedDecisions": ["send-255", "retry-exhausted", "retry-exhausted"],
+      "expectedState": { "attempts": 255, "lastNackElapsedMs": null, "completed": false },
+      "expectedDelaysMs": [100, 0, 0]
     }
   ],
   "linearBackoffTestCases": [

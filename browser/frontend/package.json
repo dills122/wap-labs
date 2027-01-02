@@ -15,6 +15,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
+    "test:bombadil": "node ./scripts/run-bombadil.mjs",
     "test:coverage": "vitest run --coverage",
     "test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line --output test-results/flow-timers",
     "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs",
@@ -35,6 +36,7 @@
     "nanoevents": "^10.0.0"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@typescript-eslint/eslint-plugin": "catalog:",
