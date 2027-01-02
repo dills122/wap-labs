@@ -236,7 +236,7 @@ const parseLocalExampleFragment = (
   if (!value.startsWith('#') || /[\u0000-\u001f\u007f]/.test(value)) {
     return {
       ok: false,
-      issue: issue('invalid-fragment', 'Local example fragments must begin with # and be valid.')
+      issue: issue('invalid-fragment', 'Bundled example fragments must begin with # and be valid.')
     };
   }
   const normalized = new URL(value, 'http://local.invalid/').hash;
@@ -256,7 +256,7 @@ export const parseLocalExampleFavoriteTarget = (
       ok: false,
       issue: issue(
         'invalid-local-example-id',
-        'Local example ID must use letters, numbers, dot, underscore, or hyphen.'
+        'Bundled example ID must use letters, numbers, dot, underscore, or hyphen.'
       )
     };
   }

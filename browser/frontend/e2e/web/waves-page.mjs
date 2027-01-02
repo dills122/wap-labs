@@ -5,11 +5,11 @@
 export const NAMES = Object.freeze({
   library: 'Library',
   preferences: 'Preferences',
-  tools: 'Developer Tools',
-  go: 'Load',
-  bundled: 'Examples',
+  tools: 'Tools',
+  go: 'Go',
+  bundled: 'Bundled',
   network: 'Network',
-  events: 'Inspector'
+  events: 'Events'
 });
 
 // The fixed part of each status message that a test waits for.

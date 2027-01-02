@@ -109,7 +109,7 @@ describe('engine debug session controller lifecycle', () => {
     await controller.start();
 
     expect(observation.latest().phase).toBe('error');
-    expect(observation.latest().statusDetail).toContain('Another local Inspector session');
+    expect(observation.latest().statusDetail).toContain('Another local Events session');
     expect(client.poll).not.toHaveBeenCalled();
     expect(client.close).not.toHaveBeenCalled();
   });

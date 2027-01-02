@@ -107,7 +107,7 @@ export const APPLICATION_COMMANDS = [
   },
   {
     "id": "app.inspector",
-    "label": "Inspector",
+    "label": "Tools",
     "group": "view",
     "defaultEnabled": true,
     "shortcuts": {

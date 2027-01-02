@@ -16,7 +16,7 @@ and DOM shell with a WASM-backed host client. Only that entry installs
 `window.__WAVENAV_STORY_EVIDENCE__`; production builds do not expose the observation bridge.
 
 Library and Preferences keep keyboard input out of the hidden deck. From Help, switching to
-Examples or Network focuses the destination field as soon as it becomes enabled.
+Bundled or Network focuses the destination field as soon as it becomes enabled.
 Library keeps its original keyboard return point when Favorites refresh. Escape returns to the
 opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
@@ -64,7 +64,7 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - deterministic host session-state panel (`idle/loading/loaded/error` + URL/card/focus/error)
 - startup boot sequencing states (`booting` -> `shell-ready` -> `engine-ready` -> `deck-ready`)
 - first-render viewport skeleton placeholder to avoid blank deck area while initial load is in flight
-- runtime mode switch (`Local`/`Network`) with local mode loading bundled offline WML examples directly into the engine
+- runtime mode switch (`Bundled`/`Network`) with Bundled mode loading bundled offline WML examples directly into the engine
 - local example source of truth is `engine-wasm/examples/generated/examples.ts` (mapped into frontend local mode)
 - local-only example notes panel (collapsed by default) shows metadata + testing AC for the selected local deck
 - local mode captures external form/link intents for inspection instead of fetching them
@@ -84,14 +84,14 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - developer-panel serialization is gated behind the drawer being open to avoid hot-path churn
 - startup probe, navigation, and host fetch paths have been reduced to avoid unnecessary UI blocking
 
-Developer tools drawer:
+Tools drawer:
 
 - collapsed by default
-- opening Developer Tools from Library or Preferences reveals the last selected tab
+- opening Tools from Library or Preferences reveals the last selected tab
 - on narrow screens the drawer replaces the handset. Returning to the deck closes the
   drawer when it would cover the handset.
-- open Inspector with `Command+Option+I` on macOS or `Ctrl+Shift+I` on Linux.
-  Escape from a drawer tab closes the drawer and returns focus to Developer Tools.
+- open the Events tab with `Command+Option+I` on macOS or `Ctrl+Shift+I` on Linux.
+  Escape from a drawer tab closes the drawer and returns focus to Tools.
 
 Session stack helpers:
 
@@ -301,7 +301,7 @@ root, but CI validates and uploads only exact digest-checked `safe-upload/` bund
 opens a deliberately invalid deck and retries the failed load. After both the first
 failure and the retry, it sends a key to the current WebView focus and checks that
 the previous form did not change. It repeats the check after clicking the error heading.
-Return resumes typing. The test cancels and commits a layout choice, reviews the saved
+Dismiss resumes typing. The test cancels and commits a layout choice, reviews the saved
 values, goes Back and checks that only the explicit retry reached the origin during
 recovery and same-deck navigation.
 
@@ -312,9 +312,9 @@ Current priority follows the main Waves board:
 3. Keep `WBP-06` and later frame/input work behind their engine contract gate
 4. Preserve the current engine and transport contracts throughout browser-owned slices
 
-Switching from Network to Examples keeps the committed deck on the handset. The host
+Switching from Network to Bundled keeps the committed deck on the handset. The host
 cancels any pending network navigation, dismisses its recovery actions, and enables the
-example picker. Press Load to replace the displayed deck with the selected example.
+example picker. Press Go to replace the displayed deck with the selected example.
 
 In Network mode, Back executes the current card's authored Back task. When that task
 requests another deck, the host follows the engine's intent through transport.
@@ -324,9 +324,9 @@ clears the navigation error and announces that the previous page opened.
 
 The address bar and Reload retain an explicitly requested card fragment when
 transport returns a final deck URL without one. After a failed load, Retry uses the
-failed address. Return immediately dismisses the navigation error, reveals the
+failed address. Dismiss immediately clears the navigation error, reveals the
 deck and restores its last successful network address, including the fragment.
-Unrelated notifications keep their normal lifetime. If Load or Retry fails with
+Unrelated notifications keep their normal lifetime. If Go or Retry fails with
 focus on the document body, Waves focuses Retry to protect the previous form.
 Clicking the error text can clear focus, so the keyboard router also ignores
 page-level keys while recovery is visible. A focused address field keeps focus.
@@ -351,7 +351,7 @@ sh scripts/native-tauri-kannel-e2e.sh --macos-ui
 ```
 
 This runs the shared smoke scenarios, including registration and login, editing the
-Preferences deck, protecting drafts through a failed Load and Retry, changing the
+Preferences deck, protecting drafts through a failed Go and Retry, changing the
 layout, Back, Reload, Stop and navigation recovery. Native key events go to the current
 responder for the draft protection checks. The two same-task submissions deliberately
 dispatch the final character and submit action together in the page.

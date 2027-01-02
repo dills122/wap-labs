@@ -183,7 +183,7 @@ pub const APPLICATION_COMMANDS: &[ApplicationCommandDescriptor] = &[
     },
     ApplicationCommandDescriptor {
         id: COMMAND_INSPECTOR,
-        label: "Inspector",
+        label: "Tools",
         group: ApplicationCommandGroup::View,
         default_enabled: true,
         shortcuts: platform_shortcuts(

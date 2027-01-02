@@ -246,7 +246,7 @@ export const bindDeveloperToolsHost = ({
 
         const child = new WebviewWindow(DEVTOOLS_WINDOW_LABEL, {
           url: 'devtools.html',
-          title: 'Waves Developer Tools',
+          title: 'Waves Tools',
           width: 960,
           height: 680,
           minWidth: 720,
@@ -264,8 +264,7 @@ export const bindDeveloperToolsHost = ({
         webWindowName,
         'popup,width=960,height=680,resizable=yes,scrollbars=yes'
       );
-      if (!popup)
-        throw new Error('The developer tools window was blocked. Allow pop-ups and try again.');
+      if (!popup) throw new Error('The Tools window was blocked. Allow pop-ups and try again.');
       popup.focus();
     } catch (error) {
       onError(error instanceof Error ? error.message : String(error));

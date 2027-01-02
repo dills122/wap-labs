@@ -1,33 +1,33 @@
-# Waves Engine Inspector
+# Waves Engine Events
 
-The D0-04 Engine Inspector is an optional, first-party, read-only consumer of the generated D0-03
-host commands. It is part of the existing docked and detached Developer Tools workspace. It does
+D0-04 Engine Events is an optional, first-party, read-only consumer of the generated D0-03
+host commands. It is part of the existing docked and detached Tools workspace. It does
 not add engine controls, a remote listener, replay, raw-source access, or a second debug session.
 
 ## Host policy and lifecycle
 
-The Inspector reflects the host's default-disabled policy rather than presenting a frontend
+Engine Events reflects the host's default-disabled policy rather than presenting a frontend
 preference as enablement:
 
 1. Launch the native host with `WAVES_ENGINE_DEBUG_POLICY=enabled`.
-2. Open Developer Tools, select **Inspector**, and choose **Start Inspector**.
+2. Open Tools, select **Events**, and choose **Start**.
 3. The frontend requests one protocol-v1 session, takes an initial bounded snapshot, and polls from
    the opaque cursor returned by the host.
-4. Polling runs only while at least one docked or detached Inspector surface is visible. Hiding the
+4. Polling runs only while at least one docked or detached Events surface is visible. Hiding the
    panel pauses the consumer timer without changing engine ordering.
 5. **Stop** cancels frontend polling and closes the local host session. Session errors also stop
    polling and make an idempotent close attempt. Application disposal/unmount performs the same
    cleanup.
 6. Starting again opens a new host identity and clears the prior in-memory capture.
 
-In the web host, each tab opens its own Developer Tools window. Its Timeline and Inspector actions
+In the web host, each tab opens its own Tools window. Its Timeline and Events actions
 apply only to that tab. Reloading the tab ends the detached session and replaces its controls with
 a notice. Use **Open in Window** in the reloaded tab to inspect the new session.
 
 `DEBUG_DISABLED`, `SESSION_LIMIT_REACHED`, cursor/session failures, and sanitized source failures
-remain typed, non-fatal Inspector states. Their host messages and thrown implementation details are
+remain typed, non-fatal Events states. Their host messages and thrown implementation details are
 not rendered or exported. Ordinary deck loading, navigation, focus, input, timers, scripts, and
-rendering do not depend on the Inspector lifecycle.
+rendering do not depend on the Events lifecycle.
 
 ## Consumer capacities
 
@@ -83,7 +83,7 @@ Filtering is presentation-only. Operators can select a fixed event family and se
 retained projection by sequence, kind, card identifier, or projected summary. Filters never change
 the cursor, recorder, snapshot, or runtime.
 
-The Inspector uses the Developer Tools roving tab pattern, native buttons/select/search controls,
+The Events tab uses the Tools roving tab pattern, native buttons/select/search controls,
 labelled regions, a polite status output in the detached window, visible focus styling, and
 keyboard-operable disclosures. The docked application keeps its single global live-announcement
 channel.

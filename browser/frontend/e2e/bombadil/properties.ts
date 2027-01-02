@@ -1,6 +1,7 @@
 import { always, eventually } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
-import { selectors, shell } from './common.ts';
+import { ids, selectors, shell } from './common.ts';
+import { RETIRED } from './retired-names.ts';
 export * from '@antithesishq/bombadil/browser/defaults/properties';
 
 export const boots = always(eventually(() => shell.current.ready).within(5, 'seconds'));
@@ -51,3 +52,35 @@ export const coloursMatchTheme = always(() => {
   const { night, scheme, lightOnDark } = paint.current;
   return scheme === (night ? 'dark' : 'light') && lightOnDark === night;
 });
+
+// The words on screen: each visible text node, and each visible element's label, tooltip and
+// placeholder. Status messages are left out until their wording is rewritten.
+const retiredNames = extract(({ document }) => {
+  const statusAreas = [ids.status, ids.toast, ids.announcer].map((id) =>
+    document.getElementById(id)
+  );
+  const shown = (element: Element) =>
+    !statusAreas.some((area) => area?.contains(element)) &&
+    // An option has no box of its own: it shows where its select shows.
+    (element.closest('select') ?? element).checkVisibility({ visibilityProperty: true });
+  const found: string[] = [];
+  const check = (element: Element, text: string | null) => {
+    const words = text?.replace(/\s+/g, ' ').trim() ?? '';
+    if (RETIRED.test(words) && shown(element)) found.push(words);
+  };
+  if (!document.body) return found;
+  const nodes = document.createTreeWalker(document.body, 4 /* NodeFilter.SHOW_TEXT */);
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    if (node.parentElement) check(node.parentElement, node.textContent);
+  }
+  for (const element of Array.from(
+    document.querySelectorAll('[aria-label], [title], [placeholder]')
+  ))
+    for (const name of ['aria-label', 'title', 'placeholder'])
+      check(element, element.getAttribute(name));
+  return found;
+});
+export const noRetiredNameShown = always(
+  () => !shell.current.ready || retiredNames.current.length === 0
+);

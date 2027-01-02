@@ -54,7 +54,7 @@ describe('mountBrowserShell', () => {
 
     const navigationButton = document.querySelector<HTMLButtonElement>('#btn-fetch-url');
 
-    expect(navigationButton?.textContent).toBe('Load');
+    expect(navigationButton?.textContent).toBe('Go');
     expect(navigationButton?.dataset.navigationAction).toBe('go');
   });
 
@@ -165,7 +165,7 @@ describe('mountBrowserShell', () => {
     // Route is read-only display text derived from source + address, not a
     // separate control -- there is no configurable transport route yet.
     expect(routeLabelEl?.tagName).toBe('SPAN');
-    expect(routeLabelEl?.textContent).toBe('Local fixtures');
+    expect(routeLabelEl?.textContent).toBe('Bundled decks');
     // Profile is a static read-only label: profile switching does not exist
     // yet, so it must not be presented as an interactive/functional control.
     expect(profileLabelEl?.tagName).toBe('SPAN');

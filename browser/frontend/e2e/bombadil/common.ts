@@ -41,7 +41,10 @@ export const ids = {
   retry: 'btn-navigation-retry',
   editAddress: 'btn-navigation-change-route',
   details: 'btn-navigation-details',
-  dismiss: 'btn-navigation-return'
+  dismiss: 'btn-navigation-return',
+  status: 'status',
+  toast: 'toast',
+  announcer: 'live-announcer'
 };
 export const tabIdPrefix = 'devtools-tab-';
 export const tabIds = ['overview', 'transport', 'runtime', 'inspector', 'timeline', 'source'].map(

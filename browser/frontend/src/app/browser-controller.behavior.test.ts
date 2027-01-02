@@ -340,7 +340,7 @@ describe('BrowserController behavior coverage', () => {
     expect(document.querySelector('.browser-shell')?.getAttribute('data-run-mode')).toBe('local');
     expect(document.querySelector('#btn-mode-local')?.getAttribute('aria-pressed')).toBe('true');
     expect(refs.fetchUrlInput.disabled).toBe(true);
-    expect(document.querySelector('#route-label')?.textContent).toContain('Local');
+    expect(document.querySelector('#route-label')?.textContent).toContain('Bundled');
     controller.dispose();
   });
   it('publishes engine-action busy state until the serialized queue is idle', async () => {

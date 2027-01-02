@@ -62,11 +62,11 @@ Implemented now:
 - Phase-aware network lifecycle presentation (`Preparing`, `Connecting`, route-supported `Gateway`,
   `Decode`, `Deck`, and `Card`) with correlation IDs and categorized recovery actions
 - Go/Stop reflects actual cancellability; failed navigation preserves the previous committed frame
-  and offers exact-request Retry, Change route, Details, and Return without engine-authored error UI.
-  Details opens Developer Tools to Overview and focuses the navigation status, even when the drawer is already open or Preferences covers it.
+  and offers exact-request Retry, Edit address, Details, and Dismiss without engine-authored error UI.
+  Details opens Tools to Overview and focuses the navigation status, even when the drawer is already open or Preferences covers it.
 - Failure notifications wrap long addresses and allow immediate pointer access to all recovery actions.
 - At high browser zoom, scroll the window to reach the handset and softkeys. On narrow windows,
-  opening Developer Tools replaces the handset until the drawer closes.
+  opening Tools replaces the handset until the drawer closes.
 - Handset, Library, and Preferences each expose the active main landmark. Muted instructions on
   the stage, Welcome, and Preferences meet the 4.5:1 contrast threshold.
 - External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
@@ -75,9 +75,9 @@ Implemented now:
 - The Source panel reports malformed XML in both docked and detached Tools. Other load errors
   show a generic failure message to keep parser details private. A rejected load
   keeps the current deck, and a successful load replaces the error with a confirmation.
-- The Developer Tools toolbar button toggles the drawer. The Inspector menu command and shortcut
-  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) dismiss an open application surface, open the drawer, and focus the Inspector tab.
-  Choose **Start Inspector** to start recording.
+- The Tools toolbar button toggles the drawer. The Tools menu command and shortcut
+  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) dismiss an open application surface, open the drawer, and focus the Events tab.
+  Choose **Start** to start recording.
 - Native engine harness commands in `src-tauri/src/lib.rs`:
   - `engine_load_deck`
   - `engine_load_deck_context`
@@ -91,7 +91,7 @@ Implemented now:
   - `engine_clear_external_navigation_intent`
 - Default-disabled D0-03 engine debug session bridge with generated open/poll/snapshot/close Tauri
   commands, one process-local session, engine-owned bounded recording, and typed sanitized outcomes
-- Optional D0-04 Engine Inspector with visibility-aware polling, bounded filters/retention/snapshot
+- Optional D0-04 Engine Events with visibility-aware polling, bounded filters/retention/snapshot
   presentation, cursor-gap accounting, and a versioned 256 KiB allowlisted capture artifact
 - In-process Rust transport library under `../transport-rust/`:
   - `http://`/`https://` fetch
@@ -214,7 +214,7 @@ generation gate.
   `lowband-wml13-wbxml/0.3.0` implementation with bounded output and parser
   depth. No external `wbxml2xml` installation or bundled sidecar is required.
 
-The Developer Tools timeline and Inspector capture exports open a native save dialog in the desktop
+The Tools timeline and Events capture exports open a native save dialog in the desktop
 app. They save redacted JSON to the selected file, report success after the write, and preserve the
 captured data if the dialog is cancelled. The browser-only host keeps its download flow.
 
@@ -224,7 +224,7 @@ The D0-03 read-only engine debug command bridge is disabled by default. Start th
 with `WAVES_ENGINE_DEBUG_POLICY=enabled` to allow one process-local protocol-v1 session. No other
 value enables it, and the policy does not expose a sensitive-data override or remote listener.
 
-The D0-04 Inspector is available in the existing docked and detached Developer Tools workspace.
+D0-04 Engine Events is available in the existing docked and detached Tools workspace.
 It opens and closes the generated D0-03 session, pauses polling while hidden, retains and renders
 bounded projections, and exports only the versioned allowlist documented in
 [`ENGINE_DEBUG_INSPECTOR.md`](ENGINE_DEBUG_INSPECTOR.md). It does not add mutable debugger
