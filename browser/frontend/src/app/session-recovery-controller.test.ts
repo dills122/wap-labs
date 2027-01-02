@@ -239,6 +239,44 @@ describe('safe session and crash recovery', () => {
     release();
   });
 
+  // In WebKit the focus goes back to where it was when the pointer clicks a button.
+  it('Not Now takes the focus from Reopen when a slow save has ended', async () => {
+    setup();
+    document.body.insertAdjacentHTML('beforeend', '<div id="viewport" tabindex="0"></div>');
+    const memory = new MemoryApplicationStateStore({
+      initialState: crashedState({ kind: 'network-get', url: 'https://example.test/home.wml' })
+    });
+    const written = deferred<void>();
+    const controller = new SessionRecoveryController({
+      store: {
+        load: () => memory.load(),
+        save: (state) => memory.save(state),
+        update: async (project) => {
+          await written.promise;
+          return memory.update(project);
+        },
+        reset: () => memory.reset(),
+        clear: (component) => memory.clear(component)
+      },
+      shellAppearedAt: 0,
+      restoreSession: vi.fn(),
+      notify: vi.fn(),
+      announce: vi.fn(),
+      runCommand: (_source, run) => run(ACTION)
+    });
+    await controller.prepare();
+    await controller.commitUnsafeSession();
+    document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')!.focus();
+    document.querySelector<HTMLButtonElement>('#btn-session-recovery-dismiss')!.click();
+    expect(document.activeElement?.id).toBe('btn-session-recovery-restore');
+    written.resolve();
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLElement>('#session-recovery')?.hidden).toBe(true)
+    );
+    expect(document.activeElement?.id).toBe('viewport');
+    controller.dispose();
+  });
+
   it('reports a recovery that failed as an error', async () => {
     setup();
     const notify = vi.fn();

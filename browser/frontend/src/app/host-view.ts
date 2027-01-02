@@ -72,9 +72,10 @@ const displayOrItsView = (doc: Document): HTMLElement | null => {
 
 const canHoldFocus = (el: Element): boolean => isShown(el) && !el.matches(':disabled');
 
-// The rule for the keyboard focus, in one place. What the user does never leaves it on the page's body, where keys
-// go nowhere that can be seen and Tab starts at the top again. And the app moves it only to save it: a focus that
-// is on a control that can hold it stays there, and so does one that the user has moved since.
+// The rule for the keyboard focus, in one place. No command leaves it on the page's body, where keys go nowhere that
+// can be seen and Tab starts at the top again. And the app moves it only to save it: a focus that is on a control
+// that can hold it stays there. One thing moves it besides: a page that the user opened on the Network route puts it
+// on the display. Once the user has pressed a key or the pointer, nothing that was asked for before moves it again.
 //
 // Two things save it. bindFocusKeeper looks after each click. moveLostFocus is for what a command hides, removes or
 // disables later than that.
@@ -106,8 +107,9 @@ const putFocus = (doc: Document, to: Element | null | undefined, by: Element): (
 export const moveLostFocus = (had: Element | null, to?: HTMLElement | null): (() => void) => {
   const doc = had?.ownerDocument;
   if (!had || !doc || had === doc.body || canHoldFocus(had)) return () => undefined;
+  // What the user is on now can be hidden with it, and the browser has not taken the focus from there yet.
   const now = focusedElement(doc);
-  if (now && now !== had) return () => undefined;
+  if (now && now !== had && canHoldFocus(now)) return () => undefined;
   const isUntouched = putFocus(doc, to, had);
   return () => {
     if (isUntouched() && canHoldFocus(had)) (had as HTMLElement).focus();
@@ -128,10 +130,13 @@ export const settleFocus = (): void => {
   lastMove = null;
 };
 
-// For a load: returns whether the user has begun to type in a field since.
-export const watchForTyping = (doc: Document): (() => boolean) => {
+// For a load: returns whether the user has gone on since, and is on a control. Then the load leaves the focus there.
+export const watchForPress = (doc: Document): (() => boolean) => {
   const before = presses;
-  return () => presses !== before && !!focusedElement(doc)?.matches('input, select, textarea');
+  return () => {
+    const now = focusedElement(doc);
+    return presses !== before && now !== null && canHoldFocus(now);
+  };
 };
 
 // Saves the focus after each click on a control. In WebKit, and so in the desktop app on macOS, the pointer takes

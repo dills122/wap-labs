@@ -383,3 +383,58 @@ test('a load that ends leaves the focus to a user who has begun to type elsewher
   await settled(page);
   await expect(source).toBeFocused();
 });
+
+// Any control counts, not only a field. Here the focus would go to the deck's field, and the next letters into it.
+for (const [title, goOn] of [
+  ['clicks a tab of the Tools panel', (page) => toolTab(page, 'timeline').click()],
+  [
+    'moves between the tabs of the Tools panel with the keys',
+    async (page) => {
+      await toolTab(page, 'events').focus();
+      await page.keyboard.press('ArrowRight');
+    }
+  ]
+]) {
+  test(`a load that ends leaves the focus to a user who ${title}`, async (t) => {
+    const { page, waves, origin, field, hold } = await openFieldStory(t);
+    await waves.openTools('overview');
+    const release = hold();
+    await waves.openAddress(origin + 'ok', { wait: false });
+    await goOn(page);
+    await expect(toolTab(page, 'timeline')).toHaveAttribute('aria-selected', 'true');
+    await keepsFocus(page);
+    const before = await focused(page);
+    release();
+    await waves.waitForLoaded();
+    await settled(page);
+    await keepsFocus(page);
+    assert.equal(await focused(page), before);
+    await page.keyboard.type('q');
+    await settled(page);
+    await expect(field).toContainText('[n: AB]');
+  });
+}
+
+// The pointer clicks Not Now while the focus is on Reopen, and the saved data takes a while to write. Both buttons
+// go when it has been written.
+test('a click on Not Now, with the focus on Reopen and a slow save', async (t) => {
+  const { page, waves } = await openStory(t, offer(SAVED));
+  await page.evaluate(async () => {
+    const { getApplicationStateStore } = await import('/src/app/application-state-store.ts');
+    const store = getApplicationStateStore();
+    const update = store.update.bind(store);
+    const written = new Promise((resolve) => (window.writeSavedData = resolve));
+    store.update = async (project) => {
+      await written;
+      return update(project);
+    };
+  });
+  await page.locator('#btn-session-recovery-restore').focus();
+  await page.locator('#btn-session-recovery-dismiss').click();
+  await keepsFocus(page);
+  await expect(page.locator('#session-recovery')).toBeVisible();
+  await page.evaluate(() => window.writeSavedData());
+  await expect(page.locator('#session-recovery')).toBeHidden();
+  await keepsFocus(page);
+  await expect(waves.control('deck')).toBeFocused();
+});

@@ -9,6 +9,7 @@ import {
   isShown,
   moveLostFocus,
   syncContextHeader,
+  watchForPress,
   type HostView
 } from './host-view';
 
@@ -238,6 +239,14 @@ describe('moveLostFocus', () => {
     expect(focused()).toBe('other');
   });
 
+  it('moves the focus from an element that went with it', () => {
+    mountButtons();
+    q('#other').focus();
+    q('#had').hidden = q('#other').hidden = true;
+    moveLostFocus(q('#had'), q('#to'));
+    expect(focused()).toBe('to');
+  });
+
   it('goes to the display, or to the button of the view that hides it', () => {
     mountButtons();
     q('#had').hidden = true;
@@ -356,6 +365,28 @@ describe('a user who has gone on', () => {
     had.hidden = false;
     giveBack();
     expect(document.activeElement?.id).toBe(expected);
+    release();
+    document.body.innerHTML = '';
+  });
+});
+
+describe('watchForPress', () => {
+  const key = (): Event => new KeyboardEvent('keydown', { key: 'x', bubbles: true });
+  const pointer = (): Event => new MouseEvent('pointerdown', { bubbles: true });
+  it.each([
+    ['nothing was pressed', null, 'other', false],
+    ['a key was pressed on a button', key, 'other', true],
+    ['the pointer was pressed on a button', pointer, 'other', true],
+    ['a key was pressed in a field', key, 'field', true],
+    // A click on plain text leaves the focus nowhere, so the load may still put it on the display.
+    ['the pointer was pressed and nothing has the focus', pointer, null, false]
+  ])('when %s', (_name, press, focused, expected) => {
+    document.body.innerHTML = '<button id="other">Other</button><input id="field" />';
+    const release = bindFocusKeeper(document);
+    const hasGoneOn = watchForPress(document);
+    if (focused) q(`#${focused}`).focus();
+    if (press) (document.activeElement ?? document.body).dispatchEvent(press());
+    expect(hasGoneOn()).toBe(expected);
     release();
     document.body.innerHTML = '';
   });

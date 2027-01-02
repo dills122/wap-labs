@@ -31,7 +31,7 @@ import { projectDiagnosticUrl } from './diagnostic-projection';
 import { defaultStartUrl } from './defaults';
 import type { BrowserPresenter } from './browser-presenter';
 import { syncRunModePresentation, type BrowserShellRefs } from './browser-shell-template';
-import { watchForTyping } from './host-view';
+import { watchForPress } from './host-view';
 import {
   defaultLocalDeckExample,
   findLocalDeckExample,
@@ -1429,6 +1429,7 @@ export class BrowserController {
     requestPolicy?: FetchRequestPolicy,
     headers?: Record<string, string>
   ): Promise<EngineRuntimeSnapshot | null> {
+    const hasGoneOn = watchForPress(document);
     const startingRunMode = this.runMode;
     const startingGeneration = this.navigation.captureNavigationGeneration();
     if (startingRunMode === 'local') {
@@ -1443,7 +1444,6 @@ export class BrowserController {
       return null;
     }
     const requestedUrl = url.trim();
-    const isTyping = watchForTyping(document);
     const endNavigationProgress = this.presenter.beginNavigationProgress();
     try {
       const loadPromise = this.navigation.loadTransportUrl({
@@ -1509,7 +1509,7 @@ export class BrowserController {
           cause,
           WAVES_COPY.status.fetchedAndLoadedDeck(projectDiagnosticUrl(state.finalUrl) ?? '')
         );
-        if ((source === 'user' || source === 'reload') && !isTyping()) {
+        if ((source === 'user' || source === 'reload') && !hasGoneOn()) {
           this.refs.viewportEl.focus();
         }
       }
