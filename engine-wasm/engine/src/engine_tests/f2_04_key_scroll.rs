@@ -183,20 +183,20 @@ fn f2_04_arriving_by_link_or_back_shows_the_start_of_the_card() {
         let frame = engine.render_frame().expect("frame should render");
         assert!(frame.hit_regions.is_empty(), "{card}: no link is shown yet");
     };
-    // Scroll to the last row and leave by the second link.
-    let follow_second_link = |engine: &mut WmlEngine| {
+    // Leave every card with its last rows shown and its second link focused, so
+    // that neither the offset nor the focus can be carried over unnoticed.
+    let focus_second_link = |engine: &mut WmlEngine| {
         scroll(engine, i32::MAX).expect("wheel should scroll");
         press(engine, "down");
         assert_eq!(position(engine), (1, 7), "the second link of 27 rows");
-        press(engine, "enter");
     };
 
-    follow_second_link(&mut engine);
-    assert_arrived(&engine, "two");
-    follow_second_link(&mut engine);
-    assert_arrived(&engine, "three");
-
-    scroll(&mut engine, 4).expect("wheel should scroll");
+    for card in ["two", "three"] {
+        focus_second_link(&mut engine);
+        press(&mut engine, "enter");
+        assert_arrived(&engine, card);
+    }
+    focus_second_link(&mut engine);
     assert!(engine.navigate_back());
     assert_arrived(&engine, "two");
 }
@@ -293,7 +293,7 @@ fn form_with_tasks_to(target: &str) -> String {
 }
 
 /// The form with an open draft, scrolled three rows so that the field is hidden.
-fn hidden_draft(target: &str, draft: &str) -> WmlEngine {
+pub(crate) fn hidden_draft(target: &str, draft: &str) -> WmlEngine {
     let mut engine = loaded_above_text(&form_with_tasks_to(target));
     assert_eq!(engine.begin_focused_input_edit(), Ok(true));
     assert!(engine.set_focused_input_edit_draft(draft.to_string()));

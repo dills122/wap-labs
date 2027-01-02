@@ -5,7 +5,8 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_test::*;
 
 use crate::engine_tests::{
-    break_layout_of_first_card, engine_with_empty_select, WMLS_504_LANG_NUMERIC_UNIT,
+    break_layout_of_first_card, engine_with_empty_select, f2_04_key_scroll::hidden_draft,
+    WMLS_504_LANG_NUMERIC_UNIT,
 };
 use crate::wavescript::wap_decoder::{decode_wap_compilation_unit, WapDecodeError};
 
@@ -1520,6 +1521,34 @@ fn wasm_f2_04_keys_still_leave_a_card_whose_layout_panics() {
     engine
         .render_frame_wasm()
         .expect("the next card should be drawn");
+}
+
+/// The WASM half of `f2_04_refusing_a_hidden_field_shows_it` for the two routes
+/// that no frame action starts.
+#[wasm_bindgen_test]
+fn wasm_f2_04_back_and_a_timer_show_a_refused_draft() {
+    for draft in ["", "x"] {
+        for route in ["back", "timer"] {
+            let mut engine = hidden_draft("#next", draft);
+            if route == "back" {
+                assert!(engine.navigate_back_wasm(), "Back is handled");
+            } else {
+                engine
+                    .advance_time_ms_wasm(1_000)
+                    .expect_err("the draft refuses the timer's task");
+            }
+
+            let frame = engine.render_frame_wasm().expect("frame should render");
+            let frame: serde_json::Value =
+                serde_wasm_bindgen::from_value(frame).expect("frame should be readable");
+            assert_eq!(frame["viewport"]["offsetRow"], 0, "{draft:?} by {route}");
+            assert_eq!(engine.active_card_id_wasm().ok().as_deref(), Some("home"));
+            assert_eq!(
+                engine.focused_input_edit_value_wasm().as_deref(),
+                Some(draft)
+            );
+        }
+    }
 }
 
 #[wasm_bindgen_test]
