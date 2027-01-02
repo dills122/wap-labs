@@ -16,7 +16,7 @@ describe('toolbar button affordance', () => {
     ['hover', /\.chrome-btn:hover:not\(:disabled\)/],
     ['pressed', /\.chrome-btn:active:not\(:disabled\)[^}]*translateY\(1px\)/],
     ['disabled', /\.chrome-btn:disabled,[^}]*cursor: not-allowed/],
-    ['selected', /\[aria-expanded='true'\][^}]*active-tab-indicator/],
+    ['selected', /\[aria-expanded='true'\][^}]*--waves-signal/],
     ['focus-visible', /\.nav-toolbar :is\(button, input, select\):focus-visible/],
     ['forced colors', /forced-colors: active\)[\s\S]*ButtonFace/]
   ]) {

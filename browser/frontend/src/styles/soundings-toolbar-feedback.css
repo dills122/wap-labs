@@ -1,72 +1,72 @@
 /* Host navigation, stage heading and feedback opt in independently. */
 .browser-shell .browser-chrome {
   background: var(--waves-surface);
-  border-color: var(--waves-separator);
+  border-color: var(--waves-line);
 }
 .nav-toolbar .brand,
 .nav-toolbar .host-control,
 .nav-toolbar .btn,
 .nav-toolbar .mode-segment {
-  color: var(--waves-title-ink);
+  color: var(--waves-text);
 }
 .nav-toolbar .history-control,
 .nav-toolbar .application-control,
 .nav-toolbar .mode-switch,
 .nav-toolbar .omnibox {
   background: var(--waves-surface);
-  box-shadow: inset 0 0 0 1px var(--waves-separator);
+  box-shadow: inset 0 0 0 1px var(--waves-line);
 }
 .nav-toolbar .omnibox {
   border-radius: 8px;
 }
 .nav-toolbar .omnibox .host-control {
   background: transparent;
-  color: var(--waves-title-ink);
+  color: var(--waves-text);
 }
 .nav-toolbar .omnibox .host-control::placeholder {
-  color: var(--waves-secondary-ink);
+  color: var(--waves-muted-text);
 }
 .nav-toolbar .omnibox select option {
   background: var(--waves-surface);
-  color: var(--waves-title-ink);
+  color: var(--waves-text);
 }
 .nav-toolbar .chrome-btn,
 .nav-toolbar .mode-segment {
-  border-color: var(--waves-separator);
+  border-color: var(--waves-line);
 }
 /* Button affordance: raised resting key, then hover, pressed, disabled. Selected state follows. */
 .nav-toolbar .btn.chrome-btn,
 .nav-toolbar .mode-segment {
-  --waves-key-fill: color-mix(in srgb, var(--waves-title-ink) 9%, var(--waves-surface));
+  --waves-key-fill: color-mix(in srgb, var(--waves-text) 9%, var(--waves-surface));
   background: var(--waves-key-fill);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--waves-paper) 38%, transparent),
-    inset 0 -2px 0 color-mix(in srgb, var(--waves-black) 22%, transparent);
+    inset 0 1px 0 color-mix(in srgb, var(--p-paper) 38%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--p-black) 22%, transparent);
   cursor: pointer;
   font-weight: 650;
 }
 .nav-toolbar .btn.chrome-btn.primary {
-  background: var(--waves-action);
-  color: var(--waves-action-ink);
-  border-color: var(--waves-action);
+  background: var(--waves-signal);
+  color: var(--waves-on-signal);
+  border-color: var(--waves-signal);
 }
 @media (hover: hover) and (pointer: fine) {
   .nav-toolbar .btn.chrome-btn:hover:not(:disabled):not(.primary),
   .nav-toolbar .mode-segment:hover:not(:disabled):not([aria-pressed='true']) {
-    background: color-mix(in srgb, var(--waves-title-ink) 18%, var(--waves-surface));
-    color: var(--waves-title-ink);
+    background: color-mix(in srgb, var(--waves-text) 18%, var(--waves-surface));
+    color: var(--waves-text);
   }
   .nav-toolbar .btn.chrome-btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--waves-action) 86%, var(--waves-title-ink));
-    color: var(--waves-action-ink);
+    background: color-mix(in srgb, var(--waves-signal) 86%, var(--waves-text));
+    color: var(--waves-on-signal);
   }
 }
 .nav-toolbar .btn.chrome-btn:active:not(:disabled),
 .nav-toolbar .mode-segment:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow:
-    inset 0 2px 3px color-mix(in srgb, var(--waves-black) 35%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--waves-paper) 12%, transparent);
+    inset 0 2px 3px color-mix(in srgb, var(--p-black) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--p-paper) 12%, transparent);
 }
 .nav-toolbar .btn.chrome-btn:disabled,
 .nav-toolbar .mode-segment:disabled {
@@ -76,16 +76,16 @@
   opacity: 0.5;
 }
 .nav-toolbar .btn.chrome-btn.primary:disabled {
-  background: var(--waves-action);
+  background: var(--waves-signal);
 }
 /* Selected/active keeps its pressed-in look with the existing indicator bar. */
 .nav-toolbar .mode-segment[aria-pressed='true'],
 .nav-toolbar .btn.chrome-btn[aria-expanded='true'] {
-  background: var(--waves-stage-canvas);
-  color: var(--waves-title-ink);
+  background: var(--waves-stage);
+  color: var(--waves-text);
   box-shadow:
-    inset 0 2px 3px color-mix(in srgb, var(--waves-black) 22%, transparent),
-    inset 0 -3px var(--waves-active-tab-indicator);
+    inset 0 2px 3px color-mix(in srgb, var(--p-black) 22%, transparent),
+    inset 0 -3px var(--waves-signal);
 }
 @media (forced-colors: active) {
   .nav-toolbar .btn.chrome-btn,
@@ -113,8 +113,8 @@
 }
 .nav-toolbar .omnibox-actions .primary {
   min-width: 4.5rem;
-  background: var(--waves-action);
-  color: var(--waves-action-ink);
+  background: var(--waves-signal);
+  color: var(--waves-on-signal);
 }
 .nav-toolbar .utility-icon {
   width: 1rem;
@@ -128,7 +128,7 @@
   justify-content: center;
 }
 .nav-toolbar .inspector-toggle {
-  border: 1px solid var(--waves-separator);
+  border: 1px solid var(--waves-line);
 }
 .nav-toolbar :is(button, input, select):focus-visible,
 .stage-heading .stage-welcome-toggle:focus-visible,
@@ -137,25 +137,25 @@
   outline-offset: -3px;
 }
 .nav-toolbar .omnibox-actions .primary:focus-visible {
-  outline-color: var(--waves-action-ink);
+  outline-color: var(--waves-on-signal);
 }
 
 /* The deck label uses the light sea-glass finish in both standard appearances. */
 @media (forced-colors: none) {
   :root:not([data-high-contrast='true']) .stage-heading {
-    --waves-stage-canvas: var(--waves-sea-glass);
-    --waves-title-ink: var(--waves-deep-ink);
-    --waves-secondary-ink: var(--waves-muted);
-    --waves-surface: var(--waves-paper);
-    --waves-focus-ring: var(--waves-teal);
+    --waves-stage: var(--p-sea-glass);
+    --waves-text: var(--p-deep-ink);
+    --waves-muted-text: var(--p-muted);
+    --waves-surface: var(--p-paper);
+    --waves-focus-ring: var(--p-teal);
   }
 }
 
 .handset-stage .stage-heading {
   gap: var(--space-sm);
   padding-inline: var(--space-xs);
-  background: var(--waves-stage-canvas);
-  color: var(--waves-secondary-ink);
+  background: var(--waves-stage);
+  color: var(--waves-muted-text);
 }
 .stage-heading h2 {
   margin: 0;
@@ -163,12 +163,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--waves-title-ink);
+  color: var(--waves-text);
   font: 660 clamp(1.1rem, 2vw, 1.5rem)/1.1 var(--font-body);
   letter-spacing: -0.025em;
 }
 .stage-heading .stage-welcome-toggle {
-  color: var(--waves-secondary-ink);
+  color: var(--waves-muted-text);
 }
 .stage-heading .stage-welcome-toggle[aria-expanded='true'] {
   background: var(--waves-surface);
@@ -181,8 +181,8 @@
   position: static;
   grid-area: feedback;
   min-width: 0;
-  background: var(--waves-recovery-surface);
-  color: var(--waves-error-ink);
+  background: var(--waves-failure-surface);
+  color: var(--waves-failure);
   border-color: currentColor;
   font-family: var(--font-body);
 }
@@ -220,20 +220,20 @@
   display: none;
 }
 .phase-bar-slot .phase-bar-actions .btn {
-  color: var(--waves-title-ink);
+  color: var(--waves-text);
   background: var(--waves-surface);
-  border-color: var(--waves-separator);
+  border-color: var(--waves-line);
   box-shadow: none;
 }
 
 /* The error ink and boundary identify recovery against the quiet dark surface. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {
-    --waves-recovery-surface: var(--waves-surface);
+    --waves-failure-surface: var(--waves-surface);
   }
 }
 :root:where([data-host-theme='dark']) .phase-bar-slot {
-  --waves-recovery-surface: var(--waves-surface);
+  --waves-failure-surface: var(--waves-surface);
 }
 
 @media (max-width: 28rem) {
