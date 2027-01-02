@@ -115,7 +115,7 @@ export class BrowserController {
   private pendingLocalTimerFrame: { generation: number; frame: EngineFrame } | undefined;
   private committedFrame: EngineFrame | undefined;
   private committedDeckGeneration = 0;
-  // The waiting link that Bundled mode has reported. Every frame repeats the link until it is cleared.
+  // The waiting link that the user knows about. Every frame repeats the link until it is cleared.
   private reportedExternalIntent: string | undefined;
   private networkNavigationCancellable = false;
   private lastFailedNavigation:
@@ -926,6 +926,9 @@ export class BrowserController {
     this.applyModeUiState();
     this.presenter.patchSessionState({ runMode: mode });
     if (mode === 'local') {
+      // A link that was already waiting was followed on the Network route. It is not news here.
+      this.reportedExternalIntent =
+        this.presenter.getSnapshot()?.externalNavigationIntent ?? undefined;
       this.presenter.setStatus(WAVES_COPY.status.localModeEnabled);
       if (options.loadLocalOnEnter || !this.presenter.hasRenderedDeck()) {
         await this.loadSelectedLocalDeck();

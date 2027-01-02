@@ -2741,6 +2741,20 @@ describe('status strip', () => {
     save.mockRestore();
   });
 
+  it('does not report a link that was waiting before Bundled was chosen', async () => {
+    const { refs, presenter, host, controller, click } = await network();
+    const link = 'https://example.org/';
+    const waiting = onDeck({ externalNavigationIntent: link });
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    host.engineHandleInputFrame.mockResolvedValue(waiting);
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+    await controllerPrivates(controller).setRunMode('local', { loadLocalOnEnter: false });
+    await click('#btn-down');
+    expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.status.handledKey('down'));
+    expect(presenter.getStatus()).toBe(WAVES_COPY.status.localModeEnabled);
+  });
+
   it('reports a captured link once, and then lets each key speak', async () => {
     const { refs, presenter, host, click, press } = await bundled();
     const setStatus = vi.spyOn(presenter, 'setStatus');

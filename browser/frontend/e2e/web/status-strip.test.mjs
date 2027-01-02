@@ -235,6 +235,26 @@ test('OK or a click on a link that is already waiting reports it again', async (
   await shows({ text: '' });
 });
 
+test('a link left waiting by the Network route is not news to the next key in Bundled', async (t) => {
+  // Reduced from a Bombadil trace.
+  const { waves, strip, shows } = await openStrip(t);
+  await waves.openExample('basic');
+  await waves.switchRoute('network');
+  await waves.control('down').click();
+  await waves.control('ok').click();
+  await shows({ word: 'failed', level: 'error' });
+  await waves.switchRoute('bundled');
+  const { snapshot } = await waves.evidence();
+  assert.equal(snapshot.externalNavigationIntent, 'http://example.com/other.wml');
+  const before = await strip();
+  await waves.control('up').click();
+  await expect(waves.control('announcer')).toHaveText('Handled key: up');
+  assert.equal((await strip()).text, before.text);
+  await waves.control('down').click();
+  await waves.control('ok').click();
+  await shows({ text: expect.stringContaining('captured external intent'), level: 'routine' });
+});
+
 test('OK on a form that is already waiting reports it again, and opening its field does not', async (t) => {
   const { page, waves, strip, shows } = await openStrip(t);
   await waves.openExample('formsUsernameValidation');
