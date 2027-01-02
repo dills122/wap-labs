@@ -408,21 +408,15 @@ impl WmlEngine {
         let Some((mask, empty_ok)) = self.input_constraints_on_active_card(&edit.control_id) else {
             return Ok(false);
         };
-        let rejection = if edit.draft_value.is_empty() && !empty_ok {
-            Some(format!(
-                "Input '{}' rejected: empty value is not allowed",
-                edit.input_name
-            ))
-        } else if !edit.draft_value.is_empty() && !mask.accepts(&edit.draft_value) {
-            self.last_runtime_failure = Some(RuntimeFailure::input_format_rejected());
-            Some(format!(
-                "Input '{}' rejected: value does not conform to format mask",
-                edit.input_name
-            ))
-        } else {
-            None
-        };
-        if let Some(error) = rejection {
+        if let Some(rejection) = input_rejection(&mask, empty_ok, &edit.draft_value) {
+            let reason = match rejection {
+                InputRejection::Empty => "empty value is not allowed",
+                InputRejection::Format => {
+                    self.last_runtime_failure = Some(RuntimeFailure::input_format_rejected());
+                    "value does not conform to format mask"
+                }
+            };
+            let error = format!("Input '{}' rejected: {reason}", edit.input_name);
             self.push_trace("INPUT_EDIT_REJECT", edit.input_name);
             self.show_focused_item(Travel::Up);
             return Err(error);
@@ -879,16 +873,32 @@ pub(crate) fn substitute_inline(
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InputRejection {
+    Empty,
+    Format,
+}
+
+/// The one rule for input values, and why it rejects one. Committing a draft
+/// and deciding whether a draft is what refused a task must not disagree.
+fn input_rejection(
+    mask: &runtime::input_mask::InputMask,
+    empty_ok: bool,
+    value: &str,
+) -> Option<InputRejection> {
+    if value.is_empty() {
+        (!empty_ok).then_some(InputRejection::Empty)
+    } else {
+        (!mask.accepts(value)).then_some(InputRejection::Format)
+    }
+}
+
 fn input_value_is_valid(
     mask: &runtime::input_mask::InputMask,
     empty_ok: bool,
     value: &str,
 ) -> bool {
-    if value.is_empty() {
-        empty_ok
-    } else {
-        mask.accepts(value)
-    }
+    input_rejection(mask, empty_ok, value).is_none()
 }
 
 fn initial_select_indices(
@@ -1038,4 +1048,33 @@ pub(crate) fn evaluate_vdata(raw: &str, vars: &HashMap<String, String>) -> Resul
 
 fn evaluate_href(raw: &str, vars: &HashMap<String, String>) -> Result<String, String> {
     evaluate_variable(raw, vars, SubstitutionContext::Href)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{input_rejection, InputRejection};
+    use crate::runtime::input_mask::InputMask;
+
+    #[test]
+    fn input_rule_names_what_it_rejects() {
+        let digits = InputMask::parse("NN").expect("mask should parse");
+        let no_mask = InputMask::default();
+        for (mask, empty_ok, value, expected) in [
+            (&digits, true, "", None),
+            (&digits, false, "", Some(InputRejection::Empty)),
+            (&digits, false, "12", None),
+            (&digits, false, "1x", Some(InputRejection::Format)),
+            // `emptyok` allows an empty value, not an incomplete one.
+            (&digits, true, "1", Some(InputRejection::Format)),
+            (&no_mask, false, "any value", None),
+            (&no_mask, false, "", Some(InputRejection::Empty)),
+            (&no_mask, true, "", None),
+        ] {
+            assert_eq!(
+                input_rejection(mask, empty_ok, value),
+                expected,
+                "{value:?}, empty_ok {empty_ok}"
+            );
+        }
+    }
 }
