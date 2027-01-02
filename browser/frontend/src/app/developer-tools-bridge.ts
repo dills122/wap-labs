@@ -143,31 +143,30 @@ export const bindDeveloperToolsHost = ({
   const channel = openWebChannel(webWindowName);
   let inspectorState: EngineDebugInspectorViewModel | undefined;
 
-  // Reports a failure once, and not again until an update has got through: each change in the app sends
-  // another update, and a window that has gone would otherwise be reported for every key.
-  const sender = (event: string, describe: (error: unknown) => string) => {
-    let failing = false;
-    return async (payload: unknown): Promise<void> => {
-      try {
-        const { emitTo } = await import('@tauri-apps/api/event');
-        await emitTo(DEVTOOLS_WINDOW_LABEL, event, payload);
-        failing = false;
-      } catch (error) {
-        if (!failing) onError(describe(error));
-        failing = true;
-      }
-    };
+  // The kinds of update whose failure has been reported. Each change in the app sends another update, and
+  // a window that has gone would otherwise be reported for every key. It is news again after an update has
+  // got through, and after the user has opened the window or the window has said that it is ready.
+  const reportedFailures = new Set<string>();
+  const send = async (
+    event: string,
+    payload: unknown,
+    describe: (error: unknown) => string
+  ): Promise<void> => {
+    try {
+      const { emitTo } = await import('@tauri-apps/api/event');
+      await emitTo(DEVTOOLS_WINDOW_LABEL, event, payload);
+      reportedFailures.delete(event);
+    } catch (error) {
+      if (reportedFailures.has(event)) return;
+      reportedFailures.add(event);
+      onError(describe(error));
+    }
   };
-  const sendState = sender(DEVTOOLS_STATE_EVENT, String);
-  const sendInspectorState = sender(
-    DEVTOOLS_INSPECTOR_STATE_EVENT,
-    () => WAVES_COPY.status.developerToolsInspectorStateFailed
-  );
 
   const publish = (state: DeveloperToolsState): void => {
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void sendState(state);
+      void send(DEVTOOLS_STATE_EVENT, state, String);
       return;
     }
     channel?.postMessage({ type: 'state', state } satisfies ChannelMessage);
@@ -177,7 +176,11 @@ export const bindDeveloperToolsHost = ({
     inspectorState = state;
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void sendInspectorState(state);
+      void send(
+        DEVTOOLS_INSPECTOR_STATE_EVENT,
+        state,
+        () => WAVES_COPY.status.developerToolsInspectorStateFailed
+      );
       return;
     }
     channel?.postMessage({
@@ -188,6 +191,7 @@ export const bindDeveloperToolsHost = ({
 
   const markReady = (): void => {
     connected = true;
+    reportedFailures.clear();
     publish(getState());
     if (inspectorState) publishInspector(inspectorState);
   };
@@ -295,6 +299,7 @@ export const bindDeveloperToolsHost = ({
 
   const handleOpenClick = (): void => {
     onOpen?.();
+    reportedFailures.clear();
     void openWindow();
   };
   openButton?.addEventListener('click', handleOpenClick);

@@ -25,6 +25,11 @@ const stubDesktopEvents = (emit: (event: string) => Promise<void>) => {
   vi.stubGlobal('__TAURI_INTERNALS__', {
     transformCallback: (callback: (event: unknown) => void) => callbacks.push(callback) - 1,
     invoke: async (command: string, args: { event: string; handler: number }) => {
+      // The Tools window exists, so that opening it only shows it.
+      if (command === 'plugin:window|get_all_windows') return ['developer-tools'];
+      if (command === 'plugin:webview|get_all_webviews') {
+        return [{ windowLabel: 'developer-tools', label: 'developer-tools' }];
+      }
       if (command === 'plugin:event|listen') listeners.set(args.event, args.handler);
       if (command === 'plugin:event|emit_to') await emit(args.event);
     }
@@ -190,15 +195,27 @@ describe('messages from outside the controller', () => {
     expect(updates).toBe(2);
     expect(reports()).toBe(1);
 
-    // Once an update gets through, a later failure is a new one.
+    // Asking for the window again, or hearing that it is ready, starts afresh.
+    document.querySelector<HTMLButtonElement>('#btn-open-devtools-window')?.click();
+    expect(presenter.getStrip().text).toBe('');
+    await settle();
+    expect(updates).toBe(3);
+    expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });
+    presenter.clearStatus();
+    desktop.send(ready);
+    await settle();
+    expect(updates).toBe(4);
+    expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });
+
+    // So does an update that gets through.
     working = true;
     presenter.patchSessionState({ navigationStatus: 'loaded' });
     await settle();
     working = false;
-    presenter.announce('Handled key: down');
+    presenter.clearStatus();
     presenter.patchSessionState({ navigationStatus: 'loading' });
     await settle();
-    expect(updates).toBe(4);
-    expect(reports()).toBe(2);
+    expect(updates).toBe(6);
+    expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });
   });
 });
