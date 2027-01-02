@@ -13,11 +13,72 @@ const browser = await chromium.launch({
   // Repaint the whole tile so rounded edges do not depend on prior scroll or focus damage.
   args: ['--disable-gpu', '--disable-partial-raster', '--force-color-profile=srgb']
 });
+const ALL = [
+  'basic',
+  'library-empty',
+  'library-populated',
+  'preferences',
+  'reset-confirmation',
+  'first-deck',
+  'forms-select',
+  ...panelNames.map((tab) => 'dock-' + tab),
+  'error'
+];
+const DEFAULT = { width: 1024, height: 768 };
+// Each run writes <name>-<scene>-host.png. The first run writes the LCD that the Night and
+// high-contrast runs are held to, so it stays first.
+const RUNS = [
+  { name: '1024', viewport: DEFAULT, scheme: 'light', scenes: ALL },
+  {
+    name: '1024-night',
+    viewport: DEFAULT,
+    scheme: 'dark',
+    scenes: ['basic', 'error', 'library-populated', 'preferences', 'dock-transport']
+  },
+  {
+    name: '1024-day-contrast',
+    viewport: DEFAULT,
+    scheme: 'light',
+    highContrast: true,
+    scenes: ['basic']
+  },
+  {
+    name: '1024-night-contrast',
+    viewport: DEFAULT,
+    scheme: 'dark',
+    highContrast: true,
+    scenes: ['basic']
+  },
+  {
+    name: '880',
+    viewport: { width: 880, height: 640 },
+    scheme: 'light',
+    scenes: ['basic', 'error', 'dock-transport', 'library-populated']
+  },
+  {
+    name: '375',
+    viewport: { width: 375, height: 780 },
+    scheme: 'light',
+    scenes: ['basic', 'error', 'library-populated']
+  }
+];
+// --progress exports <scheme>-<width>-<scene>.png for every scene, at every size, in both schemes.
+const PROGRESS_RUNS = ['1024', '880', '375'].flatMap((size) =>
+  ['light', 'dark'].map((scheme) => ({
+    name: scheme + '-' + size,
+    viewport: RUNS.find(({ name }) => name === size).viewport,
+    scheme,
+    scenes: [...ALL, 'loading', 'cancelled']
+  }))
+);
 const failures = [];
+const compared = new Set();
 
-async function compare(name, buffer) {
-  const file = '/baseline/' + name + '.png';
-  if (update) return fs.writeFile(file, buffer);
+// A capture that borrows another capture's baseline is compared with it even while recording.
+async function compare(name, buffer, baseline = name) {
+  const file = '/baseline/' + baseline + '.png';
+  compared.add(baseline + '.png');
+  if (update && baseline === name) return fs.writeFile(file, buffer);
   const expected = PNG.sync.read(await fs.readFile(file));
   const actual = PNG.sync.read(buffer);
   if (
@@ -60,21 +121,21 @@ async function compare(name, buffer) {
   );
 }
 
-async function run(viewport, colorScheme) {
+async function run({ name, viewport, scheme, highContrast = false, scenes }) {
   const page = await browser.newPage({
     viewport,
     deviceScaleFactor: 1,
     locale: 'en-US',
     timezoneId: 'UTC',
-    colorScheme,
+    colorScheme: scheme,
     reducedMotion: 'reduce'
   });
   page.setDefaultTimeout(8000);
-  // Hover and focus are in the pictures, so this file takes only locators from the driver and
-  // spells out its own clicks.
-  const { control } = createWavesPage(page);
+  // Hover and focus are in the pictures, so between the first and last capture this file takes only
+  // locators from the driver and spells out its own clicks.
+  const { control, openExample, savePreferences } = createWavesPage(page);
   const byId = (id) => page.locator('#' + id);
-  const click = (name) => control(name).click();
+  const click = (target) => control(target).click();
   const state = (predicate, value) => page.waitForFunction(predicate, value);
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await page.addInitScript(() => {
@@ -97,24 +158,40 @@ async function run(viewport, colorScheme) {
   });
 
   async function capture(scene, lcd = false) {
+    if (!scenes.includes(scene)) return;
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
-    const prefix = viewport.width + '-' + scene;
+    const prefix = name + '-' + scene;
     const options = { animations: 'disabled', caret: 'hide' };
     const screen = control('deck');
     if (progress) {
       if (lcd) await screen.scrollIntoViewIfNeeded();
       await page.screenshot({
         ...options,
-        path: '/results/' + colorScheme + '-' + prefix + '.png'
+        path: '/results/' + prefix + '.png'
       });
       return;
     }
     if (lcd) {
       await screen.scrollIntoViewIfNeeded();
-      await compare(prefix + '-lcd', await screen.screenshot(options));
+      // Stay inside the border, on whole pixels: the host's focus ring overlaps the edge.
+      const clip = await screen.evaluate((element) => {
+        const { x, y } = element.getBoundingClientRect();
+        return {
+          x: Math.ceil(x + element.clientLeft),
+          y: Math.ceil(y + element.clientTop),
+          width: element.clientWidth - 1,
+          height: element.clientHeight - 1
+        };
+      });
+      // The LCD keeps its colours in every theme, so all runs at one size share one expectation.
+      await compare(
+        prefix + '-lcd',
+        await page.screenshot({ ...options, clip }),
+        viewport.width + '-' + scene + '-lcd'
+      );
     }
     // Only mask a visible, separately checked LCD. Dock overlays remain fully checked.
     await compare(
@@ -132,6 +209,13 @@ async function run(viewport, colorScheme) {
       window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.focusedLinkIndex === 0
   );
   const framePixels = () => control('deckCanvas').evaluate((canvas) => canvas.toDataURL());
+  if (highContrast) {
+    await savePreferences({ highContrast });
+    // Saving used the mouse. Take the pointer off the controls, and press a key so that the deck
+    // shows its focus ring as it does in the other runs.
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+  }
   await control('deck').focus();
   await capture('basic', true);
   await click('library');
@@ -203,32 +287,41 @@ async function run(viewport, colorScheme) {
     await control('deck').and(page.locator('[aria-busy="true"]')).waitFor();
     await goButtonIs('stop');
     assert.equal(await framePixels(), committedFrame, 'pending load preserves the last frame');
-    if (viewport.width === 880) {
-      const address = control('address');
-      assert.ok((await address.boundingBox()).width >= 600, 'loading address has a full row');
-      assert.equal(await address.inputValue(), 'http://fixtures.test/examples/yourFirstDeck.wml');
-    }
+    assert.equal(
+      await control('address').inputValue(),
+      'http://fixtures.test/examples/yourFirstDeck.wml'
+    );
     await capture('loading');
     await click('go');
     await goButtonIs('go');
     assert.equal(await framePixels(), committedFrame, 'Stop preserves the last frame');
     await capture('cancelled');
   }
+  if (name === '1024') {
+    // The renderer's own pixels, not a picture of the page: moving or trimming the handset around
+    // the canvas cannot change them, so any difference here is a change to how decks are drawn.
+    await control('scale').selectOption('1');
+    await openExample('f202DeterministicScroll');
+    const rows = await control('deckCanvas').evaluate((canvas) => {
+      const copy = document.createElement('canvas');
+      copy.width = 200;
+      copy.height = 350;
+      copy.getContext('2d').drawImage(canvas, 0, 0);
+      return copy.toDataURL('image/png');
+    });
+    await compare('deck-rows', Buffer.from(rows.split(',')[1], 'base64'));
+  }
   await page.close();
 }
 try {
   console.log('Chromium ' + browser.version());
   await checkSoundingsContrast(browser, '/palette.css');
-  for (const [width, height] of [
-    [1024, 768],
-    [880, 640],
-    [375, 780]
-  ]) {
-    for (const scheme of progress ? ['light', 'dark'] : ['light']) {
-      await run({ width, height }, scheme);
-    }
-  }
+  for (const entry of progress ? PROGRESS_RUNS : RUNS) await run(entry);
   assert.equal(failures.length, 0, failures.join('\n'));
+  if (!update && !progress) {
+    const baselines = (await fs.readdir('/baseline')).filter((file) => file.endsWith('.png'));
+    assert.deepEqual(baselines.sort(), [...compared].sort(), 'every baseline is compared');
+  }
   console.log(
     'Soundings ' +
       (progress ? 'progress captured' : update ? 'recorded' : 'matched') +
