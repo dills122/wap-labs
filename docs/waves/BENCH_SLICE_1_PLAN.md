@@ -253,7 +253,7 @@ test('browser changes run every Waves web test', () => {
 
 - [ ] **Step 2: Run it.** `node --test scripts/tests/verify.test.mjs`. Expected: FAIL, `undefined`.
 - [ ] **Step 3: Implement.**
-  - `package.json`: `"test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line"`
+  - `package.json`: `"test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line --output test-results/flow-timers"`
     and `"test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs"`.
   - `verify-lib.mjs`: add the `web tests` command to the `browser` stage after `rendered accessibility`,
     and a `go` prerequisite like the `wml-server` stage has.

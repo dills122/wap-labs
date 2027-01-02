@@ -46,8 +46,8 @@ Implemented now:
   add/open/remove plus sanitized import/export. Favorites reopen the displayed deck and card,
   even after switching modes before loading another deck. When an import matches a saved target,
   choose Replace or Keep Both for that match, or Cancel to discard the entire import. Unpublished
-  Services remain visibly disabled. Run the production-story regressions from the repository root
-  with `node --test browser/frontend/e2e/web/favorites.test.mjs`.
+  Services remain visibly disabled. The [web tests](frontend/README.md) cover Favorites. Run them
+  from the repository root with `pnpm --dir browser/frontend run test:web`.
 - Integrated Preferences for launch behavior, display scale, accessibility, safe restore,
   developer mode, and bounded timeline retention, with explicit settings-only and full-data reset
 - Enabled native entries and shared frontend command routing for Library, Favorites import/export,

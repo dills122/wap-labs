@@ -282,6 +282,7 @@ export const LANES = Object.freeze([
     prerequisites: [
       prerequisite('cargo', 'install the stable Rust toolchain'),
       prerequisite('pnpm', 'run ./scripts/init-refresh.sh'),
+      prerequisite('go', 'install Go 1.25 or newer'),
       workspaceDependencies,
       playwrightChromium('browser/frontend')
     ],
@@ -304,7 +305,8 @@ export const LANES = Object.freeze([
         'browser/frontend',
         'run',
         'test:accessibility:rendered'
-      ])
+      ]),
+      command('web tests', 'pnpm', ['--dir', 'browser/frontend', 'run', 'test:web'])
     ]
   },
   {

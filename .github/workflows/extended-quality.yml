@@ -158,8 +158,8 @@ jobs:
           go-version-file: wml-server/go.mod
           cache: false
 
-      - name: Compare handset input and LCD rendering
-        run: node --test browser/frontend/e2e/web/input-equivalence.test.mjs
+      - name: Waves web tests
+        run: pnpm --dir browser/frontend run test:web
 
       - name: Rendered accessibility gate
         env:
@@ -172,7 +172,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rendered-accessibility-failure-evidence
-          path: browser/frontend/test-results/wbp-05a
+          path: |
+            browser/frontend/test-results/wbp-05a
+            browser/frontend/test-results/flow-timers
           if-no-files-found: ignore
           retention-days: 14
 

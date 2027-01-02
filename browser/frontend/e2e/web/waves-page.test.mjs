@@ -126,9 +126,11 @@ test('controls carry the accessible names that NAMES lists', async (t) => {
   }
 });
 
-// Later slices move or remove these. They may be named in the driver only.
+// Later slices move or remove these. They may be named in the driver only. An id follows "#", or a
+// quote, as in byId('btn-library'). The driver's control name "toast" and the favorites file's target
+// kind "local-example" are not ids.
 const MOVING =
-  /#(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
+  /(?:#|(?<!control\(|kind: )['"`])(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
 const FILES = globSync(
   [
     'e2e/*.mjs',
@@ -140,6 +142,27 @@ const FILES = globSync(
   { cwd: frontendRoot }
   // keyboard-focus.mjs is left out because its job is to list the Tab order.
 ).filter((file) => !/(?:waves-page(?:\.test)?|keyboard-focus)\.mjs$/.test(file));
+test('the guard sees an id written as a selector or on its own, but not other names', () => {
+  for (const source of [
+    "page.locator('#btn-library')",
+    "byId('btn-library')",
+    'document.getElementById("fetch-url")',
+    'byId(`navigation-phase-bar`)',
+    "byId('toast')"
+  ]) {
+    assert.match(source, MOVING);
+  }
+  for (const source of [
+    "byId('btn-request-reset-all')",
+    "byId('library-favorites-summary')",
+    "page.locator('#local-example-notes')",
+    "byId('local-example-notes')",
+    "waves.control('toast')",
+    "kind: 'local-example'"
+  ]) {
+    assert.doesNotMatch(source, MOVING);
+  }
+});
 test('only the driver names a control that later slices move', () => {
   assert.deepEqual(
     FILES.filter((file) => MOVING.test(readFileSync(join(frontendRoot, file), 'utf8'))),

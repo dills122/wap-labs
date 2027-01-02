@@ -21,7 +21,10 @@ export async function checkResponsiveShell(browser, baseUrl) {
     const waves = createWavesPage(page);
     try {
       await page.goto(new URL('browser-story.html', baseUrl).href);
+      // Starting the engine may take longer on a slow runner. The other waits keep the 5 s limit.
+      page.setDefaultTimeout(10_000);
       await waves.waitForLoaded();
+      page.setDefaultTimeout(5000);
       await run(page, waves);
     } catch (cause) {
       throw new Error(label + ': ' + cause.message, { cause });

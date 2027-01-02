@@ -19,19 +19,21 @@ Library keeps its original keyboard return point when Favorites refresh. Escape 
 opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
 confirming a reset from the keyboard returns focus to Default run mode so Tab continues through
-Preferences. With the WASM package and Playwright Chromium installed, run
-`node --test browser/frontend/e2e/web/library-preferences.test.mjs` to verify these paths.
+Preferences.
 
 Timeline Export becomes available when the retained history contains both action and state events.
-Clear or rolling eviction can temporarily disable it. After building the WASM package, run
-`node --test browser/frontend/e2e/web/timeline-export.test.mjs` from the repository root to check
-the control and its downloaded JSON in Chromium.
+Clear or rolling eviction can temporarily disable it.
 
-With Go, Playwright Chromium and the WASM package installed, run
-`node --test browser/frontend/e2e/web/input-equivalence.test.mjs` from the repository root.
-It compares the LCD and engine state after keyboard, handset button and canvas input on the
-Go origin’s home and menu cards. Each run builds the browser-story entry and starts its own
-loopback origin and preview.
+The web tests drive the shell in Chromium. With Go, Playwright Chromium and the WASM package
+installed, run all of them from the repository root:
+
+```bash
+pnpm --dir browser/frontend run test:web
+```
+
+They cover the Library, Preferences and Timeline Export behavior above. They also compare the LCD
+and engine state after keyboard, handset button and canvas input on the Go origin’s home and menu
+cards. The tests start the loopback servers that they need.
 
 Current backend harness commands are available in Tauri (`src-tauri/src/lib.rs`) for
 frontend integration:

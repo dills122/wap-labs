@@ -80,6 +80,12 @@ test('browser frontend changes always select the real Chromium Waves story gate'
   );
 });
 
+test('browser changes run every Waves web test', () => {
+  const plan = buildPlan('change', ['browser/frontend/src/app/browser-controller.ts']);
+  const web = byId(plan, 'browser').commands.find((command) => command.label === 'web tests');
+  assert.deepEqual(web?.args, ['--dir', 'browser/frontend', 'run', 'test:web']);
+});
+
 test('change selects Go origin checks for WML server changes', () => {
   const lane = byId(buildPlan('change', ['wml-server/internal/origin/app.go']), 'wml-server');
   assert.equal(lane.selected, true);
