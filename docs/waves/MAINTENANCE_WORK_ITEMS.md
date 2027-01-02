@@ -453,6 +453,8 @@ Completed maintenance tickets are archived in:
 - `.github/workflows/engine-fuzz.yml`
 - `Makefile`
 - `docs/ci/REQUIRED_CHECKS.md`
+- `docs/agents/RUST_ENGINE_STEERING.md`
+- `docs/agents/AGENT_STANDARDS.md`
 5. `Build`:
 - Generate small WML decks and input sequences, send each step to the engine and to a simple model of its rules,
   and compare them after every step.
@@ -468,6 +470,15 @@ Completed maintenance tickets are archived in:
 - No engine behaviour changes.
 8. `Notes`:
 - Plan: `docs/waves/BENCH_ENGINE_PROPERTY_TESTS_PLAN.md`.
+- The rule for later engine changes is in section 9 of `docs/agents/RUST_ENGINE_STEERING.md`.
+- Engine features that the model does not cover: scripts, `setvar`, `onpick`, multiple-choice selects, tables,
+  named timers, loading a second deck, `navigateToCard`, and the debug recorder. Each is added when it next
+  changes.
+- Known engine defects that the tests work around, each with an ignored test in
+  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, and `C5-12`.
+- Found by the plan's trial: `C5-12`.
+- Open until the tests also cover key scrolling (`F2-04`) and the card title in the frame, which is not in the
+  engine yet.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

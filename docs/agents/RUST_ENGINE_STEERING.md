@@ -193,6 +193,24 @@ Follow Rust API Guidelines directly for naming, traits, docs, predictability:
 - Add doctests for public APIs where useful.
 - Keep examples runnable when possible.
 
+6. Property, state-machine, and fuzz tests:
+
+- Every change to engine behaviour extends `tests/engine_model/` in the same pull request:
+
+| If the change                                                     | Then                                                                              |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| adds or alters a rule about what the engine does                  | add or extend a check in `rules.rs` or `scroll.rs`                                |
+| adds or alters state that lasts from one input to the next        | add it to `Model` and compare it after every step                                 |
+| adds a host input, or a WML feature that affects behaviour        | add it to `Step` or the deck types, with a record in `decode.rs`. Fuzzing follows |
+| adds a parser or decoder of untrusted bytes                       | add a fuzz target for it, with seeds                                              |
+
+- Prove each new check can fail: break the engine on purpose, and put the break and the failure message in
+  the pull request.
+- If a test finds an engine bug, stop and report it. Add the case to `scenarios.rs`. Do not loosen the check,
+  narrow the generator, or change the seed to get past it, unless the code names an open ticket.
+- The only exceptions are changes that cannot alter behaviour: documentation, comments, generated contracts,
+  and refactors that pass the existing tests unedited. Name the exception in the pull request.
+
 ## 10. Performance and Allocation Guidance
 
 1. Optimize for correctness first, but avoid obvious unnecessary allocations in hot paths (layout, key handling).
@@ -249,6 +267,8 @@ Before merge, verify:
 5. Coverage remains above the current CI thresholds when behavior changes.
 6. Relevant `docs/wml-engine/*` updated when semantics changed.
 7. No generated artifacts committed unless intentionally required.
+8. `tests/engine_model/` covers the behaviour change and the pull request shows a mutation it catches, or the
+   pull request names the exception from section 9.
 
 ## 14. Common Anti-Patterns to Avoid
 
