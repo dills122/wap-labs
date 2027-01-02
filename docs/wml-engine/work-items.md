@@ -427,6 +427,122 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - WML-204 grouped-control evidence validates fieldset/optgroup attributes and content, rejects empty grouping leaves, preserves transparent child processing across native/WASM parsing, and exercises the fallback through both canonical stories. Optional grouping presentation and capability declaration remain unassessed follow-up scope.
 - Select/option initialization, serialization, empty-value defaults, exact vdata evaluation, HREF conversion for onpick, and duplicate-name control identity now have deterministic native/WASM evidence. Optional tabindex and optgroup capability declaration remain separate optional scope.
 
+### C5-08 Accept softkey input check
+
+1. `Requirement IDs`: `WML-R-011`, `WML-R-019`
+2. `Status`: `done`
+3. `Depends On`: `A5-04`, `B5-01`
+4. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/runtime/deck.rs`
+- `engine-wasm/engine/tests/public_loader_parity.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `browser/src-tauri/src/tests/engine_wrappers.rs`
+- `engine-wasm/host-sample/main.ts`
+- `engine-wasm/host-sample/scripts/test-story.mjs`
+- `engine-wasm/examples/source/forms-username-validation.wml`
+- `engine-wasm/examples/source/forms-username-validation.flow.json`
+5. `Build`:
+- Run the focused-input check that OK runs when a frame action activates a `do` of type `accept`.
+- Decide by the `do` type, not its name. Other types do not check an untouched input.
+6. `Tests`:
+- Native/WASM comparison of OK and the softkey for untouched, cleared, masked, optional, and valid inputs.
+- Native host comparison of both controls in the next frame, and an executable refusal story.
+7. `Accept`:
+- On native and WASM, an accept softkey refuses every focused input value that OK refuses, with the same error, failure code, and frame, and no navigation intent.
+- Values that OK accepts still submit, and a `help` action still opens its card while a required input is untouched.
+8. `Notes`:
+- `A5-04` covers Enter only. Its rules and those of `B5-01` are reused unchanged, and both tickets stay as they are.
+- Spec anchor refs: WAP-191 sections `9.7`, `10.3.4`, and `11.6.3`.
+- Plan: `docs/waves/BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md`.
+- Unchanged: every task still commits an open draft first, so while a refused draft is open, an action of another type is refused too. An empty draft reports `WML_TASK_FAILED`; a draft that breaks the format mask reports `WML_INPUT_FORMAT_REJECTED`.
+- Follow-ups: `C5-09` checks required inputs that are not focused. A failure code for an empty refusal, so that the native host keeps the field open, is engine lane item 5 in `docs/waves/BENCH_DELIVERY_PLAN.md` and still needs its own ticket.
+
+### C5-09 Required inputs that are not focused on accept
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `A5-04`, `C5-08`
+4. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`
+- `engine-wasm/engine/tests/public_loader_parity.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `docs/wml-engine/INTENDED_BEHAVIORS.md`
+- `engine-wasm/examples/source/forms-username-validation.wml`
+- `engine-wasm/examples/source/forms-username-validation.flow.json`
+5. `Build`:
+- When OK or a softkey runs an `accept` action, also refuse it if another input on the card holds an empty value that its mask and `emptyok` do not allow.
+- Define which refused input takes focus and opens for correction, and apply the same rule to both controls.
+6. `Tests`:
+- Native/WASM comparison of OK and the softkey with a valid focused input and a required empty input before it, after it, and in both places.
+- An executable story in which the second required input blocks the submit until it is filled in.
+7. `Accept`:
+- On native and WASM, an accept action emits no navigation intent while any input on the card holds a value that is not allowed, and the refusal names the input that takes focus.
+- Cards whose inputs all hold allowed values, and actions of other types, behave as they do today.
+8. `Notes`:
+- Additive delta over `A5-04` and `C5-08`, which check only the focused input. Both tickets stay as they are.
+- Spec anchor refs: WAP-191 sections `10.3.4` and `11.6.3`.
+- Today `forms-username-validation.wml` submits with a valid username and an empty PIN, by OK and by softkey. The flow `untouched-required-username` submits that way, so it changes with this ticket.
+
+### C5-10 Show a hidden edit before it is committed
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `F2-04` in `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_tests/f2_04_key_scroll.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `browser/src-tauri/src/tests/engine_wrappers.rs`
+5. `Build`:
+- When `commitFocusedSelectEdit` is called for a select that is not on the display, scroll to it, commit nothing, keep the edit open, and return `false`. The next call commits. This is what OK already does.
+- Apply the same rule to `commitFocusedInputEdit`, the only other contract function whose whole job is to commit an open edit.
+- Apply it to a click on another link or field, which commits the open edit first: show the edit, commit nothing, and do not follow the click. The next click acts.
+- State the rule in the contract comments of both functions and of `handleInput`.
+6. `Tests`:
+- On native and WASM, for a select, a select whose option has `onpick`, and an input: open, change, scroll away, commit twice, and compare the value, card, and scroll offset after each call.
+- On native and WASM, the same three controls with a click on a visible link instead of the first commit call.
+- The same select sequence through the native host frame command.
+7. `Accept`:
+- On native and WASM, neither function nor a click changes a variable, runs an `onpick` task, or closes the edit while the control is not on the display, and the next frame shows the control.
+- A control with at least one row on the display, and a card that cannot be laid out, commit on the first call as they do today.
+8. `Notes`:
+- Additive delta over `F2-04`, which shows an edit when it is opened, typed into, changed, refused, or reached by OK, but not when one of these functions commits it. That ticket stays as it is.
+- Today on native and WASM alike, both functions commit an edit that is not on the display: they return `true`, set the variable, and leave the scroll offset where it was. If the chosen option has an `onpick` task, it runs too, so the user can leave the card while the choice is off the display. The native host passes the call through unchanged.
+- Today Waves reaches this with Enter on an open select that was scrolled away with the wheel, because `browser/frontend/src/app/focused-control-edit.ts` calls `commitFocusedSelectEdit` instead of sending OK. Nothing in Waves calls `commitFocusedInputEdit` from a key: Enter in an open input is sent as OK.
+- Today a click does the same on native and WASM: clicking a visible link while an open select is off the display commits the select and runs its `onpick` task. Waves sends every click on the display this way.
+- `C5-11` covers what the click does after an `onpick` task has opened another card. It needs its own fix, because that also happens while the select is on the display.
+- Not in scope: a task commits an open draft before it runs (WAP-191 section `10.3.4`), so a softkey still commits a select that was scrolled away.
+
+### C5-11 A click stops when `onpick` opens another card
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `A5-05`; `F2-01` in `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_tests/f2_01_click.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+5. `Build`:
+- When a click commits an open select and the option's `onpick` task enters another card, end the click there. Do not apply the clicked item's focus index to the new card, and do not activate anything on it.
+- State this in the contract comment of `handleInput`.
+6. `Tests`:
+- On native and WASM, the steps in the notes, with the select on and off the display, and with a new card that has no link, no link but a `do type="accept"`, one link, two links, and a second link below its first screen.
+7. `Accept`:
+- On native and WASM, after such a click the card that `onpick` opened is active, with its first item focused and the display at its top.
+- A click that commits a select without an `onpick` task, or one whose task stays on the card, still acts on the clicked item.
+8. `Notes`:
+- Steps: on a card with a select at focus index 0 and a link at index 1, open the select, choose an option with `onpick="#picked"`, and click the link.
+- Today on native and WASM alike, the select is committed and `onpick` opens `picked`. The click then carries index 1 into `picked` and presses OK there, so the user follows a link on a card that was never shown. The link that was clicked is not followed.
+- If `picked` has two links, its second is followed. If it has one, that one is followed. If it has none, `picked` stays open, unless it has a `do type="accept"`: the click then runs that task, so an action fires on a card the user never saw and can leave it. If its second link is below the first screen, `F2-04` scrolls to that link and does not follow it, so `picked` opens away from its top; before `F2-04` the link was followed.
+- This happens whether or not the select is on the display, and it was so before `F2-04`. `C5-10` does not fix it.
+- Waves sends every click on the display through `handleInput`, so it behaves the same there.
+
 ## Suggested First Sprint (7 tickets)
 
 1. `A1-01`

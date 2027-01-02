@@ -802,6 +802,37 @@ fn accented_username_rejection_is_returned_in_the_native_input_frame() {
 }
 
 #[test]
+fn softkey_and_ok_refuse_a_required_input_alike_in_the_native_frame() {
+    for cleared in [false, true] {
+        let mut engine = frame_test_engine(
+            r#"<wml><card id="form"><do type="accept"><go method="post" href="/submit"><postfield name="field" value="$(field)"/></go></do><p><input name="field" format="*M" emptyok="false"/></p></card></wml>"#,
+        );
+        if cleared {
+            engine.begin_focused_input_edit().unwrap();
+            assert!(engine.set_focused_input_edit_draft(String::new()));
+        }
+        let ok = EngineInputEvent::Key {
+            key: wavenav_engine::EngineInputKey::Enter,
+        };
+        let softkey = EngineInputEvent::ActivateAction {
+            frame_id: engine.render_frame().unwrap().frame_id,
+            action_id: "do:accept".to_string(),
+        };
+        let [ok, softkey] = [ok, softkey].map(|event| {
+            let mut engine = engine.clone();
+            let error = apply_handle_input_frame(&mut engine, HandleInputRequest { event })
+                .expect_err("an empty required field is refused, not reported as a failed task");
+            let next = apply_render_frame(&engine).expect("the form stays renderable");
+            assert!(next.snapshot.external_navigation_intent.is_none());
+            assert!(next.snapshot.last_runtime_failure_code.is_none());
+            (error, serde_json::to_value(next).expect("frame serializes"))
+        });
+        assert_eq!(ok.0, "Input 'field' rejected: empty value is not allowed");
+        assert_eq!(softkey, ok, "cleared: {cleared}");
+    }
+}
+
+#[test]
 fn tauri_apply_accept_noop_refresh_prev_and_error_paths_are_deterministic() {
     let mut engine = WmlEngine::new();
     apply_load_deck_context(

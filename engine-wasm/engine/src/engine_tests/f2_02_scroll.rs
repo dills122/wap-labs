@@ -11,7 +11,7 @@ fn scroll_deck(row_count: usize) -> String {
     format!(r#"<wml><card id="home">{paragraphs}</card></wml>"#)
 }
 
-fn scroll(engine: &mut WmlEngine, delta_rows: i32) -> Result<(), String> {
+pub(super) fn scroll(engine: &mut WmlEngine, delta_rows: i32) -> Result<(), String> {
     let frame = engine.render_frame().expect("frame should render");
     engine.handle_input(EngineInputEvent::Scroll {
         frame_id: frame.frame_id,

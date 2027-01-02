@@ -22,7 +22,7 @@ const ENGINE_WASM_DIR = path.resolve(HOST_SAMPLE_DIR, '..');
 const REPO_ROOT = path.resolve(ENGINE_WASM_DIR, '..');
 const BROWSER_FRONTEND_DIR = path.join(REPO_ROOT, 'browser', 'frontend');
 const DEFAULT_OUTPUT_ROOT = path.join(HOST_SAMPLE_DIR, 'test-results', 'story');
-const FAILURE_STATUS_PATTERN = /^(Boot|Load|Key|Tick|Auto tick) error:/i;
+const FAILURE_STATUS_PATTERN = /^(Boot|Load|Key|Action|Tick|Auto tick) error:/i;
 const STORY_TARGETS = {
   'host-sample': {
     root: HOST_SAMPLE_DIR,

@@ -5,7 +5,7 @@ use super::*;
 /// backtrace on every test run. The panic is still caught and converted to
 /// a `Result` by the native boundary either way; this only silences the
 /// diagnostic print that the default hook performs before unwinding.
-fn without_panic_hook_noise<T>(f: impl FnOnce() -> T) -> T {
+pub(super) fn without_panic_hook_noise<T>(f: impl FnOnce() -> T) -> T {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let result = f();

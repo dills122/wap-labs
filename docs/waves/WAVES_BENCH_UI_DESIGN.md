@@ -581,6 +581,22 @@ The [delivery plan](BENCH_DELIVERY_PLAN.md) raised six questions about slice 1. 
 | D5  | Slice 1 breaks the native test driver.                                                        | Update it in slice 1 and run the native lane once before slice 1 closes. The owner starts that run.                                                                                                                                                    |
 | D6  | Both starting line colours fail the 3:1 contrast check.                                       | Slice 1 uses Night `#5D7178` and Day `#90866B`. Slice 2a then splits the role: a quiet line for dividers and a stronger one for the edges of fields and buttons. Day's lines look heavy in the slice 1 previews, so the split is wanted, not optional. |
 
+## Answers to the engine plans
+
+The engine lane's plans raised questions. Answered 2027-01-01. Every assumed answer in
+[the softkey check plan](BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md) and
+[the display plan](BENCH_ENGINE_DISPLAY_PLAN.md) is accepted. The ones that touch the design:
+
+| Question | Answer |
+| --- | --- |
+| What does OK do when the focused item is off the screen? | It scrolls the item into view and does not activate it. A second OK activates it. |
+| Does Up or Down move one row at a time? | Yes. Focus keeps wrapping, after the card's end. |
+| Five 44 px handset keys need 252 px, more than the short display's 220 px floor. | The keys are 36 px at 1×. The handset is drawn at about 2× or more on the short display, and 36 px stays above the 24 px minimum even at 0.75×. |
+| Does choosing a display reset Columns? | No. |
+| How tall is the empty handset before saved state loads? | Six rows, the default display. |
+| What is the saved name of the short display? | `phone-height`. The words a user sees in Preferences are the design lead's and come with the host work. |
+| Should an empty refusal carry its own failure code? | Yes, as a separate small engine ticket before the short display ships. It is item 5 in the delivery plan's engine lane. |
+
 ## Review changes
 
 The first architect review, on 2027-01-01, checked this document against the code. These

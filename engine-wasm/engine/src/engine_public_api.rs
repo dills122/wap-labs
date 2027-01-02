@@ -1,4 +1,6 @@
+use crate::nav::scroll::Travel;
 use crate::*;
+
 impl WmlEngine {
     /// Construct a new engine instance with empty runtime state.
     pub fn new() -> WmlEngine {
@@ -37,7 +39,7 @@ impl WmlEngine {
         }
     }
 
-    fn read_with_panic_boundary<T: 'static>(
+    pub(crate) fn read_with_panic_boundary<T: 'static>(
         &self,
         mut operation: impl FnMut(&Self) -> T + 'static,
     ) -> Result<T, String> {
@@ -416,6 +418,8 @@ impl WmlEngine {
             self.focused_link_idx,
             limits,
         )?;
+        let window = self.row_window(&layout);
+        let (offset_row, visible_end) = (window.offset, window.end());
         let render = layout.render_list;
         let focus_index = if layout.focus_targets.is_empty() {
             None
@@ -425,18 +429,6 @@ impl WmlEngine {
                 layout.focus_targets.len(),
             ))
         };
-
-        let content_rows = layout
-            .segments
-            .last()
-            .map_or(0, |segment| segment.y.saturating_add(1))
-            .max(layout.reserved_row_end);
-        let viewport_rows = ENGINE_VIEWPORT_ROWS;
-        let max_offset_row = content_rows.saturating_sub(viewport_rows);
-        let offset_row = u32::try_from(self.viewport_offset_row)
-            .unwrap_or(u32::MAX)
-            .min(max_offset_row);
-        let visible_end = offset_row.saturating_add(viewport_rows);
 
         let mut rows: Vec<EngineFrameRow> = Vec::new();
         for segment in layout
@@ -620,9 +612,9 @@ impl WmlEngine {
             viewport: EngineViewport {
                 cols: u32::try_from(self.viewport_cols)
                     .expect("viewport range is validated before engine state mutation"),
-                rows: viewport_rows,
+                rows: window.rows,
                 offset_row,
-                content_rows,
+                content_rows: window.content_rows,
             },
             deck: EngineDeckDisplayMetadata {
                 base_url: self.base_url.clone(),
@@ -759,20 +751,19 @@ impl WmlEngine {
         let name = action_id
             .strip_prefix("do:")
             .ok_or_else(|| "Engine input references an unknown action".to_string())?;
-        let action = self
+        let binding = self
             .deck
             .as_ref()
-            .and_then(|deck| deck.active_do_action_by_name(self.active_card_idx, name))
-            .cloned()
+            .and_then(|deck| deck.active_do_binding_by_name(self.active_card_idx, name))
             .ok_or_else(|| "Engine input references an unavailable action".to_string())?;
-        if name == "accept" {
-            self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
-                action_type: "accept".to_string(),
-                name: Some(name.to_string()),
-            });
-        }
+        let is_accept = binding.matches_do_type("accept");
+        let action = binding.action.clone();
         self.push_trace("ACTION_AFFORDANCE", format!("action_id={action_id}"));
-        self.execute_card_task_action(&action)
+        if is_accept {
+            self.execute_accept(&action, Some(name))
+        } else {
+            self.execute_card_task_action(&action)
+        }
     }
 
     /// Navigate directly to a card id and push history.
@@ -886,6 +877,7 @@ impl WmlEngine {
                 value: crate::engine_debug_recorder::sanitize_text(&draft_value, reason),
             });
         }
+        self.show_focused_item(Travel::Up);
         true
     }
 
@@ -924,12 +916,12 @@ impl WmlEngine {
         if option_count == 0 {
             return false;
         }
-        if let Some(edit) = self.active_select_edit.as_mut() {
-            edit.draft_index = wrap_select_index(edit.draft_index, delta, option_count);
-            true
-        } else {
-            false
-        }
+        let Some(edit) = self.active_select_edit.as_mut() else {
+            return false;
+        };
+        edit.draft_index = wrap_select_index(edit.draft_index, delta, option_count);
+        self.show_focused_item(Travel::Up);
+        true
     }
 
     /// Commit active focused-select edit session.

@@ -49,6 +49,10 @@ export const handsetChecks = {
     for (const method of ['mouse', 'touch', 'keyboard']) {
       await waves.openExample('wrapStress');
       if (method === 'keyboard') {
+        // The link starts below the first screen, so the first OK only shows it.
+        await lcd.press('Enter');
+        await expect(lcd).toContainText(/Con\s+tin\s+ue$/);
+        assert.equal((await waves.evidence()).snapshot.activeCardId, 'home');
         await lcd.press('Enter');
       } else {
         // The first painted segment of Continue is at absolute row 24. Scroll

@@ -1,4 +1,5 @@
 use crate::layout::flow_layout::table_column_starts;
+use crate::nav::scroll::Travel;
 use crate::runtime::card::{link_label_fallback, CardGoRequest};
 use crate::runtime::node::{InlineContext, InlineNode, Node, ParagraphMode};
 use crate::runtime::variable::{
@@ -12,6 +13,7 @@ mod node_lookup;
 mod script_effects;
 mod timers;
 mod trace;
+mod viewport;
 
 #[cfg(test)]
 pub(crate) use navigation::{parse_script_href, ParsedScriptRef};
@@ -257,60 +259,43 @@ impl WmlEngine {
         self.focused_link_idx = clamp_focus(self.focused_link_idx, target_total);
 
         match key {
-            "up" => {
+            "up" | "down" => {
+                let (travel, delta) = if key == "up" {
+                    (Travel::Up, -1)
+                } else {
+                    (Travel::Down, 1)
+                };
                 if self.active_select_edit.is_some() {
-                    self.move_focused_select_edit(-1);
+                    self.move_focused_select_edit(delta);
                     return Ok(());
                 }
                 if self.active_input_edit.is_some() {
                     self.commit_focused_input_edit_internal()?;
                 }
-                self.set_focused_link_idx_with_debug(move_focus_up(
-                    self.focused_link_idx,
-                    target_total,
-                ));
-            }
-            "down" => {
-                if self.active_select_edit.is_some() {
-                    self.move_focused_select_edit(1);
-                    return Ok(());
-                }
-                if self.active_input_edit.is_some() {
-                    self.commit_focused_input_edit_internal()?;
-                }
-                self.set_focused_link_idx_with_debug(move_focus_down(
-                    self.focused_link_idx,
-                    target_total,
-                ));
+                self.step_focus_or_scroll(travel, target_total);
             }
             "enter" => {
                 if target_total == 0 {
                     if let Some(action) = accept_action {
-                        self.execute_key_accept(&action)?;
+                        self.execute_accept(&action, None)?;
                     }
+                    return Ok(());
+                }
+                // Never act on an item the user cannot see. OK shows it first.
+                if !self.focused_item_is_visible() {
+                    self.show_focused_item(Travel::Down);
                     return Ok(());
                 }
                 let target = FocusTarget::in_card(self.active_card_internal()?)
                     .nth(self.focused_link_idx)
                     .ok_or_else(|| "Focused target index out of range".to_string())?;
                 match target {
-                    FocusTarget::Input { control_id, name } => {
+                    FocusTarget::Input { name, .. } => {
                         let name = name.to_owned();
-                        // Leave valid untouched controls and their variables alone. An invalid
-                        // initial value needs the same editable rejection as an invalid draft.
-                        let needs_correction = accept_action.is_some()
-                            && self.active_input_edit.is_none()
-                            && node_lookup::find_input(self.active_card_internal()?, control_id)
-                                .is_some_and(|input| {
-                                    !input_value_is_valid(input.mask, input.empty_ok, input.value)
-                                });
                         self.active_select_edit = None;
                         self.push_trace("ACTION_INPUT", name);
-                        if needs_correction {
-                            self.begin_focused_input_edit_internal()?;
-                        }
                         if let Some(action) = accept_action {
-                            self.execute_key_accept(&action)?;
+                            self.execute_accept(&action, None)?;
                         } else if self.active_input_edit.is_some() {
                             self.commit_focused_input_edit_internal()?;
                         } else {
@@ -358,6 +343,24 @@ impl WmlEngine {
         Ok(())
     }
 
+    /// Open the focused field when its current value is not allowed, so that an
+    /// accept task rejects it exactly as it rejects an invalid draft. Valid
+    /// untouched controls and their variables are left alone.
+    fn open_invalid_focused_input(&mut self) -> Result<(), String> {
+        if self.active_input_edit.is_some() {
+            return Ok(());
+        }
+        let Some((control_id, _)) = self.focused_input_internal()? else {
+            return Ok(());
+        };
+        let needs_correction = node_lookup::find_input(self.active_card_internal()?, &control_id)
+            .is_some_and(|input| !input_value_is_valid(input.mask, input.empty_ok, input.value));
+        if needs_correction {
+            self.begin_focused_input_edit_internal()?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn begin_focused_input_edit_internal(&mut self) -> Result<bool, String> {
         let Some((control_id, input_name)) = self.focused_input_internal()? else {
             return Ok(false);
@@ -384,7 +387,18 @@ impl WmlEngine {
             name: input_name.clone(),
         });
         self.push_trace("INPUT_EDIT_START", input_name);
+        self.show_focused_item(Travel::Up);
         Ok(true)
+    }
+
+    /// Whether committing the open draft would fail the input check.
+    fn open_draft_is_refused(&self) -> bool {
+        self.active_input_edit.as_ref().is_some_and(|edit| {
+            self.input_constraints_on_active_card(&edit.control_id)
+                .is_some_and(|(mask, empty_ok)| {
+                    !input_value_is_valid(&mask, empty_ok, &edit.draft_value)
+                })
+        })
     }
 
     pub(crate) fn commit_focused_input_edit_internal(&mut self) -> Result<bool, String> {
@@ -394,22 +408,17 @@ impl WmlEngine {
         let Some((mask, empty_ok)) = self.input_constraints_on_active_card(&edit.control_id) else {
             return Ok(false);
         };
-        let rejection = if edit.draft_value.is_empty() && !empty_ok {
-            Some(format!(
-                "Input '{}' rejected: empty value is not allowed",
-                edit.input_name
-            ))
-        } else if !edit.draft_value.is_empty() && !mask.accepts(&edit.draft_value) {
-            self.last_runtime_failure = Some(RuntimeFailure::input_format_rejected());
-            Some(format!(
-                "Input '{}' rejected: value does not conform to format mask",
-                edit.input_name
-            ))
-        } else {
-            None
-        };
-        if let Some(error) = rejection {
+        if let Some(rejection) = input_rejection(&mask, empty_ok, &edit.draft_value) {
+            let reason = match rejection {
+                InputRejection::Empty => "empty value is not allowed",
+                InputRejection::Format => {
+                    self.last_runtime_failure = Some(RuntimeFailure::input_format_rejected());
+                    "value does not conform to format mask"
+                }
+            };
+            let error = format!("Input '{}' rejected: {reason}", edit.input_name);
             self.push_trace("INPUT_EDIT_REJECT", edit.input_name);
+            self.show_focused_item(Travel::Up);
             return Err(error);
         }
         let committed = self.set_input_value_on_active_card(&edit.control_id, &edit.draft_value)?;
@@ -498,6 +507,9 @@ impl WmlEngine {
         let Some(current_index) = self.select_selected_index_on_active_card(&select_name) else {
             return Ok(false);
         };
+        if !self.focused_item_is_visible() {
+            return Ok(false);
+        }
         self.cancel_active_input_edit_with_debug();
         self.active_select_edit = Some(SelectEditState {
             select_name: select_name.clone(),
@@ -861,16 +873,32 @@ pub(crate) fn substitute_inline(
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InputRejection {
+    Empty,
+    Format,
+}
+
+/// The one rule for input values, and why it rejects one. Committing a draft
+/// and deciding whether a draft is what refused a task must not disagree.
+fn input_rejection(
+    mask: &runtime::input_mask::InputMask,
+    empty_ok: bool,
+    value: &str,
+) -> Option<InputRejection> {
+    if value.is_empty() {
+        (!empty_ok).then_some(InputRejection::Empty)
+    } else {
+        (!mask.accepts(value)).then_some(InputRejection::Format)
+    }
+}
+
 fn input_value_is_valid(
     mask: &runtime::input_mask::InputMask,
     empty_ok: bool,
     value: &str,
 ) -> bool {
-    if value.is_empty() {
-        empty_ok
-    } else {
-        mask.accepts(value)
-    }
+    input_rejection(mask, empty_ok, value).is_none()
 }
 
 fn initial_select_indices(
@@ -1020,4 +1048,33 @@ pub(crate) fn evaluate_vdata(raw: &str, vars: &HashMap<String, String>) -> Resul
 
 fn evaluate_href(raw: &str, vars: &HashMap<String, String>) -> Result<String, String> {
     evaluate_variable(raw, vars, SubstitutionContext::Href)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{input_rejection, InputRejection};
+    use crate::runtime::input_mask::InputMask;
+
+    #[test]
+    fn input_rule_names_what_it_rejects() {
+        let digits = InputMask::parse("NN").expect("mask should parse");
+        let no_mask = InputMask::default();
+        for (mask, empty_ok, value, expected) in [
+            (&digits, true, "", None),
+            (&digits, false, "", Some(InputRejection::Empty)),
+            (&digits, false, "12", None),
+            (&digits, false, "1x", Some(InputRejection::Format)),
+            // `emptyok` allows an empty value, not an incomplete one.
+            (&digits, true, "1", Some(InputRejection::Format)),
+            (&no_mask, false, "any value", None),
+            (&no_mask, false, "", Some(InputRejection::Empty)),
+            (&no_mask, true, "", None),
+        ] {
+            assert_eq!(
+                input_rejection(mask, empty_ok, value),
+                expected,
+                "{value:?}, empty_ok {empty_ok}"
+            );
+        }
+    }
 }

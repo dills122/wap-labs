@@ -177,6 +177,102 @@ fn activate(engine: &mut WmlEngine, name: &str) -> Result<(), String> {
         .map_err(|error| error.as_string().unwrap());
 }
 
+/// Load a form with its only field focused, plus an accept and a help action.
+fn focused_form(input: &str, accept_name: Option<&str>) -> WmlEngine {
+    let name = accept_name.map_or(String::new(), |name| format!(r#"name="{name}""#));
+    let xml = format!(
+        r##"{PROLOGUE}<wml><card id="form">
+      <do type="accept" {name}>
+        <go method="post" href="/submit"><postfield name="field" value="$(field)"/></go>
+      </do>
+      <do type="help"><go href="#help"/></do>
+      <p><input name="field" {input}/></p>
+    </card><card id="help"><p>Help</p></card></wml>"##
+    );
+    let mut engine = WmlEngine::new();
+    load(&mut engine, &xml).unwrap();
+    engine
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn wml_303_accept_softkey_refuses_what_ok_refuses() {
+    const EMPTY: &str = "Input 'field' rejected: empty value is not allowed";
+    const FORMAT: &str = "Input 'field' rejected: value does not conform to format mask";
+    let required = r#"format="*M" emptyok="false""#;
+    for (input, draft, expected, failure_code) in [
+        (required, None, Err(EMPTY), None),
+        (required, Some(""), Err(EMPTY), None),
+        (
+            r#"format="NN""#,
+            Some("x"),
+            Err(FORMAT),
+            Some("WML_INPUT_FORMAT_REJECTED"),
+        ),
+        (r#"format="*M" emptyok="true""#, None, Ok("field="), None),
+        (r#"format="*M" value="Ada""#, None, Ok("field=Ada"), None),
+    ] {
+        for accept_name in [None, Some("send")] {
+            let case = format!("{input}, draft {draft:?}, name {accept_name:?}");
+            let mut ok = focused_form(input, accept_name);
+            if let Some(draft) = draft {
+                assert!(ok.begin_focused_input_edit().unwrap());
+                assert!(ok.set_focused_input_edit_draft(draft.into()));
+            }
+            ok.clear_trace_entries();
+            let mut softkey = ok.clone();
+
+            let ok_result = enter(&mut ok);
+            let softkey_result = activate(&mut softkey, accept_name.unwrap_or("accept"));
+            assert_eq!(
+                ok_result.as_ref().err().map(String::as_str),
+                expected.err(),
+                "{case}"
+            );
+            assert_eq!(softkey_result, ok_result, "{case}");
+            assert_eq!(observe(&softkey), observe(&ok), "{case}");
+            assert_eq!(
+                softkey.get_var("field".into()),
+                ok.get_var("field".into()),
+                "{case}"
+            );
+
+            for engine in [&ok, &softkey] {
+                assert_eq!(
+                    engine.last_runtime_failure_code().as_deref(),
+                    failure_code,
+                    "{case}"
+                );
+                let accepted = engine
+                    .trace_entries()
+                    .iter()
+                    .any(|entry| entry.kind == "ACTION_ACCEPT");
+                assert_eq!(accepted, expected.is_ok(), "{case}");
+                let intent = engine.external_navigation_intent();
+                if let Ok(payload) = expected {
+                    assert_eq!(intent.as_deref(), Some("https://example.test/submit"));
+                    assert_eq!(observe(engine).2["postContext"]["payload"], payload);
+                } else {
+                    assert_eq!(intent, None, "{case}");
+                    assert_eq!(
+                        engine.focused_input_edit_name().as_deref(),
+                        Some("field"),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn wml_303_other_do_types_ignore_an_invalid_field() {
+    let mut engine = focused_form(r#"format="*M" emptyok="false""#, None);
+    activate(&mut engine, "help").unwrap();
+    assert_eq!(engine.active_card_id().unwrap(), "help");
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Draft {
     Text(&'static str),
