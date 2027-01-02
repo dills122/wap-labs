@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 import { createServer } from 'vite';
@@ -43,6 +44,21 @@ export async function openToolsWindow(page, waves) {
   await waves.control('toolsWindow').click();
   return popup;
 }
+
+// Presses Export Favorites and returns what the file holds.
+export async function exportedFavorites(page, waves) {
+  const pending = page.waitForEvent('download');
+  await waves.control('exportFavorites').click();
+  return JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+}
+
+// Chooses a file with this content for Import Favorites.
+export const importFavorites = (page, data) =>
+  page.locator('#favorites-import-file').setInputFiles({
+    name: 'favorites.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(data))
+  });
 
 // Whether the page takes the macOS shortcuts.
 export const onMac = (page) => page.evaluate(() => /mac/i.test(navigator.platform));

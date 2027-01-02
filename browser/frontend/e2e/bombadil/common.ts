@@ -73,7 +73,9 @@ export const selectors = {
   selectedTab: '[role="tab"][aria-selected="true"]',
   tabStop: '[role="tab"][tabindex="0"]',
   tabPanel: '[role="tabpanel"]',
-  // Every host surface that fills its own background. The handset is left out: it has its own colours.
+  // Every host surface that fills its own background and that a suite can show. The handset is left out: it has its
+  // own colours. So is the offer to restore a session: a run starts with no saved state. The offer, and the dialog
+  // for a matching favorite, are in ../web/theme-coverage.test.mjs.
   surfaces: [
     'body',
     '.browser-chrome',
@@ -86,7 +88,6 @@ export const selectors = {
     '#developer-tools-workspace',
     '.developer-tools-toolbar',
     '.developer-tools-tabs',
-    '#session-recovery',
     '#navigation-phase-bar',
     '.status-bar'
   ]

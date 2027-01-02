@@ -6,10 +6,11 @@ import { expect } from '@playwright/test';
 import { panelNames } from '../../scripts/keyboard-focus.mjs';
 import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
 import { measureRendered } from './rendered-contrast.mjs';
-import { openStory, openToolsWindow } from './story-page.mjs';
+import { exportedFavorites, importFavorites, openStory, openToolsWindow } from './story-page.mjs';
 import { toolTab } from './waves-page.mjs';
 
-// The role that each surface of a view must take its background from.
+// The role that each surface of a view must take its background from, or the roles of some of its colours. A row can
+// end with a query for the page.
 const SURFACES = [
   [
     'deck',
@@ -30,6 +31,53 @@ const SURFACES = [
     'preferences',
     (waves) => waves.openPreferences(),
     { '#preferences-surface': 'stage', '.preferences-grid fieldset': 'surface' }
+  ],
+  [
+    'the Reset All confirmation',
+    async (waves, page) => {
+      await waves.openPreferences();
+      await page.locator('#btn-request-reset-all').click();
+      await page.locator('#reset-all-confirmation').waitFor();
+    },
+    { '#reset-all-confirmation': { backgroundColor: 'surface', borderTopColor: 'line' } }
+  ],
+  [
+    'the Matching favorite dialog',
+    async (waves, page) => {
+      await waves.openLibrary();
+      await waves.control('addFavorite').click();
+      await waves.control('favorites').getByRole('button').first().waitFor();
+      const saved = await exportedFavorites(page, waves);
+      const incoming = { ...saved.favorites[0], id: 'incoming' };
+      await importFavorites(page, { ...saved, favorites: [incoming] });
+      await page.locator('#favorite-import-conflict').waitFor();
+    },
+    {
+      '#favorite-import-conflict': {
+        backgroundColor: 'surface',
+        color: 'text',
+        borderTopColor: 'line'
+      }
+    }
+  ],
+  [
+    'welcome',
+    async (waves, page) => {
+      await waves.control('help').click();
+      await page.locator('#welcome-help-panel').waitFor();
+    },
+    {
+      body: 'stage',
+      '#welcome-help-panel': { color: 'text' },
+      '.welcome-help-body p': { color: 'muted-text' },
+      '#btn-start-tour': { backgroundColor: 'signal', color: 'on-signal' }
+    }
+  ],
+  [
+    'the offer to restore a session',
+    (_waves, page) => page.locator('#session-recovery').waitFor(),
+    { '#session-recovery': { backgroundColor: 'stage', color: 'text', borderTopColor: 'line' } },
+    '?recover-session-url=http%3A%2F%2Ffixtures.test%2Fexamples%2Fbasic.wml'
   ],
   [
     'tools',
@@ -72,17 +120,21 @@ async function assertRoles(page, roles) {
       if (colour === 'rgba(0, 0, 0, 0)') throw new Error(`role ${role} has no colour`);
       return colour;
     };
-    const backgrounds = (selector) => {
+    const colours = (selector, property) => {
       const elements = [...document.querySelectorAll(selector)];
-      return [...new Set(elements.map((el) => getComputedStyle(el).backgroundColor))];
+      return [...new Set(elements.map((el) => getComputedStyle(el)[property]))];
     };
     const each = (read) =>
       Object.fromEntries(
-        Object.entries(roles).map(([selector, role]) => [selector, read(selector, role)])
+        Object.entries(roles).flatMap(([selector, role]) =>
+          Object.entries(typeof role === 'string' ? { backgroundColor: role } : role).map(
+            ([property, name]) => [`${selector} ${property}`, read(selector, property, name)]
+          )
+        )
       );
     return {
-      actual: each((selector) => backgrounds(selector)),
-      expected: each((_selector, role) => [roleColour(role)])
+      actual: each(colours),
+      expected: each((_selector, _property, name) => [roleColour(name)])
     };
   }, roles);
   assert.deepEqual(actual, expected);
@@ -110,11 +162,11 @@ for (const [theme, colorScheme] of THEMES) {
   const scheme = theme === 'system' ? colorScheme : theme;
   for (const highContrast of [false, true]) {
     const title = `${theme}${highContrast ? ' in high contrast' : ''}`;
-    for (const [name, show, roles] of SURFACES) {
+    for (const [name, show, roles, query] of SURFACES) {
       test(`${name} follows ${title}`, async (t) => {
-        const { page, waves } = await openStory(t, '', { colorScheme });
+        const { page, waves } = await openStory(t, query, { colorScheme });
         await waves.savePreferences({ theme, highContrast });
-        await show(waves);
+        await show(waves, page);
         await assertScheme(page, scheme);
         await assertRoles(page, roles);
         await assertReadable(page);

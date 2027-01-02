@@ -568,6 +568,13 @@ summary {
   display: none;
 }
 
+/* Without these a dialog gets the browser's own white, black and grey. */
+#favorite-import-conflict {
+  border-color: var(--host-border);
+  color: var(--host-text);
+  background: var(--color-surface-raised);
+}
+
 .reset-confirmation p {
   flex: 1 1 20rem;
   margin: 0;
