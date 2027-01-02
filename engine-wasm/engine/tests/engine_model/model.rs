@@ -3,11 +3,11 @@
 //! code. When the two disagree, one of them is wrong: find out which, and do not
 //! copy the engine here to make a test pass.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::deck::{
     link_task, named_softkeys, option_label, option_value, select_var, value, var, words, Card,
-    Deck, Inline, Input, Softkey, SoftkeyKind, Task, Title,
+    Deck, Inline, Input, Mask, Softkey, SoftkeyKind, Task, Title,
 };
 use crate::scroll::{Edge, Page};
 
@@ -176,6 +176,52 @@ impl<'d> Model<'d> {
             }
         }
         page
+    }
+
+    /// What the card and its softkeys are made of. `engine_follows_the_model` checks that
+    /// the generator still makes all of it.
+    pub fn parts(&self) -> BTreeSet<&'static str> {
+        let card = self.card();
+        let keys = self.softkeys();
+        let links = self.items().into_iter().filter_map(|item| match item {
+            Item::Link { task, .. } => Some(task),
+            _ => None,
+        });
+        let timer = card.timer.iter().map(|(_, task)| *task);
+        let tasks = keys.iter().map(|key| key.softkey.task);
+        let tasks: Vec<_> = tasks.chain(links).chain(timer).collect();
+        let mut parts = vec![
+            (self.card > 0, "another card"),
+            (card.paras.len() > 1, "paragraphs"),
+            (tasks.contains(&Task::Prev), "task to go back"),
+            (tasks.contains(&Task::Refresh), "task to refresh"),
+            (self.task_of(SoftkeyKind::Prev).is_some(), "prev softkey"),
+            (keys.iter().any(|key| key.softkey.named), "named softkey"),
+            (self.title().is_some(), "title"),
+            (card.timer.is_some(), "timer"),
+            (keys.iter().any(|key| key.softkey.label.is_some()), "label"),
+            (
+                card.dos.iter().any(|key| key.task == Task::Noop),
+                "idle softkey",
+            ),
+        ];
+        for inline in card.paras.iter().flatten() {
+            match inline {
+                Inline::Var(_) => parts.push((true, "variable in text")),
+                Inline::Lines(count) => parts.push((*count > 1, "line break")),
+                Inline::Link { words, .. } => parts.push((*words > 100, "tall link")),
+                Inline::Input(input) => parts.extend([
+                    (input.mask == Mask::Digits, "digits"),
+                    (input.mask == Mask::Pin, "four digits"),
+                    (input.empty_ok, "optional field"),
+                    (input.default.is_some(), "default value"),
+                    (input.max_len.is_some(), "length limit"),
+                ]),
+                Inline::Text(_) | Inline::Select { .. } => {}
+            }
+        }
+        let parts = parts.into_iter().filter(|(holds, _)| *holds);
+        parts.map(|(_, name)| name).collect()
     }
 
     /// The draft and the choice count before they are committed.

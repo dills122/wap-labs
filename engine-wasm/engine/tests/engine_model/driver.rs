@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use wavenav_engine::{
-    EngineAffordance, EngineHitRegion, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
-    WmlEngine,
+    EngineAffordance, EngineAffordanceSource, EngineHitRegion, EngineInputEvent, EngineInputKey,
+    EnginePresentationFrame, WmlEngine,
 };
 
 use crate::deck::{value, Deck};
@@ -245,7 +245,7 @@ impl<'d> Run<'d> {
         let press = self.check_display(step, error.as_deref(), &before, &was)?;
         if let Some(model) = &self.model {
             check_model(model, &self.engine, &self.frame)?;
-            let situations = situations(step, error.as_deref(), &before, &was);
+            let situations = situations(step, error.as_deref(), &before, &was, model);
             for name in press.into_iter().chain(situations) {
                 *seen.entry(name).or_default() += 1;
             }
@@ -308,6 +308,7 @@ fn situations(
     error: Option<&str>,
     before: &Model,
     was: &EnginePresentationFrame,
+    after: &Model,
 ) -> impl Iterator<Item = &'static str> {
     let done = error.is_none();
     let refused = error.is_some_and(|error| error.contains("rejected"));
@@ -332,6 +333,10 @@ fn situations(
         ("softkey accept refused", by_softkey && refused),
         ("leaving a field refused", leaves && refused),
         (
+            "template softkey",
+            softkey.is_some_and(|action| action.source == EngineAffordanceSource::TemplateDo),
+        ),
+        (
             "typed",
             matches!(step, Step::Type(_)) && matches!(before.edit, Some(Edit::Input(_))),
         ),
@@ -342,10 +347,14 @@ fn situations(
         ("timer ran its task", timer),
         ("Back", back && !before.history.is_empty()),
         ("Back with no history", back && before.history.is_empty()),
+        ("missing card", error == Some("Card id not found")),
+        ("external request", after.external),
+        ("another width", was.viewport.cols != 20),
     ]
     .into_iter()
     .filter(|(_, holds)| *holds)
     .map(|(name, _)| name)
+    .chain(after.parts())
 }
 
 /// Send one step to both sides, and return the engine's own error if it refused the

@@ -63,23 +63,46 @@ mod generated {
     use crate::driver::{load, run, sweep, Scenario, Seen};
     use crate::rules::same;
 
-    /// What the tests must come across to be worth running.
-    const SITUATIONS: [&str; 15] = [
-        "OK accept done",
-        "OK accept refused",
-        "softkey accept done",
-        "softkey accept refused",
-        "leaving a field refused",
-        "typed",
-        "picked",
-        "timer ran its task",
-        "Back",
-        "Back with no history",
-        "OK on a hidden item",
-        "item shown",
-        "key moved focus",
-        "key scrolled",
-        "key wrapped",
+    /// What the fixed seed must come across, and how often, for the tests to be worth
+    /// running. Each limit is about a third of what it was when the line was written.
+    const SITUATIONS: [(&str, u32); 37] = [
+        ("OK accept done", 40),
+        ("OK accept refused", 15),
+        ("OK on a hidden item", 15),
+        ("softkey accept done", 50),
+        ("softkey accept refused", 7),
+        ("template softkey", 60),
+        ("leaving a field refused", 60),
+        ("typed", 15),
+        ("picked", 5),
+        ("timer ran its task", 5),
+        ("Back", 20),
+        ("Back with no history", 40),
+        ("missing card", 40),
+        ("external request", 40),
+        ("item shown", 20),
+        ("key moved focus", 50),
+        ("key scrolled", 50),
+        ("key wrapped", 25),
+        ("another width", 800),
+        ("another card", 350),
+        ("paragraphs", 600),
+        ("task to go back", 300),
+        ("task to refresh", 550),
+        ("prev softkey", 600),
+        ("named softkey", 850),
+        ("title", 150),
+        ("timer", 300),
+        ("label", 800),
+        ("idle softkey", 250),
+        ("variable in text", 350),
+        ("line break", 250),
+        ("tall link", 130),
+        ("digits", 400),
+        ("four digits", 500),
+        ("optional field", 600),
+        ("default value", 700),
+        ("length limit", 400),
     ];
 
     /// `PROPTEST_RNG_SEED` and `PROPTEST_CASES`, when set, win. There is no file of
@@ -145,7 +168,7 @@ mod generated {
         if fixed {
             let rare: Vec<_> = SITUATIONS
                 .iter()
-                .filter(|name| seen.get(*name).is_none_or(|count| *count < 5))
+                .filter(|(name, least)| seen.get(name).is_none_or(|count| count < least))
                 .collect();
             assert!(rare.is_empty(), "{rare:?} came up too rarely: {seen:#?}");
         }
