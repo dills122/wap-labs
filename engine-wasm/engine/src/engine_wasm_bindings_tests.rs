@@ -1426,6 +1426,70 @@ fn wasm_f2_02_scroll_window_matches_native_for_the_same_event_trace() {
 }
 
 #[wasm_bindgen_test]
+fn wasm_f2_04_key_scrolling_matches_native_for_the_same_keys() {
+    let paragraphs = (0..ENGINE_VIEWPORT_ROWS)
+        .map(|index| format!("<p>Row {index:02}</p>"))
+        .collect::<String>();
+    let deck = format!(
+        r##"<wml><card id="home"><p><a href="#next">Link</a></p>{paragraphs}<p>
+          <select name="choice"><option value="a">Alpha</option><option value="b">Beta</option></select>
+        </p><p>Last line</p></card><card id="next"><p>Next</p></card></wml>"##
+    );
+    let mut native = WmlEngine::new();
+    native.load_deck(&deck).expect("native deck should load");
+    let mut wasm = WmlEngine::wasm_new();
+    wasm.load_deck_wasm(&deck).expect("WASM deck should load");
+
+    // Each key with the focused item, the first row, and the open choice after it.
+    for (step, (key, focused, offset_row, choice)) in [
+        ("down", 0, 1, None),
+        ("down", 1, 2, None),
+        ("down", 1, 3, None),
+        ("down", 0, 0, None),
+        ("up", 1, 3, None),
+        ("enter", 1, 3, Some("a")),
+        ("down", 1, 3, Some("b")),
+        ("enter", 1, 3, None),
+        ("up", 1, 2, None),
+        ("up", 1, 1, None),
+        // The select is off the display, so OK shows it and does not open it.
+        ("enter", 1, 2, None),
+        ("up", 1, 1, None),
+        ("up", 0, 0, None),
+        ("enter", 0, 0, None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        native
+            .handle_key(key.to_string())
+            .expect("native key should dispatch");
+        wasm.handle_key_wasm(key.to_string())
+            .expect("WASM key should dispatch");
+
+        let expected = native.render_frame().expect("native frame should render");
+        assert_eq!(
+            (
+                native.focused_link_index(),
+                expected.viewport.offset_row,
+                native.focused_select_edit_value().as_deref()
+            ),
+            (focused, offset_row, choice),
+            "step {step}: {key}"
+        );
+        let actual = wasm.render_frame_wasm().expect("WASM frame should render");
+        let actual: serde_json::Value =
+            serde_wasm_bindgen::from_value(actual).expect("WASM frame should be readable");
+        assert_eq!(
+            actual,
+            serde_json::to_value(&expected).expect("native frame should serialize"),
+            "step {step}: {key}"
+        );
+    }
+    assert_eq!(wasm.active_card_id_wasm().ok().as_deref(), Some("next"));
+}
+
+#[wasm_bindgen_test]
 fn wasm_wml_303_back_override_reports_handled_without_snapshot_change() {
     let mut engine = WmlEngine::wasm_new();
     engine

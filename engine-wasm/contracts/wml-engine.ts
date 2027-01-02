@@ -207,6 +207,15 @@ export interface WmlEngineCommon {
   // A rejected value stays editable and produces no navigation intent.
   // If a task fails after committing an active edit, both the draft and the
   // previous control value survive. Cancel discards the draft, retry uses it.
+  // Up and Down focus the next link or field when it is on the display or one
+  // row beyond it. Otherwise they scroll one row and leave focus where it is, so
+  // a press can move the frame's offsetRow and not focusedLinkIndex. Focus wraps
+  // once the card has been read to its end; a card without items stops there.
+  // Enter on an item that is not on the display scrolls to it and does nothing
+  // else. On a card that exceeds the layout limits, Up and Down only move focus
+  // and Enter acts at once.
+  // Opening, typing into, or refusing a field, and changing the choice of an
+  // open select, also bring it onto the display.
   handleKey(key: EngineKey): void;
   // Primary typed input boundary for keys, frame-bound logical clicks/actions,
   // and signed row scrolling. Hosts normalize physical wheel input without
@@ -216,6 +225,8 @@ export interface WmlEngineCommon {
   // An accept action refuses an invalid focused input with the same error as
   // Enter. Other action types skip that check for an untouched input; an open
   // draft is still committed before any task.
+  // Keys scroll as described for handleKey(), and so do the focus:* actions: one
+  // whose item is not on the display shows it and does not activate it.
   handleInput(event: EngineInputEvent): void;
   advanceTimeMs(deltaMs: number): void;
   // Delay until the active native WML timer expires; absent when no timer is running.
@@ -255,6 +266,8 @@ export interface WmlEngineCommon {
   cancelFocusedInputEdit(): boolean;
   focusedInputEditName(): string | undefined;
   focusedInputEditValue(): string | undefined;
+  // Returns false and changes nothing when no select has focus, or when the
+  // focused select is not on the display. Enter then scrolls to it.
   beginFocusedSelectEdit(): boolean;
   /** Move by a signed 32-bit option count, wrapping in either direction. */
   moveFocusedSelectEdit(delta: number): boolean;
