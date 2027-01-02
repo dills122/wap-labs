@@ -278,19 +278,21 @@ test('an alert that is raised again after its card was left: known gap', async (
 });
 
 // The startup check of the gateway goes on after the user has opened another address, and nothing stops it.
+// It tries three times in about three seconds.
 test('a deck that loaded is not followed by a warning about the address before it: known gap', async (t) => {
-  let refused = 0;
-  const { page, waves, origin } = await openNetworkStory(t, async (path) => {
-    if (path !== '') return wml('<card id="here"><p>Here</p></card>');
-    refused++;
-    return null;
-  });
+  const { page, waves, origin } = await openNetworkStory(t, async (path) =>
+    path === '' ? null : wml('<card id="here"><p>Here</p></card>')
+  );
   const opened = `Opened ${origin}here`;
   assert.equal(await waves.openAddress(`${origin}here`), 'loaded');
   await shownOnce(page, opened);
-  await expect.poll(() => refused, { timeout: 10_000 }).toBe(3);
-  await idle(page);
-  await notShownYet(page, opened, 'a load ends the startup check of the gateway');
+  await notYet(async () => {
+    for (const end = Date.now() + 6000; Date.now() < end;) {
+      assert.equal(await timesShown(page, opened), 1, (await waves.evidence()).strip.text);
+      await page.waitForTimeout(100);
+    }
+  }, 'a load ends the startup check of the gateway');
+  await shownOnce(page, STATUS_TEXT.gatewayUnverified);
 });
 
 // Load Raw WML replaces the deck and the session's status, but leaves the failure bar of the last load.
