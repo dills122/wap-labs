@@ -321,6 +321,64 @@ fn cancel_script_trap_and_timer_cancel_boundaries_emit_without_secret_detail() {
 }
 
 #[test]
+fn accept_event_follows_the_input_check_and_names_only_the_softkey() {
+    fn press_softkey(engine: &mut WmlEngine) -> Result<(), String> {
+        let frame_id = engine.render_frame().expect("form renders").frame_id;
+        engine.handle_input(crate::EngineInputEvent::ActivateAction {
+            frame_id,
+            action_id: "do:send".to_string(),
+        })
+    }
+    fn accept_names(engine: &WmlEngine) -> Vec<Option<String>> {
+        let batch = engine
+            .poll_debug_events("0", 256)
+            .expect("events should poll");
+        batch
+            .events
+            .into_iter()
+            .filter_map(|event| match event.payload {
+                EngineDebugEventPayload::ActionAccept { action_type, name } => {
+                    assert_eq!(action_type, "accept");
+                    Some(name)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    let mut engine = WmlEngine::new();
+    engine.set_debug_recording_enabled(true);
+    engine
+        .load_deck(
+            r#"<wml><card id="form">
+              <do type="accept" name="send"><go method="post" href="/submit"/></do>
+              <p><input name="user" format="*M" emptyok="false"/></p>
+            </card></wml>"#,
+        )
+        .expect("deck should load");
+
+    press_softkey(&mut engine).expect_err("an empty required field is refused");
+    assert_eq!(accept_names(&engine), [], "refused softkey");
+
+    assert!(engine.set_focused_input_edit_draft("alice".to_string()));
+    press_softkey(&mut engine).expect("a valid field is accepted");
+    assert_eq!(
+        accept_names(&engine),
+        [Some("send".to_string())],
+        "accepted softkey"
+    );
+
+    engine
+        .handle_key("enter".to_string())
+        .expect("OK accepts the same field");
+    assert_eq!(
+        accept_names(&engine),
+        [Some("send".to_string()), None],
+        "accepted OK"
+    );
+}
+
+#[test]
 fn disabled_debug_source_is_inert_and_unavailable() {
     let mut baseline = WmlEngine::new();
     let mut disabled = WmlEngine::new();

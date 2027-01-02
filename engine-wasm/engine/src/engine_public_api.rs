@@ -759,20 +759,19 @@ impl WmlEngine {
         let name = action_id
             .strip_prefix("do:")
             .ok_or_else(|| "Engine input references an unknown action".to_string())?;
-        let action = self
+        let binding = self
             .deck
             .as_ref()
-            .and_then(|deck| deck.active_do_action_by_name(self.active_card_idx, name))
-            .cloned()
+            .and_then(|deck| deck.active_do_binding_by_name(self.active_card_idx, name))
             .ok_or_else(|| "Engine input references an unavailable action".to_string())?;
-        if name == "accept" {
-            self.debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
-                action_type: "accept".to_string(),
-                name: Some(name.to_string()),
-            });
-        }
+        let is_accept = binding.matches_do_type("accept");
+        let action = binding.action.clone();
         self.push_trace("ACTION_AFFORDANCE", format!("action_id={action_id}"));
-        self.execute_card_task_action(&action)
+        if is_accept {
+            self.execute_accept(&action, Some(name))
+        } else {
+            self.execute_card_task_action(&action)
+        }
     }
 
     /// Navigate directly to a card id and push history.

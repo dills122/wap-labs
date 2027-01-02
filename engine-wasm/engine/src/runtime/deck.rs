@@ -193,7 +193,11 @@ impl Deck {
             .map(|binding| &binding.action)
     }
 
-    pub fn active_do_action_by_name(&self, card_idx: usize, name: &str) -> Option<&CardTaskAction> {
+    pub fn active_do_binding_by_name(
+        &self,
+        card_idx: usize,
+        name: &str,
+    ) -> Option<&CardEventBinding> {
         self.active_do_bindings(card_idx)
             .into_iter()
             .find(|binding| {
@@ -205,7 +209,6 @@ impl Deck {
                     } if binding_name == name
                 )
             })
-            .map(|binding| &binding.action)
     }
 
     pub fn active_onevent_action(

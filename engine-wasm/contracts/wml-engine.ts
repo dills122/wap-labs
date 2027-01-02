@@ -202,7 +202,8 @@ export interface WmlEngineCommon {
   // Fatal script actions can throw after recording an outcome. Frame hosts may
   // publish a matching missing-unit failure, which occurs before VM execution;
   // other thrown script failures remain errors at this boundary.
-  // Enter on a focused input validates its draft or current value before Accept.
+  // Enter on a focused input, and activating an accept action while that input
+  // has focus, validate its draft or current value before Accept.
   // A rejected value stays editable and produces no navigation intent.
   // If a task fails after committing an active edit, both the draft and the
   // previous control value survive. Cancel discards the draft, retry uses it.
@@ -212,6 +213,9 @@ export interface WmlEngineCommon {
   // inspecting WML; editor events remain a later expansion.
   // WML a/anchor targets use link focus and opaque frame action IDs. The engine
   // dispatches the bound task for both key and frame-bound activation.
+  // An accept action refuses an invalid focused input with the same error as
+  // Enter. Other action types skip that check for an untouched input; an open
+  // draft is still committed before any task.
   handleInput(event: EngineInputEvent): void;
   advanceTimeMs(deltaMs: number): void;
   // Delay until the active native WML timer expires; absent when no timer is running.

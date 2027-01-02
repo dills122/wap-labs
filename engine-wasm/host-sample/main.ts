@@ -211,11 +211,17 @@ async function main() {
       frame: host.renderFrame()
     }),
     activateAction: (actionId) => {
-      const frame = host.renderFrame();
-      host.handleInput({ type: 'activate-action', frameId: frame.frameId, actionId });
-      const snapshot = updateRuntimeState();
-      status.textContent = `Activated ${actionId}. Active card: ${snapshot.activeCardId}`;
-      appendEvent(`ACTIVATE_ACTION (${actionId})`, snapshot);
+      try {
+        const frame = host.renderFrame();
+        host.handleInput({ type: 'activate-action', frameId: frame.frameId, actionId });
+        const snapshot = updateRuntimeState();
+        status.textContent = `Activated ${actionId}. Active card: ${snapshot.activeCardId}`;
+        appendEvent(`ACTIVATE_ACTION (${actionId})`, snapshot);
+      } catch (error) {
+        const snapshot = updateRuntimeState();
+        status.textContent = `Action error: ${String(error)}`;
+        appendEvent(`ACTION_ERROR (${actionId}) ${String(error)}`, snapshot);
+      }
     },
     click: (x, y) => {
       const frame = host.renderFrame();

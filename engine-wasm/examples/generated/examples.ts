@@ -2835,14 +2835,19 @@ export const EXAMPLES: HostExample[] = [
     "description": "Register and Login require a username in the Basic Latin repertoire.",
     "goal": "Explain a rejected username while the field remains editable.",
     "workItems": [
-      "A5-04"
+      "A5-04",
+      "C5-08"
     ],
     "specItems": [
-      "WML-R-019"
+      "WML-R-019",
+      "WML-C-33",
+      "WML-CL-INPUT-EMPTY-COMMIT",
+      "WML-CL-DO-ACTIVATION"
     ],
     "testingAc": [
       "Type café and move down or submit. Verify the username stays focused and the rejection is announced.",
-      "Remove the accent and move down to the PIN."
+      "Remove the accent and move down to the PIN.",
+      "Reload and activate the accept softkey without typing. Verify the same refusal as OK, the card stays open, and nothing is submitted."
     ],
     "flows": [
       {
@@ -3001,6 +3006,62 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditName": null
               },
               "postCount": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "softkey-refuses-untouched-username",
+        "title": "Refuse an untouched username on the accept softkey as OK does",
+        "target": "host-sample",
+        "workItems": [
+          "C5-08"
+        ],
+        "specItems": [
+          "WML-C-33",
+          "WML-CL-INPUT-EMPTY-COMMIT",
+          "WML-CL-DO-ACTIVATION"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "register",
+            "focusedLinkIndex": 0
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "activate-action",
+              "actionId": "do:accept"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register",
+                "externalNavigationIntent": null
+              },
+              "traceKinds": [
+                "ACTION_AFFORDANCE",
+                "INPUT_EDIT_START",
+                "INPUT_EDIT_REJECT"
+              ],
+              "statusIncludes": "empty value is not allowed"
+            }
+          },
+          {
+            "action": {
+              "type": "key",
+              "key": "enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "register",
+                "externalNavigationIntent": null
+              },
+              "traceKinds": [
+                "ACTION_INPUT",
+                "INPUT_EDIT_REJECT"
+              ],
+              "statusIncludes": "empty value is not allowed"
             }
           }
         ]
