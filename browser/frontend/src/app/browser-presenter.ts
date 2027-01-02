@@ -658,6 +658,12 @@ export class BrowserPresenter {
     this.announceScriptExecutionFailure(cause, snapshot);
   }
 
+  // Render and Snapshot repeat the last failure, which is not news. A timer's tick starts afresh, so what its
+  // frame reports is news even if a key has just failed in the same way.
+  forgetRuntimeFailure(): void {
+    this.announcedRuntimeFailureCode = null;
+  }
+
   private announceRuntimeFailure(cause: StripCause, snapshot: EngineRuntimeSnapshot): void {
     const code = snapshot.lastRuntimeFailureCode;
     if (!code) {

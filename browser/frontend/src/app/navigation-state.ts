@@ -1230,6 +1230,10 @@ export const shouldRenderTimerSnapshot = (
   if (snapshot.lastScriptRequiresRefresh) {
     return true;
   }
+  // The engine reports a failure once, so a tick that is not shown takes its task's failure with it.
+  if (snapshot.lastRuntimeFailureCode) {
+    return true;
+  }
   if (snapshot.lastScriptDialogRequests.length > 0 || snapshot.lastScriptTimerRequests.length > 0) {
     return true;
   }

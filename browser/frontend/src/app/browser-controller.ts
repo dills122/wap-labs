@@ -241,6 +241,7 @@ export class BrowserController {
         }
         const generation = this.navigation.captureNavigationGeneration();
         const previousSnapshot = this.presenter.getSnapshot();
+        this.presenter.forgetRuntimeFailure();
         const frame = await this.hostClient.engineAdvanceTimeMsFrame({ deltaMs });
         if (
           this.runMode !== 'local' ||
@@ -262,7 +263,10 @@ export class BrowserController {
         }
         return frame.snapshot;
       },
-      advanceNetwork: (deltaMs) => this.navigation.applyEngineTimerTick(deltaMs),
+      advanceNetwork: (deltaMs) => {
+        this.presenter.forgetRuntimeFailure();
+        return this.navigation.applyEngineTimerTick(deltaMs);
+      },
       getSessionState: () => this.presenter.getSessionState(),
       renderLocalSnapshot: async (snapshot) => {
         const pending = this.pendingLocalTimerFrame;

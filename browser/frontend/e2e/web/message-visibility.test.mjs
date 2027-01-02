@@ -217,7 +217,7 @@ for (const [what, href, text, hiddenBehind] of [
         page,
         wml(
           `<card id="wait"><onevent type="ontimer"><go href="${href}"/></onevent>` +
-            '<timer value="10"/><p>Wait</p></card>'
+            '<timer value="20"/><p>Wait</p></card>'
         )
       );
       await shownOnce(page, STATUS_TEXT.rawLoaded);
@@ -232,30 +232,59 @@ for (const [what, href, text, hiddenBehind] of [
   });
 }
 
-// The engine reports the failure, and the host throws the frame away, because shouldRenderTimerSnapshot
-// (src/app/navigation-state.ts) does not look at failure codes. The next key ends the report.
-test('a timer task that fails without leaving the card: known gap', async (t) => {
-  const { page, waves } = await openStory(t);
-  const failing = wml(
-    '<card id="wait"><onevent type="ontimer"><go href="#nowhere"/></onevent>' +
-      '<timer value="2"/><p>Wait</p></card>'
+// A timer runs out while the user does nothing, and its task fails on the card that it is on. Nobody asked for
+// it, and an error is important enough to be shown over anything.
+const failingTimer = (href) =>
+  wml(
+    `<card id="wait"><onevent type="ontimer"><go href="${href}"/></onevent><timer value="20"/><p>Wait</p></card>`
   );
-  const text = 'That action could not be completed.';
-  const timerRan = () =>
-    expect
-      .poll(async () => (await waves.evidence()).traceEntries.map(({ kind }) => kind))
-      .toContain('ACTION_ONTIMER');
-  // Snapshot asks the engine for a frame, and that one shows the failure. So the engine did report it.
-  await openRaw(page, failing);
-  await timerRan();
-  await waves.openTools('overview');
-  await press(page, 'snapshot');
-  await shownOnce(page, text);
-  await openRaw(page, failing);
-  await expect.poll(async () => (await waves.evidence()).status).toContain(STATUS_TEXT.rawLoaded);
-  await timerRan();
-  await notShownYet(page, text, 'a failed timer task is shown without another command');
-});
+const ROUTES = [
+  [
+    'Bundled',
+    async (t, deck) => {
+      const { page, waves } = await openStory(t);
+      return { page, waves, open: () => openRaw(page, deck) };
+    }
+  ],
+  [
+    'Network',
+    async (t, deck) => {
+      const { page, waves, origin } = await openNetworkStory(t, async () => deck);
+      return { page, waves, open: () => waves.openAddress(`${origin}wait`) };
+    }
+  ]
+];
+for (const [route, start] of ROUTES) {
+  // The engine undoes a task whose script fails, so it reports both in the same way.
+  for (const [what, href] of [
+    ['task', '#nowhere'],
+    ['script', 'script:nowhere.wmlsc']
+  ]) {
+    const text = 'That action could not be completed.';
+    test(`a timer ${what} that fails without leaving the card, on the ${route} route`, async (t) => {
+      const { page, waves, open } = await start(t, failingTimer(href));
+      const expired = async () =>
+        (await waves.evidence()).traceEntries.filter(({ kind }) => kind === 'ACTION_ONTIMER')
+          .length;
+      for (const [, stand] of STANDING) {
+        await open();
+        await expect
+          .poll(async () => (await waves.evidence()).snapshot.nextTimerWakeupMs)
+          .toBeDefined();
+        await stand(waves);
+        await expect.poll(expired).toBe(1);
+        await shownOnce(page, text);
+        const { strip, snapshot } = await waves.evidence();
+        assert.equal(snapshot.activeCardId, 'wait');
+        assert.deepEqual([strip.word, strip.level], ['loaded', 'error']);
+      }
+      // No key is needed to see it, and none of these takes it back.
+      await waves.control('down').click();
+      await idle(page);
+      await shownOnce(page, text);
+    });
+  }
+}
 
 // The host remembers the last script failure for as long as it runs. A new deck does not make it forget.
 test('a script that fails again after its deck was opened again: known gap', async (t) => {

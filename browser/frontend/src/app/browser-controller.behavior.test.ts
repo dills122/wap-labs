@@ -2868,6 +2868,44 @@ describe('status strip', () => {
     }
   );
 
+  it.each(['local', 'network'] as const)(
+    'a timer task that fails on its card is reported each time, on the %s route',
+    async (route) => {
+      const shell =
+        route === 'local' ? { ...(await bundled()), visit: undefined } : await network();
+      const { presenter, host, controller, click } = shell;
+      await shell.visit?.('http://a.test/');
+      const { activeCardId, baseUrl } = presenter.getSnapshot()!;
+      const on = (lastRuntimeFailureCode?: string) =>
+        frame({ activeCardId, baseUrl, lastRuntimeFailureCode });
+      host.engineHandleInputFrame.mockResolvedValue(on());
+      const tick = async (code?: string) => {
+        host.engineAdvanceTimeMsFrame.mockResolvedValueOnce(on(code));
+        await controllerPrivates(controller).tickEngineTimerRuntime();
+      };
+      const failed = {
+        word: 'loaded',
+        text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeTaskFailed),
+        level: 'error'
+      };
+      await tick('WML_TASK_FAILED');
+      expect(presenter.getStrip()).toEqual(failed);
+      // No command left it, so none takes it back, and the next tick does not either.
+      await click('#btn-down');
+      await click('#btn-enter');
+      await tick();
+      expect(presenter.getStrip()).toEqual(failed);
+
+      // OK fails in the same way just before the timer does. The timer's failure is another one, so it stands
+      // once OK has worked.
+      host.engineHandleInputFrame.mockResolvedValueOnce(on('WML_TASK_FAILED'));
+      await click('#btn-enter');
+      await tick('WML_TASK_FAILED');
+      await click('#btn-enter');
+      expect(presenter.getStrip()).toEqual(failed);
+    }
+  );
+
   it('a link that a timer follows gives way to a more important message', async () => {
     const { presenter, host, controller, click } = await bundled();
     for (const [stands, shown] of [
