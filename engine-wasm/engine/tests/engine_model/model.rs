@@ -468,9 +468,9 @@ impl<'d> Model<'d> {
                 self.inputs.insert(self.at(), draft.clone());
                 self.vars.insert(var(input.var), draft);
             }
-            (Some(Edit::Select(option)), _) => {
+            (Some(Edit::Select(option)), Some(Item::Select { var, .. })) => {
                 self.picks.insert(self.at(), option);
-                self.set_select_variables();
+                self.vars.insert(var, option_value(option));
             }
             _ => {}
         }

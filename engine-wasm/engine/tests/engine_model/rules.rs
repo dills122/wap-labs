@@ -368,28 +368,33 @@ fn check_fields(
         same("kind of the focus", focus.target_kind, kind(model.focus))?;
     }
 
+    // The engine numbers the inputs of a card that share a name, and its selects.
+    let numbered = |name: String, earlier: usize| match earlier {
+        0 => name,
+        _ => format!("{name}#{}", earlier + 1),
+    };
+    let earlier = &items[..model.focus.min(items.len())];
     let selection = match items.get(model.focus) {
         None | Some(Item::Link { .. }) => EngineSelectionState::None,
         Some(Item::Input(input)) => {
-            // The engine numbers the inputs of a card that share a name.
             let shares =
                 |item: &&Item| matches!(item, Item::Input(other) if other.var == input.var);
-            let control_id = match items[..model.focus].iter().filter(shares).count() {
-                0 => var(input.var),
-                earlier => format!("{}#{}", var(input.var), earlier + 1),
-            };
             EngineSelectionState::Input {
-                control_id,
+                control_id: numbered(var(input.var), earlier.iter().filter(shares).count()),
                 name: var(input.var),
                 private_input: false,
                 editing: draft.is_some(),
             }
         }
-        Some(Item::Select { var, .. }) => EngineSelectionState::Select {
-            control_id: var.clone(),
-            editing: option.is_some(),
-            value: option.clone(),
-        },
+        Some(Item::Select { var, .. }) => {
+            let shares =
+                |item: &&Item| matches!(item, Item::Select { var: other, .. } if other == var);
+            EngineSelectionState::Select {
+                control_id: numbered(var.clone(), earlier.iter().filter(shares).count()),
+                editing: option.is_some(),
+                value: option.clone(),
+            }
+        }
     };
     same("selection", &frame.selection, &selection)?;
 
