@@ -241,7 +241,7 @@ export class ShellEventBindings {
       runAction(`handle-key-${key}`, async (event) => {
         // Pointer navigation hands typing back to the deck. Keyboard activation
         // keeps the button focused for continued Tab/Space navigation.
-        if ((key === 'up' || key === 'down') && event instanceof MouseEvent && event.detail > 0) {
+        if (event instanceof MouseEvent && event.detail > 0) {
           this.deps.refs.viewportEl.focus({ preventScroll: true });
         }
         await actions.handleKey(key);

@@ -34,6 +34,27 @@ beforeEach(async () => {
 });
 afterEach(async () => page?.close());
 
+for (const surface of ['library', 'preferences']) {
+  test(`${surface} keeps Enter and arrow keys out of the hidden deck`, async () => {
+    const deck = () =>
+      page.evaluate(() => {
+        const { activeCardId, focusedLinkIndex } =
+          window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot;
+        return [activeCardId, focusedLinkIndex];
+      });
+    await page.locator(`#btn-${surface}`).click();
+    await expect(page.locator(`#${surface}-surface`)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`#btn-${surface}`)).toBeFocused();
+    expect(await deck()).toEqual(['home', 0]);
+
+    await page.locator('#viewport').press('Enter');
+    await expect.poll(deck).toEqual(['next', 0]);
+  });
+}
+
 async function addFavorite() {
   await page.locator('#btn-library').press('Enter');
   await page.keyboard.press('Tab');

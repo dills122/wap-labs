@@ -1345,18 +1345,14 @@ pre {
     padding: var(--space-3xs) var(--space-sm);
   }
 
+  /* Leave the picker on its own row until the handset and drawer fit side by side. */
   .nav-toolbar {
-    grid-template-columns: auto auto minmax(12rem, 1fr) auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   }
 
   .history-control,
-  .omnibox,
   .application-control {
     order: initial;
-  }
-
-  .omnibox {
-    grid-column: auto;
   }
 
   .handset-stage {
@@ -1365,6 +1361,15 @@ pre {
 }
 
 @media (min-width: 55rem) {
+  .nav-toolbar {
+    grid-template-columns: auto auto minmax(0, 1fr) max-content max-content auto;
+  }
+
+  .omnibox {
+    grid-column: auto;
+    order: initial;
+  }
+
   .browser-main:has(.utility-rail-panel[open]) {
     grid-template-columns: minmax(0, 1fr) clamp(24rem, 42vw, 36rem);
   }

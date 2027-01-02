@@ -48,6 +48,8 @@ const openers: Opener[] = [
 const toViewport = [
   '#btn-load-local',
   '#btn-fetch-url',
+  '#btn-navigation-return',
+  '#btn-navigation-retry',
   '#btn-load-context',
   '#btn-reload',
   '#btn-back',
@@ -129,10 +131,14 @@ describe('host view and context header', () => {
     q('#btn-inspector').click();
     await flush();
     expect(q('#preferences-surface').hidden).toBe(true);
+    expect(q<HTMLDetailsElement>('#utility-rail-panel').open).toBe(true);
     q('#btn-library').click();
     q('#btn-inspector').click();
     await flush();
     expect(q('#library-surface').hidden).toBe(true);
+    expect(q<HTMLDetailsElement>('#utility-rail-panel').open).toBe(true);
+    q('#btn-inspector').click();
+    expect(q<HTMLDetailsElement>('#utility-rail-panel').open).toBe(false);
   });
 
   it('Library/Preferences switch between each other with one active view', async () => {

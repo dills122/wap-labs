@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
-import { createServer } from 'vite';
+import { startWavesPreview } from '../../scripts/waves-preview.mjs';
 
 test('Timeline export follows the retained chronology in the browser story', async (t) => {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
-  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.close());
-  await server.listen();
+  // Rebuilding the story fixtures must not reload the page and reset the timeline.
+  const preview = await startWavesPreview();
+  t.after(() => preview.close());
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
+  await page.goto(preview.baseUrl);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
   const load = page.locator('#btn-load-local');
   await load.click();

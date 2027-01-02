@@ -18,8 +18,16 @@ const deferred = () => {
 describe('browser application command lifecycle', () => {
   it('protects active WML input and select editing without disabling ordinary viewport shortcuts', () => {
     expect(isWmlCommandEditingContext(null)).toBe(false);
+    expect(isWmlCommandEditingContext({})).toBe(false);
     expect(isWmlCommandEditingContext({ focusedInputEditName: 'pin' })).toBe(true);
     expect(isWmlCommandEditingContext({ focusedSelectEditName: 'region' })).toBe(true);
+  });
+
+  it('accepts null edit names from Tauri without swallowing shortcuts on ordinary cards', () => {
+    const idle = { focusedInputEditName: null, focusedSelectEditName: null };
+    expect(isWmlCommandEditingContext(idle)).toBe(false);
+    expect(isWmlCommandEditingContext({ ...idle, focusedInputEditName: 'alias' })).toBe(true);
+    expect(isWmlCommandEditingContext({ ...idle, focusedSelectEditName: 'layout' })).toBe(true);
   });
 
   it('binds commands while asynchronous controller initialization is in progress', async () => {

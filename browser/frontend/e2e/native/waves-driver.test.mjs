@@ -131,6 +131,25 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
   return { calls, page, waits };
 }
 
+test('focused keys use WebDriver actions without looking up or refocusing the deck', async () => {
+  const sent = [];
+  const driver = {
+    findElement: assert.fail,
+    executeScript: assert.fail,
+    actions: () => ({
+      sendKeys: (key) => ({ perform: async () => sent.push(key) })
+    })
+  };
+  const page = createWavesDriver({
+    driver,
+    selector: (value) => value,
+    waitUntil: assert.fail,
+    keys: { ArrowDown: 'down', Escape: 'cancel' }
+  });
+  for (const key of ['X', 'ArrowDown', 'Escape']) await page.pressFocusedKey(key);
+  assert.deepEqual(sent, ['X', 'down', 'cancel']);
+});
+
 test('controlled HTTP navigation accepts only approved paths at the configured loopback origin', async () => {
   const { page, calls } = fixture({ controlledHttpBase: 'http://127.0.0.1:1234/' });
   await page.openControlledHttpUrl('http://127.0.0.1:1234/e2e/recovery.wml');
@@ -437,9 +456,10 @@ test('navigation failure exposes the displayed category and correlation', async 
 
 test('script failure requires a visible error toast and can dismiss', async () => {
   let visible = true;
+  let className = 'toast toast-error';
   const toast = element({
     isDisplayed: async () => visible,
-    getAttribute: async () => 'toast toast-error'
+    getAttribute: async () => className
   });
   const driver = {
     findElement: async () => toast,
@@ -454,8 +474,13 @@ test('script failure requires a visible error toast and can dismiss', async () =
     }
   });
   assert.match(await page.waitForScriptFailure(), /host binding error/);
+  assert.equal(await page.isErrorToastVisible(), true);
   await assert.rejects(page.waitForScriptFailureDismissed(), /condition did not pass/);
   visible = false;
+  assert.equal(await page.isErrorToastVisible(), false);
   await page.waitForScriptFailureDismissed();
   await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  visible = true;
+  className = 'toast toast-ok';
+  assert.equal(await page.isErrorToastVisible(), false);
 });

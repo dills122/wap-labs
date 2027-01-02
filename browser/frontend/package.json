@@ -15,8 +15,9 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
+    "test:bombadil": "node ./scripts/run-bombadil.mjs",
     "test:coverage": "vitest run --coverage",
-    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs && node --test ./e2e/web/display-preferences.test.mjs ./e2e/web/welcome-header-layout.test.mjs ./e2e/web/toolbar-button-affordance.test.mjs ./e2e/web/page-scroll-lock.test.mjs ./e2e/web/toolbar-responsive-layout.test.mjs",
+    "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs && node --test ./e2e/web/display-preferences.test.mjs ./e2e/web/welcome-header-layout.test.mjs ./e2e/web/toolbar-button-affordance.test.mjs ./e2e/web/page-scroll-lock.test.mjs ./e2e/web/toolbar-responsive-layout.test.mjs ./e2e/web/first-run-keyboard.test.mjs ./e2e/web/library-preferences.test.mjs ./e2e/web/host-interactions.test.mjs",
     "test:native-kannel:ui": "node ./scripts/native-tauri-kannel-e2e.mjs",
     "test:native-kannel:unit": "node --test ./e2e/native/*.test.mjs ./e2e/native/scenarios/*.test.mjs",
     "test:watch": "vitest",
@@ -34,6 +35,7 @@
     "nanoevents": "^10.0.0"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@typescript-eslint/eslint-plugin": "catalog:",

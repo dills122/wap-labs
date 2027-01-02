@@ -596,6 +596,7 @@ export class BrowserController {
   };
 
   private readonly handleStopNavigationClick = async (): Promise<void> => {
+    if (!this.networkNavigationCancellable) return;
     const cancellation = this.navigation.cancelPendingNavigation();
     if (cancellation) {
       await cancellation;
@@ -648,6 +649,12 @@ export class BrowserController {
 
   private readonly handleReturnFromNavigationErrorClick = async (): Promise<void> => {
     this.navigation.recoverToCommittedState();
+    this.lastFailedNavigation = undefined;
+    const committedUrl = networkLocation(this.navigation.getSessionState());
+    if (committedUrl) {
+      this.lastNetworkUrl = committedUrl;
+      this.refs.fetchUrlInput.value = committedUrl;
+    }
     this.presenter.clearNavigationPresentation();
     this.presenter.setStatus(WAVES_COPY.navigation.returnedToDeck);
     this.refs.viewportEl.focus();

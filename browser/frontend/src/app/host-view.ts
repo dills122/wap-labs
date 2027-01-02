@@ -17,6 +17,8 @@ export const SHOW_VIEWPORT_EVENT = 'waves:show-viewport';
 const VIEWPORT_TRIGGER_SELECTOR = [
   '#btn-load-local',
   '#btn-fetch-url',
+  '#btn-navigation-return',
+  '#btn-navigation-retry',
   '#btn-load-context',
   '#btn-reload',
   '#btn-back',
@@ -34,6 +36,15 @@ export const currentHostView = (doc: Document): HostView => {
   if (isOpen(doc, '#library-surface')) return 'library';
   if (isOpen(doc, '#welcome-help-panel')) return 'welcome';
   return 'viewport';
+};
+
+export const inspectorVisible = (doc: Document): boolean => {
+  const view = currentHostView(doc);
+  return (
+    view !== 'library' &&
+    view !== 'preferences' &&
+    !!doc.querySelector<HTMLDetailsElement>('#utility-rail-panel')?.open
+  );
 };
 
 const viewLabel = (view: HostView, deckTitle: string): string => {
@@ -63,10 +74,20 @@ export const syncContextHeader = (
 
 export const requestViewport = (doc: Document): void => {
   doc.dispatchEvent(new CustomEvent(SHOW_VIEWPORT_EVENT));
+  // In a narrow window the drawer replaces the handset instead of sitting beside it.
+  const drawer = doc.querySelector<HTMLDetailsElement>('#utility-rail-panel');
+  if (drawer?.open && doc.querySelector('.handset-stage')?.checkVisibility?.() === false) {
+    drawer.open = false;
+  }
 };
 
 export const bindHostView = (doc: Document): (() => void) => {
-  const observer = new MutationObserver(() => syncContextHeader(doc));
+  const observer = new MutationObserver(() => {
+    syncContextHeader(doc);
+    doc
+      .querySelector('#btn-inspector')
+      ?.setAttribute('aria-expanded', String(inspectorVisible(doc)));
+  });
   for (const selector of ['#welcome-help-panel', '#library-surface', '#preferences-surface']) {
     const el = doc.querySelector(selector);
     if (el) observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });

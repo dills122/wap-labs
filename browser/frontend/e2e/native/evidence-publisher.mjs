@@ -58,6 +58,7 @@ const SAFE_ASSERTION_NAMES = new Set([
   'Reload request bound',
   'Reload history integrity',
   'POST history recovery',
+  'form recovery and selection',
   'stale navigation exclusion',
   'Stop preserves deck',
   'Stop acknowledgement',
