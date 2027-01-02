@@ -176,7 +176,7 @@ pub fn named_softkeys(list: &[Softkey]) -> Vec<(String, &Softkey)> {
 }
 
 /// Words of different lengths, one of them wider than the narrowest display.
-fn words(count: u8) -> String {
+pub fn words(count: u8) -> String {
     let words = ["some", "words", "of", "different", "widths"];
     let words: Vec<_> = words.into_iter().cycle().take(count.into()).collect();
     words.join(" ")

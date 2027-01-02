@@ -431,9 +431,9 @@ Completed maintenance tickets are archived in:
 
 ### M1-31 Engine property, state-machine, and fuzz tests
 
-1. `Status`: `in-progress`
+1. `Status`: `done`
 2. `Priority`: `P1`
-3. `Depends On`: `C5-08` in `docs/wml-engine/work-items.md`; `F2-04` in
+3. `Depends On`: `C5-07` and `C5-08` in `docs/wml-engine/work-items.md`; `F2-04` in
    `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
 4. `Files`:
 - `engine-wasm/engine/Cargo.toml`
@@ -478,9 +478,8 @@ Completed maintenance tickets are archived in:
   changes.
 - Known engine defects that the tests work around, each with an ignored test in
   `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, and `C5-12`.
-- Found by the plan's trial: `C5-12`. Found by these tests, and not filed yet: `refresh` can move the display
-  after a long draft was cancelled. `refresh_leaves_the_display_where_it_is` in the same file records it.
-- Open until the tests also cover the card title in the frame, which is not in the engine yet.
+- Found by the plan's trial: `C5-12`. Found by these tests: `refresh` can move the display after a long draft
+  was cancelled. `refresh_leaves_the_display_where_it_is` in the same file records it.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

@@ -245,13 +245,14 @@ pub fn check_stale(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<
     Ok(())
 }
 
-/// Invariants 10 to 20, as far as they can be seen in one state.
+/// Invariants 10 to 20, as far as they can be seen in one state, and 30.
 pub fn check_model(
     model: &Model,
     engine: &WmlEngine,
     frame: &EnginePresentationFrame,
 ) -> Result<(), String> {
     same("card", &frame.card.id, &card_id(model.card))?;
+    same("title", &frame.card.title, &model.title())?;
     let focus = (!model.items().is_empty()).then_some(model.focus);
     same("focus", focus_index(frame), focus)?;
     same("pushes", engine.history_push_sequence(), model.pushes)?;

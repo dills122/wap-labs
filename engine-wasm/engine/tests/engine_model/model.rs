@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 
 use crate::deck::{
-    link_task, named_softkeys, option_value, select_var, value, var, Card, Deck, Inline, Input,
-    SoftkeyKind, Task,
+    link_task, named_softkeys, option_value, select_var, value, var, words, Card, Deck, Inline,
+    Input, SoftkeyKind, Task, Title,
 };
 use crate::scroll::Edge;
 
@@ -86,6 +86,19 @@ impl<'d> Model<'d> {
 
     fn card(&self) -> &'d Card {
         &self.deck.cards()[self.card]
+    }
+
+    /// The card's title with its variables filled in, or `None` if that leaves it blank.
+    /// An unset variable is empty. A draft counts only once it is committed.
+    pub fn title(&self) -> Option<String> {
+        let variable = |index: &u8| self.vars.get(&var(*index)).cloned().unwrap_or_default();
+        let title = match self.card().title.as_ref()? {
+            Title::Plain(count) => words(*count),
+            Title::Var(index) => format!("T {}", variable(index)),
+            Title::OnlyVar(index) => variable(index),
+            Title::Empty => String::new(),
+        };
+        (!title.trim().is_empty()).then_some(title)
     }
 
     /// In the order of the text, which is the order of focus.

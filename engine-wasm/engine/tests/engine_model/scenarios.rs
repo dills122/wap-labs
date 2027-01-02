@@ -3,7 +3,7 @@
 
 use wavenav_engine::{EngineInputEvent, EngineInputKey, WmlEngine};
 
-use crate::deck::{self, Card, Deck, Inline, Input, Mask, SoftkeyKind, Task, PROLOGUE};
+use crate::deck::{self, Card, Deck, Inline, Input, Mask, SoftkeyKind, Task, Title, PROLOGUE};
 use crate::driver::{dispatch, load_wml, run, Scenario, Seen, Step};
 
 pub fn all() -> Vec<(&'static str, Scenario)> {
@@ -44,10 +44,15 @@ pub fn all() -> Vec<(&'static str, Scenario)> {
             "a_commit_pushes_the_clicked_link_off_the_display",
             a_commit_pushes_the_clicked_link_off_the_display(),
         ),
+        (
+            "a_title_follows_its_variable",
+            a_title_follows_its_variable(),
+        ),
     ]
 }
 
 // Indexes into `VALUES`.
+const EMPTY: u8 = 0;
 const PIN: u8 = 1;
 const LETTERS: u8 = 3;
 const LONG: u8 = 7;
@@ -248,6 +253,35 @@ fn a_commit_pushes_the_clicked_link_off_the_display() -> Scenario {
         [form, Card::default()],
         [Open, Type(LONG), Wheel(100), Click(1), Click(0)],
     )
+}
+
+/// The title changes while the card stays open, when the field is closed and not while
+/// it is typed into. An empty value leaves the first card without a title, and the
+/// second with its first word. Generated scenarios rarely do this.
+fn a_title_follows_its_variable() -> Scenario {
+    use Step::{Cancel, Close, Down, Ok, Open, Type};
+    let optional = Inline::Input(Input {
+        var: 0,
+        mask: Mask::Any,
+        empty_ok: true,
+        default: None,
+        max_len: None,
+    });
+    let form = Card {
+        title: Some(Title::OnlyVar(0)),
+        ..card([optional, link(Task::Card(1))])
+    };
+    let next = Card {
+        title: Some(Title::Var(0)),
+        ..Card::default()
+    };
+    let steps = [
+        [Open, Type(LETTERS), Close],
+        [Open, Type(EMPTY), Cancel],
+        [Open, Type(EMPTY), Close],
+        [Down, Ok, Ok],
+    ];
+    scenario(20, [form, next], steps.concat())
 }
 
 // Defects that are known and not fixed yet. The model follows what the engine does
