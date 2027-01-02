@@ -210,23 +210,23 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Connect to a WAP Server focuses the address field once an async mode change re-enables it', async () => {
-    const refs = setup();
-    refs.runModeSelectEl.value = 'local';
-    // The real mode handler disables the address field while the switch settles.
-    refs.runModeSelectEl.addEventListener('change', () => {
-      refs.fetchUrlInputEl.disabled = true;
-      setTimeout(() => {
-        refs.fetchUrlInputEl.disabled = false;
-      }, 0);
-    });
+  it.each([
+    ['local', 'connectNetworkBtn', 'fetchUrlInputEl'],
+    ['network', 'tryLocalBtn', 'localExampleSelectEl']
+  ] as const)(
+    'leaving %s waits for the destination control to become enabled',
+    async (mode, button, field) => {
+      const refs = setup();
+      refs.runModeSelectEl.value = mode;
+      refs[field].disabled = true;
+      bindWelcomeHelpControls(refs);
+      refs[button].click();
+      expect(document.activeElement).not.toBe(refs[field]);
 
-    bindWelcomeHelpControls(refs);
-    refs.connectNetworkBtn.click();
-    expect(document.activeElement).not.toBe(refs.fetchUrlInputEl);
-
-    await vi.waitFor(() => expect(document.activeElement).toBe(refs.fetchUrlInputEl));
-  });
+      refs[field].disabled = false;
+      await vi.waitFor(() => expect(document.activeElement).toBe(refs[field]));
+    }
+  );
 
   it('Take the Tour leaves keyboard focus on the handset viewport, not the page body', async () => {
     const refs = setup();

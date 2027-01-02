@@ -1,6 +1,7 @@
 import type { BackNavigationMode } from './navigation-state';
 import type { EngineKey } from '../../../contracts/engine';
 import type { ControlEditDisposition } from './focused-control-edit';
+import { currentHostView } from './host-view';
 import { resolveKeyboardIntent } from './keyboard';
 import { WAVES_COPY } from './waves-copy';
 
@@ -221,7 +222,19 @@ const isHostControlTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof Element) || target.id === 'viewport-text-input') {
     return false;
   }
+  // A panel can focus its section directly or leave focus on the body.
+  // Check the original target even when Escape has already closed the panel.
+  if (target === target.ownerDocument.body) {
+    // Clicking the error text can blur Retry without returning to the deck.
+    const doc = target.ownerDocument;
+    return (
+      currentHostView(doc) !== 'viewport' ||
+      doc.getElementById('navigation-recovery')?.hidden === false
+    );
+  }
   return Boolean(
-    target.closest('button, input, select, textarea, summary, a[href], [contenteditable="true"]')
+    target.closest(
+      'button, input, select, textarea, summary, a[href], [contenteditable="true"], .application-surface, #welcome-help-panel, .utility-rail'
+    )
   );
 };

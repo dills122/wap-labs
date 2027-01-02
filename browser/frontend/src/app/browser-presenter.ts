@@ -283,7 +283,6 @@ export class BrowserPresenter {
     if (!bar) {
       return;
     }
-    bar.hidden = true;
     bar.dataset.navigationState = 'loading';
     this.setPhaseBarText('#navigation-phase-label', WAVES_COPY.navigation.phase[context.phase]);
     this.setPhaseBarText(
@@ -306,7 +305,6 @@ export class BrowserPresenter {
     if (!bar) {
       return;
     }
-    bar.hidden = false;
     bar.dataset.navigationState = 'error';
     this.setPhaseBarText('#navigation-phase-label', WAVES_COPY.navigation.failed);
     this.setPhaseBarText('#navigation-phase-detail', '');
@@ -324,6 +322,12 @@ export class BrowserPresenter {
     if (returnButton) {
       returnButton.hidden = !canReturn;
     }
+    // WKWebView can leave focus on the body after clicking Load or hiding
+    // Retry. Body key events would otherwise edit the preserved WML form.
+    const doc = bar.ownerDocument;
+    if (doc.activeElement === doc.body) {
+      bar.querySelector<HTMLButtonElement>('#btn-navigation-retry')?.focus();
+    }
   }
 
   clearNavigationPresentation(): void {
@@ -331,12 +335,18 @@ export class BrowserPresenter {
     if (!bar) {
       return;
     }
-    bar.hidden = true;
     bar.dataset.navigationState = 'idle';
     this.setNavigationRecoveryVisible(bar, false);
   }
 
   private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
+    // Match the error while the bar is still visible. Otherwise placeToast
+    // moves it onto the restored deck, or a queued copy appears there later.
+    if (!visible && !bar.hidden) {
+      this.toastQueue = this.toastQueue.filter((toast) => !this.isRecoveryToast(toast));
+      if (this.isRecoveryToast(this.activeToast)) this.dismissToastAndShowNext();
+    }
+    bar.hidden = !visible;
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
     if (recovery) recovery.hidden = !visible;
     this.placeToast();
@@ -497,10 +507,12 @@ export class BrowserPresenter {
   private placeToast(): void {
     const bar = this.refs.navigationPhaseBarEl;
     const message = bar?.querySelector('#navigation-error-message');
-    const matches =
-      this.activeToast?.tone === 'error' && this.matchesRecovery(this.activeToast.message);
-    const parent = matches ? message?.parentElement : this.toastHome;
+    const parent = this.isRecoveryToast(this.activeToast) ? message?.parentElement : this.toastHome;
     if (parent && this.refs.toastEl.parentElement !== parent) parent.append(this.refs.toastEl);
+  }
+
+  private isRecoveryToast(toast: ToastNotification | undefined): boolean {
+    return toast?.tone === 'error' && this.matchesRecovery(toast.message);
   }
 
   private matchesRecovery(feedback: string): boolean {
@@ -533,6 +545,7 @@ export class BrowserPresenter {
   }
 
   private dismissToastAndShowNext(): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
     this.refs.toastEl.className = 'toast toast-hidden';
     this.toastShowing = false;
     this.activeToast = undefined;

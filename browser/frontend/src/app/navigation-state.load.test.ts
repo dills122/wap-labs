@@ -238,6 +238,7 @@ describe('navigation-state load behavior', () => {
     machine.recoverToCommittedState();
     expect(machine.getSessionState()).toMatchObject({
       navigationStatus: 'loaded',
+      requestedUrl: 'http://example.test/stable.wml',
       finalUrl: 'http://example.test/stable.wml',
       activeCardId: 'stable'
     });

@@ -226,6 +226,12 @@
   box-shadow: none;
 }
 
+@media (min-width: 48rem) and (max-width: 54.999rem) {
+  .browser-shell .handset-stage {
+    grid-template-rows: auto minmax(min-content, 1fr);
+  }
+}
+
 /* The error ink and boundary identify recovery against the quiet dark surface. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {

@@ -220,17 +220,19 @@ describe('ShellEventBindings', () => {
   it.each([
     ['pointer', 1],
     ['keyboard', 0]
-  ] as const)('routes focus for a %s Down activation', (source, detail) => {
+  ] as const)('routes focus for %s handset button activations', (source, detail) => {
     const refs = createRefs();
     refs.viewportEl.tabIndex = 0;
     document.body.append(refs.viewportEl);
     const bindings = new ShellEventBindings(createDeps(createActions(), refs));
     bindings.bind();
     try {
-      const down = document.querySelector<HTMLButtonElement>('#btn-down')!;
-      down.focus();
-      down.dispatchEvent(new MouseEvent('click', { detail }));
-      expect(document.activeElement).toBe(source === 'pointer' ? refs.viewportEl : down);
+      for (const id of ['btn-up', 'btn-down', 'btn-enter']) {
+        const button = document.getElementById(id)!;
+        button.focus();
+        button.dispatchEvent(new MouseEvent('click', { detail }));
+        expect(document.activeElement).toBe(source === 'pointer' ? refs.viewportEl : button);
+      }
     } finally {
       bindings.unbind();
     }

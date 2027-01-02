@@ -178,6 +178,8 @@ export const createNavigationStateMachine = (
     navigationStatus: 'idle',
     requestedUrl: initialRequestedUrl.trim()
   };
+  // A failed attempt replaces requestedUrl. Transport final URLs can omit the card fragment.
+  let committedRequestedUrl = hostSessionState.requestedUrl;
   // A navigation is in flight exactly while the current generation owns a
   // transport load or Back operation. Starting either operation advances the
   // generation; finishing clears ownership only if that generation is still
@@ -375,6 +377,7 @@ export const createNavigationStateMachine = (
     }
     mergeSessionState({
       navigationStatus: hostSessionState.finalUrl ? 'loaded' : 'idle',
+      requestedUrl: committedRequestedUrl,
       lastError: undefined
     });
   };
@@ -667,6 +670,7 @@ export const createNavigationStateMachine = (
     // A committed navigation establishes a fresh engine state, so a prior
     // terminal-intent quarantine no longer applies.
     quarantinedExternalIntent = undefined;
+    committedRequestedUrl = requestedUrl;
 
     mergeSessionState({
       navigationStatus: 'loaded',
