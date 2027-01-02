@@ -120,12 +120,13 @@ export class BrowserPresenter {
     bootPhase: 'booting',
     navigation: 'none',
     message: null,
-    latestAction: 0
+    latestAction: 0,
+    lastAnswered: 0
   };
   private commandsRunning = 0;
   // The last result of a Tools command that the strip has not been able to show, and the message that it
-  // found there. That takes a result that came late, after the user had done something else. The docked panel
-  // and the separate window both read this.
+  // found there. That takes a result that came late, after something that the user did later was answered. The
+  // docked panel and the separate window both read this.
   private waitingResult: { text: string; behind: StripMessage | null } | null = null;
   private latestRenderList: RenderList | null = null;
   private sessionStateDirty = true;
@@ -274,16 +275,17 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
-  // The user has done something that the app is now going to answer. What comes of it is posted with the
-  // number that this returns, however long it takes, and everything else is posted as an event. So nothing
+  // The user has done something that the app is now going to answer. Call this at the press, also for a command
+  // that has to wait its turn, because the numbers say what the user did later. What comes of it is posted with
+  // the number that this returns, however long it takes, and everything else is posted as an event. So nothing
   // depends on what happens to be running when a message arrives.
   startAction(): UserAction {
     this.strip = { ...this.strip, latestAction: this.strip.latestAction + 1 };
     return this.strip.latestAction;
   }
 
-  // Every message is announced. The strip shows the answer to what the user did last, and any other message
-  // unless it holds a more important one.
+  // Every message is announced. The strip shows the answer to what the user did, until something that they did
+  // later has been answered. It shows any other message unless it holds a more important one.
   setStatus(cause: StripCause, message: string, level?: StripLevel, source?: string): void {
     this.postStatus(cause, message, level, source);
     this.scheduleDeveloperPanelFlush();
@@ -341,9 +343,7 @@ export class BrowserPresenter {
   ): void {
     this.statusText = message;
     if (this.matchesRecovery(message)) this.setPhaseBarText('#navigation-error-message', message);
-    this.changeStrip({
-      message: postStripMessage(this.strip, { text: message, level, source, cause })
-    });
+    this.changeStrip(postStripMessage(this.strip, { text: message, level, source, cause }));
     this.announceOnce(message);
     uiEvents.emit('status', { message, tone: inferStatusTone(message) });
   }
@@ -362,12 +362,17 @@ export class BrowserPresenter {
   // error that comes straight back stays still instead of blinking off and on. Any other change to the
   // strip is drawn at once.
   //
-  // `run` gets the action that the command is, to post its answers with.
-  async runCommand(source: string, run: (by: UserAction) => Promise<void>): Promise<void> {
+  // `run` gets the action that the command is, to post its answers with. A command that has waited its turn
+  // brings the number that it got at the press.
+  async runCommand(
+    source: string,
+    run: (by: UserAction) => Promise<void>,
+    by = this.startAction()
+  ): Promise<void> {
     this.commandsRunning += 1;
     try {
       this.clearStatus(source);
-      await run(this.startAction());
+      await run(by);
     } finally {
       this.commandsRunning -= 1;
       this.drawStripWhenSettled();

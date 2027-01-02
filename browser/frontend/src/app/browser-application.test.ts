@@ -149,7 +149,7 @@ describe('messages from outside the controller', () => {
     }
   });
 
-  it('answers Export with the outcome of the capture, unless the user has moved on', async () => {
+  it('answers Export with the outcome of the capture, until something later has been answered', async () => {
     vi.stubGlobal('isTauri', true);
     stubDesktopEvents(async () => undefined);
     const presenter = compose();
@@ -167,7 +167,43 @@ describe('messages from outside the controller', () => {
     await exportCapture(() => undefined);
     expect(presenter.getStrip().text).toBe(WAVES_COPY.status.captureSaved);
     await exportCapture(() => presenter.startAction());
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.captureSaved);
+    await exportCapture(() => {
+      presenter.setStatus(presenter.startAction(), 'Library opened.');
+      presenter.setStatus('event', 'Error: standing');
+    });
     expect(presenter.getStrip().text).toBe('Error: standing');
+  });
+
+  it('answers Reset although the user presses a key before the saved data is written', async () => {
+    const memory = new MemoryApplicationStateStore();
+    configureApplicationStateStore(memory);
+    const presenter = compose();
+    await initializeBrowserApplication(application);
+    let write!: () => void;
+    const written = new Promise<void>((resolve) => (write = resolve));
+    const clear = memory.clear.bind(memory);
+    vi.spyOn(memory, 'clear').mockImplementationOnce(async (part) => {
+      await written;
+      return clear(part);
+    });
+    presenter.setStatus('event', 'Error: standing');
+    document.querySelector<HTMLButtonElement>('#btn-reset-preferences')?.click();
+    document.querySelector<HTMLButtonElement>('#btn-down')?.click();
+    const done = { action: 'handle-key-down', phase: 'ok' };
+    await vi.waitFor(() =>
+      expect(presenter.getDeveloperToolsState().timeline).toContainEqual(
+        expect.objectContaining(done)
+      )
+    );
+    expect(presenter.getStrip().text).toBe('Error: standing');
+    write();
+    await vi.waitFor(() =>
+      expect(presenter.getStrip()).toMatchObject({
+        text: WAVES_COPY.status.preferencesReset,
+        level: 'routine'
+      })
+    );
   });
 
   it('reports a Tools window that did not open until the user opens it', async () => {

@@ -4,5 +4,6 @@ export const EMPTY_REFUSED = /^Error: Input '.*' rejected: empty value is not al
 export const FIELD_REFUSED = new RegExp(
   `${EMPTY_REFUSED.source}|^Error: (?:.*: )?That character is not allowed here\\.$`
 );
+export const TASK_FAILED = 'Error: That action could not be completed.';
 export const RUNTIME_FAILED =
   /^Error: (?:That action could not be completed|The deck ran out of memory\. Its variables and history were cleared)\.$/;

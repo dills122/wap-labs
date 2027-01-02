@@ -19,6 +19,7 @@ import {
 
 describe('strip rules', () => {
   const LEVELS = ['routine', 'notice', 'error'] as const;
+  // Action 7 was answered last, and `stands` is what led to the message on the strip.
   const shownAfter = (
     first: StripLevel,
     second: StripLevel,
@@ -26,19 +27,27 @@ describe('strip rules', () => {
     stands: StripCause
   ) =>
     postStripMessage(
-      { message: { text: 'current', level: first, cause: stands }, latestAction: 7 },
+      { message: { text: 'current', level: first, cause: stands }, lastAnswered: 7 },
       { text: 'next', level: second, cause }
     );
   it.each(LEVELS.flatMap((first) => LEVELS.map((second) => [first, second] as const)))(
     'with a message of level %s standing, an answer of level %s is shown',
     (first, second) => {
-      for (const stands of [6, 'event'] as const) {
-        expect(shownAfter(first, second, 7, stands)).toMatchObject({ text: 'next', level: second });
+      // Action 8 is new. Action 7 has more to say, over what an event or action 6 has left since.
+      for (const [cause, stands] of [
+        [8, 7],
+        [8, 'event'],
+        [7, 6],
+        [7, 'event']
+      ] as const) {
+        const { message, lastAnswered } = shownAfter(first, second, cause, stands);
+        expect(message).toMatchObject({ text: 'next', level: second });
+        expect(lastAnswered).toBe(cause);
       }
     }
   );
-  // Each row holds for an event, for what an action comes to after the user has done something else, and for
-  // the second thing that one action has to say.
+  // Each row holds for an event, for what action 6 comes to now that action 7 has been answered, and for the
+  // second thing that one action has to say.
   it.each([
     ['routine', 'routine', 'next'],
     ['routine', 'notice', 'next'],
@@ -52,11 +61,18 @@ describe('strip rules', () => {
   ] as const)(
     '%s, then a message of level %s that is not a new answer, shows the %s one',
     (first, second, shown) => {
-      for (const stands of [7, 6, 'event'] as const) {
-        expect(shownAfter(first, second, 'event', stands).text).toBe(shown);
-        expect(shownAfter(first, second, 6, stands).text).toBe(shown);
+      for (const [cause, stands] of [
+        ['event', 7],
+        ['event', 6],
+        ['event', 'event'],
+        [6, 7],
+        [6, 'event'],
+        [7, 7]
+      ] as const) {
+        const { message, lastAnswered } = shownAfter(first, second, cause, stands);
+        expect(message?.text).toBe(shown);
+        expect(lastAnswered).toBe(7);
       }
-      expect(shownAfter(first, second, 7, 7).text).toBe(shown);
     }
   );
   it('clears by source only when the source matches', () => {
@@ -209,7 +225,13 @@ describe('strip state machine', () => {
     stopped: boolean;
   }
   const start: World = {
-    state: { bootPhase: 'booting', navigation: 'none', message: null, latestAction: 1 },
+    state: {
+      bootPhase: 'booting',
+      navigation: 'none',
+      message: null,
+      latestAction: 1,
+      lastAnswered: 0
+    },
     status: 'idle',
     live: [],
     stopped: false
@@ -222,8 +244,8 @@ describe('strip state machine', () => {
       const latestAction = state.latestAction + (isAnswer ? 1 : 0);
       const cause: StripCause = isAnswer ? latestAction : 'event';
       const next = { text, level: operation.post, source: operation.source, cause };
-      const message = postStripMessage({ ...state, latestAction }, next);
-      return { ...world, state: { ...state, message, latestAction }, live: [...live, next] };
+      const posted = postStripMessage(state, next);
+      return { ...world, state: { ...state, latestAction, ...posted }, live: [...live, next] };
     }
     if ('clear' in operation) {
       const { clear } = operation;
@@ -337,18 +359,16 @@ describe('strip state machine', () => {
   );
 });
 
-// An answer goes with the last thing that the user did. What an earlier action comes to after that is an event,
-// like a timer's message. One action can say two things, such as a script's alert and that the deck opened. The
-// test keeps its own record of what the user has done, and of what each message is about.
+// A result is late once something that the user did after it has been answered. Until then it is an answer, however
+// much the user has done. One action can say two things, such as a script's alert and that the deck opened. The
+// test keeps its own record: what each message is about, and which actions have posted one.
 describe('answers, late results, and events', () => {
-  type Operation =
-    | 'the user does something'
-    | { post: StripLevel; about: 'the last action' | 'an earlier action' | 'no action' }
-    | 'clear';
+  type About = 'the last action' | 'the action before' | 'no action';
+  type Operation = 'the user does something' | { post: StripLevel; about: About } | 'clear';
   const OPERATIONS: readonly Operation[] = [
     'the user does something',
     ...(['routine', 'notice', 'error'] as const).flatMap((post) =>
-      (['the last action', 'an earlier action', 'no action'] as const).map((about) => ({
+      (['the last action', 'the action before', 'no action'] as const).map((about) => ({
         post,
         about
       }))
@@ -356,26 +376,38 @@ describe('answers, late results, and events', () => {
     'clear'
   ];
   interface World {
-    state: Pick<StripState, 'message' | 'latestAction'>;
+    state: Pick<StripState, 'message' | 'latestAction' | 'lastAnswered'>;
     done: number;
-    about: Readonly<Record<string, StripCause>>;
+    posted: readonly number[];
+    about: Readonly<Record<string, number | null>>;
   }
-  const start: World = { state: { message: null, latestAction: 2 }, done: 2, about: {} };
-  const causeOf = (about: 'the last action' | 'an earlier action' | 'no action', done: number) =>
-    about === 'no action' ? 'event' : about === 'the last action' ? done : done - 1;
+  // The user has done two things, and the app has answered neither.
+  const start: World = {
+    state: { message: null, latestAction: 2, lastAnswered: 0 },
+    done: 2,
+    posted: [],
+    about: {}
+  };
+  const actionFor = (about: About, done: number): number | null =>
+    about === 'no action' ? null : about === 'the last action' ? done : done - 1;
 
   const apply = (world: World, operation: Operation, text: string): World => {
-    const { state, done, about } = world;
+    const { state, done, posted, about } = world;
     if (operation === 'clear') return { ...world, state: { ...state, message: null } };
     if (operation === 'the user does something') {
       return { ...world, state: { ...state, latestAction: done + 1 }, done: done + 1 };
     }
-    const cause = causeOf(operation.about, done);
-    const message = postStripMessage(state, { text, level: operation.post, cause });
-    return { state: { ...state, message }, done, about: { ...about, [text]: cause } };
+    const action = actionFor(operation.about, done);
+    const next = { text, level: operation.post, cause: action ?? ('event' as const) };
+    return {
+      state: { ...state, ...postStripMessage(state, next) },
+      done,
+      posted: action === null ? posted : [...posted, action],
+      about: { ...about, [text]: action }
+    };
   };
 
-  it(`shows every answer, and holds back only events, in every sequence of up to ${LENGTH + 1}`, () => {
+  it(`holds back only events and overtaken results, in every sequence of up to ${LENGTH + 1}`, () => {
     const sequences = explore(
       LENGTH + 1,
       OPERATIONS,
@@ -386,13 +418,14 @@ describe('answers, late results, and events', () => {
         const stood = before.state.message;
         const isShown = after.state.message?.text === text;
         const important = !stood || RANK[operation.post] >= RANK[stood.level];
-        if (operation.about !== 'the last action') {
+        const action = actionFor(operation.about, before.done);
+        if (action === null || before.posted.some((other) => other > action)) {
           return isShown === important
             ? null
-            : 'a late result or an event is shown exactly when nothing more important stands';
+            : 'an event, or a result that a later answer overtook, is shown exactly when nothing more important stands';
         }
-        if (important || before.about[stood.text] !== before.done) {
-          return isShown ? null : 'an answer is shown, whatever stood when the user acted';
+        if (important || before.about[stood.text] !== action) {
+          return isShown ? null : 'a result is shown if no later action has been answered yet';
         }
         return after.state.message === stood
           ? null
@@ -463,9 +496,9 @@ describe('messages and engine frames', () => {
       return {
         ...world,
         message: postStripMessage(
-          { message, latestAction: steps },
+          { message, lastAnswered: steps - 1 },
           { text, level, source, cause: as === 'answer' ? steps : as }
-        ),
+        ).message,
         frame: { ...frame, lastRuntimeFailureCode }
       };
     }
@@ -478,7 +511,9 @@ describe('messages and engine frames', () => {
       const source = runtimeFailureSource(lastRuntimeFailureCode, run);
       const failure = { text, level: 'error', source, cause: steps } as const;
       return {
-        message: fails ? postStripMessage({ message: left, latestAction: steps }, failure) : left,
+        message: fails
+          ? postStripMessage({ message: left, lastAnswered: steps - 1 }, failure).message
+          : left,
         frame: after,
         leftBy: fails ? { ...leftBy, [text]: run } : leftBy
       };

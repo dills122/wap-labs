@@ -32,7 +32,7 @@ export interface ShellEventBindingActions {
   clearExternalIntent(by: UserAction): Promise<void>;
   exportTimeline(by: UserAction): Promise<void>;
   clearTimeline(by: UserAction): Promise<void>;
-  // Starts its own action when its turn in the engine queue comes.
+  // Draws its own number, as every key of the engine queue does.
   handleKey(key: EngineKey): Promise<void>;
 }
 
@@ -44,7 +44,10 @@ export interface ShellEventBindingsDependencies {
   runAction: (
     actionName: string,
     action: (by: UserAction, event?: Event) => Promise<void>
-  ) => (event?: Event) => Promise<void>;
+  ) => (by: UserAction, event?: Event) => Promise<void>;
+  // Numbers what the user has just done. An action that waits its turn gets its
+  // number at the press all the same.
+  startAction(): UserAction;
   serializeEngineAction(action: () => Promise<void>): Promise<void>;
   interruptPendingNavigation?(): void;
   insertText(text: string): Promise<void>;
@@ -83,13 +86,18 @@ export class ShellEventBindings {
     if (this.bound) {
       this.unbind();
     }
-    const { refs, runAction, actions } = this.deps;
-    const runEngineAction = (
-      actionName: string,
-      action: (by: UserAction, event?: Event) => Promise<void>
-    ): ((event?: Event) => Promise<void>) => {
-      const wrapped = runAction(actionName, action);
-      return (event?: Event) => this.deps.serializeEngineAction(() => wrapped(event));
+    const { refs, actions } = this.deps;
+    type Action = (by: UserAction, event?: Event) => Promise<void>;
+    const runAction = (actionName: string, action: Action) => {
+      const run = this.deps.runAction(actionName, action);
+      return (event?: Event) => run(this.deps.startAction(), event);
+    };
+    const runEngineAction = (actionName: string, action: Action) => {
+      const run = this.deps.runAction(actionName, action);
+      return (event?: Event) => {
+        const by = this.deps.startAction();
+        return this.deps.serializeEngineAction(() => run(by, event));
+      };
     };
 
     this.bindButton('#btn-health', runAction('health', actions.health));

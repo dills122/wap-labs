@@ -580,14 +580,18 @@ test('a Tools result is on the strip, and one that comes late is in the docked p
     await expect(line).toBeHidden();
   }
 
-  // Health, and Save before Health has an answer. Save says nothing on the strip, and it is then the last
-  // thing that the user did. So the result is late, and the failure is more important.
+  // Health, and then Edit address, which is answered first. Then the failure is on the strip again. So the
+  // result is late, and the failure is more important.
   await fail();
   const health = await page.locator('#btn-health').elementHandle();
-  await waves.control('preferencesSave').evaluate((save, health) => {
-    health.click();
-    save.click();
-  }, health);
+  await waves.control('editAddress').evaluate(
+    (editAddress, [health, failure]) => {
+      health.click();
+      editAddress.click();
+      window.__WAVENAV_STORY_EVIDENCE__.postStatus(failure, 'error');
+    },
+    [health, await message.textContent()]
+  );
   await expect(line).toBeVisible();
   await expect(line).toContainText(STATUS_TEXT.health);
   await expect(waves.control('statusWord')).toHaveText('Failed');

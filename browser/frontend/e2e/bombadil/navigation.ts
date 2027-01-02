@@ -2,6 +2,7 @@ import { always, next } from '@antithesishq/bombadil';
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import {
   buttonClicks,
+  drawnStrip,
   ids,
   lateEvent,
   pressKeys,
@@ -11,6 +12,7 @@ import {
   whenReady,
   wml
 } from './common.ts';
+import { TASK_FAILED } from './error-texts.ts';
 export * from './properties.ts';
 
 // Fill only fixture URLs. The browser then submits with Go or Enter.
@@ -29,12 +31,13 @@ const addresses = actions(() => [
 
 const navigation = extract(({ window, document, lastAction }) => {
   const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
+  const custom =
+    lastAction && typeof lastAction === 'object' && 'Custom' in lastAction
+      ? lastAction.Custom.name
+      : null;
   return {
-    staged:
-      !!lastAction &&
-      typeof lastAction === 'object' &&
-      'Custom' in lastAction &&
-      lastAction.Custom.name === 'address',
+    staged: custom === 'address',
+    healthIsLate: custom === 'lateHealth',
     status: evidence?.session.navigationStatus ?? null,
     address: (document.getElementById(ids.address) as HTMLInputElement | null)?.value ?? '',
     // Before the first successful network load, the displayed deck is still local.
@@ -58,11 +61,19 @@ const paste = registerCustomAction('paste', async (document, _window, text: stri
 });
 const pastes = actions(() => pasted.map((text) => paste(text)));
 
-// Presses Health, and Save in Preferences before Health has an answer. Save says nothing on the strip. So what
-// Health comes to is late, a failure on the strip keeps its place, and the docked Tools panel has to show it.
-const lateHealth = registerCustomAction('lateHealth', async (document) => {
+// Presses Health, and then Edit address, which is answered first. Then a timer's task fails. So what Health
+// comes to is late, and the failure matters more.
+const lateHealth = registerCustomAction('lateHealth', async (document, window) => {
   document.getElementById(ids.health)!.click();
-  document.getElementById(ids.preferencesSave)!.click();
+  document.getElementById(ids.editAddress)!.click();
+  window.__WAVENAV_STORY_EVIDENCE__?.postStatus(TASK_FAILED);
+});
+// The failure keeps the strip, and the docked Tools panel has the result.
+export const lateResultGivesWay = always(() => {
+  const { rules, posted, toolsResult, commandRunning } = drawnStrip.current;
+  if (!navigation.current.healthIsLate) return true;
+  if (!posted.startsWith('Health:')) return commandRunning; // Health has no answer yet.
+  return rules?.text === TASK_FAILED && toolsResult === posted;
 });
 
 export const recoveryMatchesFailure = always(() => {

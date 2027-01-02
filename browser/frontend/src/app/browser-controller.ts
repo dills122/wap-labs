@@ -362,6 +362,7 @@ export class BrowserController {
     this.shellEventBindings = new ShellEventBindings({
       refs: this.refs,
       runAction: this.withAction,
+      startAction: () => this.presenter.startAction(),
       serializeEngineAction: (action) => this.keyboardIntentRouter.serializeEngineAction(action),
       interruptPendingNavigation: () => this.interruptPendingNavigation(),
       insertText: this.keyboardIntentRouter.insertText,
@@ -835,6 +836,7 @@ export class BrowserController {
     );
     const command = onItem ? 'activate' : 'viewport-click';
     const deckGeneration = this.committedDeckGeneration;
+    const by = this.presenter.startAction();
     void this.keyboardIntentRouter.serializeEngineAction(async () => {
       // The display can change while the click waits. What the user clicked is then gone.
       if (
@@ -845,7 +847,7 @@ export class BrowserController {
       }
       await this.withAction(
         'viewport-click',
-        (by) =>
+        () =>
           this.applyEngineMutation(
             by,
             () => this.hostClient.engineHandleInputFrame({ event: input }),
@@ -853,7 +855,7 @@ export class BrowserController {
             command
           ),
         command
-      )();
+      )(by);
     });
   };
 
@@ -866,8 +868,9 @@ export class BrowserController {
     }
     event.preventDefault();
     const deltaRows = event.deltaY > 0 ? 1 : -1;
+    const by = this.presenter.startAction();
     void this.keyboardIntentRouter.serializeEngineAction(() =>
-      this.withAction('viewport-scroll', async (by) => {
+      this.withAction('viewport-scroll', async () => {
         const committedFrame = this.committedFrame;
         if (!committedFrame) {
           return;
@@ -883,7 +886,7 @@ export class BrowserController {
           () => this.navigation.applyEngineInput(input, by),
           'viewport-scroll'
         );
-      })()
+      })(by)
     );
   };
 
@@ -1206,9 +1209,9 @@ export class BrowserController {
       action: (by: UserAction, event?: Event) => Promise<void>,
       command?: string
     ) =>
-    (event?: Event): Promise<void> => {
+    (by: UserAction, event?: Event): Promise<void> => {
       const source = command ?? this.commandOf(actionName);
-      return this.presenter.runCommand(source, async (by) => {
+      const run = async (): Promise<void> => {
         if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
         try {
           await action(by, event);
@@ -1230,7 +1233,8 @@ export class BrowserController {
           else this.presenter.setStatus(by, report, 'error', from);
           this.presenter.recordTimeline(actionName, 'error', { message });
         }
-      });
+      };
+      return this.presenter.runCommand(source, run, by);
     };
 
   private async applyEngineKey(by: UserAction, key: EngineKey): Promise<void> {

@@ -44,7 +44,7 @@ const createDeps = (
     // Mirrors BrowserController's real `withAction`: run the action directly,
     // ignoring the action name (timeline recording is irrelevant here).
     insertFocusedText: async () => 'unhandled',
-    runAction: (_actionName, action) => () => action((actions += 1)),
+    runAction: (_actionName, action) => action,
     startAction: () => (actions += 1),
     toggleDeveloperTools,
     applyFocusedControlEditKey,

@@ -836,20 +836,29 @@ describe('BrowserPresenter status strip', () => {
     expect(refs.liveAnnouncerEl.textContent).toBe('Snapshot refreshed.');
     expect(presenter.getStatus()).toBe('Snapshot refreshed.');
   });
-  it('shows an answer over an error, unless the user has done something else since', async () => {
-    const first = presenter.startAction();
-    presenter.setStatus('event', 'Error: boom');
+  it('shows an answer over an error, until something later has been answered', async () => {
+    const error = (text: string) => ({ text, level: 'error' });
+    const routine = (text: string) => ({ text, level: 'routine' });
+    const waited = presenter.startAction();
     await presenter.runCommand('health', async (by) => {
-      expect(by).not.toBe(first);
-      presenter.setStatus(first, 'Snapshot refreshed.');
-      expect(presenter.getStrip()).toMatchObject({ text: 'Error: boom', level: 'error' });
+      expect(by).toBe(waited + 1);
+      presenter.startAction(); // Says nothing, so it overtakes nothing.
+      presenter.setStatus('event', 'Error: boom');
+      presenter.setStatus(waited, 'Snapshot refreshed.');
+      expect(presenter.getStrip()).toMatchObject(routine('Snapshot refreshed.'));
+      presenter.setStatus('event', 'Error: boom');
       presenter.setStatus(by, 'Health: ok');
-      expect(presenter.getStrip()).toMatchObject({ text: 'Health: ok', level: 'routine' });
-      // What fails then is the same command's, and it says so.
+      expect(presenter.getStrip()).toMatchObject(routine('Health: ok'));
+      presenter.setStatus('event', 'Error: boom');
+      presenter.setStatus(waited, 'Snapshot refreshed.');
+      expect(presenter.getStrip()).toMatchObject(error('Error: boom'));
+      // The same command can have more to say, but not that it went well after all.
       presenter.setStatus(by, 'Error: no host');
       presenter.setStatus(by, 'Health: ok');
-      expect(presenter.getStrip()).toMatchObject({ text: 'Error: no host', level: 'error' });
+      expect(presenter.getStrip()).toMatchObject(error('Error: no host'));
     });
+    // A command that waited brings the number of its press.
+    await presenter.runCommand('activate', async (by) => expect(by).toBe(waited), waited);
   });
   it('keeps a saved-state warning through the first deck', () => {
     // Review Focus 1
@@ -1131,7 +1140,7 @@ describe('BrowserPresenter status strip', () => {
       ['result', 'Health: ok', 'routine'],
       ['result', 'Snapshot refreshed.', 'routine'],
       ['result', 'Error: no host', 'error'],
-      // The same, from a command that the user has followed with another.
+      // The same, when something that the user did later has been answered.
       ['late', 'Health: ok', 'routine'],
       ['late', 'Snapshot refreshed.', 'routine'],
       ['status', 'Health: ok', 'routine'],
@@ -1147,13 +1156,14 @@ describe('BrowserPresenter status strip', () => {
     const line = refs.toolsResultEl!;
     const faults = new Set<string>();
     let cards = 0;
+    const overtaken = presenter.startAction();
+    presenter.setStatus(presenter.startAction(), 'Library opened.');
     for (const sequence of sequences) {
       load('reset');
       let waiting: string | null = null;
       for (const [index, [kind, text, level]] of sequence.entries()) {
         if (kind === 'result' || kind === 'late') {
-          const by = presenter.startAction();
-          if (kind === 'late') presenter.startAction();
+          const by = kind === 'late' ? overtaken : presenter.startAction();
           presenter.setToolsResult(by, text!, level);
           waiting = text!;
           // An answer is on the strip, so the panel has nothing to add.

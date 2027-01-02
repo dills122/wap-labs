@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import table from '../../../../docs/waves/BENCH_STATUS_COPY.md?raw';
 import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
-import { EMPTY_REFUSED, FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
+import {
+  EMPTY_REFUSED,
+  FIELD_REFUSED,
+  RUNTIME_FAILED,
+  TASK_FAILED
+} from '../../e2e/bombadil/error-texts';
 import { EVENT, gatewayAnswered } from '../../e2e/bombadil/event-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
 import { RETIRED } from '../../e2e/bombadil/retired-names';
@@ -117,6 +122,7 @@ describe('Waves copy', () => {
       expect(shown(refusal)).not.toMatch(RUNTIME_FAILED);
       expect(EMPTY_REFUSED.test(shown(refusal))).toBe(refusal === empty);
     }
+    expect(shown(runtimeFailureCopy('WML_TASK_FAILED'))).toBe(TASK_FAILED);
     for (const code of ['WML_TASK_FAILED', 'WML_CONTEXT_RESET']) {
       expect(shown(runtimeFailureCopy(code))).toMatch(RUNTIME_FAILED);
       expect(shown(runtimeFailureCopy(code))).not.toMatch(FIELD_REFUSED);

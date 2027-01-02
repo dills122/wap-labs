@@ -191,6 +191,36 @@ for (const [title, prepare, run, text] of ANSWERS) {
   });
 }
 
+// Saving takes a moment, and a key that says nothing is no answer to Reset.
+test('Reset Preferences, and a key pressed before the saved data is written', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openExample('basic');
+  await page.evaluate(async () => {
+    const { getApplicationStateStore } = await import('/src/app/application-state-store.ts');
+    const store = getApplicationStateStore();
+    const clear = store.clear.bind(store);
+    const written = new Promise((resolve) => (window.writeSavedData = resolve));
+    store.clear = async (part) => {
+      await written;
+      return clear(part);
+    };
+  });
+  await waves.openPreferences();
+  await waves.postStatus('Error: standing.', 'error');
+  await waves.control('preferencesReset').click();
+  await waves.closePreferences();
+  const before = (await waves.evidence()).snapshot.focusedLinkIndex;
+  await waves.control('down').click();
+  await expect
+    .poll(async () => (await waves.evidence()).snapshot.focusedLinkIndex)
+    .not.toBe(before);
+  await idle(page);
+  await shownOnce(page, 'Error: standing.');
+  await page.evaluate(() => window.writeSavedData());
+  await shownOnce(page, 'Preferences reset to defaults.');
+  assert.equal(await timesShown(page, 'Error: standing.'), 0);
+});
+
 // An error always stands when Edit address can be pressed.
 test('what to do after Edit address', async (t) => {
   const { page, waves } = await openStory(t);

@@ -446,16 +446,18 @@ export type StripLevel = 'routine' | 'notice' | 'error';
 export type UserAction = number;
 export type StripCause = UserAction | 'event';
 export const postStripMessage = (
-  { message, latestAction }: Pick<StripState, 'message' | 'latestAction'>,
+  state: Pick<StripState, 'message' | 'lastAnswered'>,
   next: StripMessage
-): StripMessage;
+): Pick<StripState, 'message' | 'lastAnswered'>;
 ```
 
-Every message carries its cause. `BrowserPresenter.startAction()` numbers each thing that the user does, and
-whatever comes of it is posted with that number. A message that nobody asked for is posted as `'event'`. So
-whether a message is an answer never depends on what happens to be running when it arrives. A message is
-shown if it answers the latest action and the one that stands does not, or if it ranks at least as high as
-the one that stands.
+Every message carries its cause. `BrowserPresenter.startAction()` numbers each thing that the user does, at
+the press, also for a command that has to wait its turn. Whatever comes of it is posted with that number. A
+message that nobody asked for is posted as `'event'`. So whether a message is an answer never depends on
+what happens to be running when it arrives. `lastAnswered` is the highest number that a message has come
+with. A message whose number is not below it is an answer. An answer is shown, unless the message that stands
+answers the same action and ranks higher. Any other message is shown if it ranks at least as high as the one
+that stands.
 
 `notice` covers warnings and script messages. A message clears when a load begins, and when a frame
 arrives with a different card, before that frame's own script messages are posted. Callers use

@@ -25,7 +25,10 @@ export interface StripState {
   bootPhase: BootPhase;
   navigation: StripNavigation;
   message: StripMessage | null;
+  // The number that the last action got, and the highest number that a message has come with. An action that says
+  // nothing is never answered.
   latestAction: UserAction;
+  lastAnswered: UserAction;
 }
 export interface StripView {
   word: StripWord;
@@ -35,16 +38,17 @@ export interface StripView {
 
 const RANK: Record<StripLevel, number> = { routine: 0, notice: 1, error: 2 };
 
-// The answer to what the user did last is shown, whatever stood when they did it. Any other message gives way to
-// a more important one: an event, the late result of an action that the user has followed with another, and
+// The answer to what the user did is shown, whatever stood, until something that they did later has been answered.
+// Any other message gives way to a more important one: an event, a result that a later answer has overtaken, and
 // the second thing that one action says, so that "Opened" does not hide the alert that the deck raised.
 export const postStripMessage = (
-  { message: current, latestAction }: Pick<StripState, 'message' | 'latestAction'>,
+  { message: current, lastAnswered }: Pick<StripState, 'message' | 'lastAnswered'>,
   next: StripMessage
-): StripMessage => {
-  if (!current) return next;
-  const isNewAnswer = next.cause === latestAction && current.cause !== next.cause;
-  return isNewAnswer || RANK[next.level] >= RANK[current.level] ? next : current;
+): Pick<StripState, 'message' | 'lastAnswered'> => {
+  const answered = next.cause !== 'event' && next.cause >= lastAnswered ? next.cause : null;
+  const isNewAnswer = answered !== null && current?.cause !== answered;
+  const isShown = !current || isNewAnswer || RANK[next.level] >= RANK[current.level];
+  return { message: isShown ? next : current, lastAnswered: answered ?? lastAnswered };
 };
 
 // Without a source, clears any message.
@@ -75,7 +79,7 @@ export const stripView = ({
   bootPhase,
   navigation,
   message
-}: Omit<StripState, 'latestAction'>): StripView => ({
+}: Pick<StripState, 'bootPhase' | 'navigation' | 'message'>): StripView => ({
   word: stripWord(bootPhase, navigation),
   text: message?.text ?? '',
   level: message?.level ?? 'routine'

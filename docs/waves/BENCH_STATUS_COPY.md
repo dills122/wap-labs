@@ -43,9 +43,11 @@ The state word and the level describe the strip once Tasks 11 to 13 are in, not 
 
 - **State word.** "Unchanged" means the message does not affect it. That is usually Loaded, because a
   deck is open most of the time.
-- **Level.** The answer to what the user just did is always shown, whatever its level. A message that
-  nobody asked for, such as a timer's or the gateway check's, is shown only if nothing more important
-  stands: an _error_ outranks a _notice_, and a _notice_ outranks a _routine_ message. Notices and
+- **Level.** An _error_ outranks a _notice_, and a _notice_ outranks a _routine_ message. The answer to
+  what the user did is shown whatever its level, and whatever stood before. The level decides in three
+  cases, where a message is shown only if nothing more important stands: nobody asked for it, such as a
+  timer's or the gateway check's; something that the user did later has been answered already; or the
+  same action has said something else, such as a deck's alert and that the deck opened. Notices and
   errors carry an icon. _Announced only_ is read out by screen readers and not written on the strip.
   _Not on the strip_ appears somewhere else, as the row says.
 - **Retired name.** Today's text uses Local, Examples, Developer Tools, or Inspector, which Bench

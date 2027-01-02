@@ -104,7 +104,8 @@ const createDeps = (
     // Mirrors BrowserController's real `withAction`: run the action
     // directly, ignoring the action name and forwarding the event with the
     // number of the user action.
-    runAction: (_actionName, action) => (event?: Event) => action(ACTION, event),
+    runAction: (_actionName, action) => action,
+    startAction: () => ACTION,
     serializeEngineAction: (action) => action(),
     insertText: vi.fn(),
     onWindowKeydown

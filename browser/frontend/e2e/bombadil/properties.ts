@@ -161,12 +161,14 @@ export const toolsResultIsNeverInvisible = always(() => {
 });
 // What the user does is answered where they can read it, whatever stood on the strip: on the strip, in the
 // failure bar, or, for a Tools command, in the panel. No deck here says two things in one action, so the last
-// message posted is the answer. A command that still runs may have more to say.
+// message posted is the answer. It is drawn at once, also while its command still runs.
 export const everyAnswerCanBeRead = always(() => {
   const { posts } = drawnStrip.current;
   return next(() => {
-    const { drawn, posted, commandRunning, toolsResult, bar, ...now } = drawnStrip.current;
-    if (now.posts === posts || commandRunning || EVENT.test(posted)) return true;
+    const { drawn, rules, posted, commandRunning, toolsResult, bar, ...now } = drawnStrip.current;
+    if (now.posts === posts || EVENT.test(posted)) return true;
+    // A load takes every message with it as it starts, and says how it went when it ends.
+    if (commandRunning && !rules?.text) return true;
     return [drawn?.textIsSeen ? drawn.text : null, toolsResult, bar].includes(posted);
   });
 });

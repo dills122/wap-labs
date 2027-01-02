@@ -2593,20 +2593,22 @@ describe('status strip', () => {
     expect(toolsResult(refs)).toBeNull();
   });
 
-  // The user presses a Tools button, and something else before it has an answer. The result is then late, and
-  // gives way to a more important message, so the panel shows it.
+  // The user presses a Tools button, and something else that is answered first. The result is then late, and
+  // gives way to what `stands` by then if that is more important, so the panel shows it.
   const late = async (
     { presenter, click }: Awaited<ReturnType<typeof bundled>>,
     call: { mockImplementationOnce: (answer: () => Promise<never>) => unknown },
     button: string,
-    answer: unknown
+    answer: unknown,
+    stands: () => void = () => undefined
   ) => {
     let finish = (): void => undefined;
     call.mockImplementationOnce(
       () => new Promise((resolve) => (finish = () => resolve(answer as never)))
     );
     await click(button);
-    presenter.startAction();
+    presenter.setStatus(presenter.startAction(), 'Library opened.');
+    stands();
     finish();
     await flushAsyncWork();
   };
@@ -2617,6 +2619,7 @@ describe('status strip', () => {
     host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
     await visit('http://example.test/network.wml');
     const failure = presenter.getStrip();
+    const fail = () => presenter.setStatus('event', failure.text, 'error', 'navigation');
     for (const [call, button, answer, result] of [
       [host.health, '#btn-health', 'ok', healthy],
       [host.engineRenderFrame, '#btn-render', onDeck(), WAVES_COPY.status.renderedCurrentCard],
@@ -2628,7 +2631,7 @@ describe('status strip', () => {
         WAVES_COPY.status.clearedExternalIntent
       ]
     ] as const) {
-      await late(shell, call, button, answer);
+      await late(shell, call, button, answer, fail);
       expect(toolsResult(refs)).toBe(result);
       expect(refs.navigationPhaseBarEl?.hasAttribute('data-repeats-status')).toBe(true);
       // Nothing else that is outranked appears there.
@@ -2651,7 +2654,9 @@ describe('status strip', () => {
     presenter.setStatus('event', 'Error: something else');
     expect(toolsResult(refs)).toBeNull();
     // A command that fails is an error, so the strip shows that too, in place of the result before it.
-    await late(shell, host.health, '#btn-health', 'ok');
+    await late(shell, host.health, '#btn-health', 'ok', () =>
+      presenter.setStatus('event', 'Error: something else')
+    );
     expect(toolsResult(refs)).toBe(healthy);
     host.health.mockRejectedValueOnce(new Error('no host'));
     await click('#btn-health');
@@ -2677,8 +2682,7 @@ describe('status strip', () => {
       expect(presenter.getStrip()).toMatchObject({ text: result, level: 'routine' });
       expect(toolsResult(refs)).toBeNull();
     }
-    warn();
-    await late(shell, host.health, '#btn-health', 'ok');
+    await late(shell, host.health, '#btn-health', 'ok', warn);
     expect(presenter.getStrip()).toMatchObject({ text: warning, level: 'notice' });
     expect(toolsResult(refs)).toBe(healthy);
     // A bundled load is a new load too.
@@ -2712,7 +2716,7 @@ describe('status strip', () => {
     warn();
     expect(windowStatus()).toBe(warning);
     // Late, so the strip keeps the warning.
-    await late(shell, host.engineRenderFrame, '#btn-snapshot', onDeck());
+    await late(shell, host.engineRenderFrame, '#btn-snapshot', onDeck(), warn);
     expect(presenter.getStrip().level).toBe('notice');
     expect(windowStatus()).toBe(snapshotRefreshed);
     presenter.setStatus('event', 'Library opened.');
@@ -3075,19 +3079,53 @@ describe('status strip', () => {
     expect(presenter.getStatus()).toBe(said);
   });
 
-  it('a result that comes after the user has done something else gives way', async () => {
+  it('a result gives way once something that the user did later has been answered', async () => {
     const shell = await bundled();
     const { presenter, host, click } = shell;
     await late(shell, host.health, '#btn-health', 'ok');
     expect(presenter.getStrip().text).toBe(healthy);
-    presenter.setStatus('event', 'Error: standing');
-    await late(shell, host.health, '#btn-health', 'ok');
+    const stand = () => presenter.setStatus('event', 'Error: standing');
+    await late(shell, host.health, '#btn-health', 'ok', stand);
     expect(presenter.getStrip().text).toBe('Error: standing');
     await click('#btn-health');
     expect(presenter.getStrip().text).toBe(healthy);
   });
 
-  // The second press waits for the first. It is the last thing that the user did only once its turn comes.
+  // Two commands wait their turn, and then the user presses Health, which does not wait. So the second one starts
+  // after Health, and is not later for that. What it says is no reason to hide what Health says.
+  it.each([
+    ['a handset key', '#btn-enter'],
+    ['a key', 'Enter'],
+    ['a click on an item', 'item'],
+    ['the Back button', '#btn-back']
+  ])('Health is answered over the failure of %s that was pressed before it', async (_, control) => {
+    const shell = await bundled();
+    const { refs, presenter, host, click, press } = shell;
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+    await click('#btn-up');
+    let finish = (_: ReturnType<typeof frame>): void => undefined;
+    const failed = new Error('Card id not found');
+    host.engineHandleInputFrame
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockRejectedValueOnce(failed);
+    host.engineNavigateBackFrame.mockRejectedValueOnce(failed);
+    let answer = (_: string): void => undefined;
+    host.health.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+
+    await click('#btn-down');
+    if (control === 'item') await clickRow(shell, 0);
+    else await (control.startsWith('#') ? click(control) : press(control));
+    await click('#btn-health');
+    expect(presenter.getStrip().level).toBe('routine');
+    finish(withItem());
+    await flushAsyncWork();
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error(failed.message));
+    answer('ok');
+    await flushAsyncWork();
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(toolsResult(refs)).toBeNull();
+  });
+
   it.each([
     ['handset keys', '#btn-enter', '#btn-down'],
     ['keys', 'Enter', 'ArrowDown'],

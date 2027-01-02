@@ -293,11 +293,13 @@ One line along the bottom, always filled in.
 - An answer to the user's own action is always shown, whatever stands on the strip. An answer is
   what a key, a click, a menu command, or a shortcut comes to, and includes what is posted while that
   action runs, such as an alert from a script that it started or the result of the load it asked for.
-- Any other message is an event: a timer ran out, a start-up or background check finished, or an
-  earlier action finished after the user had done something else. An event is shown only if nothing
-  more important stands. It replaces a message of the same or a lower importance.
+- A message that nobody asked for is an event: a timer ran out, or a start-up or background check
+  finished. An event is shown only if nothing more important stands. It replaces a message of the same
+  or a lower importance.
+- An answer that comes late counts as an event. It is late once something that the user did later has
+  been answered. A later action that says nothing, such as Down, makes nothing late.
 - When one action has two answers, such as a deck's alert and the news that the deck opened, the more
-  important one is shown.
+  important one stands.
 - A message stays until the next navigation, until another message takes its place, or until D3
   under [Answers to the delivery plan](#answers-to-the-delivery-plan) takes it back.
 - Right: a readout of profile, columns, and scale, for example `Class C · 20 cols · 2×`. It is
@@ -631,7 +633,10 @@ Amended 2027-01-02 by the design lead after the slice 1 QA pass: an answer to th
 always shown; only events are held back by a more important message. Reason: with a message standing,
 the old rule left the answers to OK on a captured link, Back with no history, Reset, and Edit address
 visible nowhere. The rule is in [Status strip](#status-strip). D1 follows it: beside "Failed", the strip
-shows the latest answer since the failure, if there has been one.
+shows the latest answer since the failure, if there has been one. Two rulings followed the same day,
+after the review of that change. When one action produces two answers, the more important of the two
+stands. And a result is late only when a later action of the user's has already posted something, not
+when one has merely begun, so an answer is shown if no later action has been answered yet.
 
 ## Corrections to the deck
 

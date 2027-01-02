@@ -237,8 +237,8 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => target,
       notify: (cause, text, level = 'routine', source) => {
-        const state = { message: shown, latestAction: ACTION };
-        shown = postStripMessage(state, { text, level, source, cause });
+        const state = { message: shown, lastAnswered: 0 };
+        shown = postStripMessage(state, { text, level, source, cause }).message;
       },
       announce: vi.fn(),
       startAction: () => ACTION,

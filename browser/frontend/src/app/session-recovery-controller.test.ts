@@ -238,7 +238,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       restoreSession: vi.fn().mockRejectedValueOnce(new Error('offline')),
       notify: (cause, text, level = 'routine', source) => {
-        shown = postStripMessage({ message: shown, latestAction }, { text, level, source, cause });
+        const state = { message: shown, lastAnswered: 0 };
+        shown = postStripMessage(state, { text, level, source, cause }).message;
       },
       announce: vi.fn(),
       runCommand: (source, run) => {
