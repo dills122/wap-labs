@@ -159,6 +159,48 @@ fn f2_04_a_link_that_paints_nothing_stays_with_the_item_before_it() {
     );
 }
 
+/// The first link of each card is below its first screen, so arriving must show
+/// the top of the card with that link focused and not yet on the display.
+#[test]
+fn f2_04_arriving_by_link_or_back_shows_the_start_of_the_card() {
+    let card = |id: &str, next: &str| {
+        let rows = text_rows(ENGINE_VIEWPORT_ROWS + 5);
+        let link = format!(r##"<p><a href="#{next}">Link</a></p>"##);
+        format!(r#"<card id="{id}">{rows}{link}{link}</card>"#)
+    };
+    let mut engine = WmlEngine::new();
+    engine
+        .load_deck(&format!(
+            "<wml>{}{}{}</wml>",
+            card("one", "two"),
+            card("two", "three"),
+            card("three", "one")
+        ))
+        .expect("deck should load");
+    let assert_arrived = |engine: &WmlEngine, card: &str| {
+        assert_eq!(engine.active_card_id().as_deref(), Ok(card));
+        assert_eq!(position(engine), (0, 0), "{card}");
+        let frame = engine.render_frame().expect("frame should render");
+        assert!(frame.hit_regions.is_empty(), "{card}: no link is shown yet");
+    };
+    // Scroll to the last row and leave by the second link.
+    let follow_second_link = |engine: &mut WmlEngine| {
+        scroll(engine, i32::MAX).expect("wheel should scroll");
+        press(engine, "down");
+        assert_eq!(position(engine), (1, 7), "the second link of 27 rows");
+        press(engine, "enter");
+    };
+
+    follow_second_link(&mut engine);
+    assert_arrived(&engine, "two");
+    follow_second_link(&mut engine);
+    assert_arrived(&engine, "three");
+
+    scroll(&mut engine, 4).expect("wheel should scroll");
+    assert!(engine.navigate_back());
+    assert_arrived(&engine, "two");
+}
+
 #[test]
 fn f2_04_ok_shows_a_hidden_link_before_following_it() {
     for action_id in [None, Some("focus:0")] {
@@ -367,6 +409,24 @@ fn f2_04_a_hidden_select_does_not_open_until_it_is_shown() {
     assert_eq!(engine.focused_select_edit_name(), None);
     assert_eq!(position(&engine), (0, 0));
     assert_eq!(engine.begin_focused_select_edit(), Ok(true));
+}
+
+/// `C5-10` gives the commit calls this behaviour, which the OK key already has.
+#[test]
+fn f2_04_ok_shows_a_hidden_open_select_before_committing_it() {
+    let mut engine = loaded_above_text(SELECT);
+    assert_eq!(engine.begin_focused_select_edit(), Ok(true));
+    assert!(engine.move_focused_select_edit(1));
+    scroll(&mut engine, 2).expect("wheel should scroll");
+
+    press(&mut engine, "enter");
+    assert_eq!(position(&engine), (0, 0));
+    assert_eq!(engine.focused_select_edit_value().as_deref(), Some("b"));
+    assert_eq!(engine.get_var("choice".to_string()).as_deref(), Some("a"));
+
+    press(&mut engine, "enter");
+    assert_eq!(engine.focused_select_edit_name(), None);
+    assert_eq!(engine.get_var("choice".to_string()).as_deref(), Some("b"));
 }
 
 #[test]
