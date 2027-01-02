@@ -487,6 +487,33 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - Spec anchor refs: WAP-191 sections `10.3.4` and `11.6.3`.
 - Today `forms-username-validation.wml` submits with a valid username and an empty PIN, by OK and by softkey. The flow `untouched-required-username` submits that way, so it changes with this ticket.
 
+### C5-10 Show a hidden edit before it is committed
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `F2-04` in `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_tests/f2_04_key_scroll.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `browser/src-tauri/src/tests/engine_wrappers.rs`
+5. `Build`:
+- When `commitFocusedSelectEdit` is called for a select that is not on the display, scroll to it, commit nothing, keep the edit open, and return `false`. The next call commits. This is what OK already does.
+- Apply the same rule to `commitFocusedInputEdit`, the only other contract function whose whole job is to commit an open edit.
+- State the rule in the contract comments of both functions.
+6. `Tests`:
+- On native and WASM, for a select, a select whose option has `onpick`, and an input: open, change, scroll away, commit twice, and compare the value, card, and scroll offset after each call.
+- The same select sequence through the native host frame command.
+7. `Accept`:
+- On native and WASM, neither function changes a variable, runs an `onpick` task, or closes the edit while the control is not on the display, and the next frame shows the control.
+- A control with at least one row on the display, and a card that cannot be laid out, commit on the first call as they do today.
+8. `Notes`:
+- Additive delta over `F2-04`, which shows an edit when it is opened, typed into, changed, refused, or reached by OK, but not when one of these functions commits it. That ticket stays as it is.
+- Today on native and WASM alike, both functions commit an edit that is not on the display: they return `true`, set the variable, and leave the scroll offset where it was. If the chosen option has an `onpick` task, it runs too, so the user can leave the card without having seen the choice. The native host passes the call through unchanged.
+- Today Waves reaches this with Enter on an open select that was scrolled away with the wheel, because `browser/frontend/src/app/focused-control-edit.ts` calls `commitFocusedSelectEdit` instead of sending OK. Nothing in Waves calls `commitFocusedInputEdit` from a key: Enter in an open input is sent as OK.
+- Not in scope: a task commits an open draft before it runs (WAP-191 section `10.3.4`), so a softkey still commits a select that was scrolled away.
+
 ## Suggested First Sprint (7 tickets)
 
 1. `A1-01`

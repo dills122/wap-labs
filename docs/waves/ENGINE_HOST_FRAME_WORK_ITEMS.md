@@ -350,17 +350,22 @@ Archive:
 
 ### F2-04 Scroll the display with Up and Down
 
-1. `Status`: `in-progress`
+1. `Status`: `done`
 2. `Depends On`: `F2-02`, `F2-03`
 3. `Files`:
 
 - `engine-wasm/engine/src/nav/mod.rs`
+- `engine-wasm/engine/src/nav/scroll.rs`
 - `engine-wasm/engine/src/engine_public_api.rs`
 - `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/viewport.rs`
 - `engine-wasm/engine/src/engine_tests/mod.rs`
+- `engine-wasm/engine/src/engine_tests/f2_04_key_scroll.rs`
 - `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
 - `engine-wasm/contracts/wml-engine.ts`
 - `engine-wasm/contracts/README.md`
+- `engine-wasm/examples/source/f2-04-key-scroll.wml`
+- `engine-wasm/examples/source/f2-04-key-scroll.flow.json`
 
 4. `Build`:
 
@@ -388,6 +393,12 @@ Archive:
 - Additive delta over `F2-02`, which covers wheel scrolling only. Plan:
   `docs/waves/BENCH_ENGINE_DISPLAY_PLAN.md`, Part A.
 - No change to the frame contract version, the generated contracts, or the size of the display.
+- Evidence: `cargo test nav::scroll` and `cargo test f2_04` in `engine-wasm/engine`,
+  `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, and `pnpm test:story F2-04`.
+- A refused draft is shown even when it was opened and then scrolled away. Rolling back a task also
+  restores the scroll offset, so a failed softkey shows the field again afterwards.
+- Follow-up: `C5-10` in `docs/wml-engine/work-items.md`. `commitFocusedSelectEdit` and
+  `commitFocusedInputEdit` still commit an edit that is not on the display, without showing it.
 
 ## Phase F3: Engine Internal Boundary Split
 
