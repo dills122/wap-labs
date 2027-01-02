@@ -76,4 +76,18 @@ impl WmlEngine {
         };
         self.set_focused_link_idx_with_debug(focused);
     }
+    /// `true` when the card cannot be laid out, so that OK can still act on it.
+    pub(crate) fn focused_item_is_visible(&self) -> bool {
+        self.current_row_window()
+            .is_none_or(|window| window.shows(self.focused_link_idx))
+    }
+
+    /// Scroll just enough to show the focused item. `travel` picks which end of
+    /// an item taller than the display is shown.
+    pub(crate) fn show_focused_item(&mut self, travel: Travel) {
+        if let Some(window) = self.current_row_window() {
+            self.viewport_offset_row =
+                window.offset_showing(self.focused_link_idx, travel) as usize;
+        }
+    }
 }

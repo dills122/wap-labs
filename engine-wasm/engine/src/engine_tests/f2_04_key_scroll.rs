@@ -1,5 +1,10 @@
 use super::f2_02_scroll::scroll;
-use crate::{WmlEngine, ENGINE_MAX_LAYOUT_ROWS, ENGINE_VIEWPORT_ROWS};
+use super::panic_containment::without_panic_hook_noise;
+use crate::runtime::node::{InlineNode, Node, Table};
+use crate::{
+    EngineInputEvent, WmlEngine, DEFAULT_VIEWPORT_COLS, ENGINE_MAX_LAYOUT_ROWS,
+    ENGINE_VIEWPORT_ROWS,
+};
 
 const LINK: &str = r##"<p><a href="#next">Link</a></p>"##;
 
@@ -17,6 +22,19 @@ fn loaded(content: &str) -> WmlEngine {
         ))
         .expect("scroll deck should load");
     engine
+}
+
+/// The content, then enough text to scroll all of it off the display.
+fn loaded_above_text(content: &str) -> WmlEngine {
+    loaded(&[content, &text_rows(ENGINE_VIEWPORT_ROWS + 5)].concat())
+}
+
+fn activate(engine: &mut WmlEngine, action_id: &str) -> Result<(), String> {
+    let frame = engine.render_frame().expect("frame should render");
+    engine.handle_input(EngineInputEvent::ActivateAction {
+        frame_id: frame.frame_id,
+        action_id: action_id.to_string(),
+    })
 }
 
 fn press(engine: &mut WmlEngine, key: &str) {
@@ -139,5 +157,185 @@ fn f2_04_a_link_that_paints_nothing_stays_with_the_item_before_it() {
         positions_after(&mut engine, "down", 1),
         [(1, 3)],
         "the unpainted link is reached where the first one is shown"
+    );
+}
+
+#[test]
+fn f2_04_ok_shows_a_hidden_link_before_following_it() {
+    for action_id in [None, Some("focus:0")] {
+        let mut engine = loaded_above_text(LINK);
+        let ok = |engine: &mut WmlEngine| match action_id {
+            Some(action_id) => activate(engine, action_id).expect("activation should succeed"),
+            None => press(engine, "enter"),
+        };
+        positions_after(&mut engine, "down", 3);
+        assert_eq!(position(&engine), (0, 3), "the link is off the display");
+
+        ok(&mut engine);
+        assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+        assert_eq!(position(&engine), (0, 0));
+
+        ok(&mut engine);
+        assert_eq!(engine.active_card_id().as_deref(), Ok("next"));
+    }
+}
+
+#[test]
+fn f2_04_ok_does_not_submit_from_a_hidden_field() {
+    let mut engine = loaded_above_text(
+        r##"<do type="accept"><go href="#next"/></do>
+            <p><input name="user" emptyok="true"/></p>"##,
+    );
+    scroll(&mut engine, 2).expect("wheel should scroll");
+
+    press(&mut engine, "enter");
+    assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+    assert_eq!(position(&engine), (0, 0));
+    assert_eq!(engine.focused_input_edit_name(), None);
+
+    press(&mut engine, "enter");
+    assert_eq!(engine.active_card_id().as_deref(), Ok("next"));
+}
+
+#[test]
+fn f2_04_opening_and_typing_into_a_hidden_field_show_it() {
+    let mut engine = loaded_above_text(r#"<p><input name="user"/></p>"#);
+    scroll(&mut engine, 2).expect("wheel should scroll");
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    assert_eq!(position(&engine), (0, 0), "opened");
+
+    scroll(&mut engine, 3).expect("wheel should scroll");
+    assert!(engine.set_focused_input_edit_draft("Sam".to_string()));
+    assert_eq!(position(&engine), (0, 0), "typed into");
+    assert_eq!(engine.focused_input_edit_value().as_deref(), Some("Sam"));
+}
+
+#[test]
+fn f2_04_a_field_taller_than_the_display_shows_where_the_text_ends() {
+    fn field_rows(engine: &WmlEngine) -> Vec<u32> {
+        let frame = engine.render_frame().expect("frame should render");
+        frame.hit_regions.iter().map(|region| region.y).collect()
+    }
+
+    let mut engine = loaded_above_text(r#"<p><input name="user"/></p>"#);
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    let draft = "a".repeat(DEFAULT_VIEWPORT_COLS * (ENGINE_VIEWPORT_ROWS as usize + 2));
+    assert!(engine.set_focused_input_edit_draft(draft));
+    assert_eq!(
+        field_rows(&engine),
+        Vec::from_iter(0..ENGINE_VIEWPORT_ROWS),
+        "the field fills the display"
+    );
+    scroll(&mut engine, 1).expect("wheel should scroll");
+    assert_eq!(
+        field_rows(&engine),
+        Vec::from_iter(0..ENGINE_VIEWPORT_ROWS - 1),
+        "no row of the field was left below the display"
+    );
+
+    // OK shows a hidden item from its first row.
+    scroll(&mut engine, i32::MAX).expect("wheel should scroll");
+    assert!(field_rows(&engine).is_empty());
+    press(&mut engine, "enter");
+    assert_eq!(position(&engine), (0, 0));
+}
+
+#[test]
+fn f2_04_refusing_a_hidden_field_shows_it() {
+    let form = r##"
+        <do type="accept"><go href="#next"/></do>
+        <do type="help"><go href="#next"/></do>
+        <p><input name="pin" format="NN"/></p>"##;
+    for control in ["do:accept", "do:help", "down", "commit"] {
+        let mut engine = loaded_above_text(form);
+        assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+        assert!(engine.set_focused_input_edit_draft("x".to_string()));
+        scroll(&mut engine, 3).expect("wheel should scroll");
+
+        let refused = match control {
+            "down" => engine.handle_key("down".to_string()),
+            "commit" => engine.commit_focused_input_edit().map(|_| ()),
+            softkey => activate(&mut engine, softkey),
+        };
+        refused.expect_err("the draft breaks the mask");
+        assert_eq!(position(&engine), (0, 0), "{control}");
+        assert_eq!(engine.focused_input_edit_value().as_deref(), Some("x"));
+    }
+
+    let mut engine = loaded_above_text(form);
+    scroll(&mut engine, 3).expect("wheel should scroll");
+    activate(&mut engine, "do:accept").expect_err("an empty value is not allowed");
+    assert_eq!(position(&engine), (0, 0), "a field that was never opened");
+    assert_eq!(engine.focused_input_edit_name().as_deref(), Some("pin"));
+}
+
+const SELECT: &str = r#"<p><select name="choice">
+    <option value="a">Alpha</option><option value="b">Beta</option><option value="c">Gamma</option>
+</select></p>"#;
+
+#[test]
+fn f2_04_a_hidden_select_does_not_open_until_it_is_shown() {
+    let mut engine = loaded_above_text(SELECT);
+    scroll(&mut engine, 2).expect("wheel should scroll");
+    let before = (engine.render_frame(), engine.trace_entries().len());
+
+    assert_eq!(engine.begin_focused_select_edit(), Ok(false));
+    assert_eq!(
+        (engine.render_frame(), engine.trace_entries().len()),
+        before,
+        "nothing changes"
+    );
+
+    press(&mut engine, "enter");
+    assert_eq!(engine.focused_select_edit_name(), None);
+    assert_eq!(position(&engine), (0, 0));
+    assert_eq!(engine.begin_focused_select_edit(), Ok(true));
+}
+
+#[test]
+fn f2_04_changing_the_choice_of_a_hidden_select_shows_it() {
+    for by_key in [true, false] {
+        let mut engine = loaded_above_text(SELECT);
+        assert_eq!(engine.begin_focused_select_edit(), Ok(true));
+        scroll(&mut engine, 2).expect("wheel should scroll");
+
+        if by_key {
+            press(&mut engine, "down");
+        } else {
+            assert!(engine.move_focused_select_edit(1));
+        }
+        assert_eq!(engine.focused_select_edit_value().as_deref(), Some("b"));
+        assert_eq!(position(&engine), (0, 0), "by key: {by_key}");
+    }
+}
+
+#[test]
+fn f2_04_typing_survives_a_panic_while_the_field_is_shown() {
+    let mut engine = loaded(r#"<p><input name="user"/></p>"#);
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    // The parser never nests tables, and layout treats one as unreachable.
+    let table = |legacy| {
+        InlineNode::Table(Table {
+            columns: 1,
+            rows: Vec::new(),
+            legacy,
+            legacy_cell_spacing: None,
+            column_starts: Vec::new(),
+        })
+    };
+    let nested = table(vec![table(Vec::new())]);
+    engine.deck.as_mut().expect("deck").cards[0]
+        .nodes
+        .push(Node::CardContent(vec![nested]));
+
+    let typed = without_panic_hook_noise(|| engine.set_focused_input_edit_draft("Sam".to_string()));
+    assert!(typed);
+    assert_eq!(engine.focused_input_edit_value().as_deref(), Some("Sam"));
+    assert_eq!(
+        engine
+            .trace_entries()
+            .last()
+            .map(|entry| entry.kind.clone()),
+        Some("ENGINE_PANIC_CONTAINED".to_string())
     );
 }

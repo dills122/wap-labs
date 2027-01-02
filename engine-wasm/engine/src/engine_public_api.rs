@@ -1,4 +1,6 @@
+use crate::nav::scroll::Travel;
 use crate::*;
+
 impl WmlEngine {
     /// Construct a new engine instance with empty runtime state.
     pub fn new() -> WmlEngine {
@@ -757,11 +759,17 @@ impl WmlEngine {
         let is_accept = binding.matches_do_type("accept");
         let action = binding.action.clone();
         self.push_trace("ACTION_AFFORDANCE", format!("action_id={action_id}"));
-        if is_accept {
+        let result = if is_accept {
             self.execute_accept(&action, Some(name))
         } else {
             self.execute_card_task_action(&action)
+        };
+        if result.is_err() && self.active_input_edit.is_some() {
+            // The field stays open for correction, but rolling back the task
+            // also put the display back where it was.
+            self.show_focused_item(Travel::Up);
         }
+        result
     }
 
     /// Navigate directly to a card id and push history.
@@ -875,7 +883,18 @@ impl WmlEngine {
                 value: crate::engine_debug_recorder::sanitize_text(&draft_value, reason),
             });
         }
+        self.show_edited_item();
         true
+    }
+
+    /// Show the field or select being edited. Laying out the card is driven by
+    /// deck content, so it gets its own panic boundary here: the edit itself is
+    /// kept, and the failure is recorded as a trace entry.
+    fn show_edited_item(&mut self) {
+        let shown = self.mutate_with_panic_boundary(|engine| engine.show_focused_item(Travel::Up));
+        if let Err(message) = shown {
+            self.push_trace("ENGINE_PANIC_CONTAINED", message);
+        }
     }
 
     /// Commit active focused-input edit session.
@@ -913,12 +932,12 @@ impl WmlEngine {
         if option_count == 0 {
             return false;
         }
-        if let Some(edit) = self.active_select_edit.as_mut() {
-            edit.draft_index = wrap_select_index(edit.draft_index, delta, option_count);
-            true
-        } else {
-            false
-        }
+        let Some(edit) = self.active_select_edit.as_mut() else {
+            return false;
+        };
+        edit.draft_index = wrap_select_index(edit.draft_index, delta, option_count);
+        self.show_edited_item();
+        true
     }
 
     /// Commit active focused-select edit session.

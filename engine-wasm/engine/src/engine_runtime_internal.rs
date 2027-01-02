@@ -281,6 +281,11 @@ impl WmlEngine {
                     }
                     return Ok(());
                 }
+                // Never act on an item the user cannot see. OK shows it first.
+                if !self.focused_item_is_visible() {
+                    self.show_focused_item(Travel::Down);
+                    return Ok(());
+                }
                 let target = FocusTarget::in_card(self.active_card_internal()?)
                     .nth(self.focused_link_idx)
                     .ok_or_else(|| "Focused target index out of range".to_string())?;
@@ -382,6 +387,7 @@ impl WmlEngine {
             name: input_name.clone(),
         });
         self.push_trace("INPUT_EDIT_START", input_name);
+        self.show_focused_item(Travel::Up);
         Ok(true)
     }
 
@@ -408,6 +414,7 @@ impl WmlEngine {
         };
         if let Some(error) = rejection {
             self.push_trace("INPUT_EDIT_REJECT", edit.input_name);
+            self.show_focused_item(Travel::Up);
             return Err(error);
         }
         let committed = self.set_input_value_on_active_card(&edit.control_id, &edit.draft_value)?;
@@ -496,6 +503,9 @@ impl WmlEngine {
         let Some(current_index) = self.select_selected_index_on_active_card(&select_name) else {
             return Ok(false);
         };
+        if !self.focused_item_is_visible() {
+            return Ok(false);
+        }
         self.cancel_active_input_edit_with_debug();
         self.active_select_edit = Some(SelectEditState {
             select_name: select_name.clone(),

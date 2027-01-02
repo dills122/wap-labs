@@ -22,6 +22,14 @@ pub struct RowWindow {
 }
 
 impl RowWindow {
+    /// One visible row is enough to count as on the display. An item the layout
+    /// does not know cannot be hidden.
+    pub fn shows(&self, item: usize) -> bool {
+        self.items
+            .get(item)
+            .is_none_or(|span| span.first < self.end() && span.last >= self.offset)
+    }
+
     /// Smallest move that shows the whole item. An item taller than the display
     /// shows its first rows for Down and its last rows for Up.
     pub fn offset_showing(&self, item: usize, travel: Travel) -> u32 {
@@ -211,6 +219,15 @@ mod tests {
     }
 
     #[test]
+    fn one_visible_row_counts_as_on_the_display() {
+        let card = window(3, 4, 12, &[(0, 2), (1, 3), (6, 9), (7, 7)]);
+        assert_eq!(
+            [0, 1, 2, 3].map(|item| card.shows(item)),
+            [false, true, true, false]
+        );
+    }
+
+    #[test]
     fn showing_an_item_moves_as_little_as_possible() {
         let items = [(0, 1), (4, 5), (9, 10), (2, 9), (11, 11)];
         let card = window(3, 4, 12, &items);
@@ -262,8 +279,8 @@ mod tests {
             for row in card.offset..(card.offset + card.rows).min(card.content_rows) {
                 shown[row as usize] = true;
             }
-            if let Some(item) = card.items.get(focused) {
-                reached[focused] |= item.first < card.end() && item.last >= card.offset;
+            if let Some(reached) = reached.get_mut(focused) {
+                *reached |= card.shows(focused);
             }
             let next = card.step(focused, travel);
             let stopped = next == (focused, card.offset);
