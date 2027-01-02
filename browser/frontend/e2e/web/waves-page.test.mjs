@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
@@ -136,6 +137,30 @@ test('controls carry the accessible names that NAMES lists', async (t) => {
   ]) {
     await expect(waves.control(control)).toHaveAccessibleName(name);
   }
+});
+
+test('rewriting a file that a story page uses does not reload the page', async (t) => {
+  const { page, waves } = await openStory(t);
+  // A private module stands in for the story fixtures. Rewriting the real ones would also reload the
+  // pages of other tests that run at the same time.
+  const dir = await mkdtemp(join(frontendRoot, '.reload-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fixture = join(dir, 'fixture.ts');
+  await writeFile(fixture, 'export const version = 1;');
+  const version = await page.evaluate(
+    async (url) => (await import(url)).version,
+    `/${basename(dir)}/fixture.ts`
+  );
+  assert.equal(version, 1);
+  await waves.control('ok').click();
+  await expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe('next');
+
+  let reloads = 0;
+  page.on('load', () => (reloads += 1));
+  await writeFile(fixture, 'export const version = 2;');
+  await page.waitForTimeout(1500);
+  assert.equal(reloads, 0);
+  assert.equal((await waves.evidence()).snapshot.activeCardId, 'next');
 });
 
 // Later slices move or remove these. They may be named in the driver only, and in the one file that
