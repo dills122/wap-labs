@@ -12,6 +12,7 @@ import { createOriginObserver, deriveQuiescenceWindow } from '../e2e/native/orig
 import { createGatewayInfrastructureController } from '../e2e/native/infrastructure-controller.mjs';
 import { runNativeE2E } from '../e2e/native/runtime.mjs';
 import { createSeleniumProvider } from '../e2e/native/selenium-provider.mjs';
+import { macUiOptions } from '../e2e/native/macos/provider.mjs';
 
 function positiveInteger(value, name, fallback) {
   const parsed = Number.parseInt(value ?? String(fallback), 10);
@@ -29,10 +30,15 @@ function requiredEnvironment(name) {
 
 let cliOptions;
 let scenarios;
+const macMode = process.platform === 'darwin' && process.argv.length === 3 &&
+  ['--macos-ui', '--macos-address', '--macos-address-foreground'].includes(process.argv[2]);
 try {
-  cliOptions = parseNativeE2EArguments(process.argv.slice(2));
+  cliOptions = parseNativeE2EArguments(macMode ? [] : process.argv.slice(2));
   if (cliOptions.mode === 'run') {
-    scenarios = selectNativeE2EScenarios(cliOptions);
+    scenarios = macMode && process.argv[2] !== '--macos-ui'
+      ? ['RACE-NATIVE-002', 'ERR-NATIVE-005'].flatMap((scenarioId) =>
+          selectNativeE2EScenarios({ mode: 'run', scenarioId }))
+      : selectNativeE2EScenarios(cliOptions);
   }
 } catch (error) {
   process.stderr.write(`native-tauri-kannel-e2e: CONFIG ERROR: ${error.message}\n`);
@@ -88,9 +94,11 @@ if (cliOptions?.mode === 'list') {
         runId: requiredEnvironment('NATIVE_E2E_RUN_ID'),
         origin,
         infrastructure,
-        provider: createSeleniumProvider(),
-        selector: By.css,
-        keys: { Enter: Key.ENTER, ArrowDown: Key.ARROW_DOWN, Backspace: Key.BACK_SPACE },
+        ...(macMode ? macUiOptions(process.argv[2]) : {
+          provider: createSeleniumProvider(),
+          selector: By.css,
+          keys: { Enter: Key.ENTER, ArrowDown: Key.ARROW_DOWN, Backspace: Key.BACK_SPACE, Escape: Key.ESCAPE }
+        }),
         infrastructureSecrets: [requiredEnvironment('KANNEL_ADMIN_PASSWORD')],
         timeoutMs,
         scenarioTimeoutMs,

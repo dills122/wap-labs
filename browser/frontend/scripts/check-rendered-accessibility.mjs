@@ -11,6 +11,7 @@ import axe from 'axe-core';
 import { checkResponsiveShell } from './responsive-shell.mjs';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
 import { buildRenderedStory, runSoundingsVisual } from './run-soundings-visual.mjs';
+import { STATUS_TEXT, createWavesPage } from '../e2e/web/waves-page.mjs';
 import { preview } from 'vite';
 
 const execFileAsync = promisify(execFile);
@@ -51,49 +52,31 @@ const browserStoryUrl = (baseUrl) => {
   return url.href;
 };
 
-const waitForReady = async (page) => {
-  await page.waitForFunction(
-    () => {
-      const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-      return (
-        document.body.dataset.bootPhase === 'deck-ready' &&
-        evidence?.session?.navigationStatus === 'loaded'
-      );
-    },
-    null,
-    { timeout: 10_000 }
-  );
-};
-
 async function checkNavigationDetails(browser, baseUrl) {
-  for (const startTab of ['inspector', null, 'source']) {
+  for (const startTab of ['events', null, 'source']) {
     for (const input of ['keyboard', 'pointer']) {
       const page = await browser.newPage();
       page.setDefaultTimeout(10_000);
+      const waves = createWavesPage(page);
       try {
         await page.goto(browserStoryUrl(baseUrl));
-        await waitForReady(page);
-        await page.locator('#btn-mode-network').click();
-        const viewport = page.locator('#viewport');
+        await waves.waitForLoaded();
+        await waves.switchRoute('network');
+        const viewport = waves.control('deck');
         const deck = await viewport.innerText();
         assert.ok(deck.trim(), 'prior deck has visible content');
-        const toggle = page.locator('#btn-inspector');
-        if (startTab) {
-          await toggle.click();
-          await page.locator(`#devtools-tab-${startTab}`).click();
-        }
+        if (startTab) await waves.openTools(startTab);
 
-        const address = page.locator('#fetch-url');
-        await address.fill('http://fixtures.test/examples/unregistered.wml');
-        await page.locator('#btn-fetch-url').click();
-        const details = page.locator('#btn-navigation-details');
-        const requestId = await page.locator('#navigation-correlation-id').innerText();
+        const url = 'http://fixtures.test/examples/unregistered.wml';
+        assert.equal(await waves.openAddress(url), 'error');
+        const details = waves.control('details');
+        const requestId = await waves.control('failureRequest').innerText();
         const diagnosis = page.locator('[data-devtools-value="navigation-status"]');
         for (let activation = 1; activation <= 2; activation++) {
           if (input === 'keyboard') await details.press('Enter');
           else await details.click();
           assert.equal(
-            await toggle.getAttribute('aria-expanded'),
+            await waves.control('tools').getAttribute('aria-expanded'),
             'true',
             `Details from ${startTab ?? 'closed'} by ${input} #${activation} keeps tools open`
           );
@@ -113,12 +96,12 @@ async function checkNavigationDetails(browser, baseUrl) {
                   .length
             );
         const originalCount = await responseCount();
-        await page.locator('#btn-navigation-retry').click();
-        await expect(page.locator('#navigation-correlation-id')).not.toHaveText(requestId);
+        await waves.control('retry').click();
+        await expect(waves.control('failureRequest')).not.toHaveText(requestId);
         await expect.poll(responseCount).toBe(originalCount + 1);
-        await page.locator('#btn-navigation-change-route').click();
-        assert.ok(await address.evaluate((el) => el.matches(':focus')));
-        await page.locator('#btn-navigation-return').click();
+        await waves.control('editAddress').click();
+        assert.ok(await waves.control('address').evaluate((el) => el.matches(':focus')));
+        await waves.control('dismiss').click();
         await details.waitFor({ state: 'hidden' });
         assert.ok(await viewport.evaluate((el) => el.matches(':focus')));
         assert.equal(await viewport.innerText(), deck);
@@ -223,7 +206,7 @@ const assertDeveloperToolsPanelContainment = async (
       assert.ok(
         action.left >= metrics.workspace.left - 0.5 &&
           action.right <= metrics.workspace.right + 0.5,
-        `${name}: #${action.id} stays inside the Developer Tools workspace`
+        `${name}: #${action.id} stays inside the Tools workspace`
       );
     }
     for (const element of metrics.preformatted) {
@@ -240,7 +223,7 @@ const assertDeveloperToolsPanelContainment = async (
   if (requireVerticalScroll) {
     assert.ok(
       evidence.some((panel) => panel.maximumScrollTop > 0),
-      `${name}: at least one populated Developer Tools panel exercises vertical scrolling: ${JSON.stringify(
+      `${name}: at least one populated Tools panel exercises vertical scrolling: ${JSON.stringify(
         evidence.map((panel) => ({
           id: panel.id,
           clientHeight: panel.clientHeight,
@@ -257,32 +240,21 @@ const assertDeveloperToolsPanelContainment = async (
 };
 
 const assertDeveloperToolsCommandFeedback = async (page, name) => {
-  const activity = page.locator('#developer-tools-host-status');
+  const activity = createWavesPage(page).control('statusMessage');
+  // The docked panel would only repeat the strip.
+  await expect(page.locator('#developer-tools-host-status')).toHaveCount(0);
 
   await page.locator('#btn-health').click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector('#developer-tools-host-status')?.textContent?.startsWith('Health:'),
-    null,
-    { timeout: 5_000 }
+  await expect(activity, `${name}: Health reports its host result on the strip`).toHaveText(
+    new RegExp(`^${STATUS_TEXT.health} .+`)
   );
-  const health = (await activity.textContent())?.trim() ?? '';
-  assert.match(health, /^Health: .+/, `${name}: Health reports its host result inside DevTools`);
+  const health = await activity.innerText();
 
   await page.locator('#btn-render').click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector('#developer-tools-host-status')?.textContent ===
-      'Rendered current card.',
-    null,
-    { timeout: 5_000 }
+  await expect(activity, `${name}: Render confirms completion on the strip`).toHaveText(
+    STATUS_TEXT.rendered
   );
-  const render = (await activity.textContent())?.trim() ?? '';
-  assert.equal(
-    render,
-    'Rendered current card.',
-    `${name}: Render confirms completion inside DevTools`
-  );
+  const render = await activity.innerText();
   assert.notEqual(
     (await page.locator('#snapshot').textContent())?.trim(),
     '',
@@ -345,6 +317,7 @@ const assertStatusRegionsDoNotOverlap = async (page, name) => {
 };
 
 const captureDefaultVisual = async (page, name, dimensions) => {
+  const waves = createWavesPage(page);
   const layout = await page.evaluate(() => ({
     cssViewport: { width: innerWidth, height: innerHeight },
     scrollWidth: document.documentElement.scrollWidth,
@@ -354,68 +327,44 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   await assertStatusRegionsDoNotOverlap(page, `${name}: 100% visual`);
   const screenshot = `${name}-window-100-percent.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
-  await page.locator('#btn-welcome-toggle').click();
+  await waves.control('help').click();
   await assertStatusRegionsDoNotOverlap(page, `${name}: handset visual`);
-  const footer = await page.evaluate(async () => {
-    const status = document.querySelector('#status');
-    const context = document.querySelector('.status-context');
-    status.setStatus('Handled key: down', 'idle');
-    await status.updateComplete;
-    const routineOpacity = getComputedStyle(
-      status.shadowRoot.querySelector('#status-root')
-    ).opacity;
-    status.setStatus('Fetch failed', 'error');
-    await status.updateComplete;
-    await new Promise(requestAnimationFrame);
-    const errorOpacity = getComputedStyle(status.shadowRoot.querySelector('#status-root')).opacity;
-    const contextDisplay = getComputedStyle(context).display;
-    status.setStatus('', 'idle');
-    await status.updateComplete;
-    return { routineOpacity, errorOpacity, contextDisplay };
-  });
-  assert.equal(footer.routineOpacity, '0', `${name}: routine status stays out of view`);
-  assert.equal(footer.errorOpacity, '1', `${name}: errors remain visible`);
-  assert.equal(
-    footer.contextDisplay,
-    'none',
+  await expect(
+    page.locator('.status-context'),
     `${name}: duplicate address and route stay out of view`
-  );
-  const footerBefore = await page.locator('.status-bar').screenshot();
-  await page.evaluate(async () => {
-    const status = document.querySelector('#status');
-    status.setStatus('Fetched and loaded another deck', 'ok');
-    document.querySelector('#route-label').textContent = 'Network — another.example';
-    document.querySelector('#active-url-label').textContent = 'wap://another.example/about';
-    await status.updateComplete;
-  });
-  const footerAfter = await page.locator('.status-bar').screenshot();
-  assert.ok(
-    footerBefore.equals(footerAfter),
-    `${name}: routine navigation must not change the footer`
-  );
-  const navigationLayout = await page.evaluate(async () => {
-    const main = document.querySelector('.browser-main');
-    const bar = document.querySelector('#navigation-phase-bar');
-    const lcd = document.querySelector('#viewport');
-    const measure = () => {
-      const { width, height } = lcd.getBoundingClientRect();
-      return { width, height };
-    };
-    const before = measure();
-    bar.dataset.navigationState = 'error';
-    bar.querySelector('#navigation-recovery').hidden = false;
-    bar.hidden = false;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const during = measure();
-    const overlapsStage =
-      main.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 0.5;
-    const coversFirstRow =
-      document.querySelector('.stage-heading').getBoundingClientRect().bottom >
-      lcd.getBoundingClientRect().top;
-    bar.hidden = true;
-    bar.querySelector('#navigation-recovery').hidden = true;
-    return { before, during, overlapsStage, coversFirstRow };
-  });
+  ).toBeHidden();
+  for (const [level, text] of [
+    ['routine', 'Snapshot refreshed.'],
+    ['notice', 'Script alert: "Hi"'],
+    ['error', 'Error: ' + 'long '.repeat(1000)]
+  ]) {
+    await waves.postStatus(text, level);
+    await expect(waves.control('status')).toHaveAttribute('data-level', level);
+    await expect(waves.control('statusMessage')).toBeVisible();
+    const { height } = await waves.control('status').boundingBox();
+    assert.ok(height <= 28, `${name}: ${level} stays on one line`);
+  }
+  await waves.openExample('basic'); // a load clears the error, which would hide the Health result below
+  const rectOf = (locator) =>
+    locator.evaluate((element) => element.getBoundingClientRect().toJSON());
+  const lcdSize = async () => {
+    const { width, height } = await rectOf(waves.control('deck'));
+    return { width, height };
+  };
+  const before = await lcdSize();
+  await waves.forceFailure();
+  const during = await lcdSize();
+  const main = await rectOf(page.locator('.browser-main'));
+  const bar = await rectOf(waves.control('failure'));
+  const heading = await rectOf(page.locator('.stage-heading'));
+  const lcd = await rectOf(waves.control('deck'));
+  await waves.clearForcedFailure();
+  const navigationLayout = {
+    before,
+    during,
+    overlapsStage: main.bottom > bar.top + 0.5,
+    coversFirstRow: heading.bottom > lcd.top
+  };
   assert.deepEqual(
     navigationLayout.during,
     navigationLayout.before,
@@ -429,22 +378,22 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   );
   const handsetScreenshot = `${name}-handset-window-100-percent.png`;
   await page.screenshot({ path: path.join(outputDir, handsetScreenshot), fullPage: false });
-  await page.locator('#btn-inspector').click();
+  await waves.openTools();
   await openAllDisclosures(page);
   const developerToolsCommandFeedback =
     name === 'default'
-      ? await assertDeveloperToolsCommandFeedback(page, `${name}: developer tools commands`)
+      ? await assertDeveloperToolsCommandFeedback(page, `${name}: Tools commands`)
       : null;
   const developerToolsPanels = await assertDeveloperToolsPanelContainment(
     page,
-    `${name}: developer tools visual`,
+    `${name}: Tools visual`,
     { requireVerticalScroll: name === 'minimum' }
   );
   await activateDeveloperToolsTab(page, 'overview');
   await page.evaluate(() => {
     document.querySelector('.developer-tools-panel:not([hidden])')?.scrollTo(0, 0);
   });
-  await assertStatusRegionsDoNotOverlap(page, `${name}: developer tools visual`);
+  await assertStatusRegionsDoNotOverlap(page, `${name}: Tools visual`);
   const developerToolsScreenshot = `${name}-developer-tools-window-100-percent.png`;
   await page.screenshot({ path: path.join(outputDir, developerToolsScreenshot), fullPage: false });
   return {
@@ -460,16 +409,10 @@ const captureDefaultVisual = async (page, name, dimensions) => {
 };
 
 const assertRecoveryActionsVisible = async (page, name, checkFocus) => {
-  const recoveryLayout = await page.evaluate(async () => {
-    const bar = document.querySelector('#navigation-phase-bar');
-    const recovery = document.querySelector('#navigation-recovery');
-    bar.hidden = false;
-    bar.dataset.navigationState = 'error';
-    recovery.hidden = false;
-    document.querySelector('#navigation-error-title').textContent = 'gateway · GATEWAY_TIMEOUT';
-    document.querySelector('#navigation-error-message').textContent = 'Navigation failed';
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const buttons = [...recovery.querySelectorAll('button')].map((button) => {
+  const waves = createWavesPage(page);
+  await waves.forceFailure({ title: 'gateway · GATEWAY_TIMEOUT', message: 'Navigation failed' });
+  const recoveryLayout = await waves.control('failure').evaluate((bar) => {
+    const buttons = [...bar.querySelectorAll('button')].map((button) => {
       const rect = button.getBoundingClientRect();
       return {
         id: button.id,
@@ -482,10 +425,7 @@ const assertRecoveryActionsVisible = async (page, name, checkFocus) => {
     return { buttons, width: innerWidth, height: innerHeight };
   });
   const focusEvidence = checkFocus ? await checkFocus() : null;
-  await page.evaluate(() => {
-    document.querySelector('#navigation-phase-bar').hidden = true;
-    document.querySelector('#navigation-recovery').hidden = true;
-  });
+  await waves.clearForcedFailure();
   for (const button of recoveryLayout.buttons) {
     assert.ok(
       button.right > button.left && button.bottom > button.top,
@@ -564,7 +504,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
       targets: violation.nodes.map((node) => node.target.join(' '))
     }))
   );
-  assert.deepEqual(violations, [], `${width}px detached developer tools: rendered axe audit`);
+  assert.deepEqual(violations, [], `${width}px detached Tools window: rendered axe audit`);
 
   await openAllDisclosures(page);
   const focusEvidence = {};
@@ -578,7 +518,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
   }
   const panels = await assertDeveloperToolsPanelContainment(
     page,
-    `${width}px detached developer tools`
+    `${width}px detached Tools window`
   );
   await activateDeveloperToolsTab(page, 'overview');
 
@@ -589,7 +529,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
   assert.equal(
     layout.horizontalOverflow,
     false,
-    `${width}px detached developer tools: no horizontal overflow`
+    `${width}px detached Tools window: no horizontal overflow`
   );
   const screenshot = `developer-tools-${width}px.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
@@ -612,6 +552,7 @@ const resolveBaseRevision = async () => {
 };
 
 const auditRenderedPage = async (page, name, windowEvidence) => {
+  const waves = createWavesPage(page);
   const recovery = await assertRecoveryActionsVisible(page, name + ' at 200%', () =>
     checkKeyboard(
       page,
@@ -767,7 +708,7 @@ const auditRenderedPage = async (page, name, windowEvidence) => {
     );
   };
   await check('welcome-overview', { panel: 'overview' });
-  await page.locator('#btn-reload').focus();
+  await waves.control('reload').focus();
   await page.evaluate(() => {
     window.scrollTo(0, 0);
     document.querySelector('.utility-rail-body')?.scrollTo(0, 0);
@@ -776,13 +717,13 @@ const auditRenderedPage = async (page, name, windowEvidence) => {
   const screenshot = `${name}-window-200-percent.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
 
-  await page.locator('#btn-inspector').click();
+  await waves.closeTools();
   await check('welcome', {});
-  await page.locator('#btn-mode-network').click();
+  await waves.switchRoute('network');
   await check('network-handset', { network: true, stage: 'handset' });
-  await page.locator('#btn-mode-local').click();
+  await waves.switchRoute('bundled');
   await check('handset', { stage: 'handset' });
-  await page.locator('#btn-inspector').click();
+  await waves.openTools();
   for (const panel of panelNames) {
     await activateDeveloperToolsTab(page, panel);
     await check('handset-' + panel, { stage: 'handset', panel });
@@ -823,39 +764,47 @@ try {
   }
 
   browser = await chromium.launch({ headless: true });
-  await checkResponsiveShell(browser, baseUrl, waitForReady);
+  await checkResponsiveShell(browser, baseUrl);
   await checkHandsetViewport(browser, baseUrl);
   await checkNavigationDetails(browser, baseUrl);
   const shortcutPage = await browser.newPage();
+  const shortcutWaves = createWavesPage(shortcutPage);
   try {
     await shortcutPage.goto(new URL('browser-story.html', baseUrl).href);
-    await waitForReady(shortcutPage);
+    await shortcutWaves.waitForLoaded();
     const shortcut = await shortcutPage.evaluate(() =>
       /Mac/i.test(navigator.platform) ? 'Meta+Alt+i' : 'Control+Shift+i'
     );
-    const tab = shortcutPage.getByRole('tab', { name: 'Inspector', exact: true });
-    for (const from of ['closed drawer', 'Runtime tab']) {
-      if (from === 'Runtime tab') {
-        await shortcutPage.getByRole('tab', { name: 'Runtime' }).click();
-      } else {
-        assert.equal(
-          await shortcutPage.locator('#btn-inspector').getAttribute('aria-expanded'),
-          'false'
-        );
-      }
-      await shortcutPage.locator('#viewport').focus();
+    const tools = shortcutWaves.control('tools');
+    assert.equal(await tools.getAttribute('aria-expanded'), 'false');
+    for (const expanded of ['true', 'false']) {
+      await shortcutWaves.control('deck').focus();
       await shortcutPage.keyboard.press(shortcut);
-      assert.equal(await tab.getAttribute('aria-selected'), 'true', from);
-      assert.ok(await tab.evaluate((el) => el === document.activeElement), from);
-      assert.ok(await shortcutPage.getByRole('tabpanel', { name: 'Inspector' }).isVisible(), from);
-      assert.equal(
-        await shortcutPage.locator('[data-engine-debug-value="status"]').innerText(),
-        'Off',
-        from
-      );
-      assert.ok(await shortcutPage.locator('#btn-engine-debug-start').isEnabled(), from);
-      assert.ok(await shortcutPage.locator('#btn-engine-debug-stop').isDisabled(), from);
+      assert.equal(await tools.getAttribute('aria-expanded'), expanded);
     }
+    // The shortcut hides the control that had focus, so focus moves to Tools.
+    for (const [from, open, control, expanded] of [
+      ['Preferences', shortcutWaves.openPreferences, 'preferencesSave', 'true'],
+      ['a tab', () => shortcutWaves.openTools('events'), 'toolsTab', 'false']
+    ]) {
+      await open();
+      await shortcutWaves.control(control).focus();
+      await shortcutPage.keyboard.press(shortcut);
+      // The browser takes focus from a hidden control when it next draws the page.
+      await shortcutPage.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      assert.equal(await tools.getAttribute('aria-expanded'), expanded, from);
+      assert.ok(await tools.evaluate((el) => el === document.activeElement), from);
+    }
+    // Showing the panel does not start recording events.
+    await shortcutWaves.openTools('events');
+    assert.equal(
+      await shortcutPage.locator('[data-engine-debug-value="status"]').innerText(),
+      'Off'
+    );
+    assert.ok(await shortcutPage.locator('#btn-engine-debug-start').isEnabled());
+    assert.ok(await shortcutPage.locator('#btn-engine-debug-stop').isDisabled());
   } finally {
     await shortcutPage.close();
   }
@@ -870,7 +819,7 @@ try {
       await page.goto(browserStoryUrl(baseUrl), {
         waitUntil: 'domcontentloaded'
       });
-      await waitForReady(page);
+      await createWavesPage(page).waitForLoaded();
       responsiveEvidence[width] = await captureResponsiveVisual(page, width);
     } finally {
       await context.close();
@@ -904,7 +853,7 @@ try {
       await page.goto(browserStoryUrl(baseUrl), {
         waitUntil: 'domcontentloaded'
       });
-      await waitForReady(page);
+      await createWavesPage(page).waitForLoaded();
       visualEvidenceAt100Percent[name] = await captureDefaultVisual(page, name, dimensions);
     } finally {
       await context.close();
@@ -927,7 +876,7 @@ try {
       await page.goto(browserStoryUrl(baseUrl), {
         waitUntil: 'domcontentloaded'
       });
-      await waitForReady(page);
+      await createWavesPage(page).waitForLoaded();
       await openAllDisclosures(page);
       windowEvidence[name] = await auditRenderedPage(page, name, dimensions);
       await context.tracing.stop();

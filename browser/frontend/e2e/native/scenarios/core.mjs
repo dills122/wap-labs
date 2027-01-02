@@ -269,6 +269,68 @@ const postHistory = Object.freeze({
   }
 });
 
+const formRecovery = Object.freeze({
+  id: 'FORM-NATIVE-001',
+  suite: 'smoke',
+  name: 'Failed Load and Retry protect the draft until Return restores form editing',
+  secretBearing: false,
+  async run(context) {
+    const { waves, origin, signal } = context;
+    const form = 'wap://localhost/examples/preferences.wml';
+    await prepare(context);
+    await waves.openWapUrl(form);
+    await waves.waitForDeckText('[Alias: GUEST]');
+    await waves.pressFocusedKey('X');
+    const draft = await waves.waitForDeckText('[Alias: GUESTX]');
+    context.observe({ phase: 'form-ready' });
+
+    await waves.openWapUrl('wap://localhost/e2e/navigation/form-recovery-a1/invalid.wmlc');
+    await waves.waitForStatus('Deck parse failed:');
+    const first = await waves.readNavigationFailure();
+    assert.ok(first.displayed && first.correlation);
+    const before = await origin.readCounter('requests_total', { signal });
+    context.observe({ phase: 'recovery-ready' });
+    await waves.pressFocusedKey('Q');
+    assert.equal(await waves.waitForDeckText('Layout: Compact'), draft, 'Failed Load leaked typing into the form');
+    await waves.retryNavigation();
+    await waves.waitForStatus('Deck parse failed:');
+    const retry = await waves.readNavigationFailure();
+    assert.ok(retry.displayed && retry.correlation !== first.correlation);
+    await waves.pressFocusedKey('Y');
+    assert.equal(await waves.waitForDeckText('Layout: Compact'), draft, 'Retry leaked typing into the form');
+    await waves.clickNavigationErrorTitle();
+    await waves.pressFocusedKey('K');
+    assert.equal(await waves.waitForDeckText('Layout: Compact'), draft, 'Error heading leaked typing into the form');
+
+    assert.ok(await waves.isErrorDisplayed(), 'Exercise Return while the retry error is visible');
+    await waves.returnToDeck();
+    await waves.waitForAddress(form);
+    // Sample immediately. Waiting could let another message replace the error.
+    assert.equal(await waves.isErrorDisplayed(), false, 'Return left the retry error on the form');
+    await waves.pressFocusedKey('Z');
+    await waves.waitForDeckText('[Alias: GUESTXZ]');
+    await waves.pressSoftkey('down');
+    await waves.pressSoftkey('select');
+    await waves.pressFocusedKey('ArrowDown');
+    await waves.waitForDeckText('[Layout: Roomy]');
+    await waves.pressFocusedKey('Escape');
+    await waves.waitForDeckText('[Layout: Compact]');
+    await waves.pressSoftkey('select');
+    await waves.pressFocusedKey('ArrowDown');
+    await waves.waitForDeckText('[Layout: Roomy]');
+    await waves.pressSoftkey('select');
+    await waves.pressSoftkey('down');
+    await waves.pressSoftkey('select');
+    await waves.waitForDeckText('Alias: GUESTXZ Layout: roomy');
+    await waves.goBack();
+    await waves.waitForDeckText('[Alias: GUESTXZ] Layout: [Layout: Roomy]');
+    context.observe({ phase: 'recovered' });
+    await origin.waitForExactlyOne('requests_total', before, { signal });
+    context.observe({ phase: 'origin-confirmed' });
+    pass(context, 'form recovery and selection', 'Only Retry fetched while Return, edit, review and Back stayed local');
+  }
+});
+
 export const CORE_SCENARIOS = Object.freeze([
   boot,
   transport,
@@ -276,6 +338,7 @@ export const CORE_SCENARIOS = Object.freeze([
   hybridBack,
   reload,
   postHistory,
+  formRecovery,
   errorRecovery,
   requestBound
 ]);

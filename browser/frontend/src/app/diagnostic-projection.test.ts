@@ -8,8 +8,10 @@ import {
   projectRuntimeSnapshot,
   projectSessionState,
   projectTimelineDetails,
-  projectTransportResponse
+  projectTransportResponse,
+  SAFE_HOST_STATUS_MESSAGES
 } from './diagnostic-projection';
+import { WAVES_COPY } from './waves-copy';
 
 const SECRET_VALUES = [
   'userinfo-secret',
@@ -41,8 +43,10 @@ describe('diagnostic projection', () => {
       'Error: Malformed XML.'
     );
     expect(projectHostStatus('Health: internal-error-secret', 'loaded')).toBe('Health: completed.');
-    expect(projectHostStatus('Rendered current card.', 'loaded')).toBe('Rendered current card.');
-    expect(projectHostStatus('Rendered current card', 'loaded')).toBe('Navigation: loaded');
+    expect(projectHostStatus('Rendered the current card.', 'loaded')).toBe(
+      'Rendered the current card.'
+    );
+    expect(projectHostStatus('Rendered the current card', 'loaded')).toBe('Navigation: loaded');
     expect(projectHostStatus('Healthcheck: internal-error-secret', 'error')).toBe(
       'Navigation: error'
     );
@@ -54,6 +58,34 @@ describe('diagnostic projection', () => {
   it('reports a rejected raw WML load even when the previous deck is still loaded', () => {
     const message = 'Error: Invalid WML 1.3 DTD: undeclared element <private-element>';
     expect(projectHostStatus(message, 'loaded')).toBe('Error: Action failed.');
+  });
+
+  it('shows the gateway warning while the strip does, without the address secrets or the raw reason', () => {
+    const { gatewayCheckFailed, networkUnavailable, snapshotRefreshed } = WAVES_COPY.status;
+    const warning = gatewayCheckFailed(
+      'http://alice:userinfo-secret@example.test/?pin=pin-0000',
+      'internal-error-secret'
+    );
+    const projected = projectHostStatus(snapshotRefreshed, 'loaded', warning);
+    expect(projected).toBe(
+      gatewayCheckFailed('http://example.test/?pin=%5Bredacted%5D', networkUnavailable)
+    );
+    expectSecretsAbsent(projected);
+    expect(projectHostStatus(warning, 'loaded', '')).toBe('Navigation: loaded');
+    expect(projectHostStatus('x', 'loaded', WAVES_COPY.status.scriptDialogAlert(warning))).toBe(
+      'Navigation: loaded'
+    );
+  });
+
+  it.each([
+    'rawWmlLoaded',
+    'renderedCurrentCard',
+    'snapshotRefreshed',
+    'clearedExternalIntent',
+    'exportedTimeline',
+    'clearedTimeline'
+  ] as const)('keeps the safe status %s when its wording changes', (key) => {
+    expect(SAFE_HOST_STATUS_MESSAGES.has(WAVES_COPY.status[key])).toBe(true);
   });
 
   it('removes URL userinfo and sensitive query values without redacting near-miss names', () => {

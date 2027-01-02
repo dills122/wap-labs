@@ -1,5 +1,4 @@
 export type KeyboardIntent =
-  | { type: 'toggle-dev-tools' }
   | { type: 'engine-key'; key: 'up' | 'down' | 'enter' }
   | { type: 'navigate-back' }
   | { type: 'none' };

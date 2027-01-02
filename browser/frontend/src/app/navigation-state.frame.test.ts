@@ -24,12 +24,7 @@ const load = (
   machine: ReturnType<typeof createNavigationStateMachine>,
   url: string,
   followExternalIntent = false
-) =>
-  machine.loadTransportUrl({
-    url,
-    source: 'user',
-    followExternalIntent
-  });
+) => machine.loadTransportUrl({ cause: 'event', url, source: 'user', followExternalIntent });
 
 const fetchOkFor = (url: string): FetchResponse => {
   const response = fetchOk({ finalUrl: url });
@@ -67,7 +62,7 @@ describe('navigation-state frame sequencing', () => {
     );
 
     await load(machine, 'http://example.test/start.wml');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
 
     expect(sequence).toEqual(['engine-load', 'frame:loaded', 'engine-input', 'frame:after-input']);
     expect(publishedCards).toEqual(['loaded', 'after-input']);
@@ -106,6 +101,48 @@ describe('navigation-state frame sequencing', () => {
     expect(publishedCards).toEqual(['after-timer']);
   });
 
+  it('hands on with each frame what its operation was called with', async () => {
+    const causes: unknown[] = [];
+    let opened = 0;
+    let handled = true;
+    const on = (activeCardId: string, externalNavigationIntent?: string) =>
+      frame({ activeCardId, externalNavigationIntent, lastBackNavigationHandled: handled });
+    const machine = createNavigationStateMachine(
+      createHostClientMock({
+        fetchDeck: async ({ url }) => fetchOkFor(url),
+        // The first deck follows a link as it opens, so that one load publishes two frames.
+        engineLoadDeckContextFrame: async () =>
+          on(`card-${(opened += 1)}`, opened === 1 ? 'http://example.test/next.wml' : undefined),
+        engineHandleKeyFrame: async () => on('key'),
+        engineHandleInputFrame: async () => on('input'),
+        engineAdvanceTimeMsFrame: async () => on('timer'),
+        engineNavigateBackFrame: async () => on('back')
+      }),
+      'http://seed.test',
+      { onFrame: ({ snapshot }, cause) => causes.push([snapshot.activeCardId, cause]) }
+    );
+    const url = 'http://example.test/start.wml';
+    await machine.loadTransportUrl({ url, source: 'user', followExternalIntent: true, cause: 1 });
+    await machine.applyEngineKey('enter', 2);
+    await machine.applyEngineInput({ type: 'key', key: 'enter' }, 3);
+    await machine.applyEngineTimerTick(100);
+    await machine.navigateBackWithFallback(4);
+    handled = false;
+    // The engine has nothing to go back to, so the host fetches the page again.
+    await machine.navigateBackWithFallback(5);
+    await load(machine, 'http://example.test/other.wml');
+    expect(causes).toEqual([
+      ['card-1', 1],
+      ['card-2', 1],
+      ['key', 2],
+      ['input', 3],
+      ['timer', 'event'],
+      ['back', 4],
+      [expect.any(String), 5],
+      ['card-4', 'event']
+    ]);
+  });
+
   it('publishes only the restored card frame for host-history Back', async () => {
     const publishedCards: string[] = [];
     const transitions: string[] = [];
@@ -140,12 +177,12 @@ describe('navigation-state frame sequencing', () => {
     );
 
     await load(machine, 'http://example.test/a.wml');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
     await load(machine, 'http://example.test/b.wml');
     publishedCards.length = 0;
     transitions.length = 0;
 
-    await expect(machine.navigateBackWithFallback()).resolves.toBe('host');
+    await expect(machine.navigateBackWithFallback('event')).resolves.toBe('host');
 
     expect(transitions).toEqual(['back:no-op', 'load:a-home', 'card:a-details']);
     expect(publishedCards).toEqual(['a-details']);

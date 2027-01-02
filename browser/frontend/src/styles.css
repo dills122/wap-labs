@@ -1,6 +1,6 @@
 /* Hallmark · genre: modern-minimal · macrostructure: Map / Diagram · shell knobs: map=command-bar→stage→status, developer-tools=docked-toolbox, guest=reference-view
- * theme: custom · vibe: "mature native craft, reduced chrome, precise simulator" · canvas: oklch(92.52% 0.0045 214.33) · accent: oklch(51.5% 0.0864 190.62)
- * display: native system UI · body: native system UI · axes: light / system-native / chromatic-teal ~191deg
+ * theme: custom · vibe: "mature native craft, reduced chrome, precise simulator" · canvas: --waves-stage · accent: --waves-signal
+ * display: native system UI · body: native system UI · axes: night and day / system-native / chromatic-teal
  * studied: no · context: explicit · design-system: design.md · designed-as-app · v1.1.0
  */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
@@ -10,6 +10,7 @@
 @import './developer-tools.css';
 @import './styles/soundings-toolbar-feedback.css';
 @import './styles/soundings-case.css';
+@import './styles/strip.css';
 
 :root {
   font-family: var(--font-body);
@@ -558,16 +559,6 @@ summary {
   grid-column: 1 / -1;
 }
 
-.preferences-save-status {
-  align-self: center;
-  color: var(--status-ok-text);
-  font-weight: 600;
-}
-
-.preferences-save-status:empty {
-  display: none;
-}
-
 .reset-confirmation {
   margin-block-start: var(--space-md);
   align-items: center;
@@ -575,6 +566,13 @@ summary {
 
 .reset-confirmation[hidden] {
   display: none;
+}
+
+/* Without these a dialog gets the browser's own white, black and grey. */
+#favorite-import-conflict {
+  border-color: var(--host-border);
+  color: var(--host-text);
+  background: var(--color-surface-raised);
 }
 
 .reset-confirmation p {
@@ -589,11 +587,6 @@ html[data-reduced-motion='true'] *::after {
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-}
-
-html[data-high-contrast='true'] {
-  --host-border: currentColor;
-  --host-border-strong: currentColor;
 }
 
 .handset-stage {
@@ -728,6 +721,16 @@ html[data-high-contrast='true'] {
   border-color: var(--host-accent-hover);
   color: var(--color-accent-ink);
   background: var(--host-accent);
+}
+
+/* Chromium paints a Canvas plate behind text in forced colours, which would hide a HighlightText
+   label. The toolbar sets its own pair in soundings-toolbar-feedback.css. */
+@media (forced-colors: active) {
+  .btn.primary,
+  #btn-start-tour {
+    --host-accent: ButtonFace;
+    --color-accent-ink: ButtonText;
+  }
 }
 
 body:not([data-boot-phase='deck-ready']) .reference-view,
@@ -1060,36 +1063,6 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.toast {
-  pointer-events: none;
-  overflow-wrap: anywhere;
-  position: fixed;
-  right: var(--space-md);
-  bottom: calc(30px + var(--space-md));
-  z-index: var(--z-toast);
-  max-width: min(24rem, calc(100vw - 2rem));
-  padding: var(--space-sm) var(--space-md);
-  border: var(--rule-hair) solid var(--host-border-strong);
-  border-radius: var(--radius-panel);
-  color: var(--host-text);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-toast);
-}
-
-.toast-error {
-  border-color: var(--color-danger);
-  background: var(--toast-error-bg);
-}
-
-.toast-ok {
-  border-color: var(--host-accent);
-  background: var(--toast-ok-bg);
-}
-
-.toast-hidden {
-  display: none;
-}
-
 .status-bar {
   position: relative;
   display: grid;
@@ -1117,20 +1090,13 @@ pre {
 
 .status-primary,
 .status-context,
-.status-controls,
-.status-connection {
+.status-controls {
   min-width: 0;
 }
 
 .status-primary {
   grid-area: primary;
-  padding: var(--space-2xs) var(--space-md);
-  overflow: hidden;
-}
-
-.status-connection,
-.status-connection wv-status-panel {
-  width: 100%;
+  padding: 0 var(--space-md);
   overflow: hidden;
 }
 
@@ -1328,8 +1294,7 @@ pre {
   }
 
   .btn.primary:hover:not(:disabled),
-  #btn-start-tour:hover:not(:disabled),
-  .softkey-row #btn-enter:hover:not(:disabled) {
+  #btn-start-tour:hover:not(:disabled) {
     color: var(--color-accent-ink);
     background: var(--host-accent-hover);
   }
@@ -1345,18 +1310,14 @@ pre {
     padding: var(--space-3xs) var(--space-sm);
   }
 
+  /* Leave the picker on its own row until the handset and drawer fit side by side. */
   .nav-toolbar {
-    grid-template-columns: auto auto minmax(12rem, 1fr) auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   }
 
   .history-control,
-  .omnibox,
   .application-control {
     order: initial;
-  }
-
-  .omnibox {
-    grid-column: auto;
   }
 
   .handset-stage {
@@ -1365,6 +1326,15 @@ pre {
 }
 
 @media (min-width: 55rem) {
+  .nav-toolbar {
+    grid-template-columns: auto auto minmax(0, 1fr) max-content max-content auto;
+  }
+
+  .omnibox {
+    grid-column: auto;
+    order: initial;
+  }
+
   .browser-main:has(.utility-rail-panel[open]) {
     grid-template-columns: minmax(0, 1fr) clamp(24rem, 42vw, 36rem);
   }
@@ -1466,7 +1436,7 @@ pre {
   }
 
   .status-primary {
-    padding: var(--space-2xs) var(--space-xs);
+    padding: 0 var(--space-xs);
   }
 
   .status-controls {

@@ -28,18 +28,20 @@ describe('navigation-state history behavior', () => {
     const machine = createNavigationStateMachine(host, 'http://seed.test');
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: false
     });
     expect(machine.getHistoryState().index).toBe(1);
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('failed');
     expect(machine.getHistoryState().index).toBe(1);
     expect(machine.getSessionState().navigationStatus).toBe('error');
@@ -65,12 +67,13 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('engine');
     expect(machine.getHistoryState().index).toBe(0);
     expect(machine.getHistoryState().entries[0]?.activeCardId).toBe('home');
@@ -102,12 +105,13 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('engine');
     expect(fetchCalls).toEqual(['http://example.test/a.wml']);
@@ -129,7 +133,7 @@ describe('navigation-state history behavior', () => {
       'http://seed.test'
     );
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('engine');
     expect(machine.getSessionState().activeCardId).toBe('home');
@@ -157,17 +161,19 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: true
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: true
     });
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('host');
     expect(fetchCalls.at(-1)).toBe('http://example.test/a.wml');
     expect(machine.getHistoryState().index).toBe(0);
@@ -224,18 +230,19 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
 
     expect(machine.getHistoryState().entries.map((entry) => entry.activeCardId)).toEqual([
       'home',
       'menu'
     ]);
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('engine');
     expect(backwardCardCalls).toEqual(['home']);
@@ -258,6 +265,7 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/results.wml',
       method: 'POST',
       headers: { Accept: 'text/vnd.wap.wml' },
@@ -286,12 +294,13 @@ describe('navigation-state history behavior', () => {
       }
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/next.wml',
       source: 'user',
       followExternalIntent: false
     });
 
-    await expect(machine.navigateBackWithFallback()).resolves.toBe('host');
+    await expect(machine.navigateBackWithFallback('event')).resolves.toBe('host');
 
     const replay = fetchRequests.at(-1);
     expect(replay).toMatchObject({
@@ -338,13 +347,14 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
 
     const countAfterLoad = sessions.length;
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('none');
     expect(sessions.length).toBe(countAfterLoad);
@@ -386,12 +396,14 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: false
@@ -403,7 +415,7 @@ describe('navigation-state history behavior', () => {
       'home-b'
     ]);
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('host');
     expect(navigateToCardCalls).toEqual(['details-a']);
     expect(machine.getSessionState().activeCardId).toBe('details-a');
@@ -438,11 +450,13 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: false
@@ -454,7 +468,7 @@ describe('navigation-state history behavior', () => {
     }
     previousEntry.activeCardId = undefined;
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('host');
     expect(machine.getHistoryState().index).toBe(0);
     expect(machine.getHistoryState().entries[0]?.activeCardId).toBe('home-a');
@@ -479,18 +493,20 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: false
     });
 
     events.length = 0;
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('host');
     expect(events).toContain('load-transport-url');
@@ -504,11 +520,13 @@ describe('navigation-state history behavior', () => {
     const machine = createNavigationStateMachine(createHostClientMock(), 'http://seed.test');
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/repeat.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/repeat.wml',
       source: 'user',
       followExternalIntent: false
@@ -558,13 +576,15 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
+    await machine.applyEngineKey('enter', 'event');
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -576,11 +596,11 @@ describe('navigation-state history behavior', () => {
       'a-3',
       'b-1'
     ]);
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a-3');
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a-2');
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a-1');
     expect(navigationUrls.slice(-3)).toEqual([
       'http://example.test/a.wml#a-3',
@@ -644,18 +664,23 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
-    await machine.applyEngineInput({
-      type: 'activate-action',
-      frameId: 'frame-a',
-      actionId: 'do:repeat'
-    });
+    await machine.applyEngineKey('enter', 'event');
+    await machine.applyEngineInput(
+      {
+        type: 'activate-action',
+        frameId: 'frame-a',
+        actionId: 'do:repeat'
+      },
+      'event'
+    );
     await machine.applyEngineTimerTick(100);
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -668,13 +693,13 @@ describe('navigation-state history behavior', () => {
       'a',
       'b'
     ]);
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a');
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a');
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a');
-    expect(await machine.navigateBackWithFallback()).toBe('host');
+    expect(await machine.navigateBackWithFallback('event')).toBe('host');
     expect(machine.getSessionState().activeCardId).toBe('a');
   });
 
@@ -698,16 +723,17 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
+    await machine.applyEngineKey('enter', 'event');
 
-    expect(await machine.navigateBackWithFallback()).toBe('engine');
+    expect(await machine.navigateBackWithFallback('event')).toBe('engine');
     expect(machine.getHistoryState().index).toBe(1);
-    expect(await machine.navigateBackWithFallback()).toBe('engine');
+    expect(await machine.navigateBackWithFallback('event')).toBe('engine');
     expect(machine.getHistoryState().index).toBe(0);
   });
 
@@ -748,12 +774,13 @@ describe('navigation-state history behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/context.wml',
       source: 'user',
       followExternalIntent: false
     });
-    await machine.applyEngineKey('enter');
-    await machine.applyEngineKey('down');
+    await machine.applyEngineKey('enter', 'event');
+    await machine.applyEngineKey('down', 'event');
 
     expect(machine.getHistoryState()).toEqual({
       entries: [

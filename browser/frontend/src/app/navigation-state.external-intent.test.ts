@@ -39,6 +39,7 @@ describe('navigation-state external intent behavior', () => {
     const machine = createNavigationStateMachine(host, 'http://seed.test', {}, 2);
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -97,6 +98,7 @@ describe('navigation-state external intent behavior', () => {
     });
 
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -165,6 +167,7 @@ describe('navigation-state external intent behavior', () => {
     const machine = createNavigationStateMachine(host, 'http://seed.test');
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -210,6 +213,7 @@ describe('navigation-state external intent behavior', () => {
     const machine = createNavigationStateMachine(host, 'http://seed.test');
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true

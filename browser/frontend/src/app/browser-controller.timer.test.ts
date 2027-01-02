@@ -16,7 +16,6 @@ const createRefs = (): BrowserShellRefs => {
   const timelineEl = document.createElement('pre');
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -37,11 +36,7 @@ const createRefs = (): BrowserShellRefs => {
   const localExampleDescriptionEl = document.createElement('p');
   const localExampleGoalEl = document.createElement('p');
   const localExampleTestingAcEl = document.createElement('ul');
-  const statusEl = {
-    setStatus: () => {
-      // no-op
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  const statusEl = document.createElement('div');
 
   return {
     wmlInput,
@@ -56,7 +51,6 @@ const createRefs = (): BrowserShellRefs => {
     timelineEl,
     activeUrlLabelEl,
     devDrawerEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -154,7 +148,7 @@ describe('BrowserController local timer behavior', () => {
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
     presenter.setSessionState(initialSession);
-    presenter.setSnapshot(snapshot({ activeCardId: 'home', focusedLinkIndex: 0 }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', focusedLinkIndex: 0 }));
     await controllerPrivates(controller).tickEngineTimerRuntime();
 
     expect(engineRender).not.toHaveBeenCalled();

@@ -22,7 +22,7 @@ const CONTROL_COMMANDS = {
   'app.add-favorite': '#btn-add-favorite',
   'app.library': '#btn-library',
   'app.preferences': '#btn-preferences',
-  'app.inspector': '#devtools-tab-inspector',
+  'app.tools': '#btn-inspector',
   'app.help': '#btn-welcome-toggle',
   'app.import-favorites': '#btn-import-favorites',
   'app.export-favorites': '#btn-export-favorites'
@@ -74,6 +74,19 @@ export const isFocusedEditingTarget = (
     return false;
   }
   return Boolean(candidate.closest('input, select, textarea, [contenteditable="true"]'));
+};
+
+const clickedControl = (
+  event: Event
+): { commandId: ControlCommandId; control: HTMLElement } | undefined => {
+  if (!(event.target instanceof Element)) return undefined;
+  for (const [commandId, selector] of Object.entries(CONTROL_COMMANDS) as Array<
+    [ControlCommandId, string]
+  >) {
+    const control = event.target.closest<HTMLElement>(selector);
+    if (control) return { commandId, control };
+  }
+  return undefined;
 };
 
 export class ApplicationCommandBridge {
@@ -193,20 +206,10 @@ export class ApplicationCommandBridge {
   }
 
   private readonly handleControlClick = (event: Event): void => {
-    if (!(event.target instanceof Element)) {
-      return;
-    }
-    for (const [commandId, selector] of Object.entries(CONTROL_COMMANDS) as Array<
-      [ControlCommandId, string]
-    >) {
-      const control = event.target.closest(selector);
-      if (!control) {
-        continue;
-      }
-      const source = this.pendingControlSource.get(control) ?? 'frontend-control';
-      this.registry.dispatch(commandId, source);
-      return;
-    }
+    const clicked = clickedControl(event);
+    if (!clicked) return;
+    const source = this.pendingControlSource.get(clicked.control) ?? 'frontend-control';
+    this.registry.dispatch(clicked.commandId, source);
   };
 
   private readonly handleKeydown = (event: Event): void => {
@@ -229,6 +232,10 @@ export class ApplicationCommandBridge {
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    // Holding the keys down must not open and close the panel over and over.
+    if (event.repeat && projected.command.id === 'app.tools') {
+      return;
+    }
     this.request(projected.command.id, 'shortcut');
   };
 }

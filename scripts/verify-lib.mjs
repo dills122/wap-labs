@@ -278,10 +278,17 @@ export const LANES = Object.freeze([
     id: 'browser',
     label: 'Waves browser contracts, host, frontend, and accessibility',
     profiles: ['change', 'full', 'extended'],
-    paths: ['browser/', 'engine-wasm/contracts/', 'transport-rust/src/lib.rs'],
+    paths: [
+      'browser/',
+      'engine-wasm/contracts/',
+      'transport-rust/src/lib.rs',
+      // A unit test holds the message catalog to this table.
+      'docs/waves/BENCH_STATUS_COPY.md'
+    ],
     prerequisites: [
       prerequisite('cargo', 'install the stable Rust toolchain'),
       prerequisite('pnpm', 'run ./scripts/init-refresh.sh'),
+      prerequisite('go', 'install Go 1.25 or newer'),
       workspaceDependencies,
       playwrightChromium('browser/frontend')
     ],
@@ -304,6 +311,15 @@ export const LANES = Object.freeze([
         'browser/frontend',
         'run',
         'test:accessibility:rendered'
+      ]),
+      command('web tests', 'pnpm', ['--dir', 'browser/frontend', 'run', 'test:web']),
+      command('bombadil', 'pnpm', [
+        '--dir',
+        'browser/frontend',
+        'run',
+        'test:bombadil',
+        '--suite',
+        'all'
       ])
     ]
   },

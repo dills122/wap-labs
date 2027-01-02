@@ -83,7 +83,7 @@
               "activeCardId": "home",
               "focusedLinkIndex": 0
             },
-            "statusIncludes": "engine history",
+            "statusIncludes": "Back to the previous card.",
             "traceKinds": ["ACTION_BACK"]
           }
         },
@@ -94,7 +94,7 @@
               "activeCardId": "home",
               "focusedLinkIndex": 0
             },
-            "statusIncludes": "no back history",
+            "statusIncludes": "Nothing to go back to.",
             "traceKinds": ["ACTION_BACK", "ACTION_BACK_EMPTY"]
           }
         }

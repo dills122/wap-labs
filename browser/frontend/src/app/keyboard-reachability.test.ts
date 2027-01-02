@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { registerBrowserComponents } from '../components';
 import { mountBrowserShell } from './browser-shell-template';
 
 // WBP-05 accept criterion: "all browser-owned actions are keyboard reachable
@@ -23,7 +22,6 @@ const expectFocusable = (selector: string): void => {
 describe('keyboard reachability of host-chrome actions', () => {
   it('reaches every navigation-toolbar control', () => {
     document.body.innerHTML = '<div id="app"></div>';
-    registerBrowserComponents();
     mountBrowserShell('wap://localhost/start.wml', 'local');
 
     for (const selector of [
@@ -45,7 +43,6 @@ describe('keyboard reachability of host-chrome actions', () => {
 
   it('reaches Library and Preferences task controls when each surface is open', () => {
     document.body.innerHTML = '<div id="app"></div>';
-    registerBrowserComponents();
     mountBrowserShell('wap://localhost/start.wml', 'local');
 
     const library = document.querySelector<HTMLElement>('#library-surface');
@@ -67,6 +64,7 @@ describe('keyboard reachability of host-chrome actions', () => {
       '#preference-default-mode',
       '#preference-start-behavior',
       '#preference-display-scale',
+      '#preference-theme',
       '#preference-high-contrast',
       '#preference-reduced-motion',
       '#preference-safe-restore',
@@ -82,7 +80,6 @@ describe('keyboard reachability of host-chrome actions', () => {
 
   it('reaches the softkey row', () => {
     document.body.innerHTML = '<div id="app"></div>';
-    registerBrowserComponents();
     mountBrowserShell('wap://localhost/start.wml', 'local');
 
     for (const selector of ['#btn-up', '#btn-enter', '#btn-down']) {
@@ -92,7 +89,6 @@ describe('keyboard reachability of host-chrome actions', () => {
 
   it('reaches persistent display controls and empty-state actions with the inspector closed', () => {
     document.body.innerHTML = '<div id="app"></div>';
-    registerBrowserComponents();
     mountBrowserShell('wap://localhost/start.wml', 'local');
 
     expect(document.querySelector<HTMLDetailsElement>('#utility-rail-panel')?.open).toBe(false);
@@ -111,7 +107,6 @@ describe('keyboard reachability of host-chrome actions', () => {
 
   it('reaches the developer drawer actions once opened, as a keyboard user would open it', () => {
     document.body.innerHTML = '<div id="app"></div>';
-    registerBrowserComponents();
     mountBrowserShell('wap://localhost/start.wml', 'local');
 
     const drawer = document.querySelector<HTMLDetailsElement>('#dev-drawer');

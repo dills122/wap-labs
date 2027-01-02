@@ -3,12 +3,12 @@ import { mountBrowserShell } from './browser-shell-template';
 import { WAVES_CONFIG } from './waves-config';
 
 describe('mountBrowserShell', () => {
-  it('keeps notifications outside the hidden inspector rail', () => {
+  it('keeps the status strip outside the Tools panel', () => {
     document.body.innerHTML = '<div id="app"></div>';
     mountBrowserShell('', 'local');
-    const toast = document.querySelector('#toast');
-    expect(toast).not.toBeNull();
-    expect(toast?.closest('.utility-rail')).toBeNull();
+    const strip = document.querySelector('#status');
+    expect(strip).not.toBeNull();
+    expect(strip?.closest('.utility-rail')).toBeNull();
   });
   afterEach(() => {
     localStorage.clear();
@@ -54,7 +54,7 @@ describe('mountBrowserShell', () => {
 
     const navigationButton = document.querySelector<HTMLButtonElement>('#btn-fetch-url');
 
-    expect(navigationButton?.textContent).toBe('Load');
+    expect(navigationButton?.textContent).toBe('Go');
     expect(navigationButton?.dataset.navigationAction).toBe('go');
   });
 
@@ -165,7 +165,7 @@ describe('mountBrowserShell', () => {
     // Route is read-only display text derived from source + address, not a
     // separate control -- there is no configurable transport route yet.
     expect(routeLabelEl?.tagName).toBe('SPAN');
-    expect(routeLabelEl?.textContent).toBe('Local fixtures');
+    expect(routeLabelEl?.textContent).toBe('Bundled decks');
     // Profile is a static read-only label: profile switching does not exist
     // yet, so it must not be presented as an interactive/functional control.
     expect(profileLabelEl?.tagName).toBe('SPAN');

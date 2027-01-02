@@ -6,6 +6,13 @@ describe('parseBrowserTestHostOptions', () => {
     expect(parseBrowserTestHostOptions(new URLSearchParams())).toEqual({ commandDelaysMs: {} });
   });
 
+  it('reports engine errors as the desktop app does only when asked', () => {
+    expect(parseBrowserTestHostOptions(new URLSearchParams('native-errors'))).toEqual({
+      commandDelaysMs: {},
+      nativeErrors: true
+    });
+  });
+
   it('parses repeated allow-listed command delays', () => {
     const params = new URLSearchParams();
     params.append('host-delay', 'engineSetFocusedInputEditDraftFrame:40');

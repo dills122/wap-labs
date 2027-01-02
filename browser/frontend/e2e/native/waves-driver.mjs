@@ -7,11 +7,17 @@ const SELECTORS = Object.freeze({
   go: '#btn-fetch-url',
   back: '#btn-back',
   reload: '#btn-reload',
+  retry: '#btn-navigation-retry',
+  returnToDeck: '#btn-navigation-return',
   viewport: '#viewport',
-  toast: '#toast',
   status: '#status',
+  statusMessage: '#status #status-root',
+  failureMessage: '#navigation-error-message',
+  announcer: '#live-announcer',
   softkeys: Object.freeze({ up: '#btn-up', select: '#btn-enter', down: '#btn-down' })
 });
+
+const SCRIPT_FAILURE = 'Script error (host binding error):';
 
 const SAME_TASK_SUBMIT_SCRIPT = `
 const finalCharacter = arguments[0];
@@ -49,12 +55,12 @@ if (submission === 'enter') {
 // driver IPC and polling time do not inflate the browser's acknowledgement.
 const INSTALL_STOP_TIMING_SCRIPT = `
 const button = arguments[0];
-const status = document.querySelector('#status')?.shadowRoot?.querySelector('#status-root');
+const status = document.querySelector('#status #status-root');
 if (!(button instanceof HTMLButtonElement) || !status) throw new Error('Stop timing controls unavailable');
 const probe = { startedAt: null, elapsedMs: null, observer: null, onClick: null };
 probe.onClick = () => { probe.startedAt = performance.now(); };
 probe.observer = new MutationObserver(() => {
-  if (probe.startedAt !== null && probe.elapsedMs === null && status.textContent?.includes('Navigation stopped.')) {
+  if (probe.startedAt !== null && probe.elapsedMs === null && status.textContent?.includes('The load was stopped.')) {
     probe.elapsedMs = performance.now() - probe.startedAt;
   }
 });
@@ -97,27 +103,34 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
   };
   const readText = async (element) =>
     driver.executeScript('return arguments[0].textContent ?? "";', element);
+  const readStatusText = async () => readText(await find(SELECTORS.statusMessage));
+  const readStatusLevel = async () => (await find(SELECTORS.status)).getAttribute('data-level');
+  // While the failure bar shows the message, the strip hides its own.
+  const isStatusDisplayed = async (text) => {
+    for (const name of [SELECTORS.statusMessage, SELECTORS.failureMessage]) {
+      const message = await find(name);
+      if ((await message.isDisplayed()) && (await readText(message)) === text) return true;
+    }
+    return false;
+  };
   const compactVisibleText = (value) => value.replace(/\s+/g, '');
-  const readStatusText = async (element) =>
-    driver.executeScript(
-      'return arguments[0].shadowRoot?.querySelector("#status-root")?.textContent ?? "";',
-      element
-    );
   const isBrowserInteractionIdle = async (navigationButton, body) => {
     const navigationAction = await navigationButton.getAttribute('data-navigation-action');
     if (navigationAction !== 'go') return false;
     return (await body.getAttribute('data-engine-action-state')) === 'idle';
   };
-  const waitForStatusText = async (expected) => {
-    const status = await find(SELECTORS.status);
+  const waitForMessage = async (name, expected, description) => {
+    const source = await find(name);
     const navigationButton = await find(SELECTORS.go);
     const body = await find(SELECTORS.body);
     return waitUntil(async () => {
-      const text = await readStatusText(status);
+      const text = await readText(source);
       if (!text.includes(expected)) return false;
       return (await isBrowserInteractionIdle(navigationButton, body)) ? text : false;
-    }, { description: `status text ${JSON.stringify(expected)}` });
+    }, { description: `${description} ${JSON.stringify(expected)}` });
   };
+  const waitForStatusText = (expected) =>
+    waitForMessage(SELECTORS.statusMessage, expected, 'status text');
   const waitForNavigationAction = async (expected) => {
     if (expected !== 'go' && expected !== 'stop') {
       throw new Error('navigation action must be go or stop');
@@ -203,7 +216,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       if (mode !== 'network') {
         throw new Error(`Waves launched in unexpected run mode: ${mode}`);
       }
-      await waitForStatusText('Ready. WAP gateway responded at ');
+      await waitForStatusText('WAP gateway answered at ');
     },
 
     async dismissWelcome() {
@@ -278,6 +291,24 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       await sendViewportKeys(value);
     },
 
+    // Use the actual keyboard target. Refocusing the viewport here can hide
+    // lost focus after a softkey or a navigation recovery action.
+    async pressFocusedKey(key) {
+      await driver.actions({ async: true }).sendKeys(keys[key] ?? key).perform();
+    },
+
+    async retryNavigation() {
+      await (await find(SELECTORS.retry)).click();
+    },
+
+    async clickNavigationErrorTitle() {
+      await (await find('#navigation-error-title')).click();
+    },
+
+    async returnToDeck() {
+      await (await find(SELECTORS.returnToDeck)).click();
+    },
+
     async goBack() {
       await (await find(SELECTORS.back)).click();
     },
@@ -290,7 +321,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       await waitForNavigationAction('stop');
       await (await find(SELECTORS.go)).click();
       await waitForNavigationAction('go');
-      return waitForStatusText('Navigation stopped.');
+      return waitForStatusText('The load was stopped.');
     },
 
     async stopNavigationMeasured() {
@@ -300,7 +331,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       try {
         await button.click();
         await waitForNavigationAction('go');
-        const status = await waitForStatusText('Navigation stopped.');
+        const status = await waitForStatusText('The load was stopped.');
         const acknowledgementMs = await waitUntil(async () => {
           const value = await driver.executeScript(READ_STOP_TIMING_SCRIPT);
           return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -367,40 +398,35 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       );
     },
 
+    async waitForAnnouncement(expected) {
+      return waitForMessage(SELECTORS.announcer, expected, 'announcement');
+    },
+
     async waitForStatus(expected) {
-      const status = await find(SELECTORS.status);
       const text = await waitForStatusText(expected);
-      const tone = await status.getAttribute('tone');
-      let displayed = await status.isDisplayed();
-      if (!displayed && tone === 'error') {
-        const messages = await driver.findElements(selector(
-          '#navigation-phase-bar[data-navigation-state="error"] .phase-bar-error-copy > :is(#navigation-error-message, #toast.toast-error)'
-        ));
-        for (const message of messages) {
-          if (await message.isDisplayed() && (await readText(message)) === text) {
-            displayed = true;
-            break;
-          }
-        }
-      }
-      return { text, tone, displayed };
+      const level = await readStatusLevel();
+      return {
+        text,
+        tone: level === 'error' ? 'error' : 'neutral',
+        displayed: await isStatusDisplayed(text)
+      };
+    },
+
+    async isErrorDisplayed() {
+      return (await readStatusLevel()) === 'error' && isStatusDisplayed(await readStatusText());
     },
 
     async waitForScriptFailure() {
-      const toast = await find(SELECTORS.toast);
       return waitUntil(async () => {
-        const text = await readText(toast);
-        if (!text.includes('Script error (host binding error):')) return false;
-        if (!(await toast.isDisplayed())) return false;
-        const className = await toast.getAttribute('class');
-        return className.split(/\s+/).includes('toast-error') ? text : false;
+        const text = await readStatusText();
+        if (!text.includes(SCRIPT_FAILURE) || (await readStatusLevel()) !== 'error') return false;
+        return (await isStatusDisplayed(text)) ? text : false;
       }, { description: 'visible fatal script error' });
     },
 
-    async waitForScriptFailureDismissed() {
-      const toast = await find(SELECTORS.toast);
-      return waitUntil(async () => !(await toast.isDisplayed()), {
-        description: 'script error notification to dismiss'
+    async waitForScriptFailureCleared() {
+      return waitUntil(async () => !(await readStatusText()).includes(SCRIPT_FAILURE), {
+        description: 'script error to leave the status strip'
       });
     },
 

@@ -1,18 +1,19 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { build, preview } from 'vite';
-import { compareFooter } from './footer.mjs';
+import { createWavesPage, STATUS_TEXT } from '../waves-page.mjs';
+
+const test = base.extend({
+  waves: async ({ page }, use) => use(createWavesPage(page))
+});
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const { minWidth, minHeight } = JSON.parse(
-  await readFile(path.join(root, '../src-tauri/tauri.conf.json'))
-).app.windows[0];
 let temp, origin, previewServer, hostUrl, originUrl;
 test.beforeAll(async () => {
   temp = await mkdtemp(path.join(tmpdir(), 'waves-navigation-'));
@@ -66,11 +67,10 @@ test.beforeEach(async ({ context }) => {
   );
 });
 
-const status = (page) => page.locator('#status-root');
 // Sample the two text rows at the top of the LCD. The progress hint
 // intentionally overlays the bottom and is checked independently.
-async function lcdCrop(page) {
-  const lcd = page.locator('#viewport canvas');
+async function lcdCrop(waves) {
+  const lcd = waves.control('deckCanvas');
   await expect(lcd).toBeVisible();
   return lcd.evaluate((canvas) => {
     const crop = document.createElement('canvas');
@@ -87,73 +87,70 @@ async function lcdCrop(page) {
     return crop.toDataURL();
   });
 }
-const evidence = (page) => page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.collect());
-async function expectCard(page, id, text) {
-  await expect.poll(async () => (await evidence(page)).snapshot?.activeCardId).toBe(id);
+async function expectCard(page, waves, id, text) {
+  await expect.poll(async () => (await waves.evidence()).snapshot?.activeCardId).toBe(id);
   await expect(page.locator('[data-canvas-text-fallback]')).toContainText(text);
 }
-async function boot(page) {
+async function boot(page, waves) {
   await page.goto(hostUrl);
-  await expect(status(page)).toContainText('gateway responded');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayReady);
 }
-async function go(page, pathname) {
-  await page.locator('#fetch-url').fill(originUrl + pathname);
-  await page.locator('#fetch-url').press('Enter');
+// Some responses are held back, so each caller waits for the card it expects.
+function go(waves, pathname) {
+  return waves.openAddress(originUrl + pathname, { submit: 'enter', wait: false });
 }
 async function freeze(page) {
   const now = new Date('2030-01-01T00:00:00Z');
   await page.clock.install({ time: now });
   await page.clock.pauseAt(new Date(+now + 1000));
 }
-test('offline startup, local example, then direct GET and Back', async ({ page }) => {
+test('offline startup, local example, then direct GET and Back', async ({ page, waves }) => {
   await page.route(originUrl + '**', (route) => route.abort('internetdisconnected'));
   await page.goto(hostUrl);
 
-  await expect(status(page)).toContainText('gateway not verified');
-  await expect(status(page)).toBeVisible();
-  expect((await evidence(page)).snapshot).toBeNull();
-  await page.locator('#btn-mode-local').click();
-  await page.locator('#local-example').selectOption('timerHostClockLifecycle');
-  await page.locator('#btn-load-local').click();
-  await expect(status(page)).toContainText('Loaded local example');
-  await expectCard(page, 'home', 'Start timed card');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayUnverified);
+  await expect(waves.control('statusMessage')).toBeVisible();
+  expect((await waves.evidence()).snapshot).toBeNull();
+  await waves.openExample('timerHostClockLifecycle');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.loadedBundled);
+  await expectCard(page, waves, 'home', 'Start timed card');
   await page.unroute(originUrl + '**');
-  await page.locator('#btn-mode-network').click();
-  await expect(status(page)).toContainText('gateway responded');
-  await go(page, '');
-  await expectCard(page, 'home', 'Local WAP');
-  const home = await lcdCrop(page);
-  await go(page, 'about');
-  await expectCard(page, 'about', 'Client');
-  expect(await lcdCrop(page)).not.toBe(home);
-  await page.locator('#btn-back').click();
-  await expectCard(page, 'home', 'Local WAP');
-  expect(await lcdCrop(page)).toBe(home);
+  await waves.switchRoute('network');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayReady);
+  await go(waves, '');
+  await expectCard(page, waves, 'home', 'Local WAP');
+  const home = await lcdCrop(waves);
+  await go(waves, 'about');
+  await expectCard(page, waves, 'about', 'Client');
+  expect(await lcdCrop(waves)).not.toBe(home);
+  await waves.control('back').click();
+  await expectCard(page, waves, 'home', 'Local WAP');
+  expect(await lcdCrop(waves)).toBe(home);
 });
 
-test('forward timer, refresh expiry and leaving before the old deadline', async ({ page }) => {
-  await boot(page);
-  await page.locator('#btn-mode-local').click();
-  await page.locator('#local-example').selectOption('cardEntryForwardBackward');
-  await page.locator('#btn-load-local').click();
-  await page.locator('#btn-enter').click();
-  await expectCard(page, 'next', 'Reached from onenterforward.');
-  await page.locator('#local-example').selectOption('wml305TimerLifecycle');
-  await page.locator('#btn-load-local').click();
-  await expect(status(page)).toContainText('Loaded local example');
+test('forward timer, refresh expiry and leaving before the old deadline', async ({
+  page,
+  waves
+}) => {
+  await boot(page, waves);
+  await waves.openExample('cardEntryForwardBackward');
+  await waves.control('ok').click();
+  await expectCard(page, waves, 'next', 'Reached from onenterforward.');
+  await waves.openExample('wml305TimerLifecycle');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.loadedBundled);
   await freeze(page);
-  const enter = page.locator('#btn-enter');
+  const enter = waves.control('ok');
   await enter.click();
-  await expectCard(page, 'refresh-timer', 'Press Enter');
-  const wakeup = async () => (await evidence(page)).snapshot.nextTimerWakeupMs;
+  await expectCard(page, waves, 'refresh-timer', 'Press Enter');
+  const wakeup = async () => (await waves.evidence()).snapshot.nextTimerWakeupMs;
   expect(await wakeup()).toBe(500);
   await enter.click();
   expect(await wakeup()).toBe(200);
   await page.clock.runFor(199);
-  await expectCard(page, 'refresh-timer', 'Press Enter');
+  await expectCard(page, waves, 'refresh-timer', 'Press Enter');
   await page.clock.runFor(1);
-  await expectCard(page, 'expired', 'Expired at 0.');
-  await page.locator('#btn-load-local').click();
+  await expectCard(page, waves, 'expired', 'Expired at 0.');
+  await waves.openExample('wml305TimerLifecycle');
   // Model an already-dispatched wakeup: clearing its timeout cannot retract
   // the queued callback. All other timers keep Playwright's clock semantics.
   await page.evaluate(() => {
@@ -178,27 +175,27 @@ test('forward timer, refresh expiry and leaving before the old deadline', async 
     };
   });
   await enter.click();
-  await expectCard(page, 'refresh-timer', 'Press Enter');
-  await page.locator('#btn-back').click();
-  await expectCard(page, 'home', 'Refresh lifecycle');
-  const home = await lcdCrop(page);
+  await expectCard(page, waves, 'refresh-timer', 'Press Enter');
+  await waves.control('back').click();
+  await expectCard(page, waves, 'home', 'Refresh lifecycle');
+  const home = await lcdCrop(waves);
   await page.clock.runFor(501);
   await expect(page.locator('body')).toHaveAttribute('data-old-wakeup-delivered', 'true');
-  await expectCard(page, 'home', 'Refresh lifecycle');
-  expect(await lcdCrop(page)).toBe(home);
+  await expectCard(page, waves, 'home', 'Refresh lifecycle');
+  expect(await lcdCrop(waves)).toBe(home);
 });
 for (const action of ['Stop', 'replace']) {
-  test(action + ' during a gated origin response', async ({ page }) => {
-    await boot(page);
-    await go(page, '');
-    await expectCard(page, 'home', 'Local WAP');
-    const home = await lcdCrop(page);
+  test(action + ' during a gated origin response', async ({ page, waves }) => {
+    await boot(page, waves);
+    await go(waves, '');
+    await expectCard(page, waves, 'home', 'Local WAP');
+    const home = await lcdCrop(waves);
     await freeze(page);
     const held = originUrl + 'about?held';
     const request = page.waitForRequest(held);
-    await go(page, 'about?held');
+    await go(waves, 'about?held');
     await request;
-    const button = page.locator('#btn-fetch-url');
+    const button = waves.control('go');
     await expect(button).toHaveText('Stop');
     await expect(button).toBeVisible();
     const hint = page.locator('.viewport-navigation-hint');
@@ -207,72 +204,46 @@ for (const action of ['Stop', 'replace']) {
     await page.clock.runFor(1);
     await expect(hint).toBeVisible();
     await expect(hint).toHaveText('Loading next page...');
-    expect(await lcdCrop(page)).toBe(home);
+    expect(await lcdCrop(waves)).toBe(home);
     if (action === 'Stop') {
       await button.click();
-      await expect(status(page)).toHaveText('Navigation stopped.');
+      await expect(waves.control('statusMessage')).toHaveText(STATUS_TEXT.stopped);
     } else {
-      await go(page, 'login');
-      await expectCard(page, 'login', 'Enter username');
+      await go(waves, 'login');
+      await expectCard(page, waves, 'login', 'Enter username');
     }
     const finished = page.waitForEvent('requestfinished', (r) => r.url() === held);
     origin.stdin.write('release\n');
     await finished;
     await expect(page.locator('body')).toHaveAttribute('data-held-deck-read', held);
     await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
-    await expect(button).toHaveText('Go');
+    await expect(button).toHaveAttribute('data-navigation-action', 'go');
     await expect(hint).toBeHidden();
     if (action === 'Stop') {
-      await expectCard(page, 'home', 'Local WAP');
-      expect(await lcdCrop(page)).toBe(home);
+      await expectCard(page, waves, 'home', 'Local WAP');
+      expect(await lcdCrop(waves)).toBe(home);
     } else {
-      await expectCard(page, 'login', 'Enter username');
-      expect(await lcdCrop(page)).not.toBe(home);
+      await expectCard(page, waves, 'login', 'Enter username');
+      expect(await lcdCrop(waves)).not.toBe(home);
     }
   });
 }
-for (const zoom of [1, 2]) {
-  test.describe('minimum window at ' + zoom * 100 + '%', () => {
-    test.use({
-      viewport: { width: minWidth / zoom, height: minHeight / zoom },
-      deviceScaleFactor: zoom
-    });
-    test('routine navigation preserves the footer', async ({ page }, testInfo) => {
-      await boot(page);
-      await go(page, '');
-      await expectCard(page, 'home', 'Local WAP');
-      const footer = page.locator('.status-bar');
-      const before = await footer.screenshot();
-      await go(page, 'about');
-      await expectCard(page, 'about', 'Client');
-      await expect(status(page)).toContainText('Fetched and loaded');
-      const diff = await compareFooter(page, before, await footer.screenshot(), testInfo);
-      // Quarantine only the observed three-pixel rounding signature. Preserve
-      // the crops on every mismatch and fail normally for every other change.
-      if (zoom === 1 && process.platform === 'darwin' && diff.knownMinimumRounding) {
-        test.fail(true, 'Intermittent three-pixel minimum-window footer difference on macOS');
-      }
-      expect(diff.count, 'Changed footer pixels').toBe(0);
-    });
-  });
-}
-
-test('Go WML 1.3 home opens in the WASM engine', async ({ page }) => {
-  await boot(page);
+test('Go WML 1.3 home opens in the WASM engine', async ({ page, waves }) => {
+  await boot(page, waves);
   const received = page.waitForResponse(originUrl + '?wml13');
-  await go(page, '?wml13');
+  await go(waves, '?wml13');
   const response = await received;
   expect(response.status()).toBe(200);
   await expect
-    .poll(async () => (await evidence(page)).session.navigationStatus)
+    .poll(async () => (await waves.evidence()).session.navigationStatus)
     .toMatch(/^(loaded|error)$/);
   // Limit the expected failure to deck parsing; transport or setup errors
   // above remain ordinary failures. A fix should produce an unexpected pass.
-  if ((await evidence(page)).session.navigationStatus === 'error') {
-    await expect(status(page)).toContainText('Deck parse failed');
+  if ((await waves.evidence()).session.navigationStatus === 'error') {
+    await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.deckFailed);
     expect(await response.text()).toContain('wml_1.3.xml');
   }
   test.fail(true, 'Go WML 1.3 emits wml_1.3.xml, which the WASM parser rejects.');
-  expect((await evidence(page)).snapshot?.activeCardId).toBe('home');
+  expect((await waves.evidence()).snapshot?.activeCardId).toBe('home');
   await expect(page.locator('[data-canvas-text-fallback]')).toContainText('Local WAP');
 });

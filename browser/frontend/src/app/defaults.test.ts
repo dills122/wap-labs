@@ -23,7 +23,7 @@ describe('defaultStartUrl', () => {
 });
 
 describe('defaultRunMode', () => {
-  it('starts in local mode when the address bar has no configured URL', () => {
+  it('starts on the Bundled route when the address bar has no configured URL', () => {
     expect(defaultRunMode(undefined, defaultStartUrlFallback())).toBe('local');
   });
 

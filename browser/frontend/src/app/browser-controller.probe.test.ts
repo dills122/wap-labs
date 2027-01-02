@@ -16,7 +16,6 @@ const createRefs = (): BrowserShellRefs => {
   const timelineEl = document.createElement('pre');
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -37,11 +36,7 @@ const createRefs = (): BrowserShellRefs => {
   const localExampleDescriptionEl = document.createElement('p');
   const localExampleGoalEl = document.createElement('p');
   const localExampleTestingAcEl = document.createElement('ul');
-  const statusEl = {
-    setStatus: () => {
-      // no-op
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  const statusEl = document.createElement('div');
 
   return {
     wmlInput,
@@ -56,7 +51,6 @@ const createRefs = (): BrowserShellRefs => {
     timelineEl,
     activeUrlLabelEl,
     devDrawerEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -121,7 +115,7 @@ describe('BrowserController startup probe behavior', () => {
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
     let settled = false;
-    const modePromise = controllerPrivates(controller).setRunMode('network', {
+    const modePromise = controllerPrivates(controller).setRunMode('event', 'network', {
       loadLocalOnEnter: false
     });
     void modePromise.then(() => {
@@ -134,7 +128,7 @@ describe('BrowserController startup probe behavior', () => {
     expect(presenter.getSessionState().navigationStatus).not.toBe('error');
   });
 
-  it('ignores stale probe results after switching back to local mode', async () => {
+  it('ignores stale probe results after switching back to Bundled', async () => {
     const refs = createRefs();
     refs.fetchUrlInput.value = 'wap://gateway.test/';
     const presenter = new BrowserPresenter(refs, initialSession, 20);
@@ -194,8 +188,10 @@ describe('BrowserController startup probe behavior', () => {
     };
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
-    await controllerPrivates(controller).setRunMode('local', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
 
     resolveProbe?.({
       ok: false,

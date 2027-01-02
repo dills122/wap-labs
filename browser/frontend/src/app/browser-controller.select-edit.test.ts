@@ -15,7 +15,6 @@ const createRefs = (): BrowserShellRefs => {
   const timelineEl = document.createElement('pre');
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -29,11 +28,7 @@ const createRefs = (): BrowserShellRefs => {
   const localExampleDescriptionEl = document.createElement('p');
   const localExampleGoalEl = document.createElement('p');
   const localExampleTestingAcEl = document.createElement('ul');
-  const statusEl = {
-    setStatus: () => {
-      // no-op
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  const statusEl = document.createElement('div');
 
   return {
     wmlInput,
@@ -48,7 +43,6 @@ const createRefs = (): BrowserShellRefs => {
     timelineEl,
     activeUrlLabelEl,
     devDrawerEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -73,6 +67,7 @@ describe('BrowserController select edit keyboard routing', () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     presenter.setSnapshot(
+      'event',
       snapshot({
         activeCardId: 'profile',
         focusedLinkIndex: 1
@@ -163,6 +158,7 @@ describe('BrowserController select edit keyboard routing', () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     presenter.setSnapshot(
+      'event',
       snapshot({
         activeCardId: 'profile',
         focusedLinkIndex: 1,

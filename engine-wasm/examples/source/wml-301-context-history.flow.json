@@ -102,7 +102,7 @@
           "action": { "type": "back" },
           "expect": {
             "state": { "activeCardId": "fresh", "focusedLinkIndex": 0 },
-            "statusIncludes": "no back history"
+            "statusIncludes": "Nothing to go back to."
           }
         }
       ]

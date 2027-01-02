@@ -2269,8 +2269,8 @@ export const EXAMPLES: HostExample[] = [
   },
   {
     "key": "formsSelectLocal",
-    "label": "Forms Select (Local)",
-    "description": "Local-mode form example for single-select option cycling, commit, cancel, and captured submit intent.",
+    "label": "Forms Select",
+    "description": "Form example for the Bundled route, with single-select option cycling, commit, cancel, and captured submit intent.",
     "goal": "Verify engine-owned select state cycles deterministically, survives commit/cancel, and feeds a local-only submit intent.",
     "workItems": [
       "A5-05",
@@ -2282,11 +2282,11 @@ export const EXAMPLES: HostExample[] = [
       "RQ-RMK-008"
     ],
     "testingAc": [
-      "Load the example in Waves local mode and verify the default selected country is rendered.",
+      "Load the example in Waves on the Bundled route and verify the default selected country is rendered.",
       "Focus the Country select, press Enter, then ArrowDown to cycle through options.",
       "Press Escape once and confirm the select returns to the original committed option.",
       "Re-enter select edit, cycle to a new option, and press Enter to commit.",
-      "Move focus to the Notes field and press Enter to submit; confirm local mode captures the external intent with the committed Country value."
+      "Move focus to the Notes field and press Enter to submit; confirm Waves captures the external intent with the committed Country value."
     ],
     "flows": [
       {
@@ -2462,7 +2462,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/profile"
               },
-              "statusIncludes": "Local mode captured external intent"
+              "statusIncludes": "captured, not fetched. The route is Bundled."
             }
           }
         ]
@@ -2472,8 +2472,8 @@ export const EXAMPLES: HostExample[] = [
   },
   {
     "key": "formsSelectNavigationLocal",
-    "label": "Forms Select + Navigation (Local)",
-    "description": "Local-mode select example with surrounding links and inputs to verify entering, exiting, and moving focus away from select edit mode.",
+    "label": "Forms Select + Navigation",
+    "description": "Select example for the Bundled route, with surrounding links and inputs to verify entering, exiting, and moving focus away from select edit mode.",
     "goal": "Verify select edit can be engaged, committed or canceled, and then cleanly disengaged so focus navigation resumes across other page items.",
     "workItems": [
       "A5-05",
@@ -2485,11 +2485,11 @@ export const EXAMPLES: HostExample[] = [
       "RQ-RMK-008"
     ],
     "testingAc": [
-      "Load the example in Waves local mode and confirm the first focus target is the \"Help\" link.",
+      "Load the example in Waves on the Bundled route and confirm the first focus target is the \"Help\" link.",
       "Move focus to the Country select, press Enter to begin edit, then ArrowDown to change the draft option.",
       "Press Enter to commit and confirm a subsequent ArrowDown moves focus to the PIN input instead of changing Country again.",
       "Re-enter Country edit, change the draft option, then press Escape and confirm the original committed option remains visible.",
-      "Submit the card and confirm Waves captures the local-mode external intent without fetching."
+      "Submit the card and confirm Waves captures the external intent without fetching."
     ],
     "flows": [
       {
@@ -2657,7 +2657,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/profile"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "**"
@@ -2672,9 +2672,9 @@ export const EXAMPLES: HostExample[] = [
   },
   {
     "key": "formsTextSubmitLocal",
-    "label": "Forms Text Submit (Local)",
-    "description": "Local-mode form example for text and password input editing with captured POST intent.",
-    "goal": "Verify engine-owned text form state commits deterministically and local mode captures submit intent without fetching.",
+    "label": "Forms Text Submit",
+    "description": "Form example for the Bundled route, with text and password input editing and captured POST intent.",
+    "goal": "Verify engine-owned text form state commits deterministically and the Bundled route captures submit intent without fetching.",
     "workItems": [
       "A5-04",
       "A5-06"
@@ -2684,7 +2684,7 @@ export const EXAMPLES: HostExample[] = [
       "RQ-RMK-008"
     ],
     "testingAc": [
-      "Load the example in Waves local mode and confirm activeCardId starts at login.",
+      "Load the example in Waves on the Bundled route and confirm activeCardId starts at login.",
       "Press Enter on the username field, type a new value, and press Enter to commit.",
       "Click handset Down to select PIN, then type four digits without refocusing the LCD and confirm four masked characters appear.",
       "Submit the card and confirm Waves reports a captured external intent instead of performing a fetch.",
@@ -2905,7 +2905,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3088,7 +3088,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3224,7 +3224,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3298,7 +3298,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditValue": "AHMEDxéz😀",
                 "externalNavigationIntent": null
               },
-              "statusIncludes": "username: Characters not allowed in this field."
+              "statusIncludes": "username: That character is not allowed here."
             }
           }
         ]
@@ -3581,8 +3581,8 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded"
               },
               "postCount": 0,
-              "liveAnnouncement": "Error: username: Characters not allowed in this field.",
-              "statusIncludes": "username: Characters not allowed in this field."
+              "liveAnnouncement": "Error: username: That character is not allowed here.",
+              "statusIncludes": "username: That character is not allowed here."
             }
           },
           {
@@ -3597,7 +3597,7 @@ export const EXAMPLES: HostExample[] = [
                 "externalNavigationIntent": null
               },
               "postCount": 0,
-              "liveAnnouncement": "Error: username: Characters not allowed in this field."
+              "liveAnnouncement": "Error: username: That character is not allowed here."
             }
           },
           {
@@ -3936,7 +3936,7 @@ export const EXAMPLES: HostExample[] = [
               "traceKinds": [
                 "ACTION_BACK"
               ],
-              "statusIncludes": "engine history"
+              "statusIncludes": "Back to the previous card."
             }
           },
           {
@@ -3952,7 +3952,7 @@ export const EXAMPLES: HostExample[] = [
                 "ACTION_BACK",
                 "ACTION_BACK_EMPTY"
               ],
-              "statusIncludes": "no back history"
+              "statusIncludes": "Nothing to go back to."
             }
           }
         ]
@@ -4962,7 +4962,7 @@ export const EXAMPLES: HostExample[] = [
     "flows": [
       {
         "id": "waves-explicit-anchor-task-activation",
-        "title": "Waves local mode activates explicit anchor tasks and shorthand navigation",
+        "title": "Waves activates explicit anchor tasks and shorthand navigation",
         "target": "waves-browser",
         "setup": {
           "runMode": "local"
@@ -6685,7 +6685,7 @@ export const EXAMPLES: HostExample[] = [
                 "INPUT_EDIT_START",
                 "INPUT_EDIT_REJECT"
               ],
-              "statusIncludes": "Pin: Characters not allowed in this field."
+              "statusIncludes": "Pin: That character is not allowed here."
             }
           },
           {
@@ -7121,7 +7121,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "error",
                 "finalUrl": "http://fixtures.test/examples/wml205ErrorRecovery.wml"
               },
-              "statusIncludes": "Deck parse failed: Deck access denied for referring URI",
+              "statusIncludes": "Deck parse failed: This deck does not accept links from the previous page.",
               "render": {
                 "textIncludes": [
                   "Recovered extension content.",
@@ -7512,7 +7512,7 @@ export const EXAMPLES: HostExample[] = [
                 "activeCardId": "fresh",
                 "focusedLinkIndex": 0
               },
-              "statusIncludes": "no back history"
+              "statusIncludes": "Nothing to go back to."
             }
           }
         ]
@@ -8476,7 +8476,7 @@ export const EXAMPLES: HostExample[] = [
                 "ACTION_ACCEPT",
                 "ACTION_FRAGMENT"
               ],
-              "statusIncludes": "The requested page action could not be completed.",
+              "statusIncludes": "That action could not be completed.",
               "render": {
                 "textIncludes": [
                   "Failed actions keep this card active."
@@ -8507,7 +8507,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditValue": "ADAX",
                 "externalNavigationIntent": null
               },
-              "statusIncludes": "The requested page action could not be completed."
+              "statusIncludes": "That action could not be completed."
             }
           },
           {

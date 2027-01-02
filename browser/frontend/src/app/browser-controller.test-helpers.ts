@@ -2,6 +2,7 @@ import type { BrowserController, RunMode } from './browser-controller';
 import type { EngineKey } from '../../../contracts/engine';
 import type { EngineTimerRuntime } from './engine-timer-runtime';
 import type { KeyboardIntentRouter } from './keyboard-intent-router';
+import type { StripCause, UserAction } from './strip/strip-state';
 
 /**
  * Typed access to `BrowserController`'s private test-only surface, so test
@@ -9,9 +10,13 @@ import type { KeyboardIntentRouter } from './keyboard-intent-router';
  * cast instead of scattering `as any` at each call site.
  */
 interface BrowserControllerPrivates {
-  setRunMode(mode: RunMode, options: { loadLocalOnEnter: boolean }): Promise<void>;
+  setRunMode(
+    cause: StripCause,
+    mode: RunMode,
+    options: { loadLocalOnEnter: boolean }
+  ): Promise<void>;
   setViewportCols(): Promise<void>;
-  applyEngineKey(key: EngineKey): Promise<void>;
+  applyEngineKey(by: UserAction, key: EngineKey): Promise<void>;
   tickEngineTimerRuntime(): Promise<void>;
   readonly timerRuntime: EngineTimerRuntime;
   readonly keyboardIntentRouter: KeyboardIntentRouter;

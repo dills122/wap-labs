@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -306,58 +308,90 @@ func TestE2ESlowNavigationRecordsClientCancellation(t *testing.T) {
 	assertActionOracle(t, app, "cancel-case-a1", "navigation", 1, "cancelled")
 }
 
-// Parse the submitted fields from the accept action, regardless of XML attribute order.
-func assertFormDeck(t *testing.T, response *httptest.ResponseRecorder, form, username string) string {
+type deckField struct {
+	Name  string `xml:"name,attr"`
+	Value string `xml:"value,attr"`
+}
+
+type deckGo struct {
+	Method string      `xml:"method,attr"`
+	Cache  string      `xml:"cache-control,attr"`
+	Href   string      `xml:"href,attr"`
+	Fields []deckField `xml:"postfield"`
+}
+
+type deckInput struct {
+	Name      string `xml:"name,attr"`
+	Value     string `xml:"value,attr"`
+	Type      string `xml:"type,attr"`
+	Format    string `xml:"format,attr"`
+	EmptyOK   string `xml:"emptyok,attr"`
+	MaxLength string `xml:"maxlength,attr"`
+}
+
+type deckCard struct {
+	ID     string      `xml:"id,attr"`
+	Inputs []deckInput `xml:"p>input"`
+	Links  []struct {
+		Href string `xml:"href,attr"`
+	} `xml:"p>a"`
+	Actions []struct {
+		Type string `xml:"type,attr"`
+		Go   deckGo `xml:"go"`
+	} `xml:"do"`
+}
+
+func (card deckCard) hrefs() []string {
+	var hrefs []string
+	for _, link := range card.Links {
+		hrefs = append(hrefs, link.Href)
+	}
+	return hrefs
+}
+
+func (card deckCard) action(kind string) deckGo {
+	for _, action := range card.Actions {
+		if action.Type == kind {
+			return action.Go
+		}
+	}
+	return deckGo{}
+}
+
+func readCard(t *testing.T, response *httptest.ResponseRecorder, id string) deckCard {
 	t.Helper()
 	if response.Code != http.StatusOK {
-		t.Fatalf("%s form returned status %d", form, response.Code)
-	}
-	type field struct {
-		Name  string `xml:"name,attr"`
-		Value string `xml:"value,attr"`
+		t.Fatalf("%s returned status %d", id, response.Code)
 	}
 	var deck struct {
 		XMLName xml.Name `xml:"wml"`
-		Card    struct {
-			ID     string `xml:"id,attr"`
-			Inputs []struct {
-				Name  string `xml:"name,attr"`
-				Value string `xml:"value,attr"`
-				Type  string `xml:"type,attr"`
-			} `xml:"p>input"`
-			Actions []struct {
-				Type string `xml:"type,attr"`
-				Go   struct {
-					Method string  `xml:"method,attr"`
-					Cache  string  `xml:"cache-control,attr"`
-					Href   string  `xml:"href,attr"`
-					Fields []field `xml:"postfield"`
-				} `xml:"go"`
-			} `xml:"do"`
-		} `xml:"card"`
+		Card    deckCard `xml:"card"`
 	}
 	if err := xml.Unmarshal(response.Body.Bytes(), &deck); err != nil {
-		t.Fatalf("%s returned unreadable WML: %v", form, err)
+		t.Fatalf("%s returned unreadable WML: %v", id, err)
 	}
-	inputs := deck.Card.Inputs
-	if deck.Card.ID != form || len(inputs) != 2 || inputs[0].Name != "username" ||
-		inputs[0].Value != username || inputs[1].Name != "pin" ||
-		inputs[1].Type != "password" || inputs[1].Value != "" {
-		t.Fatalf("%s with prefill %q got card %q inputs %+v", form, username, deck.Card.ID, inputs)
+	if deck.Card.ID != id {
+		t.Fatalf("card = %q, want %q", deck.Card.ID, id)
 	}
-	for _, action := range deck.Card.Actions {
-		if action.Type != "accept" {
-			continue
-		}
-		post := action.Go
-		want := []field{{"username", "$(username)"}, {"pin", "$(pin)"}}
-		if post.Method != "post" || post.Cache != "no-cache" || post.Href == "" || !slices.Equal(post.Fields, want) {
-			t.Fatalf("%s invalid accept action: %+v", form, post)
-		}
-		return post.Href
+	return deck.Card
+}
+
+func assertFormDeck(t *testing.T, response *httptest.ResponseRecorder, form, username string) string {
+	t.Helper()
+	card := readCard(t, response, form)
+	inputs := []deckInput{
+		{Name: "username", Value: username, Format: "*M", EmptyOK: "false"},
+		{Name: "pin", Type: "password", Format: "*N", EmptyOK: "false", MaxLength: "6"},
 	}
-	t.Fatalf("%s missing accept action", form)
-	return ""
+	if !slices.Equal(card.Inputs, inputs) {
+		t.Fatalf("%s inputs = %+v, want %+v", form, card.Inputs, inputs)
+	}
+	post := card.action("accept")
+	want := []deckField{{"username", "$(username)"}, {"pin", "$(pin)"}}
+	if post.Method != "post" || post.Cache != "no-cache" || post.Href == "" || !slices.Equal(post.Fields, want) {
+		t.Fatalf("%s invalid accept action: %+v", form, post)
+	}
+	return post.Href
 }
 
 // Kannel strips no-cache. Posting to the current deck would drop the postfields,
@@ -482,42 +516,68 @@ func TestE2ELoginValidationAdvancesAttempt(t *testing.T) {
 }
 
 func TestE2EActionCorrelationCountsRejectedPOSTAttempts(t *testing.T) {
-	app, _ := newTestApp(t, enableE2EFixtures)
-
-	response := perform(app.Handler(), http.MethodPost, "/register?e2e_action=register-rejected-a1", `{}`, "application/json")
-	if response.Code != http.StatusUnsupportedMediaType {
-		t.Fatalf("rejected POST status = %d", response.Code)
+	const body = "username=demo&pin=1234"
+	const form = "application/x-www-form-urlencoded; charset=utf-8"
+	app, _ := newTestApp(t, func(config *Config) {
+		enableE2EFixtures(config)
+		config.MaxBody = int64(len(body))
+	})
+	// The gateway rewrites the path. The origin must keep both the POST
+	// and the action query while rejecting invalid attempts before registration.
+	handler := app.Handler()
+	for index, test := range []struct {
+		media, body string
+		code        int
+		phase       string
+	}{
+		{"application/json", "{}", http.StatusUnsupportedMediaType, "request-rejected"},
+		{form, "username=%zz", http.StatusBadRequest, "request-rejected"},
+		{form, body + "&", http.StatusRequestEntityTooLarge, "request-rejected"},
+		{form, body, http.StatusOK, "success"},
+	} {
+		response := perform(handler, http.MethodPost, "/__lab/forms/register?e2e_action=register-rejected-a1", test.body, test.media)
+		if response.Code != test.code {
+			t.Fatalf("POST attempt %d status = %d, want %d", index+1, response.Code, test.code)
+		}
+		assertActionOracle(t, app, "register-rejected-a1", "register", index+1, test.phase)
 	}
-	assertActionOracle(t, app, "register-rejected-a1", "register", 1, "request-rejected")
 }
 
 func TestE2EActionCorrelationIsBoundedAndExpires(t *testing.T) {
+	const ttl = time.Minute
 	app, clock := newTestApp(t, func(config *Config) {
 		enableE2EFixtures(config)
 		config.MaxE2EActions = 2
-		config.E2EActionTTL = time.Minute
+		config.E2EActionTTL = ttl
 	})
-
-	for _, id := range []string{"first-a1", "second-a1"} {
-		response := perform(app.Handler(), http.MethodGet, "/register?e2e_action="+id, "", "")
-		if response.Code != http.StatusOK {
-			t.Fatalf("GET action %s status = %d", id, response.Code)
+	handler := app.Handler()
+	openAction := func(id string, want int) {
+		t.Helper()
+		response := perform(handler, http.MethodGet, "/register?e2e_action="+id, "", "")
+		if response.Code != want {
+			t.Fatalf("GET action %s status = %d, want %d", id, response.Code, want)
 		}
 	}
-	full := perform(app.Handler(), http.MethodGet, "/register?e2e_action=third-a1", "", "")
-	if full.Code != http.StatusServiceUnavailable {
-		t.Fatalf("over-cap action status = %d, want 503", full.Code)
-	}
 
-	clock.Advance(time.Minute + time.Nanosecond)
-	expired := perform(app.InternalHandler(), http.MethodGet, "/e2e/actions/first-a1", "", "")
+	openAction("first-a1", http.StatusOK)
+	clock.Advance(ttl / 2)
+	openAction("second-a1", http.StatusOK)
+	clock.Advance(ttl / 2)
+	openAction("third-a1", http.StatusServiceUnavailable)
+
+	// Allocation must reclaim only the expired slot before any internal
+	// status lookup gets a chance to sweep the action table.
+	clock.Advance(time.Nanosecond)
+	openAction("third-a1", http.StatusOK)
+	assertActionOracle(t, app, "second-a1", "register", 0, "form")
+	assertActionOracle(t, app, "third-a1", "register", 0, "form")
+
+	clock.Advance(ttl / 2)
+	expired := perform(app.InternalHandler(), http.MethodGet, "/e2e/actions/second-a1", "", "")
 	if expired.Code != http.StatusNotFound {
 		t.Fatalf("expired action status = %d, want 404", expired.Code)
 	}
-	newAction := perform(app.Handler(), http.MethodGet, "/register?e2e_action=third-a1", "", "")
-	if newAction.Code != http.StatusOK {
-		t.Fatalf("new action after expiry status = %d", newAction.Code)
-	}
+	assertActionOracle(t, app, "third-a1", "register", 0, "form")
 }
 
 func TestE2EConcurrentActionsHaveIndependentCounts(t *testing.T) {
@@ -714,9 +774,6 @@ func TestRegistrationLoginAndProtectedRoutes(t *testing.T) {
 	}{
 		{"/portal?sid=" + sid, "Welcome, demo"},
 		{"/profile?sid=" + sid, "Account created: 2026-07-26T12:34:56Z"},
-		{"/messages?sid=" + sid + "&page=1", "Gateway notice"},
-		{"/messages?sid=" + sid + "&page=2", "Reminder"},
-		{"/messages?sid=" + sid + "&page=3", "Exercise"},
 		{"/messages?sid=" + sid + "&page=999", "No messages on this page"},
 	} {
 		response := perform(handler, http.MethodGet, test.path, "", "")
@@ -732,6 +789,51 @@ func TestRegistrationLoginAndProtectedRoutes(t *testing.T) {
 	expired := perform(handler, http.MethodGet, "/portal?sid="+sid, "", "")
 	if expired.Code != http.StatusUnauthorized || !strings.Contains(expired.Body.String(), `id="expired"`) {
 		t.Fatalf("expired = %d %s", expired.Code, expired.Body.String())
+	}
+}
+
+func TestMessagesLinksAndSoftkeysTraverseEveryPage(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	sid := registerAndLogin(t, app, "demo")
+	handler := app.Handler()
+	portal := "/portal?sid=" + sid
+	base := "/messages?sid=" + sid + "&page="
+	home := readCard(t, perform(handler, http.MethodGet, portal, "", ""), "portal")
+	target := home.action("options").Href
+	if target != base+"1" || !slices.Contains(home.hrefs(), target) {
+		t.Fatalf("portal messages link and options action must both open page 1: %+v", home)
+	}
+
+	for page, test := range []struct {
+		links []string
+		next  string
+	}{
+		{[]string{base + "2", portal}, base + "2"},
+		{[]string{base + "1", base + "3", portal}, base + "3"},
+		{[]string{base + "2", portal}, ""},
+	} {
+		response := perform(handler, http.MethodGet, target, "", "")
+		card := readCard(t, response, "messages")
+		links := card.hrefs()
+		target = card.action("accept").Href
+		if !slices.Equal(links, test.links) || target != test.next || card.action("prev").Href != portal {
+			t.Fatalf("page %d links = %v, actions = %+v", page+1, links, card.Actions)
+		}
+		for index, message := range sampleMessages {
+			want := 0
+			if index/2 == page {
+				want = 1
+			}
+			if got := strings.Count(response.Body.String(), message); got != want {
+				t.Fatalf("page %d contains message %d %d times, want %d", page+1, index, got, want)
+			}
+		}
+		if page == 0 {
+			zero := perform(handler, http.MethodGet, base+"0", "", "")
+			if !bytes.Equal(zero.Body.Bytes(), response.Body.Bytes()) {
+				t.Fatal("page zero should fall back to the first page")
+			}
+		}
 	}
 }
 
@@ -1079,12 +1181,21 @@ func TestE2ETimeoutNavigationIsFixtureOnlyAndCorrelated(t *testing.T) {
 	if got := perform(ordinary.Handler(), http.MethodGet, path, "", ""); got.Code != http.StatusNotFound {
 		t.Fatalf("ordinary origin exposed timeout fixture: %d", got.Code)
 	}
-	app, _ := newTestApp(t, enableE2EFixtures)
-	request := httptest.NewRequest(http.MethodGet, path, nil)
-	ctx, cancel := context.WithCancel(request.Context())
-	cancel()
-	app.Handler().ServeHTTP(httptest.NewRecorder(), request.WithContext(ctx))
-	assertActionOracle(t, app, "timeout-case-a1", "navigation", 1, "cancelled")
+	// The fixture must outlast both five-second transport attempts. A
+	// pre-cancelled request cannot distinguish this from ordinary latency.
+	synctest.Test(t, func(t *testing.T) {
+		app, _ := newTestApp(t, enableE2EFixtures)
+		const budget = 2 * 5 * time.Second
+		start := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), budget)
+		defer cancel()
+		response := httptest.NewRecorder()
+		app.Handler().ServeHTTP(response, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+		if elapsed := time.Since(start); elapsed != budget || response.Body.Len() != 0 {
+			t.Fatalf("timeout fixture returned after %v with %d bytes, want %v and no body", elapsed, response.Body.Len(), budget)
+		}
+		assertActionOracle(t, app, "timeout-case-a1", "navigation", 1, "cancelled")
+	})
 }
 
 func TestE2ESlowPostIsFixtureOnlyAndCorrelated(t *testing.T) {
@@ -1137,24 +1248,43 @@ func TestE2EPostHistoryFixtureRequiresOriginalFieldsAndCountsReceipts(t *testing
 		t.Fatalf("history fixture exposed outside fixture mode: %d", response.Code)
 	}
 	app, _ := newTestApp(t, enableE2EFixtures)
-	for _, endpoint := range []string{"form.wml", "next.wml"} {
-		response := perform(app.Handler(), http.MethodGet, base+endpoint, "", "")
-		if response.Code != http.StatusOK {
-			t.Fatalf("%s status = %d", endpoint, response.Code)
-		}
+	handler := app.Handler()
+	card := readCard(t, perform(handler, http.MethodGet, base+"form.wml", "", ""), "history-form")
+	post := card.action("accept")
+	fields := []deckField{{"first", "alpha beta"}, {"second", "a&b"}}
+	if post.Method != "post" || post.Href != base+"posted.wml" || !slices.Equal(post.Fields, fields) {
+		t.Fatalf("invalid history post action: %+v", post)
 	}
+	values := url.Values{}
+	for _, field := range post.Fields {
+		values.Add(field.Name, field.Value)
+	}
+	body := values.Encode()
+	const media = "application/x-www-form-urlencoded"
+	var next string
 	for count := 1; count <= 2; count++ {
-		response := perform(app.Handler(), http.MethodPost, base+"posted.wml", "first=alpha+beta&second=a%26b", "application/x-www-form-urlencoded")
-		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "History POST accepted") {
-			t.Fatalf("POST response = %d %q", response.Code, response.Body.String())
+		receipt := readCard(t, perform(handler, http.MethodPost, post.Href, body, media), "history-posted")
+		next = receipt.action("accept").Href
+		if next != base+"next.wml" {
+			t.Fatalf("receipt %d points to %q", count, next)
 		}
 		assertActionOracle(t, app, "history-native-001-a1", "navigation", count, "success")
 	}
-	response := perform(app.Handler(), http.MethodPost, base+"posted.wml", "first=wrong&second=a%26b", "application/x-www-form-urlencoded")
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("incorrect replay status = %d", response.Code)
+	final := readCard(t, perform(handler, http.MethodGet, next, "", ""), "history-next")
+	if got := final.action("accept").Href; got != "/e2e/navigation/post-history-failure-a1/invalid.wmlc" {
+		t.Fatalf("history failure target = %q", got)
 	}
-	assertActionOracle(t, app, "history-native-001-a1", "navigation", 3, "validation")
+
+	for i, invalid := range []string{
+		"first=wrong&second=a%26b", "first=alpha+beta&second=wrong",
+		body + "&first=duplicate", body + "&second=duplicate", body + "&extra=x",
+	} {
+		response := perform(handler, http.MethodPost, post.Href, invalid, media)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("incorrect replay %q status = %d", invalid, response.Code)
+		}
+		assertActionOracle(t, app, "history-native-001-a1", "navigation", 3+i, "validation")
+	}
 }
 
 func TestE2EScriptFailureDeckIsFixtureOnlyAndCorrelated(t *testing.T) {

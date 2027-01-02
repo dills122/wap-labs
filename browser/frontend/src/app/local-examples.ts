@@ -30,7 +30,7 @@ export const defaultLocalDeckExample = (): LocalDeckExample => {
   const fallback =
     LOCAL_DECK_EXAMPLES.find((example) => example.key === 'basic') ?? LOCAL_DECK_EXAMPLES[0];
   if (!fallback) {
-    throw new Error('No local deck examples found from shared engine-wasm examples manifest.');
+    throw new Error('No bundled decks found in the shared engine-wasm examples manifest.');
   }
   return fallback;
 };

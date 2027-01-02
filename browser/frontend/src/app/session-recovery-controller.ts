@@ -4,6 +4,8 @@ import type {
   SafeSessionV1
 } from '../../../contracts/application-state';
 import { getApplicationStateStore, type ApplicationStateStore } from './application-state-store';
+import { moveLostFocus } from './host-view';
+import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 export const RECOVERY_OFFER_DEADLINE_MS = 2_000;
@@ -21,9 +23,15 @@ export interface SessionRecoveryControllerOptions {
   document?: Document;
   shellAppearedAt: number;
   now?: () => number;
-  restoreSession: (session: SafeSessionV1) => Promise<void>;
-  notify: (message: string) => void;
+  restoreSession: (cause: StripCause, session: SafeSessionV1) => Promise<void>;
+  notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) => void;
+  // For messages that are already on screen: tells screen readers only.
+  announce: (message: string) => void;
+  // Takes back the last failure, and draws that when the command ends.
+  runCommand: (source: string, run: (by: UserAction) => Promise<void>) => Promise<void>;
 }
+
+const MESSAGE_SOURCE = 'recovery';
 
 const required = <T extends Element>(document: Document, selector: string): T => {
   const element = document.querySelector<T>(selector);
@@ -80,9 +88,9 @@ export class SessionRecoveryController {
     }
 
     if (loadStatusNeedsNotice(loaded.status)) {
-      this.options.notify(WAVES_COPY.recovery.stateReset);
+      this.options.notify('event', WAVES_COPY.recovery.stateReset, 'notice');
     } else if (loaded.status === 'defaulted-future-version') {
-      this.options.notify(WAVES_COPY.recovery.futureState);
+      this.options.notify('event', WAVES_COPY.recovery.futureState, 'notice');
     }
 
     const reason: RecoveryReason | undefined = loaded.state.safeSession.recoveryPending
@@ -100,7 +108,7 @@ export class SessionRecoveryController {
 
   async activate(): Promise<void> {
     if (this.candidate?.session.kind === 'local-example') {
-      await this.restoreCandidate(true);
+      await this.restoreCandidate('event');
     }
   }
 
@@ -141,33 +149,36 @@ export class SessionRecoveryController {
         : local
           ? WAVES_COPY.recovery.launchLocal
           : WAVES_COPY.recovery.launchNetwork;
-    this.options.notify(this.message.textContent);
+    this.options.announce(this.message.textContent);
   }
 
   private readonly handleRestore = (): void => {
-    void this.restoreCandidate(false);
+    void this.options.runCommand(MESSAGE_SOURCE, (by) => this.restoreCandidate(by));
   };
 
   private readonly handleDismiss = (): void => {
-    void this.dismissCandidate();
+    void this.options.runCommand(MESSAGE_SOURCE, (by) => this.dismissCandidate(by));
   };
 
-  private async restoreCandidate(automaticLocal: boolean): Promise<void> {
+  // A bundled deck is restored at start-up without asking, which is an event. Restore is the user's answer to
+  // the offer of a network one.
+  private async restoreCandidate(cause: StripCause): Promise<void> {
     const candidate = this.candidate;
     if (!candidate || this.disposed) return;
     this.panel.dataset.recoveryState = 'restoring';
     this.restoreButton.disabled = true;
     this.dismissButton.disabled = true;
+    const returnFocus = cause === 'event' ? undefined : moveLostFocus(this.restoreButton);
     try {
       this.latestCommit = undefined;
-      await this.options.restoreSession(candidate.session);
+      await this.options.restoreSession(cause, candidate.session);
       this.latestCommit ??= { kind: 'safe', session: candidate.session };
       this.candidate = undefined;
       await this.persistLatest();
       this.hide();
-      this.options.notify(WAVES_COPY.recovery.restored);
+      this.options.notify(cause, WAVES_COPY.recovery.restored, 'routine', MESSAGE_SOURCE);
     } catch {
-      if (automaticLocal) {
+      if (cause === 'event') {
         this.candidate = undefined;
         await this.persistLatest();
         this.hide();
@@ -175,17 +186,19 @@ export class SessionRecoveryController {
         this.panel.dataset.recoveryState = 'offered';
         this.restoreButton.disabled = false;
         this.dismissButton.disabled = false;
+        returnFocus?.();
       }
-      this.options.notify(WAVES_COPY.recovery.failed);
+      this.options.notify(cause, WAVES_COPY.recovery.failed, 'error', MESSAGE_SOURCE);
     }
   }
 
-  private async dismissCandidate(): Promise<void> {
+  private async dismissCandidate(by: UserAction): Promise<void> {
     if (!this.candidate || this.disposed) return;
     this.candidate = undefined;
     await this.persistLatest();
     this.hide();
-    this.options.notify(WAVES_COPY.recovery.dismissed);
+    moveLostFocus(this.dismissButton);
+    this.options.notify(by, WAVES_COPY.recovery.dismissed, 'routine', MESSAGE_SOURCE);
   }
 
   private hide(): void {

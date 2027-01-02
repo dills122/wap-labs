@@ -81,11 +81,11 @@ for the complete command surface.
 - Fetch over HTTP or native connectionless WSP/WDP, normalize WML/WBXML, and preserve structured
   transport errors and raw response metadata.
 - Inspect health, transport, runtime state, bounded engine events, snapshots, timelines, source,
-  and acceptance evidence from the Developer Tools workspace.
+  and acceptance evidence from the Tools panel.
 - Run the same engine behavior through native Rust and WASM adapters with parity-focused tests and
   executable WML stories.
 
-![The current Waves Developer Tools workspace beside the handset view](marketing-site/public/waves-browser-inspector.webp)
+![The Waves Tools panel beside the handset view](marketing-site/public/waves-browser-inspector.webp)
 
 The implementation is substantial but deliberately does not claim full WAP Class C conformance.
 At the current evidence checkpoint, 49/198 selected parent rows are implemented;

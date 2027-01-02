@@ -7,7 +7,7 @@ if (!app) throw new Error('missing #developer-tools-app root');
 
 app.innerHTML = developerDrawerTemplate('window');
 const workspace = app.querySelector<HTMLElement>('#developer-tools-workspace');
-if (!workspace) throw new Error('missing developer tools workspace');
+if (!workspace) throw new Error('missing Tools workspace');
 
 let dispose: (() => void) | undefined;
 void bindDeveloperToolsWindow(workspace).then((cleanup) => {

@@ -5,12 +5,14 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 const RECOVER_URL = 'http://local.test/examples/yourFirstDeck.wml';
 let outDir;
 let server;
 let browser;
 let page;
+let waves;
 
 before(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -30,6 +32,7 @@ after(async () => {
 });
 beforeEach(async () => {
   page = await browser.newPage();
+  waves = createWavesPage(page);
   const url = new URL('browser-story.html', server.resolvedUrls.local[0]);
   url.searchParams.set('recover-session-url', RECOVER_URL);
   await page.goto(url.href);
@@ -37,20 +40,25 @@ beforeEach(async () => {
 });
 afterEach(async () => page?.close());
 
-test('crash recovery banner offers the GET and Restore GET loads it', async () => {
+const finalUrl = async () => (await waves.evidence()).session.finalUrl;
+
+test('crash recovery banner offers the last address and Reopen loads it', async () => {
   const banner = page.locator('#session-recovery');
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('network request');
+  // The banner says it, so the strip does not repeat it.
+  const offer = await page.locator('#session-recovery-message').textContent();
+  expect((await waves.evidence()).strip.text).not.toContain(offer);
   await page.locator('#btn-session-recovery-restore').click();
   await expect(banner).toBeHidden();
-  await expect(page.locator('#active-url-label')).toContainText('yourFirstDeck.wml');
+  await expect.poll(finalUrl).toContain('yourFirstDeck.wml');
 });
 
 test('Not Now dismisses the banner without loading the session', async () => {
   const banner = page.locator('#session-recovery');
   await expect(banner).toBeVisible();
-  const before = await page.locator('#active-url-label').textContent();
+  const before = await finalUrl();
   await page.locator('#btn-session-recovery-dismiss').click();
   await expect(banner).toBeHidden();
-  await expect(page.locator('#active-url-label')).toHaveText(before ?? '');
+  expect(await finalUrl()).toBe(before);
 });

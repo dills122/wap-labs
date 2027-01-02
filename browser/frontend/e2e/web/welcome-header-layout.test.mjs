@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage } from './waves-page.mjs';
 
 let outDir;
 let server;
@@ -33,7 +34,7 @@ async function openWelcome(viewport, banner) {
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
   if (!(await page.locator('#welcome-help-panel').isVisible())) {
-    await page.locator('#btn-welcome-toggle').click();
+    await createWavesPage(page).control('help').click();
   }
   await expect(page.locator('#welcome-help-panel')).toBeVisible();
   if (banner) {

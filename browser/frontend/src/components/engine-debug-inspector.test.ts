@@ -5,17 +5,17 @@ import { buildEngineDebugInspectorViewModel } from '../app/engine-debug-view-mod
 import { bindDeveloperToolsWorkspace } from '../app/developer-tools-workspace';
 import { bindEngineDebugInspector } from './engine-debug-inspector';
 
-describe('engine debug Inspector component', () => {
+describe('Events component', () => {
   let root: HTMLElement;
 
   beforeEach(() => {
     document.body.innerHTML = `<main>${developerDrawerTemplate('window')}</main>`;
     const workspace = document.querySelector<HTMLElement>('#developer-tools-workspace');
-    if (!workspace) throw new Error('missing Developer Tools workspace');
+    if (!workspace) throw new Error('missing Tools workspace');
     root = workspace;
   });
 
-  it('uses semantic controls and exposes the Inspector through roving keyboard tabs', async () => {
+  it('uses semantic controls and exposes the Events tab through roving keyboard tabs', async () => {
     const dispatch = vi.fn();
     const disposeWorkspace = bindDeveloperToolsWorkspace(root);
     const binding = bindEngineDebugInspector(root, { dispatch });
@@ -63,6 +63,30 @@ describe('engine debug Inspector component', () => {
     expect(root.querySelector('[data-engine-debug-value="live"]')?.textContent).toBe(
       `Capturing. ${expected} rendered.`
     );
+    binding.dispose();
+  });
+
+  // Each phase disables the button that led to it. While a session opens or closes, neither can be pressed.
+  it('keeps the focus in the panel when a button that was pressed is disabled', () => {
+    const binding = bindEngineDebugInspector(root, { dispatch: vi.fn() });
+    const dispose = bindDeveloperToolsWorkspace(root);
+    root.querySelector<HTMLButtonElement>('#devtools-tab-inspector')?.click();
+    const show = (phase: 'active' | 'opening' | 'idle') =>
+      binding.render(
+        buildEngineDebugInspectorViewModel({ ...new EngineDebugStore().getState(), phase })
+      );
+    const press = (id: string) => root.querySelector<HTMLElement>(id)?.focus();
+
+    press('#btn-engine-debug-start');
+    show('active');
+    expect(document.activeElement?.id).toBe('btn-engine-debug-stop');
+    show('idle');
+    expect(document.activeElement?.id).toBe('btn-engine-debug-start');
+    show('opening');
+    expect(document.activeElement?.id).toBe('devtools-tab-inspector');
+    show('active');
+    expect(document.activeElement?.id).toBe('devtools-tab-inspector');
+    dispose();
     binding.dispose();
   });
 

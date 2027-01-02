@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
 
 describe('deriveRouteLabel', () => {
-  it('labels local mode as local fixtures regardless of url', () => {
-    expect(deriveRouteLabel('local', 'http://example.test/start.wml')).toBe('Local fixtures');
-    expect(deriveRouteLabel('local', '')).toBe('Local fixtures');
+  it('labels the Bundled route as bundled decks regardless of url', () => {
+    expect(deriveRouteLabel('local', 'http://example.test/start.wml')).toBe('Bundled decks');
+    expect(deriveRouteLabel('local', '')).toBe('Bundled decks');
   });
 
   it('derives the network route from the url host', () => {
@@ -39,7 +39,7 @@ describe('bindRouteIndicator', () => {
 
     bindRouteIndicator(routeLabelEl, runModeSelectEl, fetchUrlInputEl);
 
-    expect(routeLabelEl.textContent).toBe('Local fixtures');
+    expect(routeLabelEl.textContent).toBe('Bundled decks');
   });
 
   it('updates when run mode or address changes', () => {
@@ -69,6 +69,6 @@ describe('bindRouteIndicator', () => {
     fetchUrlInputEl.value = 'wap://gateway.test/start.wml';
     runModeSelectEl.dispatchEvent(new Event('change'));
 
-    expect(routeLabelEl.textContent).toBe('Local fixtures');
+    expect(routeLabelEl.textContent).toBe('Bundled decks');
   });
 });

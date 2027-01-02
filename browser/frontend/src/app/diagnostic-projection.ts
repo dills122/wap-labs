@@ -45,33 +45,50 @@ const NAVIGATION_SOURCES = new Set<HostNavigationSource>([
   'engine-back',
   'keyboard'
 ]);
-const SAFE_HOST_STATUS_MESSAGES = new Set([
+export const SAFE_HOST_STATUS_MESSAGES = new Set<string>([
   WAVES_COPY.status.rawWmlLoaded,
-  'Rendered current card.',
-  'Snapshot refreshed.',
-  'Cleared external navigation intent.',
-  'Exported timeline JSON.',
-  'Cleared event timeline.'
+  WAVES_COPY.status.renderedCurrentCard,
+  WAVES_COPY.status.snapshotRefreshed,
+  WAVES_COPY.status.clearedExternalIntent,
+  WAVES_COPY.status.exportedTimeline,
+  WAVES_COPY.status.clearedTimeline
 ]);
 
-export const projectHostStatus = (
-  message: string,
-  navigationStatus: HostSessionState['navigationStatus']
-): string => {
-  if (message.startsWith('Error: Malformed XML:')) {
+// The gateway warning without what it says about this network: the address loses its secrets, and the reason
+// becomes the catalog's general one. Returns undefined for any other message.
+const projectGatewayWarning = (message: string): string | undefined => {
+  const { gatewayCheckFailed, networkUnavailable } = WAVES_COPY.status;
+  const [opening, separator] = gatewayCheckFailed('\n', '\n').split('\n');
+  const end = message.indexOf(separator, opening.length);
+  if (!message.startsWith(opening) || end < 0) return undefined;
+  const url = projectDiagnosticUrl(message.slice(opening.length, end)) ?? '';
+  return gatewayCheckFailed(url, networkUnavailable);
+};
+
+// What a message may tell the Tools panels. Undefined for one that they have no words for.
+export const projectStatusMessage = (message: string): string | undefined => {
+  if (message.startsWith(WAVES_COPY.status.error('Malformed XML:'))) {
     return 'Error: Malformed XML.';
   }
-  if (message.startsWith('Error: ')) {
+  if (message.startsWith(WAVES_COPY.status.error(''))) {
     return 'Error: Action failed.';
   }
-  if (message.startsWith('Health:')) {
+  if (message.startsWith(WAVES_COPY.statusPrefix.health)) {
     return 'Health: completed.';
   }
-  if (SAFE_HOST_STATUS_MESSAGES.has(message)) {
-    return message;
-  }
-  return `Navigation: ${NAVIGATION_STATUSES.has(navigationStatus) ? navigationStatus : 'error'}`;
+  return SAFE_HOST_STATUS_MESSAGES.has(message) ? message : undefined;
 };
+
+// What the Tools panels say about the last message posted. The gateway warning is the exception: they show it
+// for as long as the strip does, whatever was posted since.
+export const projectHostStatus = (
+  message: string,
+  navigationStatus: HostSessionState['navigationStatus'],
+  stripText = ''
+): string =>
+  projectGatewayWarning(stripText) ??
+  projectStatusMessage(message) ??
+  `Navigation: ${NAVIGATION_STATUSES.has(navigationStatus) ? navigationStatus : 'error'}`;
 
 export interface DiagnosticHeaderMetadata {
   count: number;

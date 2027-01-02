@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createWavesDriver } from './waves-driver.mjs';
 
 function element(overrides = {}) {
-  return {
+  const defaults = {
     async click() {},
     async clear() {},
     async sendKeys() {},
@@ -13,9 +13,10 @@ function element(overrides = {}) {
     },
     async isDisplayed() {
       return true;
-    },
-    ...overrides
+    }
   };
+  // Keeps a getter a getter, so that a test can change what an element says.
+  return Object.defineProperties(defaults, Object.getOwnPropertyDescriptors(overrides));
 }
 
 function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryMessages } = {}) {
@@ -25,7 +26,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
   let navigationReadsUntilIdle = 0;
   let engineActionState = 'idle';
   let engineActionReadsUntilIdle = 0;
-  let statusText = recoveryMessages ? 'Fetch failed: invalid address' : 'Ready. WAP gateway responded at wap://localhost/';
+  let statusText = recoveryMessages ? 'Fetch failed: invalid address' : 'WAP gateway answered at wap://localhost/';
   const elements = new Map([
     ['body', element({
       getAttribute: async (name) => {
@@ -55,7 +56,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
         if (navigationAction === 'stop') {
           navigationAction = 'go';
           engineActionState = 'idle';
-          statusText = 'Navigation stopped.';
+          statusText = 'The load was stopped.';
         } else {
           navigationAction = 'stop';
           navigationReadsUntilIdle = 1;
@@ -93,13 +94,21 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
     ['#btn-up', element({ click: async () => calls.push(['click', 'up']) })],
     ['#btn-enter', element({ click: async () => calls.push(['click', 'select']) })],
     ['#btn-down', element({ click: async () => calls.push(['click', 'down']) })],
-    ['#status', element({ isDisplayed: async () => !recoveryMessages, getAttribute: async () => recoveryMessages ? 'error' : 'idle' })]
+    ['#live-announcer', element({ text: 'Keyboard: down' })],
+    ['#status', element({
+      getAttribute: async (name) =>
+        name === 'data-level' ? (recoveryMessages ? 'error' : 'routine') : null
+    })],
+    ['#status #status-root', element({
+      get text() { return statusText; },
+      isDisplayed: async () => !recoveryMessages
+    })],
+    ['#navigation-error-message', element({
+      text: recoveryMessages?.text,
+      isDisplayed: async () => recoveryMessages?.visible ?? false
+    })]
   ]);
   const driver = {
-    async findElements(selector) {
-      assert.match(selector, /#navigation-phase-bar/);
-      return recoveryMessages.map(({ text, visible }) => element({ text, isDisplayed: async () => visible }));
-    },
     async findElement(selector) {
       calls.push(['find', selector]);
       const found = elements.get(selector);
@@ -110,7 +119,6 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
       calls.push(['script', script, ...arguments_]);
       if (script.includes('return window.__wavesNativeStopTiming?.elapsedMs')) return 42;
       if (script.includes('return document.activeElement')) return arguments_[0];
-      if (script.includes('shadowRoot')) return statusText;
       if (script.includes('textContent')) return arguments_[0].text ?? 'Rendered deck text';
       return '';
     }
@@ -130,6 +138,25 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
   });
   return { calls, page, waits };
 }
+
+test('focused keys use WebDriver actions without looking up or refocusing the deck', async () => {
+  const sent = [];
+  const driver = {
+    findElement: assert.fail,
+    executeScript: assert.fail,
+    actions: () => ({
+      sendKeys: (key) => ({ perform: async () => sent.push(key) })
+    })
+  };
+  const page = createWavesDriver({
+    driver,
+    selector: (value) => value,
+    waitUntil: assert.fail,
+    keys: { ArrowDown: 'down', Escape: 'cancel' }
+  });
+  for (const key of ['X', 'ArrowDown', 'Escape']) await page.pressFocusedKey(key);
+  assert.deepEqual(sent, ['X', 'down', 'cancel']);
+});
 
 test('controlled HTTP navigation accepts only approved paths at the configured loopback origin', async () => {
   const { page, calls } = fixture({ controlledHttpBase: 'http://127.0.0.1:1234/' });
@@ -160,7 +187,7 @@ test('controlled HTTP navigation accepts only approved paths at the configured l
 test('Stop timing measures in the document while clicking through WebDriver', async () => {
   const { page, calls } = fixture({ initialNavigationAction: 'stop' });
   assert.deepEqual(await page.stopNavigationMeasured(), {
-    status: 'Navigation stopped.', acknowledgementMs: 42
+    status: 'The load was stopped.', acknowledgementMs: 42
   });
   const scripts = calls.filter(([kind]) => kind === 'script').map(([, script]) => script);
   assert.ok(scripts.some((script) => script.includes('MutationObserver')));
@@ -206,12 +233,21 @@ function wrappedDeckFixture(value) {
   });
 }
 
-test('hidden footer errors require an exact visible message in the recovery panel', async () => {
+test('a status is read from the strip, and is displayed there or, word for word, on the failure bar', async () => {
+  const { page: ready } = fixture();
+  assert.deepEqual(await ready.waitForStatus('WAP gateway answered at '), {
+    text: 'WAP gateway answered at wap://localhost/', tone: 'neutral', displayed: true
+  });
+  assert.equal(await ready.isErrorDisplayed(), false);
   const text = 'Fetch failed: invalid address';
-  const unrelated = { text: 'Another error', visible: true };
-  for (const visible of [false, true]) {
-    const { page } = fixture({ recoveryMessages: [unrelated, { text, visible }] });
-    assert.deepEqual(await page.waitForStatus('Fetch failed:'), { text, tone: 'error', displayed: visible });
+  for (const [bar, displayed] of [
+    [{ text, visible: false }, false],
+    [{ text: 'Another error', visible: true }, false],
+    [{ text, visible: true }, true]
+  ]) {
+    const { page } = fixture({ recoveryMessages: bar });
+    assert.deepEqual(await page.waitForStatus('Fetch failed:'), { text, tone: 'error', displayed });
+    assert.equal(await page.isErrorDisplayed(), displayed);
   }
 });
 
@@ -222,7 +258,7 @@ test('native launch waits for the startup gateway probe before scenarios may nav
 
   assert.deepEqual(waits, [
     'Waves engine-ready or deck-ready boot phase',
-    'status text "Ready. WAP gateway responded at "'
+    'status text "WAP gateway answered at "'
   ]);
 });
 
@@ -292,15 +328,30 @@ test('semantic status waits do not accept an in-flight navigation', async () => 
   const { calls, page, waits } = fixture();
 
   await page.submitAddress('wap://localhost/login');
-  await page.waitForStatus('Ready. WAP gateway responded at ');
+  await page.waitForStatus('WAP gateway answered at ');
 
-  assert.deepEqual(waits, ['status text "Ready. WAP gateway responded at "']);
+  assert.deepEqual(waits, ['status text "WAP gateway answered at "']);
   const clickIndex = calls.findIndex(([kind, target]) => kind === 'click' && target === 'go');
   const navigationReadsAfterClick = calls.filter(
     ([kind, , attribute], index) =>
       index > clickIndex && kind === 'getAttribute' && attribute === 'data-navigation-action'
   );
   assert.ok(navigationReadsAfterClick.length >= 2);
+});
+
+test('announcement waits read the live region, not the status, once a key has settled', async () => {
+  const { calls, page, waits } = fixture();
+
+  await page.goBack();
+  assert.equal(await page.waitForAnnouncement('Keyboard: down'), 'Keyboard: down');
+  await assert.rejects(page.waitForAnnouncement('WAP gateway answered at '), /did not pass/);
+
+  assert.equal(waits[0], 'announcement "Keyboard: down"');
+  const engineStateReads = calls.filter(
+    ([kind, target, attribute]) =>
+      kind === 'getAttribute' && target === 'body' && attribute === 'data-engine-action-state'
+  );
+  assert.ok(engineStateReads.length >= 2);
 });
 
 test('semantic deck waits do not accept content while a queued engine action is busy', async () => {
@@ -341,7 +392,7 @@ test('a replacement address is submitted with Enter while navigation is active',
 test('Stop waits for an active navigation, cancels it, and waits for the idle state', async () => {
   const { calls, page, waits } = fixture({ initialNavigationAction: 'stop' });
 
-  assert.equal(await page.stopNavigation(), 'Navigation stopped.');
+  assert.equal(await page.stopNavigation(), 'The load was stopped.');
   assert.deepEqual(
     calls.filter(([kind]) => kind === 'click'),
     [['click', 'stop']]
@@ -349,7 +400,7 @@ test('Stop waits for an active navigation, cancels it, and waits for the idle st
   assert.deepEqual(waits, [
     'navigation action "stop"',
     'navigation action "go"',
-    'status text "Navigation stopped."'
+    'status text "The load was stopped."'
   ]);
 });
 
@@ -435,18 +486,21 @@ test('navigation failure exposes the displayed category and correlation', async 
   assert.equal((await page.readNavigationFailure()).displayed, false);
 });
 
-test('script failure requires a visible error toast and can dismiss', async () => {
+test('a script failure is an error that the strip shows, until another message takes its place', async () => {
+  let level = 'error';
+  let text = 'Script error (host binding error): script unit not registered';
   let visible = true;
-  const toast = element({
-    isDisplayed: async () => visible,
-    getAttribute: async () => 'toast toast-error'
-  });
-  const driver = {
-    findElement: async () => toast,
-    executeScript: async () => 'Script error (host binding error): script unit not registered'
+  const elements = {
+    '#status': element({ getAttribute: async (name) => name === 'data-level' ? level : null }),
+    '#status #status-root': element({ get text() { return text; }, isDisplayed: async () => visible }),
+    '#navigation-error-message': element({ text: '', isDisplayed: async () => false })
   };
   const page = createWavesDriver({
-    driver, selector: (value) => value,
+    driver: {
+      findElement: async (selector) => elements[selector],
+      executeScript: async (_script, target) => target.text
+    },
+    selector: (value) => value,
     waitUntil: async (condition) => {
       const value = await condition();
       if (!value) throw new Error('condition did not pass');
@@ -454,8 +508,14 @@ test('script failure requires a visible error toast and can dismiss', async () =
     }
   });
   assert.match(await page.waitForScriptFailure(), /host binding error/);
-  await assert.rejects(page.waitForScriptFailureDismissed(), /condition did not pass/);
+  await assert.rejects(page.waitForScriptFailureCleared(), /condition did not pass/);
   visible = false;
-  await page.waitForScriptFailureDismissed();
   await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  visible = true;
+  level = 'notice';
+  await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  level = 'error';
+  text = 'Error: something else';
+  await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  await page.waitForScriptFailureCleared();
 });

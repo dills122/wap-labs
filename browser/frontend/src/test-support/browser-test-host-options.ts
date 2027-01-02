@@ -5,6 +5,8 @@ export type BrowserTestDelayableCommand = keyof TauriHostClient;
 
 export interface BrowserTestHostOptions {
   commandDelaysMs: Partial<Record<BrowserTestDelayableCommand, number>>;
+  // Reports engine errors as the desktop app does.
+  nativeErrors?: boolean;
 }
 
 const delayableCommands = new Set<string>(storyTestContract.delayableCommands);
@@ -39,5 +41,5 @@ export const parseBrowserTestHostOptions = (params: URLSearchParams): BrowserTes
     commandDelaysMs[typedCommand] = delayMs;
   }
 
-  return { commandDelaysMs };
+  return { commandDelaysMs, ...(params.has('native-errors') ? { nativeErrors: true } : {}) };
 };

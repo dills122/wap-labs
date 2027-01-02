@@ -197,30 +197,6 @@ fn enter_on_external_link_sets_intent_without_mutating_card() {
 }
 
 #[test]
-fn clear_external_navigation_intent_removes_intent() {
-    let mut engine = WmlEngine::new();
-    let xml = r##"
-        <wml>
-          <card id="home">
-            <a href="https://example.org/path">Load</a>
-          </card>
-        </wml>
-        "##;
-
-    engine.load_deck(xml).expect("deck should load");
-    engine
-        .handle_key("enter".to_string())
-        .expect("external enter should succeed");
-    assert_eq!(
-        engine.external_navigation_intent(),
-        Some("https://example.org/path".to_string())
-    );
-
-    engine.clear_external_navigation_intent();
-    assert_eq!(engine.external_navigation_intent(), None);
-}
-
-#[test]
 fn enter_on_focused_input_does_not_trigger_navigation_intent() {
     let mut engine = WmlEngine::new();
     let xml = r#"

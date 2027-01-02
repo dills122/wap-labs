@@ -27,13 +27,14 @@ import {
   type HostHistoryState
 } from '../session-history';
 import { projectDiagnosticUrl } from './diagnostic-projection';
+import type { StripCause } from './strip/strip-state';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 
 export type BackNavigationMode = 'engine' | 'host' | 'none' | 'failed' | 'external';
 
 // Distinguishes *why* loadTransportUrl failed so callers can word the
-// status/toast message differently instead of a single generic "fetch
+// status message differently instead of a single generic "fetch
 // failed" for every case (see U2 in USABILITY_RESILIENCE_BACKLOG.md):
 // 'network' covers transport-layer failures (timeout, non-200, protocol
 // error, TRANSPORT_UNAVAILABLE, external-intent hop limit); 'parse' covers a
@@ -42,6 +43,10 @@ export type BackNavigationMode = 'engine' | 'host' | 'none' | 'failed' | 'extern
 export type NavigationErrorKind = 'network' | 'parse';
 
 export type NavigationPhase = 'preparing' | 'connecting' | 'gateway' | 'decode' | 'deck' | 'card';
+
+// Whether a load starts with this phase. A page that Back fetches again starts at `connecting`.
+export const startsLoad = (phase: NavigationPhase): boolean =>
+  phase === 'preparing' || phase === 'connecting';
 
 export type NavigationFailureLayer =
   'request' | 'connection' | 'gateway' | 'response' | 'decode' | 'deck';
@@ -112,7 +117,8 @@ export interface NavigationHostClient {
 
 export interface NavigationHooks {
   onSessionState?(session: HostSessionState): void;
-  onFrame?(frame: EngineFrame): void;
+  // `cause` is what the operation that led to the frame was called with.
+  onFrame?(frame: EngineFrame, cause: StripCause): void;
   onSnapshot?(snapshot: EngineRuntimeSnapshot): void;
   onRender?(render: RenderList): void;
   onTransportResponse?(response: FetchResponse | null): void;
@@ -123,7 +129,7 @@ export interface NavigationHooks {
    * 'error' (timeout, non-200/protocol error, malformed/missing payload,
    * external-intent hop limit) - including TRANSPORT_UNAVAILABLE, which also
    * fires the more specific onNetworkUnavailable hook. Lets callers surface a
-   * consistent, visible failure indicator (e.g. a toast) regardless of which
+   * consistent, visible failure indicator regardless of which
    * failure kind occurred, instead of only the quieter status-panel text.
    */
   onNavigationError?(
@@ -145,14 +151,23 @@ export interface LoadTransportOptions {
   followExternalIntent: boolean;
   pushHistory?: boolean;
   requestPolicy?: FetchRequestPolicy;
+  cause: StripCause;
 }
 
+// The machine does nothing with a cause but hand it on with the frames that its operation leads to. Each caller
+// has to give one, because a lost one would hide an answer without a word.
 export interface NavigationStateMachine {
   loadTransportUrl(options: LoadTransportOptions): Promise<EngineRuntimeSnapshot | null>;
-  applyEngineKey(key: HandleKeyRequest['key']): Promise<EngineRuntimeSnapshot | null>;
-  applyEngineInput(event: EngineInputEvent): Promise<EngineRuntimeSnapshot | null>;
+  applyEngineKey(
+    key: HandleKeyRequest['key'],
+    cause: StripCause
+  ): Promise<EngineRuntimeSnapshot | null>;
+  applyEngineInput(
+    event: EngineInputEvent,
+    cause: StripCause
+  ): Promise<EngineRuntimeSnapshot | null>;
   applyEngineTimerTick(deltaMs: number): Promise<EngineRuntimeSnapshot | null>;
-  navigateBackWithFallback(): Promise<BackNavigationMode>;
+  navigateBackWithFallback(cause: StripCause): Promise<BackNavigationMode>;
   beginNavigationOperation(): number;
   finishNavigationOperation(generation: number): void;
   captureNavigationGeneration(): number;
@@ -162,6 +177,7 @@ export interface NavigationStateMachine {
   quarantineExternalIntent(intentUrl: string, requestPolicy?: FetchRequestPolicy): void;
   cancelPendingNavigation(): Promise<void> | undefined;
   recoverToCommittedState(): void;
+  noteDirectLoad(): void;
   getSessionState(): HostSessionState;
   getHistoryState(): HostHistoryState;
 }
@@ -178,6 +194,8 @@ export const createNavigationStateMachine = (
     navigationStatus: 'idle',
     requestedUrl: initialRequestedUrl.trim()
   };
+  // A failed attempt replaces requestedUrl. Transport final URLs can omit the card fragment.
+  let committedRequestedUrl = hostSessionState.requestedUrl;
   // A navigation is in flight exactly while the current generation owns a
   // transport load or Back operation. Starting either operation advances the
   // generation; finishing clears ownership only if that generation is still
@@ -244,8 +262,8 @@ export const createNavigationStateMachine = (
     });
   };
 
-  const publishFrame = (frame: EngineFrame): void => {
-    hooks.onFrame?.(frame);
+  const publishFrame = (frame: EngineFrame, cause: StripCause): void => {
+    hooks.onFrame?.(frame, cause);
     hooks.onSnapshot?.(frame.snapshot);
     hooks.onRender?.(frame.render);
     syncSessionFromSnapshot(frame.snapshot);
@@ -375,6 +393,17 @@ export const createNavigationStateMachine = (
     }
     mergeSessionState({
       navigationStatus: hostSessionState.finalUrl ? 'loaded' : 'idle',
+      requestedUrl: committedRequestedUrl,
+      lastError: undefined
+    });
+  };
+
+  // A deck was loaded straight into the engine, such as pasted WML. It has no address of its own here, but it
+  // is the last load, so a failure before it is over.
+  const noteDirectLoad = (): void => {
+    mergeSessionState({
+      navigationStatus: 'loaded',
+      requestedUrl: committedRequestedUrl,
       lastError: undefined
     });
   };
@@ -662,11 +691,12 @@ export const createNavigationStateMachine = (
     });
     emitNavigationPhase('card', requestId, requestedUrl);
     if (publishLoadedFrame) {
-      publishFrame(frame);
+      publishFrame(frame, options.cause);
     }
     // A committed navigation establishes a fresh engine state, so a prior
     // terminal-intent quarantine no longer applies.
     quarantinedExternalIntent = undefined;
+    committedRequestedUrl = requestedUrl;
 
     mergeSessionState({
       navigationStatus: 'loaded',
@@ -709,7 +739,8 @@ export const createNavigationStateMachine = (
             source: 'external-intent',
             followExternalIntent: false,
             pushHistory: true,
-            requestPolicy: nextRequestPolicy
+            requestPolicy: nextRequestPolicy,
+            cause: options.cause
           },
           generation,
           requestId
@@ -789,7 +820,8 @@ export const createNavigationStateMachine = (
   };
 
   const applyEngineFrameMutation = async (
-    mutate: () => Promise<EngineFrame>
+    mutate: () => Promise<EngineFrame>,
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null> => {
     if (isNavigationInFlight()) {
       return null;
@@ -813,15 +845,21 @@ export const createNavigationStateMachine = (
     } else {
       updateCurrentHistoryCard(hostHistory, frame.snapshot.activeCardId);
     }
-    publishFrame(frame);
+    publishFrame(frame, cause);
     return frame.snapshot;
   };
 
-  const applyEngineKey = (key: HandleKeyRequest['key']): Promise<EngineRuntimeSnapshot | null> =>
-    applyEngineFrameMutation(() => hostClient.engineHandleKeyFrame({ key }));
+  const applyEngineKey = (
+    key: HandleKeyRequest['key'],
+    cause: StripCause
+  ): Promise<EngineRuntimeSnapshot | null> =>
+    applyEngineFrameMutation(() => hostClient.engineHandleKeyFrame({ key }), cause);
 
-  const applyEngineInput = (event: EngineInputEvent): Promise<EngineRuntimeSnapshot | null> =>
-    applyEngineFrameMutation(() => hostClient.engineHandleInputFrame({ event }));
+  const applyEngineInput = (
+    event: EngineInputEvent,
+    cause: StripCause
+  ): Promise<EngineRuntimeSnapshot | null> =>
+    applyEngineFrameMutation(() => hostClient.engineHandleInputFrame({ event }), cause);
 
   const applyEngineTimerTick = async (deltaMs: number): Promise<EngineRuntimeSnapshot | null> => {
     if (isNavigationInFlight()) {
@@ -856,11 +894,11 @@ export const createNavigationStateMachine = (
     } else {
       updateCurrentHistoryCard(hostHistory, snapshot.activeCardId);
     }
-    publishFrame(frame);
+    publishFrame(frame, 'event');
     return snapshot;
   };
 
-  const navigateBackWithFallback = async (): Promise<BackNavigationMode> => {
+  const navigateBackWithFallback = async (cause: StripCause): Promise<BackNavigationMode> => {
     const generation = beginNavigationOperation();
     try {
       if (pendingHostCancellation) {
@@ -895,7 +933,7 @@ export const createNavigationStateMachine = (
         } else {
           updateCurrentHistoryCard(hostHistory, after.activeCardId);
         }
-        publishFrame(afterFrame);
+        publishFrame(afterFrame, cause);
         return 'engine';
       }
 
@@ -916,7 +954,7 @@ export const createNavigationStateMachine = (
                 if (!committed) {
                   return 'none';
                 }
-                publishFrame(restoredFrame);
+                publishFrame(restoredFrame, cause);
                 updateCurrentHistoryCard(hostHistory, restoredFrame.snapshot.activeCardId);
                 mergeSessionState({
                   historyIndex: hostHistory.index,
@@ -946,7 +984,8 @@ export const createNavigationStateMachine = (
               source: 'history-back',
               followExternalIntent: true,
               pushHistory: false,
-              requestPolicy: previous.requestPolicy
+              requestPolicy: previous.requestPolicy,
+              cause
             },
             generation,
             `waves-navigation-${generation}-history`,
@@ -969,7 +1008,7 @@ export const createNavigationStateMachine = (
             if (!committed) {
               return 'none';
             }
-            publishFrame(restoredFrame);
+            publishFrame(restoredFrame, cause);
             const restoredSnapshot = restoredFrame.snapshot;
             updateCurrentHistoryCard(hostHistory, restoredSnapshot.activeCardId);
             mergeSessionState({
@@ -1025,6 +1064,7 @@ export const createNavigationStateMachine = (
     quarantineExternalIntent,
     cancelPendingNavigation,
     recoverToCommittedState,
+    noteDirectLoad,
     getSessionState: () => hostSessionState,
     getHistoryState: () => hostHistory
   };
@@ -1201,6 +1241,10 @@ export const shouldRenderTimerSnapshot = (
   if (snapshot.lastScriptRequiresRefresh) {
     return true;
   }
+  // The engine reports a failure once, so a tick that is not shown takes its task's failure with it.
+  if (snapshot.lastRuntimeFailureCode) {
+    return true;
+  }
   if (snapshot.lastScriptDialogRequests.length > 0 || snapshot.lastScriptTimerRequests.length > 0) {
     return true;
   }
@@ -1265,7 +1309,7 @@ const headersEqual = (a?: Record<string, string>, b?: Record<string, string>): b
   return aEntries.every(([key, value]) => b[key] === value);
 };
 
-const requestPolicyEqual = (a?: FetchRequestPolicy, b?: FetchRequestPolicy): boolean =>
+export const requestPolicyEqual = (a?: FetchRequestPolicy, b?: FetchRequestPolicy): boolean =>
   a === b ||
   (!!a &&
     !!b &&

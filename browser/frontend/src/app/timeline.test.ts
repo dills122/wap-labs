@@ -176,12 +176,12 @@ describe('app/timeline', () => {
 
   it('rejects invalid timeline export shapes', () => {
     expect(() => validateTimelineExport({ timeline: [] })).toThrow(
-      'Timeline export requires at least one event.'
+      'The timeline needs at least one event to export.'
     );
     expect(() =>
       validateTimelineExport({
         timeline: [{ phase: 'state' }]
       })
-    ).toThrow('Timeline export must contain both action and state chronology.');
+    ).toThrow('The timeline needs both actions and state changes to export.');
   });
 });

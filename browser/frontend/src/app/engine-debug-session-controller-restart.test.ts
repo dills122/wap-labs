@@ -26,7 +26,7 @@ function holdNextPoll(client: EngineDebugSessionClient) {
   return { entered, release };
 }
 
-it('keeps rendering and polling the reopened Inspector after late polls across three restarts', async () => {
+it('keeps rendering and polling the reopened Events tab after late polls across three restarts', async () => {
   const client = createClient();
   const scheduler = new TestScheduler();
   const controller = createEngineDebugSessionController({ client, scheduler });

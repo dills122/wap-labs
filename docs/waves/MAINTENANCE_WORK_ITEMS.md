@@ -429,6 +429,42 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/SHELL_STEERING.md` and `docs/agents/SCRIPTING_STEERING.md` require POSIX-oriented shared hook scripts and favor reuse of existing tooling.
 
+### M1-30 Waves web tests copy their server and browser setup (2027-01-01)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/e2e/web/story-page.mjs` (the shared helper)
+- `browser/frontend/e2e/web/favorites.test.mjs`
+- `browser/frontend/e2e/web/first-run-keyboard.test.mjs`
+- `browser/frontend/e2e/web/library-preferences.test.mjs`
+- `browser/frontend/e2e/web/page-scroll-lock.test.mjs`
+- `browser/frontend/e2e/web/session-recovery.test.mjs`
+- `browser/frontend/e2e/web/toolbar-responsive-layout.test.mjs`
+- `browser/frontend/e2e/web/welcome-header-layout.test.mjs`
+- `browser/frontend/e2e/web/display-preferences.test.mjs`
+- `browser/frontend/e2e/detached-tool-session.test.mjs`
+- `browser/frontend/e2e/diagnostic-url.test.mjs`
+- `browser/frontend/e2e/web/input-equivalence.test.mjs`
+- `browser/frontend/e2e/web/form-login-journey.test.mjs`
+- `browser/frontend/e2e/web/flow-timers/navigation.spec.mjs`
+4. `Finding`:
+- `openStory` in `story-page.mjs` serves `timeline-export`, `tool-visibility-source`, and `waves-page`. The other web tests still carry their own setup.
+- Seven files (`favorites` through `welcome-header-layout` above) repeat one `before`/`after` pair: build the browser story into a temporary directory, serve it with Vite `preview`, launch Chromium, then close and delete everything.
+- `display-preferences` uses a `before`/`after` pair around a Vite dev server. `detached-tool-session` and `diagnostic-url` repeat the dev-server steps inside the test.
+- `input-equivalence`, `form-login-journey`, and `navigation.spec` repeat some of the same steps, but each also needs its own host page, origin server, or proxy.
+5. `Build`:
+- Add a per-file variant (one build, server, and browser for the whole file) to `story-page.mjs`, and use it in the seven built-story files and `display-preferences`.
+- Use `openStory` in `diagnostic-url`. Share the server and browser steps with `detached-tool-session`, which needs two pages in one context.
+- Share steps with the last three files only where their own host, origin, or proxy setup allows it.
+6. `Tests`:
+- `cd browser/frontend && node --test e2e/*.test.mjs e2e/web/*.test.mjs && pnpm exec playwright test e2e/web/flow-timers/navigation.spec.mjs`
+7. `Accept`:
+- The first ten test files listed above no longer start a server or browser themselves.
+- The same tests run and pass, and no assertion changes.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` ("Duplication Policy"). Deferred from the Bench slice 1 change that added `story-page.mjs`, to keep that change small.
+
 ### M1-31 Engine property, state-machine, and fuzz tests
 
 1. `Status`: `done`
@@ -498,6 +534,257 @@ Completed maintenance tickets are archived in:
   for any ticket in the last two points. Its message names the ticket and what to change in the tests.
 - `C5-16` was found by these tests, and `C5-12` by the plan's trial. `C5-15` was found by reading the engine's
   code while these tests were written. They did not find it: no generated scenario had reached it.
+
+### M1-32 Reduced motion shows one frame of old layout when the failure bar opens (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/src/styles.css` (the two reduced-motion rules)
+- `browser/frontend/src/styles/soundings-toolbar-feedback.css` (the stage rows while the failure bar shows)
+- `browser/frontend/e2e/web/waves-page.mjs` (`forceFailure`)
+4. `Finding`:
+- Under reduced motion, every element gets `transition-duration: 0.01ms`. Elements without a `transition` of their own still have the default `transition-property: all`, so this turns every property change into a transition, layout included.
+- Measured at 880 × 640, right after a forced failure: the LCD's top is at 74.6 px for one frame, above the bottom of the deck heading at 91 px, and then settles at 113 px. The transition is `grid-template-rows` on `.handset-stage`.
+- So a user who asked for less motion sees a jump that others do not. It predates Bench slice 1 Task 13, which found it. The rendered gate no longer sees it, because `forceFailure` now waits for transitions to finish.
+5. `Build`:
+- Use `transition: none` in both rules, or limit them to elements that declare a transition. Check first whether anything waits for a `transitionend` event.
+- Remove the wait in `forceFailure` if nothing else needs it.
+6. `Tests`:
+- A web test at 880 × 640 with reduced motion, which reads the LCD's top in the first frame after the failure bar opens.
+- `pnpm --dir browser/frontend run test:web` and `pnpm --dir browser/frontend run test:accessibility:rendered`
+7. `Accept`:
+- With reduced motion, opening and closing the failure bar starts no transition on a layout property, and the first frame has the settled layout.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Deferred from Bench slice 1 Task 13, which does not restyle the handset.
+
+### M1-33 A script's alert hides the link that the same script captured (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3` until Waves fetches scripts. Do it with the change that does.
+3. `Files`:
+- `browser/frontend/src/app/browser-controller.ts` (`applyEngineMutation`, `handleExternalIntentInLocalMode`)
+- `browser/frontend/src/app/browser-presenter.ts` (`announceScriptDialogRequests`)
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+4. `Finding`:
+- In Bundled, one OK can run a script that raises an alert and then follows a link out of the deck. That one action has two answers. The strip keeps the more important one, which is the alert.
+- So `Link to … captured, not fetched.` is posted and never shown. Pressing OK again posts nothing: the alert is a repeat (`C5-14`), and a script link is not taken for a link that was run again. After another message has replaced the alert, OK looks dead.
+- Users cannot reach this today, because Waves fetches no scripts and every script link fails.
+- Reproduced on the real page by the review of Bench slice 1's first fix wave. Give the page's engine a script with `registerScripts` from `browser/frontend/e2e/web/story-page.mjs`, with these bytes: `[0x03, 2, ...'hi', 0x20, 0x05, 1, 0x03, n, ...url, 0x20, 0x03, 1, 0x00]`, which is an alert and then `WMLBrowser.go(url)`. Open `<a href="script:both.wmlsc">Run</a>` as pasted WML and press OK.
+5. `Build`:
+- Join the two messages into one, as several alerts in one frame already are, at the level of the more important.
+6. `Tests`:
+- A web test of the steps above: both halves can be read after one OK, and again after the Library was opened and closed.
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- One OK on such a link shows the alert and that the link was captured.
+- A second OK is answered too.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). The second OK depends on `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+
+### M1-34 The desktop app shows the system's theme before the saved one (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`. Do it in Bench slice 2b, which draws the handset from the first picture.
+3. `Files`:
+- `browser/frontend/src/main.ts`
+- `browser/frontend/src/app/library-preferences-controller.ts` (`applyPresentationPreferences`)
+- `browser/frontend/src/app/host-accessibility.ts`
+- `browser/frontend/index.html`, `browser/frontend/devtools.html`, `browser/frontend/src/app/developer-tools-bridge.ts`
+- `browser/frontend/e2e/web/display-preferences.test.mjs`
+4. `Finding`:
+- The app draws its shell before it has asked for the saved state. With Day saved on a dark system the window opens in Night, and turns Day when the saved state arrives.
+- Measured at 49 ms on the app's own `index.html`, with a stand-in for the desktop that answers after 60 ms. The delay in the real desktop app is not measured.
+- Before that comes the teal splash, which slice 2b removes.
+- By reading, the separate Tools window does the same: `devtools.html` has no theme until the first state arrives from the main window, so it opens in the system's theme too.
+5. `Build`:
+- Draw nothing in a theme until the saved one is known: read it before the shell mounts, or keep a copy that the page can read at once.
+- High contrast and reduced motion arrive in the same way, so treat all three together.
+- Give the separate Tools window its theme before it draws as well, for example in the address that it is opened with.
+6. `Tests`:
+- "the first picture of the app has the saved theme: known gap" in `browser/frontend/e2e/web/display-preferences.test.mjs`. Make its marked step a plain assertion.
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- The first frame that shows the shell has the saved theme, for Night and Day, on a light and on a dark system.
+- So has the first frame of the separate Tools window.
+- A saved state that cannot be read does not hold the window back.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 8 of the QA pass of Bench slice 1.
+
+### M1-35 Every key schedules a script's timer again (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3` until Waves fetches scripts.
+3. `Depends On`: `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+4. `Files`:
+- `browser/frontend/src/app/script-timer-registry.ts`
+- `browser/frontend/src/app/engine-timer-runtime.ts`
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+5. `Finding`:
+- The engine repeats a script's timer request in every frame until another script runs, and the host takes each repeat for a new request.
+- One `setTimer` and three key presses gave 8 schedules and 4 expiries in the Timeline. Without a token they gave 8 and 8.
+- Nothing acts on an expiry, so only the Timeline is wrong. Users cannot reach it today, because Waves fetches no scripts.
+6. `Build`:
+- Take a timer request once for each script execution, by the number that `C5-14` adds to the snapshot.
+7. `Tests`:
+- "a script timer is scheduled once, however many keys follow: known gap" in `browser/frontend/e2e/web/message-visibility.test.mjs`. Make its marked step a plain assertion.
+- `pnpm --dir browser/frontend run test:web`
+8. `Accept`:
+- One `setTimer` gives one schedule and one expiry, with a token and without one, however many frames follow.
+- A script that runs again and sets its timer again gives a second schedule.
+9. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 9 of the QA pass of Bench slice 1.
+
+### M1-36 Make the focus tests in WebKit a required check (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`. It needs a macOS runner, and the owner decides about its cost.
+3. `Files`:
+- `.github/workflows/extended-quality.yml`
+- `docs/ci/CI_SETUP.md`
+- `browser/frontend/README.md`
+4. `Finding`:
+- The desktop app on macOS is a WebKit view. A click of the pointer there does not focus a button, so a focus test that passes in Chromium can fail in the app. Two such defects reached a review.
+- `test:web:webkit` runs the focus tests in Playwright's WebKit. In CI the two WebKit steps are advisory and run on Linux.
+- WebKit on Linux gives the button the focus. So a green step there does not show that the app's case works, and cannot be what closes this ticket. Each test asserts the rule everywhere, and asserts that the focus goes back to where it was only where the browser leaves a clicked button without it.
+5. `Build`:
+- Run `test:web:webkit` on a macOS runner, in a job of its own that `Extended Quality Required Gate` needs. Take out the two advisory steps on Linux, and the comment above them.
+- Until the owner has decided on the runner, run the command on a Mac before a change to the focus lands.
+6. `Tests`:
+- `pnpm --dir browser/frontend run test:web:webkit`
+7. `Accept`:
+- A focus test that fails in WebKit on macOS fails a required job, and the documents say that it is required.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Ruling of the design lead on Bench slice 1, 2027-01-02.
+
+### M1-37 A script's error or alert that comes again on the same card is not shown (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`
+3. `Depends On`: `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+4. `Files`:
+- `browser/frontend/src/app/browser-presenter.ts` (`announceScriptExecutionFailure`, `announceScriptDialogRequests`)
+- `browser/frontend/src/app/browser-presenter.test.ts`
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+- `browser/frontend/e2e/web/status-strip.test.mjs`
+5. `Finding`:
+- The engine repeats the last script's outcome in every frame until another script runs. The host shows a failure or an alert only when it differs from the last one, or it would come back with every key.
+- So a script that runs again on the same card and ends in the same way is taken for a repeat. Users meet this today, because Waves fetches no scripts and every script link fails.
+- Measured on the real page: open "Script Link Execution" and press OK, which shows `Script error (…)`. Open and close the Library. Press OK again: the script runs a second time, and the strip still says "Library opened.". OK looks dead.
+- The same happens when the card was left and entered again, with an error and with an alert.
+- Opening the deck again is no longer part of this. The host forgets the last failure when the engine reports none.
+6. `Build`:
+- Show a script's failure and its alerts once for each script execution, by the number that `C5-14` adds to the snapshot, and drop the comparison with the last ones.
+7. `Tests`:
+- "a script that fails again after the Library was opened and closed: known gap" and "an alert that is raised again after its card was left: known gap" in `browser/frontend/e2e/web/message-visibility.test.mjs`, and "a script that fails again after the card was left: known gap" in `browser/frontend/e2e/web/status-strip.test.mjs`. Make their marked steps plain assertions.
+- `pnpm --dir browser/frontend run test:web`
+8. `Accept`:
+- Each run of a script that fails or raises an alert is answered on the strip, whatever the run before it came to.
+- A frame that follows a script without running one shows nothing again.
+9. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). Finding 3 of the whole-branch review of Bench slice 1. `M1-33` and `M1-35` wait for the same number.
+
+### M1-38 Pasted WML on the Network route breaks Back for good (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`
+3. `Files`:
+- `browser/frontend/src/app/navigation-state.ts` (`applyEngineFrameMutation`, `noteDirectLoad`)
+- `browser/frontend/src/session-history.ts` (`updateCurrentHistoryCard`)
+- `browser/frontend/e2e/web/saved-session.test.mjs`
+4. `Finding`:
+- A key on the Network route writes the card that is on the display into the current history entry. After WML was pasted on the Source tab, that entry is still the page before it, so it gets a card that the page does not have.
+- Measured on the real page: open `a`. Paste a deck with the cards `one` and `two`. Press OK on its link to `two`. The history entry of `a` now names the card `two`. Open `b` and press Back. The strip says "Error: Card id not found", and `b` stays. Every further Back does the same, so `a` cannot be reached again.
+- It is older than Bench slice 1. `fac55928f` has the same code.
+5. `Build`:
+- Keep a deck that was loaded straight into the engine out of the history entry of the page before it. Either the history has no current entry while such a deck is open, or the entry is not updated until the next page has loaded.
+- Decide what Back does while a pasted deck is open and the engine has nothing to go back to. By reading, today it loads the page before `a`.
+- If a stored card is missing from the page, Back can still open the page at its first card. Consider that as a second line of defence.
+6. `Tests`:
+- "Back after a deck was pasted between two pages: known gap" in `browser/frontend/e2e/web/saved-session.test.mjs`. Make its marked step a plain assertion.
+- Unit tests beside the others for `noteDirectLoad` in `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- After the steps above, Back opens `a` at the card that it was left on.
+- No key that is pressed in a pasted deck changes a history entry.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 8 of the whole-branch review of Bench slice 1.
+
+### M1-39 A key sends a failed link or form again (2027-01-02)
+
+1. `Status`: `done`
+2. `Priority`: `P1`
+3. `Depends On`: `M1-26`, which closed the same path for timers and is not edited.
+4. `Files`:
+- `browser/frontend/src/app/browser-controller.ts` (`settleHandledLink`, `followNewLink`)
+- `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `browser/frontend/e2e/web/failed-requests.test.mjs`
+- `browser/frontend/e2e/bombadil/properties.ts`, `browser/frontend/e2e/bombadil/navigation.ts`
+5. `Finding`:
+- The engine repeats a link that waits for the host in every frame, and the host followed it after every key. `M1-26` accepts only an explicit retry, and suppressed the repeat for timers alone.
+- Measured on the Network route with a link that fails: OK, Down, Up, Down, OK on another link, Down made 6 requests. After a failed form post, Down and Up each posted the form again, while the page said "Retrying may submit it again".
+- The same happened with the wheel, with a letter typed into a field, with OK on a link to another card, with Back to the card before, and after Stop or Dismiss.
+- A timer did it too once another address had failed, because the record of `M1-26` ends with the next load.
+- The link of a picked option (`onpick`) was followed by the next key, and not by the OK that picked it.
+6. `Build`:
+- Follow a link only when it is new: the frame before did not have it, or it is another request.
+- While a failed load stands, leave the link that failed to Retry. Otherwise the engine forgets a link that the host has followed before it does anything else, so OK on the same link is a new request.
+7. `Tests`:
+- `pnpm --dir browser/frontend run test:web`, with `browser/frontend/e2e/web/failed-requests.test.mjs`
+- "a request that failed on the Network route" in `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `pnpm --dir browser/frontend run test:bombadil --suite navigation`, with the properties `noKeySendsAFailedRequestAgain` and `handsetKeyIsAnnounced`
+8. `Accept`:
+- After a failed link or form, no key, click, wheel step, edit, Back or timer sends it again. Retry does, once.
+- OK on another link, or on a form with another value, is a request of its own.
+- After Dismiss or Stop, OK on the link opens it, and nothing else does.
+9. `Resolution`:
+- The six keys above make 2 requests, one for each link that OK ran. No engine, transport or contract change.
+
+### M1-40 The engine should number the link that waits for the host (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`. Do it with or after `C5-14`, which gives script executions a number in the same way.
+3. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`, `engine-wasm/engine/src/engine_runtime_internal/script_effects.rs` (where `external_nav_intent` is set)
+- `engine-wasm/contracts/wml-engine.ts` and the generated browser contracts
+- `browser/frontend/src/app/browser-controller.ts` (`leadsOut`, `settleHandledLink`, `followNewLink`, `reportedExternalIntent`)
+4. `Finding`:
+- The engine repeats `externalNavigationIntent` in every frame until it is cleared, and does not say whether the last key ran the link again.
+- In Bundled the host works that out for itself: `leadsOut` reads the frames before and after OK, and the kind of the focused item. The Bench design calls a second source of truth for WML an anti-goal. It also misses a link in an `anchor` element, and a link that a script opens, so a second OK on one of those gets no answer.
+- On the Network route the host tells the engine to forget the link before each action (`M1-39`). That is exact, and costs one more call to the engine.
+5. `Build`:
+- Add a number to the snapshot that goes up each time a task, a script, or an option sets the link, also when the address is the same. Use the same form as the number of `C5-14`.
+- Follow or report a link once for each number. Remove `leadsOut` and the call that makes the engine forget the link. A failed request keeps its number, so only Retry sends it again.
+6. `Tests`:
+- Engine tests on native and WASM: the number goes up with each way to run a link, and not with any other key, a timer that runs nothing, or a render. Extend `engine-wasm/engine/tests/engine_model/` as `docs/agents/RUST_ENGINE_STEERING.md` section 9 asks.
+- `browser/frontend/e2e/web/failed-requests.test.mjs` passes unchanged.
+- `pnpm --dir browser run contracts:check`
+7. `Accept`:
+- The host has no code that infers from a frame whether a link was run.
+- In Bundled, every OK on a link out of the deck is answered, for `a`, `anchor`, `do`, `option`, and a script.
+8. `Policy refs`:
+- `AGENTS.md` (Contract-first surfaces; Multi-target compatibility policy). `docs/waves/WAVES_BENCH_UI_DESIGN.md` (anti-goals). Finding 15 of the whole-branch review of Bench slice 1. `M1-33` and `M1-37` wait for the other number.
+
+### M1-41 The browser's test and gate scripts are neither linted nor format-checked (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/package.json` (`lint`, `format`, `format:check`)
+- `browser/frontend/eslint.config.js`
+- `browser/frontend/e2e/**/*.mjs`, `browser/frontend/scripts/*.mjs`
+4. `Finding`:
+- `lint` and `format:check` read `src/` only. The web tests, the gate scripts, and the runners are `.mjs` files outside it, and Bench slice 1 added a great deal there. The Bombadil suites are type-checked, and not linted.
+- On 2027-01-02, 24 of the 85 `.mjs` files there differed from Prettier's format, 18 of them in `e2e/native/`.
+5. `Build`:
+- Add `e2e/**/*.{mjs,ts}` and `scripts/**/*.mjs` to the three scripts and to the pre-commit hook's `lint-staged` patterns. Give ESLint the Node and browser globals that these files use.
+- Format the files that differ in a commit of its own.
+6. `Tests`:
+- `pnpm --dir browser/frontend run lint` and `pnpm --dir browser/frontend run format:check`
+7. `Accept`:
+- An unused variable or a wrongly formatted line in a web test fails the static gate, locally and in CI.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 18 of the whole-branch review of Bench slice 1.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

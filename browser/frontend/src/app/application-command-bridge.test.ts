@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindFocusKeeper } from './host-view';
 import {
   APPLICATION_COMMAND_DISPATCHED_EVENT,
   type ApplicationCommandDispatchDetail
@@ -14,8 +15,8 @@ const mountCommandControls = (): void => {
     <select id="run-mode"><option value="local">Local</option><option value="network" selected>Network</option></select>
     <select id="local-example"><option>Example</option></select>
     <button id="btn-reload">Reload</button>
-    <button id="btn-inspector">Developer Tools</button>
-    <button id="devtools-tab-inspector" role="tab">Inspector</button>
+    <button id="btn-inspector">Tools</button>
+    <button id="devtools-tab-inspector" role="tab">Events</button>
     <button id="btn-welcome-toggle">Help</button>
   `;
 };
@@ -27,7 +28,7 @@ afterEach(() => {
 describe('application command bridge', () => {
   it.each([
     ['app.reload', '#btn-reload', { key: 'r', ctrlKey: true }],
-    ['app.inspector', '#devtools-tab-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
+    ['app.tools', '#btn-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
     ['app.help', '#btn-welcome-toggle', { key: 'F1' }]
   ] as const)(
     'routes %s controls, shortcuts, and native menus through one observable path',
@@ -63,6 +64,65 @@ describe('application command bridge', () => {
       ]);
       bridge.dispose();
       window.removeEventListener(APPLICATION_COMMAND_DISPATCHED_EVENT, handleDispatch);
+    }
+  );
+
+  describe.each([
+    ['app.tools', 'btn-inspector'],
+    ['app.help', 'btn-welcome-toggle'],
+    ['app.reload', 'btn-reload']
+  ] as const)('the focus after %s', (command, button) => {
+    it.each([
+      ['stays on a visible element', () => undefined, 'devtools-tab-inspector'],
+      ['moves from a hidden element to the button', (tab: HTMLElement) => (tab.hidden = true)],
+      ['moves from a removed element to the button', (tab: HTMLElement) => tab.remove()]
+    ])('%s', (_name, run, expected: string = button) => {
+      mountCommandControls();
+      const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
+      const release = bindFocusKeeper(document);
+      const bridge = new ApplicationCommandBridge({ platform: 'linux' });
+      document.getElementById(button)?.addEventListener('click', () => run(tab));
+      tab.focus();
+      bridge.request(command, 'native-menu');
+      release();
+      expect(document.activeElement?.id).toBe(expected);
+    });
+
+    it('is not taken when nothing had it', () => {
+      mountCommandControls();
+      const release = bindFocusKeeper(document);
+      new ApplicationCommandBridge({ platform: 'linux' }).request(command, 'native-menu');
+      release();
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  it.each([
+    ['app.tools', '#btn-inspector', { key: 'i', ctrlKey: true, shiftKey: true }, 1],
+    ['app.reload', '#btn-reload', { key: 'r', ctrlKey: true }, 3]
+  ] as const)(
+    'consumes every keydown of a held %s shortcut',
+    async (_commandId, selector, shortcut, runs) => {
+      mountCommandControls();
+      const action = vi.fn();
+      document.querySelector(selector)?.addEventListener('click', action);
+      const bridge = new ApplicationCommandBridge({ platform: 'linux' });
+      await bridge.bind();
+      const downstream = vi.fn();
+      window.addEventListener('keydown', downstream);
+
+      try {
+        for (const repeat of [false, true, true]) {
+          const event = new KeyboardEvent('keydown', { ...shortcut, repeat, cancelable: true });
+          window.dispatchEvent(event);
+          expect(event.defaultPrevented).toBe(true);
+        }
+        expect(action).toHaveBeenCalledTimes(runs);
+        expect(downstream).not.toHaveBeenCalled();
+      } finally {
+        bridge.dispose();
+        window.removeEventListener('keydown', downstream);
+      }
     }
   );
 

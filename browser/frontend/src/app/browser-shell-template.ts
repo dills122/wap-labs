@@ -1,7 +1,6 @@
-import type { WvStatusPanel } from '../components/status-panel';
 import { bindHandsetScaleControl } from './handset-scale-control';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
-import { bindHostView } from './host-view';
+import { bindHostView, inspectorVisible, moveLostFocus } from './host-view';
 import { bindWelcomeHelpControls } from './welcome-help-control';
 import { WAVES_CONFIG } from './waves-config';
 import { bindDeveloperToolsWorkspace } from './developer-tools-workspace';
@@ -63,7 +62,7 @@ export interface BrowserShellRefs {
   viewportAccessibleTextEl?: HTMLSpanElement;
   activeDeckTitleEl?: HTMLElement;
   snapshotEl: HTMLPreElement;
-  statusEl: WvStatusPanel;
+  statusEl: HTMLElement;
   fetchUrlInput: HTMLInputElement;
   transportResponseEl: HTMLPreElement;
   sessionStateEl: HTMLPreElement;
@@ -71,8 +70,8 @@ export interface BrowserShellRefs {
   activeUrlLabelEl: HTMLSpanElement;
   devDrawerEl: HTMLDetailsElement;
   developerToolsRootEl?: HTMLElement;
+  toolsResultEl?: HTMLElement;
   utilityRailPanelEl?: HTMLDetailsElement;
-  toastEl: HTMLDivElement;
   liveAnnouncerEl: HTMLDivElement;
   runModeSelectEl: HTMLSelectElement;
   localExampleSelectEl: HTMLSelectElement;
@@ -101,7 +100,7 @@ export const mountBrowserShell = (
   const viewportColsInput = document.querySelector<HTMLInputElement>('#viewport-cols');
   const viewportEl = document.querySelector<HTMLDivElement>('#viewport');
   const snapshotEl = document.querySelector<HTMLPreElement>('#snapshot');
-  const statusEl = document.querySelector<WvStatusPanel>('#status');
+  const statusEl = document.querySelector<HTMLElement>('#status');
   const fetchUrlInput = document.querySelector<HTMLInputElement>('#fetch-url');
   const transportResponseEl = document.querySelector<HTMLPreElement>('#transport-response');
   const sessionStateEl = document.querySelector<HTMLPreElement>('#session-state');
@@ -109,7 +108,6 @@ export const mountBrowserShell = (
   const activeUrlLabelEl = document.querySelector<HTMLSpanElement>('#active-url-label');
   const devDrawerEl = document.querySelector<HTMLDetailsElement>('#dev-drawer');
   const developerToolsRootEl = document.querySelector<HTMLElement>('#developer-tools-workspace');
-  const toastEl = document.querySelector<HTMLDivElement>('#toast');
   const liveAnnouncerEl = document.querySelector<HTMLDivElement>('#live-announcer');
   const runModeSelectEl = document.querySelector<HTMLSelectElement>('#run-mode');
   const localExampleSelectEl = document.querySelector<HTMLSelectElement>('#local-example');
@@ -141,7 +139,6 @@ export const mountBrowserShell = (
     !activeUrlLabelEl ||
     !devDrawerEl ||
     !developerToolsRootEl ||
-    !toastEl ||
     !liveAnnouncerEl ||
     !runModeSelectEl ||
     !localExampleSelectEl ||
@@ -187,11 +184,11 @@ export const mountBrowserShell = (
 
   if (utilityRailPanelEl && inspectorButtonEl) {
     const syncInspectorPresentation = (): void => {
-      inspectorButtonEl.setAttribute('aria-expanded', String(utilityRailPanelEl.open));
+      inspectorButtonEl.setAttribute('aria-expanded', String(inspectorVisible(document)));
       devDrawerEl.open = utilityRailPanelEl.open;
     };
     inspectorButtonEl.addEventListener('click', () => {
-      utilityRailPanelEl.open = !utilityRailPanelEl.open;
+      utilityRailPanelEl.open = !inspectorVisible(document);
       syncInspectorPresentation();
     });
     const inspectorTab =
@@ -201,7 +198,19 @@ export const mountBrowserShell = (
       syncInspectorPresentation();
       inspectorTab.focus();
     });
-    utilityRailPanelEl.addEventListener('toggle', syncInspectorPresentation);
+    utilityRailPanelEl.addEventListener('toggle', () => {
+      syncInspectorPresentation();
+      // The panel's own Close Tools button goes with it. That closes only after its click, so the focus can be on
+      // it, on whatever had it in the panel, or already on the body.
+      if (!utilityRailPanelEl.open) {
+        const focused = document.activeElement;
+        const isInPanel = utilityRailPanelEl.contains(focused);
+        moveLostFocus(
+          isInPanel ? focused : utilityRailPanelEl.querySelector('summary'),
+          inspectorButtonEl
+        );
+      }
+    });
     // Escape closes the drawer like Library and Preferences, but only from the toggle
     // or inside the drawer, never while a select/text control or another handler owns it.
     app.addEventListener('keydown', (event) => {
@@ -283,8 +292,9 @@ export const mountBrowserShell = (
     activeUrlLabelEl,
     devDrawerEl,
     developerToolsRootEl,
+    toolsResultEl:
+      developerToolsRootEl.querySelector<HTMLElement>('#developer-tools-result') ?? undefined,
     utilityRailPanelEl: utilityRailPanelEl ?? undefined,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,

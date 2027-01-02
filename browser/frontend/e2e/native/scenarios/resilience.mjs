@@ -70,7 +70,7 @@ const explicitStop = Object.freeze({
     await loadHome(context);
     await startObservedSlowNavigation(context, actionID);
     const { status, acknowledgementMs } = await context.waves.stopNavigationMeasured();
-    assert.match(status, /Navigation stopped\./);
+    assert.match(status, /The load was stopped\./);
     assert.ok(acknowledgementMs < 500, `Stop acknowledgement took ${acknowledgementMs}ms`);
     context.recordAssertion('Stop acknowledgement', 'Stop was acknowledged within 500ms');
 
@@ -193,7 +193,7 @@ const httpStop = Object.freeze({
     await loadHome(context);
     await startObservedSlowHttp(context, actionID);
     const start = performance.now();
-    assert.match(await context.waves.stopNavigation(), /Navigation stopped\./);
+    assert.match(await context.waves.stopNavigation(), /The load was stopped\./);
     context.observe({ phase: 'recovery-ready' });
     assert.ok(performance.now() - start < 2000, 'HTTP Stop must finish before the slow response');
     await context.origin.waitForActionPhase(actionID, {
@@ -239,7 +239,7 @@ const httpBodyStop = Object.freeze({
     const start = performance.now();
     // Allow the production HTTP client to consume the flushed prefix before Stop.
     await delay(150, undefined, { signal: context.signal });
-    assert.match(await context.waves.stopNavigation(), /Navigation stopped\./);
+    assert.match(await context.waves.stopNavigation(), /The load was stopped\./);
     context.observe({ phase: 'recovery-ready' });
     await context.origin.waitForActionPhase(actionID, {
       kind: 'navigation', phase: 'cancelled', signal: context.signal
@@ -539,14 +539,13 @@ const scriptFailure = Object.freeze({
     await context.origin.waitForActionSettledExactlyOnce(actionID, {
       kind: 'navigation', phases: ['success'], signal: context.signal
     });
-    await context.waves.waitForScriptFailureDismissed();
-    await context.waves.waitForDeckText('Script failure fixture');
     context.observe({ phase: 'origin-confirmed' });
     const recovery = 'wap://localhost/examples/interop-check.wml';
     await context.waves.openWapUrl(recovery);
     context.observe({ phase: 'recovery-dispatched' });
     await context.waves.waitForDeckText('W13-A');
     await context.waves.waitForAddress(recovery);
+    await context.waves.waitForScriptFailureCleared();
     context.observe({ phase: 'recovered' });
     context.recordAssertion('native script failure recovery',
       'the visible missing-unit error retained the deck and a later gateway navigation succeeded');

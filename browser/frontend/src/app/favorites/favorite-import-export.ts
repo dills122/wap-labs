@@ -193,15 +193,15 @@ const parseTarget = (
       (key) =>
         importIssue(
           'unexpected-field',
-          `Local example favorite target contains unsupported field ${key}.`
+          `Bundled example favorite target contains unsupported field ${key}.`
         )
     );
     if (typeof value.exampleId !== 'string') {
-      issues.push(importIssue('malformed-record', 'Local example ID must be a string.'));
+      issues.push(importIssue('malformed-record', 'Bundled example ID must be a string.'));
       return { ok: false, issues };
     }
     if (value.fragment !== undefined && typeof value.fragment !== 'string') {
-      issues.push(importIssue('malformed-record', 'Local example fragment must be a string.'));
+      issues.push(importIssue('malformed-record', 'Bundled example fragment must be a string.'));
       return { ok: false, issues };
     }
     const parsed = parseLocalExampleFavoriteTarget(value.exampleId, value.fragment);

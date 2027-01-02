@@ -128,7 +128,7 @@
               "navigationStatus": "loaded",
               "externalNavigationIntent": "http://local.test/login"
             },
-            "statusIncludes": "Local mode captured external intent",
+            "statusIncludes": "captured, not fetched. The route is Bundled.",
             "traceKinds": ["INPUT_EDIT_COMMIT", "ACTION_ACCEPT", "ACTION_EXTERNAL"],
             "render": { "textIncludes": ["AHMEDBOB", "**"] }
           }
@@ -244,7 +244,7 @@
               "navigationStatus": "loaded",
               "externalNavigationIntent": "http://local.test/login"
             },
-            "statusIncludes": "Local mode captured external intent",
+            "statusIncludes": "captured, not fetched. The route is Bundled.",
             "traceKinds": ["INPUT_EDIT_COMMIT", "ACTION_ACCEPT", "ACTION_EXTERNAL"],
             "render": { "textIncludes": ["AHMEDBOB", "**"] }
           }
@@ -329,7 +329,7 @@
               "navigationStatus": "loaded",
               "externalNavigationIntent": "http://local.test/login"
             },
-            "statusIncludes": "Local mode captured external intent",
+            "statusIncludes": "captured, not fetched. The route is Bundled.",
             "traceKinds": ["INPUT_EDIT_COMMIT", "ACTION_ACCEPT", "ACTION_EXTERNAL"],
             "render": { "textIncludes": ["AHMEDBOB", "**"] }
           }
@@ -399,7 +399,7 @@
               "focusedInputEditValue": "AHMEDxéz😀",
               "externalNavigationIntent": null
             },
-            "statusIncludes": "username: Characters not allowed in this field."
+            "statusIncludes": "username: That character is not allowed here."
           }
         }
       ]

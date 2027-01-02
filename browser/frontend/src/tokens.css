@@ -1,7 +1,6 @@
 @import './styles/waves-palette.css';
 
 :root {
-  color-scheme: light;
   font-synthesis: none;
 
   /* Waves Current uses the host operating system for chrome, technical mono
@@ -44,48 +43,39 @@
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 400;
-  --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Waves Current custom palette, translated from the supplied hex anchors. */
-  --color-canvas: oklch(92.52% 0.0045 214.33);
-  --color-chrome-top: oklch(97.81% 0.0017 145.56);
-  --color-chrome-bottom: oklch(92.54% 0.0035 174.48);
-  --color-surface: oklch(97.53% 0.004 106.47);
-  --color-surface-raised: oklch(99.4% 0.002 190.62);
-  --color-ink: oklch(26.57% 0.0166 196.2);
-  --color-muted: oklch(49% 0.0169 191.42);
-  --color-disabled: oklch(67% 0.008 191.42);
-  --color-divider: oklch(80.02% 0.0103 181.33);
-  --color-divider-strong: oklch(66% 0.018 187);
+  /* Every host colour below is a role from waves-palette.css, so it follows Night, Day, high contrast
+     and forced colours. Use the --waves-* roles in new styles. */
+  --color-canvas: var(--waves-stage);
+  --color-chrome-top: var(--waves-surface);
+  --color-chrome-bottom: var(--waves-surface);
+  --color-surface: var(--waves-stage);
+  --color-surface-raised: var(--waves-surface);
+  --color-ink: var(--waves-text);
+  --color-muted: var(--waves-muted-text);
+  --color-disabled: var(--waves-muted-text);
+  --color-divider: var(--waves-line);
+  --color-divider-strong: var(--waves-line);
 
-  --color-accent: oklch(51.5% 0.0864 190.62);
-  --color-accent-hover: oklch(45.19% 0.0759 189.89);
-  --color-accent-deep: oklch(34% 0.064 190.62);
-  --color-accent-soft: oklch(92.24% 0.0203 189.19);
-  --color-accent-ink: oklch(99.4% 0.002 190.62);
-  --color-focus: oklch(26% 0.05 190.62);
-  --color-focus-soft: oklch(66.53% 0.0923 188.75);
-  --color-focus-outer: var(--color-surface-raised);
+  --color-accent: var(--waves-signal);
+  --color-accent-hover: color-mix(in srgb, var(--waves-signal) 86%, var(--waves-text));
+  --color-accent-deep: var(--waves-signal);
+  --color-accent-soft: var(--waves-stage);
+  --color-accent-ink: var(--waves-on-signal);
+  --color-focus: var(--waves-focus-ring);
+  --color-focus-soft: var(--waves-signal);
+  --color-focus-outer: var(--waves-surface);
   --color-transparent: transparent;
 
-  /* Teal carries normal host activity; amber and red are reserved for status. */
-  --color-idle-bg: var(--color-surface);
-  --color-idle-ink: var(--color-ink);
-  --color-idle-signal: var(--color-muted);
-  --color-loading-bg: var(--color-accent-soft);
-  --color-loading-ink: var(--color-accent-deep);
-  --color-loading-signal: var(--color-accent);
-  --color-success-bg: var(--color-accent-soft);
-  --color-success-ink: var(--color-accent-deep);
-  --color-success-signal: var(--color-accent);
-  --color-warning: oklch(62.5% 0.1253 71.41);
-  --color-warning-bg: oklch(94% 0.035 71.41);
-  --color-danger: oklch(54.96% 0.1332 25.79);
-  --color-danger-bg: oklch(94% 0.035 25.79);
-  --color-danger-ink: oklch(38% 0.12 25.79);
+  --color-loading-signal: var(--waves-signal);
+  --color-warning: var(--waves-warning);
+  --color-warning-bg: var(--waves-surface);
+  --color-danger: var(--waves-failure);
+  --color-danger-bg: var(--waves-failure-surface);
+  --color-danger-ink: var(--waves-failure);
 
-  /* Functional Class C reference view and deterministic monochrome LCD. */
+  /* Functional Class C reference view and deterministic monochrome LCD: the same in every theme. */
   --color-device: oklch(33.29% 0.0223 187.16);
   --color-device-raised: oklch(39% 0.023 187.16);
   --color-device-shadow: oklch(19% 0.018 187.16);
@@ -99,7 +89,7 @@
   --color-lcd-scanline: oklch(31.79% 0.0236 154.66 / 0.025);
   --color-lcd-glare: oklch(99% 0.018 110 / 0.14);
 
-  --color-highlight-medium: oklch(100% 0 0 / 0.55);
+  --color-highlight-medium: color-mix(in srgb, var(--waves-surface) 55%, transparent);
   --color-highlight-faint: oklch(100% 0 0 / 0.24);
   --color-shadow-faint: oklch(20% 0.014 190 / 0.06);
   --color-shadow-soft: oklch(20% 0.014 190 / 0.11);
@@ -108,7 +98,6 @@
 
   --shadow-panel: 0 1px 2px var(--color-shadow-faint);
   --shadow-device: 0 18px 34px var(--color-shadow-device);
-  --shadow-toast: 0 10px 28px var(--color-shadow-medium);
 
   /* Compatibility aliases consumed by existing shell code and components. */
   --host-canvas: var(--color-canvas);
@@ -130,20 +119,8 @@
   --panel-bg: var(--color-surface-raised);
   --panel-heading-bg: var(--color-surface);
   --panel-heading-text: var(--color-ink);
-  --status-idle-bg: var(--color-idle-bg);
-  --status-idle-text: var(--color-idle-ink);
-  --status-idle-indicator: var(--color-idle-signal);
-  --status-loading-bg: var(--color-loading-bg);
-  --status-loading-text: var(--color-loading-ink);
   --status-loading-indicator: var(--color-loading-signal);
-  --status-ok-bg: var(--color-success-bg);
-  --status-ok-text: var(--color-success-ink);
-  --status-ok-indicator: var(--color-success-signal);
-  --status-error-bg: var(--color-danger-bg);
-  --status-error-text: var(--color-danger-ink);
   --status-error-indicator: var(--color-danger);
-  --toast-ok-bg: var(--color-success-bg);
-  --toast-error-bg: var(--color-danger-bg);
   --handset-housing-bg: var(--color-device);
   --handset-housing-highlight: var(--color-device-raised);
   --handset-housing-shadow: var(--color-device-shadow);

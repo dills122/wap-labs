@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, type RenderList } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
-import { BrowserPresenter, TOAST_NOTIFICATION_CAPACITY } from './browser-presenter';
+import { BrowserPresenter } from './browser-presenter';
+import { bindFocusKeeper } from './host-view';
+import { snapshot } from './navigation-state.test-helpers';
+import { FIELD_REJECTION } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 const createRefs = (): BrowserShellRefs => {
@@ -14,7 +17,6 @@ const createRefs = (): BrowserShellRefs => {
   const timelineEl = document.createElement('pre');
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -37,14 +39,14 @@ const createRefs = (): BrowserShellRefs => {
     <div id="navigation-recovery" hidden>
       <strong id="navigation-error-title"></strong>
       <span id="navigation-error-message"></span>
+      <button id="btn-navigation-retry"></button>
       <button id="btn-navigation-return"></button>
     </div>
   `;
-  const statusEl = {
-    setStatus: () => {
-      // no-op
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  const statusEl = document.createElement('div');
+  const toolsResultEl = document.createElement('p');
+  toolsResultEl.hidden = true;
+  toolsResultEl.innerHTML = '<span>Status</span><samp></samp>';
 
   return {
     wmlInput,
@@ -53,13 +55,13 @@ const createRefs = (): BrowserShellRefs => {
     viewportEl,
     snapshotEl,
     statusEl,
+    toolsResultEl,
     fetchUrlInput,
     transportResponseEl,
     sessionStateEl,
     timelineEl,
     activeUrlLabelEl,
     devDrawerEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -95,6 +97,82 @@ describe('BrowserPresenter', () => {
     document.body.innerHTML = '';
   });
 
+  // WebKit: a click on Go leaves the focus on the body. The load of a second address hides the bar of the first.
+  it('focuses Retry after a second failure too, and not the deck', () => {
+    const refs = createRefs();
+    refs.viewportEl.id = 'viewport';
+    refs.viewportEl.tabIndex = 0;
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const bar = refs.navigationPhaseBarEl!;
+    document.body.append(bar, refs.viewportEl, refs.fetchUrlInput);
+    const context = { requestId: 'waves-navigation-2-1', requestedUrl: 'wap://example.test/' };
+    const fail = () =>
+      presenter.showNavigationFailure(
+        'gateway timed out',
+        { ...context, layer: 'gateway', category: 'GATEWAY_TIMEOUT' },
+        true
+      );
+    fail();
+    refs.fetchUrlInput.focus();
+    refs.fetchUrlInput.blur();
+    presenter.showNavigationPhase({ ...context, phase: 'preparing' });
+    expect(document.activeElement).toBe(document.body);
+    fail();
+    expect(document.activeElement?.id).toBe('btn-navigation-retry');
+  });
+
+  // A click of the pointer in WebKit, with the focus in the address. The focus goes back there for the time being.
+  it.each([
+    ['from a place where the app put it for that load', 'btn-reload', () => undefined, 'retry'],
+    [
+      'and not once the user has pressed a key',
+      'btn-reload',
+      () =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'x', bubbles: true })
+        ),
+      'address'
+    ],
+    [
+      'and not after a command that loads nothing',
+      'btn-welcome-toggle',
+      () => undefined,
+      'address'
+    ],
+    [
+      'and not when that load had ended well',
+      'btn-reload',
+      (presenter: BrowserPresenter) => presenter.clearNavigationPresentation(),
+      'address'
+    ]
+  ])('takes the focus to Retry %s', (_name, button, meanwhile, expected) => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const command = document.createElement('button');
+    command.id = button;
+    document.body.append(refs.navigationPhaseBarEl!, refs.fetchUrlInput, command);
+    const release = bindFocusKeeper(document);
+    refs.fetchUrlInput.focus();
+    command.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    refs.fetchUrlInput.blur();
+    command.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(document.activeElement).toBe(refs.fetchUrlInput);
+    meanwhile(presenter);
+    presenter.showNavigationFailure(
+      'gateway timed out',
+      {
+        layer: 'gateway',
+        category: 'GATEWAY_TIMEOUT',
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/'
+      },
+      true
+    );
+    release();
+    const retry = refs.navigationPhaseBarEl!.querySelector('#btn-navigation-retry');
+    expect(document.activeElement).toBe(expected === 'retry' ? retry : refs.fetchUrlInput);
+  });
+
   it('sets boot phase on document body', () => {
     const presenter = new BrowserPresenter(createRefs(), initialSession, 20);
     presenter.setBootPhase('engine-ready');
@@ -105,7 +183,7 @@ describe('BrowserPresenter', () => {
     const refs = createRefs();
     refs.viewportEl.textContent = 'last committed card';
     const presenter = new BrowserPresenter(refs, initialSession, 20);
-    presenter.setStatus('Ready');
+    presenter.setStatus('event', 'Ready');
 
     presenter.showNavigationPhase({
       phase: 'connecting',
@@ -139,7 +217,7 @@ describe('BrowserPresenter', () => {
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'gateway timed out'
     );
-    presenter.setStatus('Fetch failed: gateway timed out');
+    presenter.setStatus('event', 'Fetch failed: gateway timed out');
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'Fetch failed: gateway timed out'
     );
@@ -150,6 +228,36 @@ describe('BrowserPresenter', () => {
 
     presenter.clearNavigationPresentation();
     expect(refs.navigationPhaseBarEl?.hidden).toBe(true);
+  });
+
+  it('focuses Retry when WebKit leaves focus on the body and respects an active address field', () => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const bar = refs.navigationPhaseBarEl!;
+    document.body.append(bar, refs.fetchUrlInput);
+    const fail = () =>
+      presenter.showNavigationFailure(
+        'gateway timed out',
+        {
+          layer: 'gateway',
+          category: 'GATEWAY_TIMEOUT',
+          requestId: 'waves-navigation-2-1',
+          requestedUrl: 'wap://example.test/start.wml'
+        },
+        true
+      );
+    try {
+      expect(document.activeElement).toBe(document.body);
+      fail();
+      expect(document.activeElement).toBe(bar.querySelector('#btn-navigation-retry'));
+      presenter.clearNavigationPresentation();
+      refs.fetchUrlInput.focus();
+      fail();
+      expect(document.activeElement).toBe(refs.fetchUrlInput);
+    } finally {
+      bar.remove();
+      refs.fetchUrlInput.remove();
+    }
   });
 
   it('clears viewport skeleton after first render', () => {
@@ -224,7 +332,7 @@ describe('BrowserPresenter', () => {
       lastScriptDialogRequests: [],
       lastScriptTimerRequests: []
     };
-    presenter.setSnapshot(snapshot);
+    presenter.setSnapshot('event', snapshot);
     expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
     presenter.setSessionState({
       ...initialSession,
@@ -232,13 +340,13 @@ describe('BrowserPresenter', () => {
       navigationStatus: 'loading'
     });
     expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       ...snapshot,
       baseUrl: 'https://user:secret@other.test/news.wml?token=private#card'
     });
     expect(refs.activeDeckTitleEl.textContent).toBe('news.wml');
     expect(refs.activeDeckTitleEl.title).toBe('news.wml');
-    presenter.setSnapshot({ ...snapshot, baseUrl: 'malformed URL' });
+    presenter.setSnapshot('event', { ...snapshot, baseUrl: 'malformed URL' });
     expect(refs.activeDeckTitleEl.textContent).toBe('Deck View');
     presenter.dispose();
   });
@@ -252,7 +360,7 @@ describe('BrowserPresenter', () => {
       navigationStatus: 'loaded',
       finalUrl: 'http://local.test/start.wml'
     });
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       activeCardId: 'home',
       focusedLinkIndex: 0,
       baseUrl: 'http://local.test/start.wml',
@@ -370,142 +478,6 @@ describe('BrowserPresenter', () => {
     expect(refs.viewportEl.textContent).toContain('hello');
   });
 
-  it('queues a toast instead of clobbering one that is still showing', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      presenter.showToast('first message', 'error', 1000);
-      expect(refs.toastEl.textContent).toBe('first message');
-      expect(refs.toastEl.className).toBe('toast toast-error');
-      expect(refs.liveAnnouncerEl.textContent).toBe('first message');
-
-      // Fired before the first toast's TTL elapses -- must not clobber it.
-      presenter.showToast('second message', 'error', 1000);
-      expect(refs.toastEl.textContent).toBe('first message');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.textContent).toBe('second message');
-      expect(refs.toastEl.className).toBe('toast toast-error');
-      expect(refs.liveAnnouncerEl.textContent).toBe('second message');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('coalesces 97 identical failures into one accessible bounded notification', async () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-      const records: MutationRecord[] = [];
-      const observer = new MutationObserver((mutations) => records.push(...mutations));
-      observer.observe(refs.liveAnnouncerEl, { childList: true });
-
-      for (let failure = 0; failure < 97; failure += 1) {
-        presenter.showToast('gateway timed out', 'error', 1000);
-      }
-      await Promise.resolve();
-
-      const toastState = presenter as unknown as {
-        activeToast?: unknown;
-        toastQueue: unknown[];
-      };
-      expect(
-        Number(toastState.activeToast !== undefined) + toastState.toastQueue.length
-      ).toBeLessThanOrEqual(TOAST_NOTIFICATION_CAPACITY);
-      expect(toastState.toastQueue).toHaveLength(0);
-      expect(records).toHaveLength(1);
-      expect(refs.liveAnnouncerEl.textContent).toBe('gateway timed out');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-      observer.disconnect();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps a 10,000-notification burst within total toast capacity', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      for (let failure = 0; failure < 10_000; failure += 1) {
-        presenter.showToast(`failure-${failure}`, 'error', 1000, false);
-      }
-
-      const toastState = presenter as unknown as {
-        activeToast?: { message: string };
-        toastQueue: Array<{ message: string }>;
-      };
-      expect(toastState.activeToast?.message).toBe('failure-0');
-      expect(toastState.toastQueue.map(({ message }) => message)).toEqual([
-        'failure-9997',
-        'failure-9998',
-        'failure-9999'
-      ]);
-      expect(1 + toastState.toastQueue.length).toBe(TOAST_NOTIFICATION_CAPACITY);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('makes successful recovery visible immediately and discards stale failures', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-      const success = WAVES_COPY.status.fetchedAndLoadedDeck('http://local.test/recovered.wml');
-
-      presenter.showToast('first failure', 'error', 1000);
-      presenter.showToast('second failure', 'error', 1000);
-      presenter.showToast('third failure', 'error', 1000);
-      presenter.setStatus(success);
-
-      const toastState = presenter as unknown as {
-        activeToast?: unknown;
-        toastQueue: unknown[];
-      };
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-      expect(toastState.activeToast).toBeUndefined();
-      expect(toastState.toastQueue).toEqual([]);
-      expect(refs.liveAnnouncerEl.textContent).toBe(success);
-
-      vi.advanceTimersByTime(10_000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('announces a new script dialog request as a toast', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      presenter.setSnapshot({
-        activeCardId: 'home',
-        focusedLinkIndex: 0,
-        baseUrl: 'http://local.test/start.wml',
-        contentType: 'text/vnd.wap.wml',
-        lastBackNavigationHandled: false,
-        lastScriptDialogRequests: [{ type: 'confirm', message: 'Proceed?' }],
-        lastScriptTimerRequests: []
-      });
-
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.scriptDialogConfirm('Proceed?'));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('does not re-announce the same dialog request across repeated snapshots', () => {
     vi.useFakeTimers();
     try {
@@ -521,13 +493,15 @@ describe('BrowserPresenter', () => {
         lastScriptTimerRequests: []
       };
 
-      presenter.setSnapshot(baseSnapshot);
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.scriptDialogAlert('Hi'));
+      presenter.setSnapshot('event', baseSnapshot);
+      expect(presenter.getStrip()).toMatchObject({
+        text: WAVES_COPY.status.scriptDialogAlert('Hi'),
+        level: 'notice'
+      });
 
-      refs.toastEl.textContent = '__unchanged__';
-      presenter.setSnapshot({ ...baseSnapshot });
-
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      presenter.clearStatus();
+      presenter.setSnapshot('event', { ...baseSnapshot });
+      expect(presenter.getStrip().text).toBe('');
     } finally {
       vi.useRealTimers();
     }
@@ -548,32 +522,36 @@ describe('BrowserPresenter', () => {
         lastScriptTimerRequests: []
       };
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_TASK_FAILED',
         lastRuntimeFailureMessage: 'private variable: secret-token'
       });
 
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.errors.runtimeTaskFailed);
-      expect(refs.toastEl.textContent).not.toContain('secret-token');
+      const { error } = WAVES_COPY.status;
+      expect(presenter.getStrip()).toMatchObject({
+        text: error(WAVES_COPY.errors.runtimeTaskFailed),
+        level: 'error'
+      });
+      expect(refs.statusEl.textContent).not.toContain('secret-token');
 
-      refs.toastEl.textContent = '__unchanged__';
-      presenter.setSnapshot({
+      presenter.clearStatus();
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_TASK_FAILED',
         lastRuntimeFailureMessage: 'different technical detail'
       });
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      expect(presenter.getStrip().text).toBe('');
 
-      presenter.setSnapshot(baseSnapshot);
+      presenter.setSnapshot('event', baseSnapshot);
       vi.runAllTimers();
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_CONTEXT_RESET',
         lastRuntimeFailureMessage: 'untrusted engine copy'
       });
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.errors.runtimeContextReset);
-      expect(refs.toastEl.textContent).not.toContain('untrusted');
+      expect(presenter.getStrip().text).toBe(error(WAVES_COPY.errors.runtimeContextReset));
+      expect(refs.statusEl.textContent).not.toContain('untrusted');
     } finally {
       vi.useRealTimers();
     }
@@ -669,13 +647,13 @@ describe('BrowserPresenter', () => {
     }
   });
 
-  it('announces a fatal WMLScript trap as a distinctly worded toast', () => {
+  it('shows a fatal WMLScript trap in its own words', () => {
     vi.useFakeTimers();
     try {
       const refs = createRefs();
       const presenter = new BrowserPresenter(refs, initialSession, 20);
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         activeCardId: 'home',
         focusedLinkIndex: 0,
         baseUrl: 'http://local.test/start.wml',
@@ -689,13 +667,13 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: 'resource'
       });
 
-      expect(refs.toastEl.textContent).toBe(
-        WAVES_COPY.status.scriptExecutionFailed(
+      expect(presenter.getStrip()).toMatchObject({
+        text: WAVES_COPY.status.scriptExecutionFailed(
           'resource limit error',
           'vm: stack overflow (limit=64)'
-        )
-      );
-      expect(refs.toastEl.className).toBe('toast toast-error');
+        ),
+        level: 'error'
+      });
     } finally {
       vi.useRealTimers();
     }
@@ -715,7 +693,7 @@ describe('BrowserPresenter', () => {
       const refs = createRefs();
       const presenter = new BrowserPresenter(refs, initialSession, 20);
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         activeCardId: 'home',
         focusedLinkIndex: 0,
         baseUrl: 'http://local.test/start.wml',
@@ -729,7 +707,7 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: category
       });
 
-      expect(refs.toastEl.textContent).toBe(
+      expect(presenter.getStrip().text).toBe(
         WAVES_COPY.status.scriptExecutionFailed(expectedLabel, 'vm: test trap')
       );
     } finally {
@@ -756,20 +734,30 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: 'computational'
       };
 
-      presenter.setSnapshot(baseSnapshot);
-      expect(refs.toastEl.textContent).toBe(
+      presenter.setSnapshot('event', baseSnapshot);
+      expect(presenter.getStrip().text).toBe(
         WAVES_COPY.status.scriptExecutionFailed(
           'computation error',
           'vm: type error (expected number)'
         )
       );
 
-      refs.toastEl.textContent = '__unchanged__';
+      presenter.clearStatus();
       // lastScriptExecutionOk is sticky on the engine side -- a later
-      // snapshot carrying the exact same trap must not re-toast.
-      presenter.setSnapshot({ ...baseSnapshot });
+      // snapshot carrying the exact same trap must not report it again.
+      presenter.setSnapshot('event', { ...baseSnapshot });
 
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      expect(presenter.getStrip().text).toBe('');
+
+      // A deck that was opened again has run no script, so the same trap is news after that. So it is after a
+      // script that worked.
+      for (const lastScriptExecutionOk of [undefined, true]) {
+        presenter.setSnapshot('event', { ...baseSnapshot, lastScriptExecutionOk });
+        expect(presenter.getStrip().text).toBe('');
+        presenter.setSnapshot('event', { ...baseSnapshot });
+        expect(presenter.getStrip().text).toContain('vm: type error (expected number)');
+        presenter.clearStatus();
+      }
     } finally {
       vi.useRealTimers();
     }
@@ -857,7 +845,7 @@ describe('BrowserPresenter', () => {
       },
       timingMs: { encode: 1, udpRtt: 2, decode: 3 }
     });
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       activeCardId: 'login',
       focusedLinkIndex: 0,
       focusedInputEditName: 'pin',
@@ -911,5 +899,458 @@ describe('BrowserPresenter', () => {
     }
     expect(presenter.getDeveloperToolsState()).not.toHaveProperty('source');
     expect(exportState).toContain('"redactionPolicy": "allowlist-v1"');
+  });
+});
+
+describe('BrowserPresenter status strip', () => {
+  let refs: BrowserShellRefs;
+  let presenter: BrowserPresenter;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    refs = createRefs();
+    presenter = new BrowserPresenter(refs, initialSession, 20);
+  });
+  afterEach(() => {
+    presenter.dispose();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it('keeps an error on the strip but still announces the routine message of an event', () => {
+    presenter.setStatus('event', 'Error: boom');
+    presenter.setStatus('event', 'Snapshot refreshed.');
+    expect(presenter.getStrip()).toMatchObject({ text: 'Error: boom', level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe('Snapshot refreshed.');
+    expect(presenter.getStatus()).toBe('Snapshot refreshed.');
+  });
+  it('shows an answer over an error, until something later has been answered', async () => {
+    const error = (text: string) => ({ text, level: 'error' });
+    const routine = (text: string) => ({ text, level: 'routine' });
+    const waited = presenter.startAction();
+    await presenter.runCommand('health', async (by) => {
+      expect(by).toBe(waited + 1);
+      presenter.startAction(); // Says nothing, so it overtakes nothing.
+      presenter.setStatus('event', 'Error: boom');
+      presenter.setStatus(waited, 'Snapshot refreshed.');
+      expect(presenter.getStrip()).toMatchObject(routine('Snapshot refreshed.'));
+      presenter.setStatus('event', 'Error: boom');
+      presenter.setStatus(by, 'Health: ok');
+      expect(presenter.getStrip()).toMatchObject(routine('Health: ok'));
+      presenter.setStatus('event', 'Error: boom');
+      presenter.setStatus(waited, 'Snapshot refreshed.');
+      expect(presenter.getStrip()).toMatchObject(error('Error: boom'));
+      // The same command can have more to say, but not that it went well after all.
+      presenter.setStatus(by, 'Error: no host');
+      presenter.setStatus(by, 'Health: ok');
+      expect(presenter.getStrip()).toMatchObject(error('Error: no host'));
+    });
+    // A command that waited brings the number of its press.
+    await presenter.runCommand('activate', async (by) => expect(by).toBe(waited), waited);
+  });
+  it('keeps a saved-state warning through the first deck', () => {
+    // Review Focus 1
+    presenter.setStatus('event', WAVES_COPY.recovery.stateReset, 'notice');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home' }));
+    presenter.setStatus('event', WAVES_COPY.status.loadedLocalDeck('Basic Navigation'));
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.recovery.stateReset);
+  });
+  it('clears on a different card, then posts that card’s script messages as one', () => {
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a' }));
+    presenter.setStatus('event', 'Error: old');
+    presenter.setSnapshot(
+      'event',
+      snapshot({
+        activeCardId: 'b',
+        lastScriptDialogRequests: [
+          { type: 'alert', message: 'One' },
+          { type: 'alert', message: 'Two' }
+        ]
+      })
+    );
+    const { scriptDialogAlert } = WAVES_COPY.status;
+    expect(presenter.getStrip()).toMatchObject({
+      text: `${scriptDialogAlert('One')} ${scriptDialogAlert('Two')}`,
+      level: 'notice'
+    });
+  });
+  it('clears on the same card of a different deck', () => {
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', baseUrl: 'http://a.test/' }));
+    presenter.setStatus('event', 'Error: old');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', baseUrl: 'http://b.test/' }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('keeps a runtime failure after the engine stops reporting it, until the card changes', () => {
+    const reset = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset);
+    presenter.setSnapshot(
+      'event',
+      snapshot({ activeCardId: 'full', lastRuntimeFailureCode: 'WML_CONTEXT_RESET' })
+    );
+    const failed = { text: reset, level: 'error' };
+    expect(presenter.getStrip()).toMatchObject(failed);
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'full' }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'full', focusedLinkIndex: 1 }));
+    expect(presenter.getStrip()).toMatchObject(failed);
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'next' }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('drops an empty-field refusal when the field is edited or left, and not before', () => {
+    const refused = { focusedInputEditName: 'username', focusedInputEditValue: '' };
+    const refuse = () => {
+      presenter.setSnapshot('event', snapshot(refused));
+      presenter.setStatus('event', 'Error: refused', 'error', FIELD_REJECTION);
+    };
+    refuse();
+    presenter.setSnapshot('event', snapshot(refused));
+    expect(presenter.getStrip().text).toBe('Error: refused');
+    presenter.setSnapshot('event', snapshot({ ...refused, focusedInputEditValue: 'b' }));
+    expect(presenter.getStrip().text).toBe('');
+    refuse();
+    presenter.setSnapshot('event', snapshot({ focusedLinkIndex: 1 }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('keeps a refused character after the engine has dropped its code, until the field changes', () => {
+    const open = { focusedInputEditName: 'username', focusedInputEditValue: 'é' };
+    presenter.setSnapshot(
+      'event',
+      snapshot({ ...open, lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED' })
+    );
+    const refused = presenter.getStrip();
+    expect(refused.level).toBe('error');
+    presenter.setSnapshot('event', snapshot(open));
+    expect(presenter.getStrip()).toEqual(refused);
+    presenter.setSnapshot('event', snapshot());
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('keeps an unrelated error while a field is edited', () => {
+    const editing = { focusedInputEditName: 'username', focusedInputEditValue: '' };
+    presenter.setSnapshot('event', snapshot(editing));
+    presenter.setStatus('event', 'Error: Unable to save timeline.', 'error', 'export-timeline');
+    presenter.setSnapshot('event', snapshot({ ...editing, focusedInputEditValue: 'b' }));
+    expect(presenter.getStrip().text).toBe('Error: Unable to save timeline.');
+  });
+  it('reports runtime and script failures as errors, announced once each', () => {
+    presenter.setSnapshot('event', snapshot({ lastRuntimeFailureCode: 'WML_TASK_FAILED' }));
+    const failed = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeTaskFailed);
+    expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe(failed);
+    presenter.setSnapshot(
+      'event',
+      snapshot({ lastScriptExecutionOk: false, lastScriptExecutionTrap: 'vm: test trap' })
+    );
+    const trap = WAVES_COPY.status.scriptExecutionFailed('script error', 'vm: test trap');
+    expect(presenter.getStrip()).toMatchObject({ text: trap, level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe(trap);
+  });
+  it('keeps a script error until the card changes, whichever script then succeeds', () => {
+    const on = (activeCardId: string, ok: boolean) =>
+      presenter.setSnapshot(
+        'event',
+        snapshot({
+          activeCardId,
+          lastScriptExecutionOk: ok,
+          ...(ok ? {} : { lastScriptExecutionTrap: 'loader: script unit not registered (a.wmlsc)' })
+        })
+      );
+    on('a', false);
+    const failed = presenter.getStrip();
+    expect(failed.level).toBe('error');
+    on('a', true); // Another script, as far as the engine tells the host.
+    expect(presenter.getStrip()).toEqual(failed);
+    on('b', true);
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('announces 97 equal failures once', () => {
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(refs.liveAnnouncerEl, { childList: true });
+    for (let failure = 0; failure < 97; failure += 1)
+      presenter.setStatus('event', 'Error: timed out');
+    expect(observer.takeRecords()).toHaveLength(1);
+    expect(refs.liveAnnouncerEl.textContent).toBe('Error: timed out');
+    observer.disconnect();
+  });
+
+  const drawn = () => ({
+    word: refs.statusEl.dataset.state,
+    level: refs.statusEl.dataset.level,
+    text: refs.statusEl.querySelector('#status-root')?.textContent
+  });
+  const bar = () => refs.navigationPhaseBarEl!;
+  const fail = (message: string) =>
+    presenter.showNavigationFailure(
+      message,
+      {
+        layer: 'gateway',
+        category: 'GATEWAY_TIMEOUT',
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/start.wml'
+      },
+      true
+    );
+
+  it('is drawn from the start', () => {
+    expect(drawn()).toEqual({ word: 'starting', level: 'routine', text: '' });
+  });
+  it('leaves the message to the failure bar for as long as both hold it', () => {
+    const { fetchFailed, unreachableAdvice } = WAVES_COPY.status;
+    for (const message of [
+      fetchFailed('gateway timed out'),
+      `${fetchFailed('gateway timed out')} ${unreachableAdvice}`
+    ]) {
+      fail('gateway timed out');
+      presenter.setStatus('event', message, 'error', 'navigation');
+      expect(bar().querySelector('#navigation-error-message')?.textContent).toBe(message);
+      expect(bar().hasAttribute('data-repeats-status')).toBe(true);
+      // The strip still holds the failure, so it still must not repeat it.
+      presenter.setStatus('event', 'Library opened.');
+      expect(drawn()).toMatchObject({ level: 'error', text: message });
+      expect(bar().hasAttribute('data-repeats-status')).toBe(true);
+      // Another error is not on the bar, so the strip has to show it.
+      presenter.setStatus('event', 'Error: Unable to save timeline.');
+      expect(bar().hasAttribute('data-repeats-status')).toBe(false);
+      presenter.setStatus('event', message, 'error', 'navigation');
+      presenter.clearNavigationPresentation();
+      expect(bar().hasAttribute('data-repeats-status')).toBe(false);
+    }
+  });
+  it('a command that fails again leaves its error standing', async () => {
+    const failing = (again: () => Promise<void>) =>
+      presenter.runCommand('activate', async () => {
+        await again();
+        presenter.setStatus('event', 'Error: boom', 'error', 'activate');
+      });
+    const engine = Promise.resolve();
+    await failing(() => engine);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(refs.statusEl, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true
+    });
+    await failing(async () => {
+      // The rules have taken the error back, and the page still shows it.
+      expect(presenter.getStrip().text).toBe('');
+      expect(drawn().text).toBe('Error: boom');
+      await engine;
+    });
+    // A command that waits in the queue has its error taken back again when its turn comes.
+    await Promise.all([failing(() => engine), failing(async () => presenter.clearStatus())]);
+    expect(observer.takeRecords()).toEqual([]);
+    await presenter.runCommand('activate', () => engine);
+    expect(drawn().text).toBe('');
+    observer.disconnect();
+  });
+
+  // Every sequence of four things that can happen to the strip, with two commands that can overlap: 14,641
+  // pages, each from a fresh start. Only the parts that the strip draws on are made afresh. Under coverage this
+  // and the next test take 3 to 4 seconds here, and three to four times as long in CI, so each has a limit of its own.
+  it('draws what the rules say, except for an error taken back while a command runs', async () => {
+    const running = new Map<string, { end: () => void; over: Promise<void> }>();
+    const toggle = async (source: string): Promise<void> => {
+      const command = running.get(source);
+      if (command) {
+        running.delete(source);
+        command.end();
+        return command.over;
+      }
+      let end = (): void => undefined;
+      const done = new Promise<void>((resolve) => (end = resolve));
+      running.set(source, { end, over: presenter.runCommand(source, () => done) });
+    };
+    let cards = 0;
+    const steps: Record<string, () => void | Promise<void>> = {
+      routine: () => presenter.setStatus('event', 'Library opened.'),
+      answer: () => presenter.setStatus(presenter.startAction(), 'Snapshot refreshed.'),
+      notice: () => presenter.setStatus('event', 'Warning', 'notice', 'gateway-check'),
+      error: () => presenter.setStatus('event', 'Error: boom', 'error', 'ok'),
+      ok: () => toggle('ok'),
+      export: () => toggle('export'),
+      clear: () => presenter.clearStatus('ok'),
+      card: () =>
+        presenter.setSnapshot('event', snapshot({ activeCardId: `card-${(cards += 1)}` })),
+      load: () => presenter.setSessionState({ ...initialSession, navigationStatus: 'loading' }),
+      failure: () => {
+        presenter.setSessionState({ ...initialSession, navigationStatus: 'error' });
+        fail('timed out');
+        presenter.setStatus(
+          'event',
+          WAVES_COPY.status.fetchFailed('timed out'),
+          'error',
+          'navigation'
+        );
+      },
+      barGone: () => void presenter.clearNavigationPresentation()
+    };
+    const names = Object.keys(steps);
+    const sequences = names
+      .flatMap((a) => names.flatMap((b) => names.map((c) => [a, b, c])))
+      .flatMap((start) => names.map((d) => [...start, d]));
+    const faults = new Set<string>();
+    const shared = createRefs();
+    const freshBar = shared.navigationPhaseBarEl!.cloneNode(true);
+    for (const sequence of sequences) {
+      presenter.dispose();
+      refs = {
+        ...shared,
+        statusEl: document.createElement('div'),
+        navigationPhaseBarEl: freshBar.cloneNode(true) as HTMLElement
+      };
+      presenter = new BrowserPresenter(refs, initialSession, 20);
+      presenter.setBootPhase('deck-ready');
+      running.clear();
+      for (const [index, name] of sequence.entries()) {
+        const before = drawn();
+        await steps[name]?.();
+        const rules = presenter.getStrip();
+        const page = drawn();
+        const same = (Object.keys(page) as (keyof typeof page)[]).every(
+          (key) => page[key] === rules[key]
+        );
+        const settled = !presenter.isCommandRunning();
+        const standing = JSON.stringify(page) === JSON.stringify(before) && rules.text === '';
+        const message = bar().querySelector('#navigation-error-message')?.textContent;
+        const repeats = !bar().hidden && !!rules.text && message === rules.text;
+        if (
+          (settled || !standing ? !same : false) ||
+          (settled && repeats !== bar().hasAttribute('data-repeats-status'))
+        ) {
+          faults.add(sequence.slice(0, index + 1).join(', '));
+        }
+      }
+    }
+    expect([...faults]).toEqual([]);
+  }, 60_000);
+
+  // Every sequence of four, from messages, Tools results and loads: 20,736. The model remembers a result from when it
+  // was outranked until the strip has shown it, another result has come, or a load has started.
+  it('shows a Tools result in the panel exactly while the strip has not been able to', () => {
+    const load = (requestId: string) =>
+      presenter.showNavigationPhase({
+        phase: 'preparing',
+        requestId,
+        requestedUrl: 'wap://example.test/start.wml'
+      });
+    const posts = [
+      ['result', 'Health: ok', 'routine'],
+      ['result', 'Snapshot refreshed.', 'routine'],
+      ['result', 'Error: no host', 'error'],
+      // The same, when something that the user did later has been answered.
+      ['late', 'Health: ok', 'routine'],
+      ['late', 'Snapshot refreshed.', 'routine'],
+      ['status', 'Health: ok', 'routine'],
+      ['status', 'Library opened.', 'routine'],
+      ['status', 'Warning', 'notice'],
+      ['status', 'Error: boom', 'error']
+    ] as const;
+    type Step = (typeof posts)[number] | readonly ['load' | 'clear' | 'card'];
+    const steps: Step[] = [...posts, ['load'], ['clear'], ['card']];
+    const sequences = steps
+      .flatMap((a) => steps.flatMap((b) => steps.map((c) => [a, b, c])))
+      .flatMap((start) => steps.map((d) => [...start, d]));
+    const line = refs.toolsResultEl!;
+    const faults = new Set<string>();
+    let cards = 0;
+    const overtaken = presenter.startAction();
+    presenter.setStatus(presenter.startAction(), 'Library opened.');
+    for (const sequence of sequences) {
+      load('reset');
+      let waiting: string | null = null;
+      for (const [index, [kind, text, level]] of sequence.entries()) {
+        if (kind === 'result' || kind === 'late') {
+          const by = kind === 'late' ? overtaken : presenter.startAction();
+          presenter.setToolsResult(by, text!, level);
+          waiting = text!;
+          // An answer is on the strip, so the panel has nothing to add.
+          if (kind === 'result' && presenter.getStrip().text !== text) {
+            faults.add(`${text} is not on the strip`);
+          }
+        } else if (kind === 'status') presenter.setStatus('event', text!, level);
+        else if (kind === 'clear') presenter.clearStatus();
+        else if (kind === 'card') {
+          presenter.setSnapshot('event', snapshot({ activeCardId: `card-${(cards += 1)}` }));
+        } else {
+          load('load');
+          waiting = null;
+        }
+        if (presenter.getStrip().text === waiting) waiting = null;
+        const shown = line.hidden ? null : line.querySelector('samp')?.textContent;
+        if (shown !== waiting) {
+          faults.add(
+            sequence
+              .slice(0, index + 1)
+              .map((step) => step.slice(0, 2).join(' '))
+              .join(', ')
+          );
+        }
+      }
+    }
+    expect([...faults]).toEqual([]);
+  }, 60_000);
+
+  it('keeps the gateway warning in the Tools window when a late result says nothing that it can show', () => {
+    const presenter = new BrowserPresenter(createRefs(), initialSession, 20);
+    const { gatewayCheckFailed, networkUnavailable, libraryOpened } = WAVES_COPY.status;
+    const warning = gatewayCheckFailed('http://a.test/', networkUnavailable);
+    const { timelineExportCancelled, captureSaved, captureCancelled, snapshotRefreshed } =
+      WAVES_COPY.status;
+    for (const [result, shown] of [
+      [timelineExportCancelled, warning],
+      [captureSaved, warning],
+      [captureCancelled, warning],
+      [snapshotRefreshed, snapshotRefreshed]
+    ] as const) {
+      const first = presenter.startAction();
+      presenter.setStatus(presenter.startAction(), libraryOpened);
+      presenter.setStatus('event', gatewayCheckFailed('http://a.test/', 'x'), 'notice');
+      presenter.setToolsResult(first, result);
+      expect(presenter.getStrip().level, result).toBe('notice');
+      expect(presenter.getDeveloperToolsState().hostStatus, result).toBe(shown);
+    }
+  });
+
+  // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
+  // tell an alert shown again from an old one. This waits for ticket C5-14, the script execution number, and then
+  // for M1-37.
+  // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
+  it.fails('shows an alert again when its script runs again on a card that was left', () => {
+    const lastScriptDialogRequests = [{ type: 'alert' as const, message: 'Hi' }];
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'b', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    expect(presenter.getStrip().text).toBe('');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.scriptDialogAlert('Hi'));
+  });
+  it('clears any message when a load starts, and when a page is fetched again for Back', () => {
+    const phase = (name: 'preparing' | 'connecting' | 'gateway') =>
+      presenter.showNavigationPhase({
+        phase: name,
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/start.wml'
+      });
+    for (const first of ['preparing', 'connecting'] as const) {
+      presenter.setStatus('event', 'Error: old');
+      phase('gateway');
+      expect(presenter.getStrip().text).toBe('Error: old');
+      phase(first);
+      expect(presenter.getStrip().text).toBe('');
+    }
+  });
+  it('reads Starting until the engine is ready, then follows navigation', () => {
+    const word = () => presenter.getStrip().word;
+    expect(word()).toBe('starting');
+    presenter.patchSessionState({ navigationStatus: 'loading' });
+    expect(word()).toBe('starting');
+    presenter.setBootPhase('engine-ready');
+    expect(word()).toBe('loading');
+    presenter.patchSessionState({ navigationStatus: 'idle' });
+    presenter.patchSessionState({ navigationStatus: 'loaded' });
+    expect(word()).toBe('stopped');
+    // A bundled deck loads in one step, so its session never says that it is loading.
+    presenter.noteLoadStarted();
+    presenter.patchSessionState({ navigationStatus: 'loaded' });
+    expect(word()).toBe('loaded');
+    presenter.patchSessionState({ navigationStatus: 'error' });
+    expect(word()).toBe('failed');
   });
 });

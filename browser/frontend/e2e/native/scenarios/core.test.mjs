@@ -91,6 +91,7 @@ test('core native scenarios have stable unique P0 identities', () => {
       'NAV-NATIVE-002',
       'NAV-NATIVE-003',
       'NAV-NATIVE-004',
+      'FORM-NATIVE-001',
       'ERR-NATIVE-001',
       'REQ-NATIVE-001'
     ]
@@ -274,6 +275,86 @@ test('error scenario distinguishes failed recovery dispatch from a failed recove
     .filter(([kind]) => kind === 'observe')
     .map(([, observation]) => observation.phase);
   assert.equal(deckFailureCheckpoints.at(-1), 'recovery-dispatched');
+});
+
+function formFixture({ leak, staleError = false } = {}) {
+  let retried = false;
+  let clickedTitle = false;
+  let returned = false;
+  const { calls, context, assertions } = fixture({
+    async pressFocusedKey(key) {
+      calls.push(['focused', key]);
+    },
+    async retryNavigation() {
+      retried = true;
+      calls.push(['retry']);
+    },
+    async clickNavigationErrorTitle() {
+      clickedTitle = true;
+      calls.push(['title']);
+    },
+    async readNavigationFailure() {
+      return { displayed: true, correlation: retried ? 'Request 2' : 'Request 1' };
+    },
+    async isErrorDisplayed() {
+      return retried && (!returned || staleError);
+    },
+    async returnToDeck() {
+      returned = true;
+      calls.push(['return']);
+    },
+    async waitForDeckText(expected) {
+      calls.push(['deck', expected]);
+      if (expected === 'Layout: Compact') {
+        if (!retried && leak === 'load') return 'GUESTXQ';
+        if (retried && leak === 'retry') return 'GUESTXY';
+        if (clickedTitle && leak === 'title') return 'GUESTXK';
+        return 'GUESTX';
+      }
+      if (expected === '[Alias: GUESTX]') return 'GUESTX';
+      return expected;
+    }
+  });
+  const scenario = CORE_SCENARIOS.find(({ id }) => id === 'FORM-NATIVE-001');
+  return { calls, assertions, run: () => scenario.run(context) };
+}
+
+test('form recovery exercises focus, cancellation, selection and a local round trip', async () => {
+  const { calls, assertions, run } = formFixture();
+  await run();
+  assert.deepEqual(
+    calls.filter(([step]) => ['focused', 'retry', 'title', 'return', 'back', 'exactly-one'].includes(step)),
+    [
+      ['focused', 'X'], ['focused', 'Q'], ['retry'], ['focused', 'Y'],
+      ['title'], ['focused', 'K'], ['return'], ['focused', 'Z'],
+      ['focused', 'ArrowDown'], ['focused', 'Escape'], ['focused', 'ArrowDown'],
+      ['back'], ['exactly-one', 'requests_total', 10]
+    ]
+  );
+  assert.equal(assertions[0].name, 'form recovery and selection');
+});
+
+test('form recovery rejects an error still visible after Return', async () => {
+  const { run } = formFixture({ staleError: true });
+  await assert.rejects(run(), /Return left the retry error on the form/);
+});
+
+test('form recovery rejects a draft changed by typing after the first failed Load', async () => {
+  const { run, assertions } = formFixture({ leak: 'load' });
+  await assert.rejects(run, /Failed Load leaked typing/);
+  assert.deepEqual(assertions, []);
+});
+
+test('form recovery rejects a draft changed by typing after a failed Retry', async () => {
+  const { run, assertions } = formFixture({ leak: 'retry' });
+  await assert.rejects(run, /Retry leaked typing/);
+  assert.deepEqual(assertions, []);
+});
+
+test('form recovery rejects a draft changed after clicking on the error heading', async () => {
+  const { run, assertions } = formFixture({ leak: 'title' });
+  await assert.rejects(run, /Error heading leaked typing/);
+  assert.deepEqual(assertions, []);
 });
 
 test('native POST history replays once after a failed navigation and returns to the form', async () => {

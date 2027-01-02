@@ -20,20 +20,28 @@ import { applyHostAccessibility, type HostAccessibility } from './host-accessibi
 import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-control';
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
-import { SHOW_VIEWPORT_EVENT } from './host-view';
+import { moveLostFocus, SHOW_VIEWPORT_EVENT } from './host-view';
+import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 
 export interface LibraryPreferencesControllerOptions {
   store?: ApplicationStateStore;
   document?: Document;
-  openTarget: (target: FavoriteTarget) => Promise<void>;
+  openTarget: (by: UserAction, target: FavoriteTarget) => Promise<void>;
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
-  notify: (message: string) => void;
+  notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) => void;
+  // For a command that takes back no failure, such as opening a view.
+  startAction: () => UserAction;
+  // Takes back the last failure, and draws that when the command ends.
+  runCommand: (source: string, run: (by: UserAction) => Promise<void>) => Promise<void>;
   onTimelineRetentionChange?: (retention: number) => void;
   onAccessibilityChange?: (settings: HostAccessibility) => void;
   download?: (filename: string, contents: string) => void;
   now?: () => Date;
   idFactory?: () => string;
 }
+
+const MESSAGE_SOURCE = 'application-data';
+const REMOVE_SELECTOR = '[data-action="remove"]';
 
 const required = <T extends Element>(document: Document, selector: string): T => {
   const element = document.querySelector<T>(selector);
@@ -149,8 +157,8 @@ export class LibraryPreferencesController {
       'app.add-favorite': () => void this.run(this.addCurrentFavorite),
       'app.library': () => this.openLibrary(),
       'app.preferences': () => this.openPreferences(),
-      'app.import-favorites': () => this.requestImport(),
-      'app.export-favorites': () => this.exportFavorites()
+      'app.import-favorites': () => void this.run(this.requestImport),
+      'app.export-favorites': () => void this.run(this.exportFavorites)
     };
   }
 
@@ -176,11 +184,11 @@ export class LibraryPreferencesController {
     );
     required<HTMLButtonElement>(this.document, '#btn-import-favorites').addEventListener(
       'click',
-      () => this.requestImport()
+      () => void this.run(this.requestImport)
     );
     required<HTMLButtonElement>(this.document, '#btn-export-favorites').addEventListener(
       'click',
-      () => this.exportFavorites()
+      () => void this.run(this.exportFavorites)
     );
     required<HTMLInputElement>(this.document, '#favorites-import-file').addEventListener(
       'change',
@@ -193,11 +201,6 @@ export class LibraryPreferencesController {
         void this.run(this.savePreferences);
       }
     );
-    for (const type of ['input', 'change']) {
-      required<HTMLFormElement>(this.document, '#preferences-form').addEventListener(type, () =>
-        this.setSaveStatus('')
-      );
-    }
     required<HTMLButtonElement>(this.document, '#btn-reset-preferences').addEventListener(
       'click',
       () => void this.run(this.resetPreferences)
@@ -221,15 +224,22 @@ export class LibraryPreferencesController {
     this.document.querySelector('#btn-inspector')?.addEventListener('click', this.showViewport);
   }
 
-  private readonly run = async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-    } catch (error) {
-      this.options.notify(
-        `Application data action failed: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-  };
+  private readonly run = (
+    action: (by: UserAction) => void | Promise<void>,
+    failed: (message: string) => string = WAVES_COPY.status.applicationDataFailed
+  ): Promise<void> =>
+    this.options.runCommand(MESSAGE_SOURCE, async (by) => {
+      try {
+        await action(by);
+      } catch (error) {
+        this.options.notify(
+          by,
+          failed(error instanceof Error ? error.message : String(error)),
+          'error',
+          MESSAGE_SOURCE
+        );
+      }
+    });
 
   private openLibrary(announce = true): void {
     this.openSurface('#library-surface', '#btn-library', announce);
@@ -265,12 +275,15 @@ export class LibraryPreferencesController {
     surface.focus();
     if (announce) {
       this.options.notify(
-        surfaceSelector === '#library-surface' ? 'Library opened.' : 'Preferences opened.'
+        this.options.startAction(),
+        surfaceSelector === '#library-surface'
+          ? WAVES_COPY.status.libraryOpened
+          : WAVES_COPY.status.preferencesOpened
       );
     }
   }
 
-  // Opening the viewport (or Developer Tools) from Library/Preferences
+  // Opening the viewport (or Tools) from Library/Preferences
   // leaves those surfaces; focus stays with the control that was used.
   private readonly showViewport = (): void => this.closeSurfaces(false);
 
@@ -287,6 +300,8 @@ export class LibraryPreferencesController {
 
   private closeSurfaces(restoreFocus = true): void {
     const library = required<HTMLElement>(this.document, '#library-surface');
+    const button = library.hidden ? '#btn-preferences' : '#btn-library';
+    const focused = this.document.activeElement;
     library.hidden = true;
     library.closest('main')?.removeAttribute('aria-labelledby');
     required<HTMLElement>(this.document, '#preferences-surface').hidden = true;
@@ -299,8 +314,10 @@ export class LibraryPreferencesController {
       'false'
     );
     this.hideResetConfirmation();
-    this.setSaveStatus('');
-    if (restoreFocus) this.opener?.focus();
+    if (!restoreFocus) return;
+    this.opener?.focus();
+    // The opener can have gone, and there is none if nothing had the focus.
+    moveLostFocus(focused, this.document.querySelector<HTMLElement>(button));
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
@@ -339,15 +356,22 @@ export class LibraryPreferencesController {
       open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
       open.addEventListener('click', () => {
         const target = parseLocalExampleFavoriteTarget(example.key);
-        if (target.ok) void this.run(async () => this.openAndClose(target.value));
+        if (target.ok) this.openFromLibrary(target.value);
       });
       row.append(summary, open);
       list.append(row);
     }
   }
 
+  // Draws every row afresh. A focus in the list stays on the same button of the same favorite. If that is the one
+  // that was removed, it goes to the favorite that takes its place, or to the one before if it was the last.
   private renderFavorites(): void {
     const list = required<HTMLElement>(this.document, '#library-favorite-list');
+    const rows = [...list.children] as HTMLElement[];
+    const had = this.document.activeElement;
+    const place = rows.findIndex((row) => row.contains(had));
+    const favoriteId = rows[place]?.dataset.favoriteId;
+    const isRemove = had?.matches(REMOVE_SELECTOR);
     const summary = required<HTMLElement>(this.document, '#library-favorites-summary');
     list.replaceChildren();
     summary.textContent =
@@ -357,6 +381,7 @@ export class LibraryPreferencesController {
     for (const favorite of this.favorites) {
       const row = this.document.createElement('div');
       row.className = 'library-row';
+      row.dataset.favoriteId = favorite.id;
       const text = this.document.createElement('div');
       const title = this.document.createElement('strong');
       title.textContent = favorite.title;
@@ -373,31 +398,40 @@ export class LibraryPreferencesController {
       open.type = 'button';
       open.textContent = WAVES_COPY.library.open;
       open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
-      open.addEventListener(
-        'click',
-        () => void this.run(async () => this.openAndClose(favorite.target))
-      );
+      open.addEventListener('click', () => this.openFromLibrary(favorite.target));
       const remove = this.document.createElement('button');
       remove.className = 'btn';
       remove.type = 'button';
+      remove.dataset.action = 'remove';
       remove.textContent = WAVES_COPY.library.remove;
       remove.disabled = !this.writeAllowed;
       remove.addEventListener('keydown', preventRepeatedEnter);
-      remove.addEventListener(
-        'click',
-        () => void this.run(async () => this.removeFavorite(favorite))
-      );
+      remove.addEventListener('click', () => {
+        // WebKit does not focus a button that the pointer clicks.
+        remove.focus();
+        void this.run((by) => this.removeFavorite(by, favorite));
+      });
       actions.append(open, remove);
       row.append(text, actions);
       list.append(row);
     }
+    if (place < 0) return;
+    const drawn = [...list.children] as HTMLElement[];
+    const next =
+      drawn.find((row) => row.dataset.favoriteId === favoriteId) ??
+      drawn[Math.min(place, drawn.length - 1)];
+    moveLostFocus(
+      had,
+      next?.querySelector<HTMLElement>(isRemove ? REMOVE_SELECTOR : 'button') ??
+        required<HTMLButtonElement>(this.document, '#btn-add-favorite')
+    );
   }
 
-  private readonly addCurrentFavorite = async (): Promise<void> => {
-    if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
-    if (this.importing) throw new Error('Finish the current favorites import first.');
+  private readonly addCurrentFavorite = async (by: UserAction): Promise<void> => {
+    if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
+    if (this.importing) throw new Error(WAVES_COPY.errors.importInProgress);
     const candidate = this.options.currentTarget();
-    if (!candidate) throw new Error('The current location is not safe to save as a favorite.');
+    if (!candidate) throw new Error(WAVES_COPY.errors.unsafeFavorite);
     const timestamp = this.now().toISOString();
     const created = createFavorite({
       id: this.idFactory(),
@@ -409,43 +443,52 @@ export class LibraryPreferencesController {
     if (!created.ok) throw new Error(created.issues.map((issue) => issue.message).join(' '));
     if (findFavoriteDuplicates(this.favorites, created.favorite).length > 0) {
       this.openLibrary(false);
-      this.options.notify('That location is already in Favorites.');
+      this.options.notify(by, WAVES_COPY.status.favoriteExists);
       return;
     }
     this.favorites.push(created.favorite);
     await this.persistFavorites();
     this.renderFavorites();
     this.openLibrary(false);
-    this.options.notify(`Added favorite: ${created.favorite.title}`);
+    this.options.notify(by, WAVES_COPY.status.favoriteAdded(created.favorite.title));
   };
 
-  private async removeFavorite(favorite: Favorite): Promise<void> {
+  private async removeFavorite(by: UserAction, favorite: Favorite): Promise<void> {
     this.favorites = this.favorites.filter((entry) => entry.id !== favorite.id);
     await this.persistFavorites();
     this.renderFavorites();
-    this.options.notify(`Removed favorite: ${favorite.title}`);
+    this.options.notify(by, WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 
-  private async openAndClose(target: FavoriteTarget): Promise<void> {
-    this.closeSurfaces();
-    await this.options.openTarget(target);
+  // Opening writes no saved data, so a failure does not speak of it.
+  private openFromLibrary(target: FavoriteTarget): void {
+    void this.run(async (by) => {
+      this.closeSurfaces();
+      const opener = this.document.activeElement;
+      try {
+        await this.options.openTarget(by, target);
+      } finally {
+        // The deck can be on the other route, which hides the address or the example picker.
+        moveLostFocus(opener);
+      }
+    }, WAVES_COPY.status.libraryOpenFailed);
   }
 
   private async persistFavorites(entries = this.favorites): Promise<void> {
-    if (!this.state) throw new Error('Application state has not loaded.');
+    if (!this.state) throw new Error(WAVES_COPY.errors.stateNotLoaded);
     this.state = await this.store.update((current) => ({
       ...current,
       favorites: { entries: entries.map(toPersistedFavorite) }
     }));
   }
 
-  private requestImport(): void {
+  private readonly requestImport = (by: UserAction): void => {
     if (!this.writeAllowed) {
-      this.options.notify('Favorites cannot be imported while application state is read-only.');
+      this.options.notify(by, WAVES_COPY.status.importReadOnly);
       return;
     }
     required<HTMLInputElement>(this.document, '#favorites-import-file').click();
-  }
+  };
 
   private readonly handleImportFile = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
@@ -453,7 +496,7 @@ export class LibraryPreferencesController {
     input.value = '';
     if (!file || !this.writeAllowed || this.importing) return;
     this.importing = true;
-    void this.run(async () => {
+    void this.run(async (by) => {
       const imported = importFavoritesJson(await file.text(), this.favorites);
       if (imported.status === 'rejected') throw new Error(imported.message);
       let entries = [...this.favorites];
@@ -471,16 +514,16 @@ export class LibraryPreferencesController {
         }
         // Earlier decisions in this file may already have replaced one of the matches.
         const match = entries.find((entry) => matchingIds.includes(entry.id));
-        if (!match) throw new Error('Matching favorite no longer exists.');
+        if (!match) throw new Error(WAVES_COPY.errors.favoriteMissing);
         this.openLibrary(false);
         const decision = await this.resolveImportConflict(incoming, match);
         if (decision.outcome === 'cancel') {
-          this.options.notify('Favorites import canceled.');
+          this.options.notify(by, WAVES_COPY.status.importCancelled);
           return;
         }
         const result = applyFavorite(entries, incoming, decision);
         if (result.status !== 'replaced' && result.status !== 'kept-both') {
-          throw new Error('Could not resolve the matching favorite.');
+          throw new Error(WAVES_COPY.errors.favoriteUnresolved);
         }
         entries = [...result.favorites];
       }
@@ -489,7 +532,8 @@ export class LibraryPreferencesController {
       this.renderFavorites();
       this.openLibrary(false);
       this.options.notify(
-        `Imported ${imported.favorites.length} favorites; quarantined ${imported.quarantined.length} unsafe or invalid records.`
+        by,
+        WAVES_COPY.status.favoritesImported(imported.favorites.length, imported.quarantined.length)
       );
     }).finally(() => {
       this.importing = false;
@@ -512,10 +556,10 @@ export class LibraryPreferencesController {
     return { outcome: dialog.returnValue === 'keep' ? 'keep-both' : 'cancel' };
   }
 
-  private exportFavorites(): void {
+  private readonly exportFavorites = (by: UserAction): void => {
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
-    this.options.notify(`Exported ${this.favorites.length} favorites.`);
-  }
+    this.options.notify(by, WAVES_COPY.status.favoritesExported(this.favorites.length));
+  };
 
   private renderPreferences(): void {
     if (!this.state) return;
@@ -527,6 +571,7 @@ export class LibraryPreferencesController {
     required<HTMLSelectElement>(this.document, '#preference-display-scale').value = String(
       settings.displayScalePercent
     );
+    required<HTMLSelectElement>(this.document, '#preference-theme').value = settings.theme;
     required<HTMLInputElement>(this.document, '#preference-high-contrast').checked =
       settings.highContrast;
     required<HTMLInputElement>(this.document, '#preference-reduced-motion').checked =
@@ -550,7 +595,8 @@ export class LibraryPreferencesController {
         required<HTMLSelectElement>(this.document, '#preference-display-scale').value,
         10
       ),
-      theme: this.state?.settings.theme ?? 'system',
+      theme: required<HTMLSelectElement>(this.document, '#preference-theme')
+        .value as ApplicationSettingsV1['theme'],
       highContrast: required<HTMLInputElement>(this.document, '#preference-high-contrast').checked,
       reducedMotion: required<HTMLInputElement>(this.document, '#preference-reduced-motion')
         .checked,
@@ -566,28 +612,22 @@ export class LibraryPreferencesController {
     };
   }
 
-  private readonly savePreferences = async (): Promise<void> => {
-    if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
+  private readonly savePreferences = async (by: UserAction): Promise<void> => {
+    if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     const settings = this.readPreferences();
     this.state = await this.store.update((current) => ({ ...current, settings }));
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify('Preferences saved.');
-    this.setSaveStatus('Preferences saved.');
+    this.options.notify(by, WAVES_COPY.status.preferencesSaved);
   };
 
-  private readonly resetPreferences = async (): Promise<void> => {
-    if (!this.writeAllowed) throw new Error('Application state is read-only.');
+  private readonly resetPreferences = async (by: UserAction): Promise<void> => {
+    if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.clear('settings');
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify('Preferences reset to defaults.');
+    this.options.notify(by, WAVES_COPY.status.preferencesReset);
   };
-
-  // Visible confirmation next to Save; the status bar hides non-error status.
-  private setSaveStatus(message: string): void {
-    required<HTMLElement>(this.document, '#preferences-save-status').textContent = message;
-  }
 
   private showResetConfirmation(): void {
     const confirmation = required<HTMLElement>(this.document, '#reset-all-confirmation');
@@ -603,23 +643,26 @@ export class LibraryPreferencesController {
     confirmation.hidden = true;
   }
 
-  private readonly resetAll = async (): Promise<void> => {
-    if (!this.writeAllowed) throw new Error('Application state is read-only.');
+  // Starts from nothing, so it works on saved data that Waves could not read or that a newer Waves wrote. It is
+  // the one way to save anything again then.
+  private readonly resetAll = async (by: UserAction): Promise<void> => {
     this.state = await this.store.reset();
+    this.writeAllowed = true;
+    this.syncMutationAvailability();
     this.favorites = [];
     this.renderFavorites();
     this.renderPreferences();
     this.applyPresentationPreferences();
     this.hideResetConfirmation();
-    this.options.notify('All application data reset safely. The current deck remains open.');
+    this.options.notify(by, WAVES_COPY.status.allDataReset);
   };
 
   private applyPresentationPreferences(): void {
     if (!this.state) return;
     const settings = this.state.settings;
     this.options.onTimelineRetentionChange?.(settings.timelineRetention);
-    this.document.documentElement.dataset.hostTheme = settings.theme;
     const accessibility = {
+      theme: settings.theme,
       highContrast: settings.highContrast,
       reducedMotion: settings.reducedMotion
     };
@@ -633,13 +676,13 @@ export class LibraryPreferencesController {
     }
   }
 
+  // Reset All is left out, because it is always there.
   private syncMutationAvailability(): void {
     for (const selector of [
       '#btn-add-favorite',
       '#btn-import-favorites',
       '#btn-save-preferences',
-      '#btn-reset-preferences',
-      '#btn-request-reset-all'
+      '#btn-reset-preferences'
     ]) {
       required<HTMLButtonElement>(this.document, selector).disabled = !this.writeAllowed;
     }

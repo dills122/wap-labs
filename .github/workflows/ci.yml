@@ -120,6 +120,8 @@ jobs:
               - "browser/contracts/**"
             browser_frontend:
               - "browser/frontend/**"
+              # waves-copy.test.ts holds the message catalog to this table.
+              - "docs/waves/BENCH_STATUS_COPY.md"
             wml_server:
               - "wml-server/**"
 

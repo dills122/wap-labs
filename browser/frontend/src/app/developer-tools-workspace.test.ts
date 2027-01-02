@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { bindFocusKeeper } from './host-view';
 import { developerDrawerTemplate } from './shell/developer-drawer-template';
 import {
   bindDeveloperToolsWorkspace,
@@ -7,7 +8,7 @@ import {
 } from './developer-tools-workspace';
 
 const state: DeveloperToolsState = {
-  accessibility: { highContrast: false, reducedMotion: false },
+  accessibility: { theme: 'system', highContrast: false, reducedMotion: false },
   hostStatus: 'Health: ok',
   sessionState: {
     runMode: 'local',
@@ -60,7 +61,7 @@ const state: DeveloperToolsState = {
   }
 };
 
-describe('Developer Tools workspace', () => {
+describe('Tools workspace', () => {
   let root: HTMLElement;
 
   beforeEach(() => {
@@ -83,6 +84,18 @@ describe('Developer Tools workspace', () => {
     expect(root.querySelector('#developer-tools-title')?.tagName).toBe(title);
     expect(panel?.querySelector(heading)?.textContent).toBe('Runtime Snapshot');
     dispose();
+  });
+
+  it('takes the focus to the tab when the panel that had it is hidden', () => {
+    document.body.innerHTML = developerDrawerTemplate('window');
+    const root = document.querySelector<HTMLElement>('#developer-tools-workspace')!;
+    const release = bindFocusKeeper(document);
+    const dispose = bindDeveloperToolsWorkspace(root);
+    root.querySelector<HTMLElement>('[data-devtools-value="navigation-status"]')?.focus();
+    root.querySelector<HTMLButtonElement>('#devtools-tab-source')?.click();
+    expect(document.activeElement?.id).toBe('devtools-tab-source');
+    dispose();
+    release();
   });
 
   it('uses one selected tab and one exposed task panel at a time', () => {
@@ -132,6 +145,14 @@ describe('Developer Tools workspace', () => {
     expect(root.querySelector('#local-example-testing-ac li')?.textContent).toContain(
       'Select advances'
     );
+  });
+
+  it('applies the host theme in the Tools window', () => {
+    renderDeveloperToolsState(root, {
+      ...state,
+      accessibility: { theme: 'light', highContrast: false, reducedMotion: false }
+    });
+    expect(document.documentElement.dataset.hostTheme).toBe('light');
   });
 
   it('shows no scheduled timer when the native snapshot contains null', () => {

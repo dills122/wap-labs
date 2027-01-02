@@ -8,8 +8,10 @@ import { BrowserPresenter } from './browser-presenter';
 import { createDeterministicFixtureFetch } from '../test-support/deterministic-fixture-fetch';
 import { defaultLocalDeckExample } from './local-examples';
 import { fetchOk, frame, renderStub, snapshot } from './navigation-state.test-helpers';
+import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 import * as timelineFileSave from './timeline-file-save';
+import { uiEvents } from '../ui-helpers';
 
 const flushAsyncWork = async (): Promise<void> => {
   await Promise.resolve();
@@ -25,6 +27,7 @@ const createButton = (id: string): HTMLButtonElement => {
   return button;
 };
 
+let stopRecordingStatus: (() => void) | undefined;
 const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   document.body.innerHTML = '';
   createButton('btn-health');
@@ -72,7 +75,6 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
   const utilityRailPanelEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -95,11 +97,12 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   const localExampleGoalEl = document.createElement('p');
   const localExampleTestingAcEl = document.createElement('ul');
   const statusMessages: string[] = [];
-  const statusEl = {
-    setStatus: (message: string) => {
-      statusMessages.push(message);
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  stopRecordingStatus?.();
+  stopRecordingStatus = uiEvents.on('status', ({ message }) => statusMessages.push(message));
+  const statusEl = document.createElement('div');
+  const toolsResultEl = document.createElement('p');
+  toolsResultEl.hidden = true;
+  toolsResultEl.innerHTML = '<span>Status</span><samp></samp>';
 
   return {
     wmlInput,
@@ -108,6 +111,7 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
     viewportEl,
     snapshotEl,
     statusEl,
+    toolsResultEl,
     fetchUrlInput,
     transportResponseEl,
     sessionStateEl,
@@ -115,7 +119,6 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
     activeUrlLabelEl,
     devDrawerEl,
     utilityRailPanelEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -249,6 +252,8 @@ const beginPendingInputDraft = async (
 };
 
 afterEach(() => {
+  stopRecordingStatus?.();
+  stopRecordingStatus = undefined;
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
@@ -296,7 +301,10 @@ describe('BrowserController behavior coverage', () => {
     await flushAsyncWork();
     expect(save).toHaveBeenCalledTimes(2);
     expect(refs.statusMessages).toContain(WAVES_COPY.status.exportedTimeline);
-    expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.exportedTimeline);
+    expect(presenter.getStrip()).toMatchObject({
+      text: WAVES_COPY.status.exportedTimeline,
+      level: 'routine'
+    });
     controller.dispose();
     save.mockRestore();
   });
@@ -321,11 +329,10 @@ describe('BrowserController behavior coverage', () => {
   it('shows network controls after restoring a network GET and local controls after restoring an example', async () => {
     document.body.innerHTML = '<div id="app"></div>';
     const refs = mountBrowserShell('', 'local');
-    refs.statusEl.setStatus = vi.fn();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const controller = new BrowserController(createHostClient() as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
-    await controller.restoreSafeSession({
+    await controller.restoreSafeSession('event', {
       kind: 'network-get',
       url: 'http://example.test/restored.wml'
     });
@@ -333,14 +340,14 @@ describe('BrowserController behavior coverage', () => {
     expect(document.querySelector('#btn-mode-network')?.getAttribute('aria-pressed')).toBe('true');
     expect(refs.fetchUrlInput.disabled).toBe(false);
     expect(document.querySelector('#route-label')?.textContent).toContain('example.test');
-    await controller.restoreSafeSession({
+    await controller.restoreSafeSession('event', {
       kind: 'local-example',
       exampleId: defaultLocalDeckExample().key
     });
     expect(document.querySelector('.browser-shell')?.getAttribute('data-run-mode')).toBe('local');
     expect(document.querySelector('#btn-mode-local')?.getAttribute('aria-pressed')).toBe('true');
     expect(refs.fetchUrlInput.disabled).toBe(true);
-    expect(document.querySelector('#route-label')?.textContent).toContain('Local');
+    expect(document.querySelector('#route-label')?.textContent).toContain('Bundled');
     controller.dispose();
   });
   it('publishes engine-action busy state until the serialized queue is idle', async () => {
@@ -376,7 +383,7 @@ describe('BrowserController behavior coverage', () => {
 
     refs.viewportColsInput.value = String(2 ** 32);
     await expect(controllerPrivates(controller).setViewportCols()).rejects.toThrow(
-      'viewport cols must be an integer from 1 through 4294967295'
+      'Columns must be a whole number from 1 through 4294967295.'
     );
     expect(hostClient.engineSetViewportCols).not.toHaveBeenCalled();
 
@@ -403,7 +410,7 @@ describe('BrowserController behavior coverage', () => {
     expect(presenter.getSessionState().navigationStatus).toBe('loaded');
     expect(presenter.getSessionState().lastError).toBeUndefined();
     expect(refs.statusMessages.at(-1)).toBe(
-      WAVES_COPY.status.error('viewport cols must be an integer from 1 through 4294967295')
+      WAVES_COPY.status.error('Columns must be a whole number from 1 through 4294967295.')
     );
 
     controller.dispose();
@@ -453,7 +460,7 @@ describe('BrowserController behavior coverage', () => {
     controller.dispose();
   });
 
-  it('initializes local mode by loading the default local example and populating notes', async () => {
+  it('initializes the Bundled route by loading the default example and populating notes', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -539,7 +546,9 @@ describe('BrowserController behavior coverage', () => {
     const controller = new BrowserController(hostClient as never, presenter, refs);
 
     await controller.init('<wml><card id="seed"/></wml>');
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     vi.mocked(hostClient.fetchDeck).mockClear();
 
     refs.fetchUrlInput.value = 'http://example.test/network.wml';
@@ -871,7 +880,7 @@ describe('BrowserController behavior coverage', () => {
       expect(hostClient.engineSetFocusedInputEditDraftFrame).toHaveBeenCalledWith({ value: '1' });
     });
 
-    const opening = controller.openFavoriteTarget(favorite.target);
+    const opening = controller.openFavoriteTarget(presenter.startAction(), favorite.target);
     await flushAsyncWork();
 
     expect(hostClient.engineSetViewportCols).not.toHaveBeenCalled();
@@ -1128,7 +1137,9 @@ describe('BrowserController behavior coverage', () => {
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     vi.mocked(hostClient.fetchDeck).mockClear();
     refs.fetchUrlInput.value = 'http://example.test/login.wml';
     const releaseDraft = await beginPendingInputDraft(hostClient);
@@ -1314,7 +1325,7 @@ describe('BrowserController behavior coverage', () => {
     controller.dispose();
   });
 
-  it('uses the local back flow when back is triggered in local mode', async () => {
+  it('uses the local back flow when back is triggered on the Bundled route', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1352,7 +1363,7 @@ describe('BrowserController behavior coverage', () => {
     });
   });
 
-  it('does not re-render when a local-mode back press is a no-op for the engine', async () => {
+  it('does not re-render when a back press on the Bundled route is a no-op for the engine', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1468,7 +1479,9 @@ describe('BrowserController behavior coverage', () => {
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     await flushAsyncWork();
     vi.mocked(hostClient.engineAdvanceTimeMsFrame).mockClear();
 
@@ -1550,20 +1563,22 @@ describe('BrowserController behavior coverage', () => {
             }
           }
     );
-    const showToast = vi.spyOn(presenter, 'showToast');
+    const showFailure = vi.spyOn(presenter, 'showNavigationFailure');
     const controller = new BrowserController(hostClient as never, presenter, refs);
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     vi.mocked(hostClient.fetchDeck).mockClear();
     vi.mocked(hostClient.engineLoadDeckContextFrame).mockClear();
-    showToast.mockClear();
+    showFailure.mockClear();
 
     refs.fetchUrlInput.value = invokingUrl;
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
-    await controllerPrivates(controller).applyEngineKey('enter');
+    await controllerPrivates(controller).applyEngineKey(1, 'enter');
 
     const stateAfterFailure = presenter.getSessionState();
     const snapshotAfterFailure = presenter.getSnapshot();
@@ -1587,7 +1602,7 @@ describe('BrowserController behavior coverage', () => {
       externalNavigationIntent: targetUrl,
       history: [expect.objectContaining({ url: invokingUrl, activeCardId: 'invoking-card' })]
     });
-    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showFailure).toHaveBeenCalledTimes(1);
     expect(refs.fetchUrlInput.value).toBe(targetUrl);
 
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
@@ -1598,7 +1613,7 @@ describe('BrowserController behavior coverage', () => {
     expect(
       vi.mocked(hostClient.fetchDeck).mock.calls.filter(([request]) => request.url === targetUrl)
     ).toHaveLength(2);
-    expect(showToast).toHaveBeenCalledTimes(2);
+    expect(showFailure).toHaveBeenCalledTimes(2);
 
     document.querySelector<HTMLButtonElement>('#btn-reload')?.click();
     await flushAsyncWork();
@@ -1608,7 +1623,7 @@ describe('BrowserController behavior coverage', () => {
     expect(
       vi.mocked(hostClient.fetchDeck).mock.calls.filter(([request]) => request.url === targetUrl)
     ).toHaveLength(3);
-    expect(showToast).toHaveBeenCalledTimes(3);
+    expect(showFailure).toHaveBeenCalledTimes(3);
 
     timerIntent = changedTargetUrl;
     await controllerPrivates(controller).tickEngineTimerRuntime();
@@ -1637,7 +1652,9 @@ describe('BrowserController behavior coverage', () => {
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     await flushAsyncWork();
 
     let resolveKey: ((value: ReturnType<typeof frame>) => void) | undefined;
@@ -1651,13 +1668,13 @@ describe('BrowserController behavior coverage', () => {
       controllerPrivates(controller).timerRuntime,
       'applySnapshot'
     );
-    const pendingKey = controllerPrivates(controller).applyEngineKey('up');
+    const pendingKey = controllerPrivates(controller).applyEngineKey(1, 'up');
     await Promise.resolve();
     expect(hostClient.engineHandleInputFrame).toHaveBeenCalledWith({
       event: { type: 'key', key: 'up' }
     });
 
-    await controllerPrivates(controller).setRunMode('local', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
     const activeCardBeforeCompletion = presenter.getSessionState().activeCardId;
     applyTimerSnapshot.mockClear();
     resolveKey?.(
@@ -1685,7 +1702,9 @@ describe('BrowserController behavior coverage', () => {
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     await flushAsyncWork();
 
     let rejectKey: ((reason: Error) => void) | undefined;
@@ -1695,13 +1714,13 @@ describe('BrowserController behavior coverage', () => {
           rejectKey = reject;
         })
     );
-    const pendingKey = controllerPrivates(controller).applyEngineKey('enter');
+    const pendingKey = controllerPrivates(controller).applyEngineKey(1, 'enter');
     await Promise.resolve();
     expect(hostClient.engineHandleInputFrame).toHaveBeenCalledWith({
       event: { type: 'key', key: 'enter' }
     });
 
-    await controllerPrivates(controller).setRunMode('local', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
     const committedSession = presenter.getSessionState();
     rejectKey?.(new Error('stale navigation failure'));
     await expect(pendingKey).resolves.toBeUndefined();
@@ -1755,7 +1774,9 @@ describe('BrowserController behavior coverage', () => {
       const controller = new BrowserController({ ...host, fetchDeck } as never, presenter, refs);
       try {
         await controller.init('<wml><card id="seed"/></wml>');
-        await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+        await controllerPrivates(controller).setRunMode('event', 'network', {
+          loadLocalOnEnter: false
+        });
         const route = 'https://unregistered.invalid/test?page=public';
         const token = 'dummy-navigation-secret';
         refs.fetchUrlInput.value = `${route}&token=${token}`;
@@ -1765,7 +1786,7 @@ describe('BrowserController behavior coverage', () => {
         const banner = refs.navigationPhaseBarEl!;
         const feedback = [
           refs.liveAnnouncerEl.textContent,
-          refs.toastEl.textContent,
+          refs.statusEl.textContent,
           banner.textContent
         ];
         for (const message of feedback) {
@@ -1773,7 +1794,7 @@ describe('BrowserController behavior coverage', () => {
         }
         expect(refs.liveAnnouncerEl.textContent).toContain(route);
         if (outcome === 'success') {
-          expect(refs.liveAnnouncerEl.textContent).toContain('Fetched and loaded deck');
+          expect(refs.liveAnnouncerEl.textContent).toContain(`Opened ${route}`);
           expect(banner.hidden).toBe(true);
         } else {
           for (const message of feedback) {
@@ -1790,25 +1811,26 @@ describe('BrowserController behavior coverage', () => {
     }
   );
 
-  it('shows a toast for a non-transport-unavailable fetch failure kind', async () => {
+  it('shows a fetch failure of a kind other than an unavailable transport', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
     vi.mocked(hostClient.fetchDeck).mockResolvedValue(gatewayTimeoutResponse() as never);
     const controller = new BrowserController(hostClient as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
 
     refs.fetchUrlInput.value = 'http://example.test/network.wml';
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
 
-    // Previously only TRANSPORT_UNAVAILABLE reached the toast; other failure
-    // kinds (timeout, non-200, malformed payload) only updated the quieter
-    // status panel. Every navigation-failure kind must now also toast.
-    expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.fetchFailed('gateway timed out'));
-    expect(refs.toastEl.className).toBe('toast toast-error');
-    // Status panel behavior is preserved, not replaced.
+    expect(presenter.getStrip()).toEqual({
+      word: 'failed',
+      text: WAVES_COPY.status.fetchFailed('gateway timed out'),
+      level: 'error'
+    });
     expect(presenter.getSessionState().lastError).toBe('gateway timed out');
   });
 
@@ -1820,7 +1842,9 @@ describe('BrowserController behavior coverage', () => {
 
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     await flushAsyncWork();
 
     vi.mocked(hostClient.fetchDeck).mockClear();
@@ -1893,8 +1917,7 @@ describe('BrowserController behavior coverage', () => {
 
   it('words a malformed-deck-payload failure distinctly from a network failure', async () => {
     // U2: a fetch that succeeded but returned no usable WML must not read
-    // like a network-layer "fetch failed" -- both toast and status text
-    // should say "Deck parse failed" instead.
+    // like a network-layer "fetch failed": the strip says "Deck parse failed".
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1909,16 +1932,16 @@ describe('BrowserController behavior coverage', () => {
     } as never);
     const controller = new BrowserController(hostClient as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
 
     refs.fetchUrlInput.value = 'http://example.test/network.wml';
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
 
-    const expectedMessage = WAVES_COPY.status.deckParseFailed(
-      'Fetch succeeded but returned no WML payload.'
-    );
-    expect(refs.toastEl.textContent).toBe(expectedMessage);
+    const expectedMessage = WAVES_COPY.status.deckParseFailed('The reply was empty.');
+    expect(presenter.getStrip()).toMatchObject({ text: expectedMessage, level: 'error' });
     expect(refs.statusMessages.at(-1)).toBe(expectedMessage);
   });
 
@@ -1932,14 +1955,16 @@ describe('BrowserController behavior coverage', () => {
     );
     const controller = new BrowserController(hostClient as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
 
     refs.fetchUrlInput.value = targetUrl;
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
 
     const expectedMessage = WAVES_COPY.status.deckParseFailed('WML public ID mismatch');
-    expect(refs.toastEl.textContent).toBe(expectedMessage);
+    expect(presenter.getStrip()).toMatchObject({ text: expectedMessage, level: 'error' });
     expect(refs.statusMessages.at(-1)).toBe(expectedMessage);
     expect(presenter.getSessionState()).toMatchObject({
       navigationStatus: 'error',
@@ -1963,7 +1988,9 @@ describe('BrowserController behavior coverage', () => {
       // unrelated re-render mid-delay, incidentally canceling the pending
       // indicator this test is trying to observe.
       controllerPrivates(controller).timerRuntime.stop();
-      await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+      await controllerPrivates(controller).setRunMode('event', 'network', {
+        loadLocalOnEnter: false
+      });
       // setRunMode kicks off the startup network probe, which also calls
       // hostClient.fetchDeck -- let that settle against the default (fast,
       // successful) mock before installing the pending mock below, so it
@@ -2036,7 +2063,9 @@ describe('BrowserController behavior coverage', () => {
     const controller = new BrowserController(hostClient as never, presenter, refs);
 
     await controller.init('<wml><card id="seed"/></wml>');
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     const backBtn = document.querySelector<HTMLButtonElement>('#btn-back');
     // No page has been fetched yet in this mode -- nothing to go back to.
     expect(backBtn?.disabled).toBe(false);
@@ -2065,7 +2094,7 @@ it('switches Go to Stop only while a network fetch is cancellable', async () => 
 
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(hostClient.fetchDeck).mockClear();
 
@@ -2102,7 +2131,6 @@ it('switches Go to Stop only while a network fetch is cancellable', async () => 
 it('shows Details repeatedly before retrying a categorized failure exactly once', async () => {
   document.body.innerHTML = '<div id="app"></div>';
   const refs = mountBrowserShell('', 'local');
-  refs.statusEl.setStatus = vi.fn();
   const presenter = new BrowserPresenter(refs, initialSession, 20);
   const hostClient = createHostClient();
   const controller = new BrowserController(hostClient as never, presenter, refs);
@@ -2110,7 +2138,7 @@ it('shows Details repeatedly before retrying a categorized failure exactly once'
   await controller.init('<wml><card id="seed"><p>stable</p></card></wml>');
   controllerPrivates(controller).timerRuntime.stop();
   const committedRender = presenter.getRenderList();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(hostClient.fetchDeck).mockClear();
   vi.mocked(hostClient.fetchDeck)
@@ -2198,6 +2226,71 @@ it('projects committed local decks and raw debug loads into distinct persistence
   expect(onUnsafeSessionCommitted).toHaveBeenCalledTimes(2);
 });
 
+// The address that loaded before is not where these decks are from. To restore it with their card would fail.
+it.each(['pasted WML', 'pasted WML over a failed address', 'a bundled deck'])(
+  'saves no session for the keys of %s on the Network route',
+  async (deck) => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const saved: (string | null)[] = [];
+    const controller = new BrowserController(host as never, presenter, refs, {
+      onSafeSessionCommitted: (session) =>
+        void saved.push(session.kind === 'network-get' ? session.url : session.exampleId),
+      onUnsafeSessionCommitted: () => void saved.push(null)
+    });
+    await controller.init('<wml><card id="seed"/></wml>');
+    controllerPrivates(controller).timerRuntime.stop();
+    const choose = async (mode: string) => {
+      refs.runModeSelectEl.value = mode;
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await flushAsyncWork();
+    };
+    const click = async (element?: HTMLElement | null) => {
+      element!.click();
+      await flushAsyncWork();
+    };
+    const button = (id: string) => document.querySelector<HTMLButtonElement>(id);
+    const visit = async (url: string) => {
+      refs.fetchUrlInput.value = url;
+      await click(button('#btn-fetch-url'));
+    };
+    const key = async (activeCardId: string, baseUrl: string) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(frame({ activeCardId, baseUrl }));
+      await click(button('#btn-down'));
+    };
+    await choose('network');
+    await visit('http://example.test/a.wml');
+    expect(saved.at(-1)).toBe('http://example.test/a.wml#loaded-home');
+    saved.length = 0;
+
+    if (deck === 'a bundled deck') {
+      await choose('local');
+      await click(refs.loadLocalBtnEl);
+      await choose('network');
+    } else {
+      if (deck.endsWith('a failed address')) {
+        host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+        await visit('http://example.test/b.wml');
+      }
+      refs.baseUrlInput.value = 'http://raw.test/';
+      await click(button('#btn-load-context'));
+    }
+    for (const card of ['two', 'three']) {
+      await key(card, 'http://raw.test/');
+      expect(presenter.getSnapshot()?.activeCardId).toBe(card);
+    }
+    // Not even for a moment.
+    expect(saved).toEqual([deck === 'a bundled deck' ? defaultLocalDeckExample().key : null]);
+
+    // The next address is one to restore again.
+    await visit('http://example.test/c.wml');
+    expect(saved.at(-1)).toBe('http://example.test/c.wml#loaded-home');
+    await key('four', 'http://example.test/c.wml');
+    expect(saved.at(-1)).toBe('http://example.test/c.wml#four');
+  }
+);
+
 it('loading raw WML cancels a slow navigation without waiting for its host response', async () => {
   const refs = createRefs();
   const presenter = new BrowserPresenter(refs, initialSession, 20);
@@ -2205,7 +2298,7 @@ it('loading raw WML cancels a slow navigation without waiting for its host respo
   const controller = new BrowserController(host as never, presenter, refs);
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   let resolveFetch: ((response: FetchResponse) => void) | undefined;
   vi.mocked(host.fetchDeck).mockImplementationOnce(
@@ -2241,7 +2334,7 @@ it('Back cancels a slow address navigation without waiting for its host response
   const controller = new BrowserController(host as never, presenter, refs);
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(host.fetchDeck).mockImplementationOnce(() => new Promise(() => {}));
   refs.fetchUrlInput.value = 'http://example.test/slow.wml';
@@ -2261,7 +2354,7 @@ it('Enter on a new address supersedes a slow fetch without waiting for its host 
   const controller = new BrowserController(host as never, presenter, refs);
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(host.fetchDeck).mockImplementationOnce(() => new Promise(() => {}));
   refs.fetchUrlInput.value = 'http://example.test/slow.wml';
@@ -2286,7 +2379,7 @@ it('keyboard Back cancels a slow navigation without waiting for its host respons
   const controller = new BrowserController(host as never, presenter, refs);
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(host.fetchDeck).mockImplementationOnce(() => new Promise(() => {}));
   refs.fetchUrlInput.value = 'http://example.test/slow.wml';
@@ -2312,7 +2405,7 @@ it('does not cancel a slow navigation when Backspace targets a focused input', a
   const controller = new BrowserController(host as never, presenter, refs);
   await controller.init('<wml><card id="seed"/></wml>');
   controllerPrivates(controller).timerRuntime.stop();
-  await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+  await controllerPrivates(controller).setRunMode('event', 'network', { loadLocalOnEnter: false });
   await flushAsyncWork();
   vi.mocked(host.fetchDeck).mockImplementationOnce(() => new Promise(() => {}));
   refs.fetchUrlInput.value = 'http://example.test/slow.wml';
@@ -2332,7 +2425,9 @@ describe('network toolbar navigation', () => {
     const controller = new BrowserController(host as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
     controllerPrivates(controller).timerRuntime.stop();
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
     const click = async (id: string) => {
       document.querySelector<HTMLButtonElement>(id)!.click();
       await flushAsyncWork();
@@ -2385,7 +2480,7 @@ describe('network toolbar navigation', () => {
   });
 
   it('retains failed Back history and retires the failure on Retry', async () => {
-    const { refs, presenter, host, click, visit } = await networkToolbar();
+    const { presenter, host, click, visit } = await networkToolbar();
     const about = 'http://origin.test/about';
     await visit(about);
     await visit('http://origin.test/e2e/recovery.wml');
@@ -2400,12 +2495,1389 @@ describe('network toolbar navigation', () => {
       'true'
     );
     expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.fetchFailed('Failed to fetch'));
-    expect(refs.toastEl.classList.contains('toast-error')).toBe(true);
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
     await click('#btn-navigation-retry');
     expect(presenter.getSessionState()).toMatchObject({ finalUrl: about, historyIndex: 0 });
     expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackBrowser);
-    expect(refs.toastEl.classList.contains('toast-error')).toBe(false);
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
     await click('#btn-back');
     expect(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackNone);
+  });
+});
+
+// Each frame of the engine repeats the link that waits, until it is told to forget it or another link takes its place.
+describe('a request that failed on the Network route', () => {
+  const origin = 'http://origin.test/';
+  const post = (value: string) => ({
+    requestIntent: {
+      method: 'post' as const,
+      enctype: 'application/x-www-form-urlencoded',
+      sendReferer: false,
+      sameDeck: false,
+      postFields: [{ name: 'n', value }]
+    }
+  });
+  const open = async () => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const controller = new BrowserController(host as never, presenter, refs);
+    await controller.init('<wml><card id="seed"/></wml>');
+    const { timerRuntime, keyboardIntentRouter } = controllerPrivates(controller);
+    timerRuntime.stop();
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
+    const load = async (url: string) => {
+      refs.fetchUrlInput.value = url;
+      await click('#btn-fetch-url');
+    };
+    const click = async (id: string) => {
+      document.querySelector<HTMLButtonElement>(id)!.click();
+      await flushAsyncWork();
+    };
+    // What OK runs, and what waits since.
+    const engine: Record<'ok' | 'waiting', { url: string; value?: string } | undefined> = {
+      ok: { url: `${origin}gone` },
+      waiting: undefined
+    };
+    const says = async (field: Parameters<typeof frame>[0] = {}) =>
+      frame({
+        ...field,
+        activeCardId: 'loaded-home',
+        baseUrl: origin,
+        lastBackNavigationHandled: true,
+        externalNavigationIntent: engine.waiting?.url,
+        externalNavigationRequestPolicy:
+          engine.waiting?.value === undefined ? undefined : post(engine.waiting.value)
+      });
+    await load(origin);
+    host.engineHandleInputFrame.mockImplementation((({
+      event
+    }: {
+      event: { type: string; key?: string };
+    }) => {
+      if (event.key === 'enter') engine.waiting = engine.ok;
+      return says();
+    }) as never);
+    host.engineClearExternalNavigationIntentFrame.mockImplementation(async () => {
+      engine.waiting = undefined;
+      return says();
+    });
+    host.engineNavigateBackFrame.mockImplementation(() => says());
+    host.engineAdvanceTimeMsFrame.mockImplementation(() => says());
+    const edit = () => says({ focusedInputEditName: 'n', focusedInputEditValue: 'AB' });
+    host.engineBeginFocusedInputEditFrame.mockImplementation(edit);
+    host.engineSetFocusedInputEditDraftFrame.mockImplementation(edit);
+    host.fetchDeck.mockClear();
+    host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
+    const sent = () =>
+      host.fetchDeck.mock.calls.map(
+        ([request]) => request.url.slice(origin.length) || 'the deck itself'
+      );
+    const key = async (name: string) => {
+      keyboardIntentRouter.handleWindowKeydown(new KeyboardEvent('keydown', { key: name }));
+      await flushAsyncWork();
+    };
+    const tick = () => controllerPrivates(controller).tickEngineTimerRuntime();
+    return { refs, presenter, host, engine, load, click, key, tick, sent };
+  };
+
+  it.each([
+    ['a link', undefined],
+    ['a form', 'AB']
+  ])('%s is sent again by Retry, and by no key, click, edit or timer', async (_name, value) => {
+    const { refs, presenter, host, engine, click, key, tick, sent } = await open();
+    engine.ok = { url: `${origin}gone`, value };
+    await click('#btn-enter');
+    expect(sent()).toEqual(['gone']);
+    for (const id of ['#btn-down', '#btn-up', '#btn-enter', '#btn-back']) await click(id);
+    for (const name of ['ArrowDown', 'Enter', 'x', 'Backspace']) await key(name);
+    refs.viewportEl.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }));
+    await flushAsyncWork();
+    await tick();
+    expect(sent()).toEqual(['gone']);
+    expect(presenter.getSessionState().navigationStatus).toBe('error');
+    // The engine keeps the link for as long as its failure stands.
+    expect(host.engineClearExternalNavigationIntentFrame).not.toHaveBeenCalled();
+    await click('#btn-navigation-retry');
+    expect(sent()).toEqual(['gone', 'gone']);
+    expect(host.fetchDeck.mock.calls[1]![0]).toMatchObject({
+      method: value === undefined ? 'GET' : 'POST'
+    });
+  });
+
+  it('another link, and a form with another value, are other requests', async () => {
+    const { engine, click, sent } = await open();
+    await click('#btn-enter');
+    for (const ok of [
+      { url: `${origin}other` },
+      { url: `${origin}form`, value: 'AB' },
+      { url: `${origin}form`, value: 'ABC' }
+    ]) {
+      engine.ok = ok;
+      await click('#btn-enter');
+      await click('#btn-down');
+    }
+    expect(sent()).toEqual(['gone', 'other', 'form', 'form']);
+  });
+
+  it('stays unsent after another address has failed', async () => {
+    const { load, click, tick, sent } = await open();
+    await click('#btn-enter');
+    await load(`${origin}address`);
+    await click('#btn-down');
+    await tick();
+    expect(sent()).toEqual(['gone', 'address']);
+  });
+
+  it('is a new request once the failure was dismissed, and only for OK', async () => {
+    const { presenter, click, key, tick, sent } = await open();
+    await click('#btn-enter');
+    await click('#btn-navigation-return');
+    await click('#btn-down');
+    await key('x');
+    await tick();
+    await click('#btn-back');
+    expect(sent()).toEqual(['gone']);
+    expect(presenter.getSnapshot()?.externalNavigationIntent).toBeUndefined();
+    await click('#btn-enter');
+    expect(sent()).toEqual(['gone', 'gone']);
+  });
+});
+
+describe('status strip', () => {
+  const deckUrl = defaultLocalDeckExample().baseUrl;
+  const onDeck = (overrides: Parameters<typeof frame>[0] = {}) =>
+    frame({ activeCardId: 'default-home', baseUrl: deckUrl, ...overrides });
+  const emptyRefusal = "Input 'username' rejected: empty value is not allowed";
+
+  async function bundled() {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const controller = new BrowserController(host as never, presenter, refs);
+    await controller.init('<wml><card id="seed"/></wml>');
+    const { timerRuntime, keyboardIntentRouter } = controllerPrivates(controller);
+    timerRuntime.stop();
+    const click = async (id: string) => {
+      document.querySelector<HTMLButtonElement>(id)!.click();
+      await flushAsyncWork();
+    };
+    const press = async (key: string) => {
+      keyboardIntentRouter.handleWindowKeydown(new KeyboardEvent('keydown', { key }));
+      await flushAsyncWork();
+    };
+    // Puts the field that the refusal is about on screen, open and empty.
+    const edit = { focusedInputEditName: 'username', focusedInputEditValue: '' };
+    const openField = async () => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(onDeck(edit));
+      await click('#btn-enter');
+    };
+    const type = async (focusedInputEditValue: string) => {
+      host.engineSetFocusedInputEditDraftFrame.mockResolvedValueOnce(
+        onDeck({ ...edit, focusedInputEditValue })
+      );
+      await press(focusedInputEditValue.slice(-1));
+    };
+    return { refs, presenter, host, controller, click, press, edit, openField, type };
+  }
+  async function network() {
+    const shell = await bundled();
+    await controllerPrivates(shell.controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
+    await flushAsyncWork();
+    const visit = async (url: string) => {
+      shell.refs.fetchUrlInput.value = url;
+      await shell.click('#btn-fetch-url');
+    };
+    return { ...shell, visit };
+  }
+
+  // What the docked Tools panel says about the last command pressed there. Null while the line is hidden.
+  const toolsResult = (refs: BrowserShellRefs) =>
+    refs.toolsResultEl!.hidden ? null : refs.toolsResultEl!.querySelector('samp')?.textContent;
+  const healthy = WAVES_COPY.status.health('ok');
+
+  // What every command of the Tools panel answers, apart from the events capture and Open in Window.
+  const TOOLS_RESULTS = [
+    ['#btn-health', healthy],
+    ['#btn-render', WAVES_COPY.status.renderedCurrentCard],
+    ['#btn-snapshot', WAVES_COPY.status.snapshotRefreshed],
+    ['#btn-clear-intent', WAVES_COPY.status.clearedExternalIntent],
+    ['#btn-export-timeline', WAVES_COPY.status.exportedTimeline],
+    ['#btn-clear-timeline', WAVES_COPY.status.clearedTimeline]
+  ] as const;
+
+  it('shows a Tools result on the strip while a failed load is on the bar', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    host.engineRenderFrame.mockResolvedValue(onDeck());
+    host.engineClearExternalNavigationIntentFrame.mockResolvedValue(onDeck());
+    vi.spyOn(presenter, 'exportTimeline').mockReturnValue();
+    const bar = refs.navigationPhaseBarEl!;
+    for (const [button, result] of TOOLS_RESULTS) {
+      host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+      await visit('http://example.test/network.wml');
+      expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+      expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+      await click(button);
+      expect(presenter.getStrip()).toEqual({ word: 'failed', text: result, level: 'routine' });
+      expect(bar.hasAttribute('data-repeats-status')).toBe(false);
+      expect(bar.querySelector('#navigation-error-message')?.textContent).toBe(
+        WAVES_COPY.status.fetchFailed('gateway timed out')
+      );
+      expect(toolsResult(refs)).toBeNull();
+    }
+    await visit('http://example.test/other.wml');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  // The user presses a Tools button, and something else that is answered first. The result is then late, and
+  // gives way to what `stands` by then if that is more important, so the panel shows it.
+  const late = async (
+    { presenter, click }: Awaited<ReturnType<typeof bundled>>,
+    call: { mockImplementationOnce: (answer: () => Promise<never>) => unknown },
+    button: string,
+    answer: unknown,
+    stands: () => void = () => undefined
+  ) => {
+    let finish = (): void => undefined;
+    call.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(answer as never)))
+    );
+    await click(button);
+    presenter.setStatus(presenter.startAction(), 'Library opened.');
+    stands();
+    finish();
+    await flushAsyncWork();
+  };
+
+  it('shows a late Tools result in the panel while a more important message holds the strip', async () => {
+    const shell = await network();
+    const { refs, presenter, host, visit } = shell;
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const failure = presenter.getStrip();
+    const fail = () => presenter.setStatus('event', failure.text, 'error', 'navigation');
+    for (const [call, button, answer, result] of [
+      [host.health, '#btn-health', 'ok', healthy],
+      [host.engineRenderFrame, '#btn-render', onDeck(), WAVES_COPY.status.renderedCurrentCard],
+      [host.engineRenderFrame, '#btn-snapshot', onDeck(), WAVES_COPY.status.snapshotRefreshed],
+      [
+        host.engineClearExternalNavigationIntentFrame,
+        '#btn-clear-intent',
+        onDeck(),
+        WAVES_COPY.status.clearedExternalIntent
+      ]
+    ] as const) {
+      await late(shell, call, button, answer, fail);
+      expect(toolsResult(refs)).toBe(result);
+      expect(refs.navigationPhaseBarEl?.hasAttribute('data-repeats-status')).toBe(true);
+      // Nothing else that is outranked appears there.
+      presenter.setStatus('event', 'Library opened.');
+      expect(toolsResult(refs)).toBe(result);
+      expect(presenter.getStrip()).toEqual(failure);
+    }
+    await visit('http://example.test/other.wml');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('leaves a Tools result to the strip when the strip can show it', async () => {
+    const shell = await bundled();
+    const { refs, presenter, host, click } = shell;
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(toolsResult(refs)).toBeNull();
+    // Once it has been on the strip it does not come back in the panel.
+    presenter.setStatus('event', 'Error: something else');
+    expect(toolsResult(refs)).toBeNull();
+    // A command that fails is an error, so the strip shows that too, in place of the result before it.
+    await late(shell, host.health, '#btn-health', 'ok', () =>
+      presenter.setStatus('event', 'Error: something else')
+    );
+    expect(toolsResult(refs)).toBe(healthy);
+    host.health.mockRejectedValueOnce(new Error('no host'));
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error('no host'));
+    expect(toolsResult(refs)).toBeNull();
+    // Whatever stands, the next answer is on the strip.
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('shows a Tools result over a gateway warning, and a late one in the panel', async () => {
+    const shell = await bundled();
+    const { refs, presenter, host, click } = shell;
+    const warning = WAVES_COPY.status.gatewayCheckFailed('wap://a.test/', 'offline');
+    const warn = () => presenter.setStatus('event', warning, 'notice', 'gateway-check');
+    for (const [button, result] of [
+      ['#btn-health', healthy],
+      ['#btn-clear-timeline', WAVES_COPY.status.clearedTimeline]
+    ] as const) {
+      warn();
+      await click(button);
+      expect(presenter.getStrip()).toMatchObject({ text: result, level: 'routine' });
+      expect(toolsResult(refs)).toBeNull();
+    }
+    await late(shell, host.health, '#btn-health', 'ok', warn);
+    expect(presenter.getStrip()).toMatchObject({ text: warning, level: 'notice' });
+    expect(toolsResult(refs)).toBe(healthy);
+    // A bundled load is a new load too.
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    expect(presenter.getStrip().level).toBe('routine');
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('shows a Tools result in the separate window too, in place of the message that stands', async () => {
+    const shell = await network();
+    const { refs, presenter, host, click, visit } = shell;
+    host.engineRenderFrame.mockResolvedValue(onDeck());
+    const windowStatus = () => presenter.getDeveloperToolsState().hostStatus;
+    const { gatewayCheckFailed, networkUnavailable, snapshotRefreshed } = WAVES_COPY.status;
+    const warn = () =>
+      presenter.setStatus(
+        'event',
+        gatewayCheckFailed('wap://a.test/', 'secret'),
+        'notice',
+        'gateway-check'
+      );
+    const warning = gatewayCheckFailed('wap://a.test/', networkUnavailable);
+
+    warn();
+    expect(windowStatus()).toBe(warning);
+    await click('#btn-health');
+    // The window still gets no more than it did: not what the host answered.
+    expect(windowStatus()).toBe('Health: completed.');
+    expect(presenter.getStrip().text).toBe(healthy);
+    warn();
+    expect(windowStatus()).toBe(warning);
+    // Late, so the strip keeps the warning.
+    await late(shell, host.engineRenderFrame, '#btn-snapshot', onDeck(), warn);
+    expect(presenter.getStrip().level).toBe('notice');
+    expect(windowStatus()).toBe(snapshotRefreshed);
+    presenter.setStatus('event', 'Library opened.');
+    expect(windowStatus()).toBe(snapshotRefreshed);
+    expect(toolsResult(refs)).toBe(snapshotRefreshed);
+    // An error on the strip is newer than the result, so the window shows that.
+    presenter.setStatus('event', 'Error: boom');
+    expect(windowStatus()).toBe('Error: Action failed.');
+    expect(toolsResult(refs)).toBe(snapshotRefreshed);
+
+    await visit('http://example.test/other.wml');
+    expect(windowStatus()).toBe('Navigation: loaded');
+    expect(toolsResult(refs)).toBeNull();
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(windowStatus()).toBe('Health: completed.');
+
+    warn();
+    expect(windowStatus()).toBe(warning);
+    await click('#btn-render');
+    expect(windowStatus()).toBe(WAVES_COPY.status.renderedCurrentCard);
+    await visit('http://example.test/third.wml');
+    expect(windowStatus()).toBe('Navigation: loaded');
+  });
+
+  it('shows a successful export after a failed one', async () => {
+    // Review Focus 3
+    vi.stubGlobal('isTauri', true);
+    const save = vi.spyOn(timelineFileSave, 'saveTimelineFile');
+    const { presenter, click } = await bundled();
+    presenter.recordTimeline('snapshot', 'ok');
+    save.mockRejectedValueOnce(new Error('Unable to save timeline.')).mockResolvedValueOnce(true);
+    await click('#btn-export-timeline');
+    expect(presenter.getStrip().level).toBe('error');
+    await click('#btn-export-timeline');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.exportedTimeline);
+    save.mockRestore();
+  });
+
+  it('Dismiss replaces the failure', async () => {
+    const { presenter, host, click, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    expect(presenter.getStrip()).toEqual({
+      word: 'failed',
+      text: WAVES_COPY.status.fetchFailed('gateway timed out'),
+      level: 'error'
+    });
+    await click('#btn-navigation-return');
+    expect(presenter.getStrip()).toMatchObject({
+      text: WAVES_COPY.navigation.returnedToDeck,
+      level: 'routine'
+    });
+  });
+
+  it('Edit address shows its hint beside Failed, and the bar keeps the failure', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    await click('#btn-navigation-change-route');
+    expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.navigation.chooseAnotherRoute);
+    expect(presenter.getStrip()).toEqual({
+      word: 'failed',
+      text: WAVES_COPY.navigation.chooseAnotherRoute,
+      level: 'routine'
+    });
+    const bar = refs.navigationPhaseBarEl!;
+    expect(bar.hidden).toBe(false);
+    expect(bar.querySelector('#navigation-error-message')?.textContent).toBe(
+      WAVES_COPY.status.fetchFailed('gateway timed out')
+    );
+  });
+
+  it('a new load clears the failure of the last one', async () => {
+    const { presenter, host, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    await visit('http://example.test/other.wml');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+  });
+
+  const STANDING = [
+    ['nothing', () => undefined],
+    ['a notice', (to: BrowserPresenter) => to.setStatus('event', 'Warning', 'notice')],
+    ['an error', (to: BrowserPresenter) => to.setStatus('event', 'Error: standing')]
+  ] as const;
+  const alert = { lastScriptDialogRequests: [{ type: 'alert' as const, message: 'Hi' }] };
+  const alerted = WAVES_COPY.status.scriptDialogAlert('Hi');
+  const out = 'https://example.org/';
+  const captured = WAVES_COPY.status.localExternalIntentCaptured(out);
+
+  it.each(STANDING)('answers every kind of input in Bundled while %s stands', async (_, stand) => {
+    const shell = await bundled();
+    const { refs, presenter, host, click, press } = shell;
+    host.engineNavigateBackFrame.mockResolvedValue(onDeck());
+    const answers = async (run: () => Promise<void>, text: string) => {
+      // The same card without an alert and without a waiting link, so that both are news.
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await click('#btn-down');
+      stand(presenter);
+      await run();
+      expect(presenter.getStrip().text).toBe(text);
+    };
+    const says = (overrides: Parameters<typeof frame>[0], run: () => Promise<void>) => () => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem(overrides));
+      return run();
+    };
+    for (const ok of [() => click('#btn-enter'), () => press('Enter'), () => clickRow(shell, 0)]) {
+      await answers(says({ externalNavigationIntent: out }, ok), captured);
+      await answers(says(alert, ok), alerted);
+    }
+    await answers(() => click('#btn-back'), WAVES_COPY.status.navigateBackNone);
+    await answers(() => press('Backspace'), WAVES_COPY.status.keyboardBackNone);
+    await answers(async () => {
+      refs.loadLocalBtnEl.click();
+      await flushAsyncWork();
+    }, WAVES_COPY.status.loadedLocalDeck(defaultLocalDeckExample().label));
+  });
+
+  it.each(STANDING)('shows an alert on the Network route while %s stands', async (_, stand) => {
+    const shell = await network();
+    const { presenter, host, click, press, visit } = shell;
+    const url = 'http://example.test/deck.wml';
+    const on = (overrides: Parameters<typeof frame>[0] = {}) =>
+      withItem({ activeCardId: 'loaded-home', baseUrl: url, ...overrides });
+    await visit(url);
+    for (const key of [
+      () => click('#btn-enter'),
+      () => press('ArrowDown'),
+      () => clickRow(shell, 0)
+    ]) {
+      host.engineHandleInputFrame.mockResolvedValueOnce(on());
+      await click('#btn-down');
+      stand(presenter);
+      host.engineHandleInputFrame.mockResolvedValueOnce(on(alert));
+      await key();
+      expect(presenter.getStrip()).toMatchObject({ text: alerted, level: 'notice' });
+    }
+    host.engineHandleInputFrame.mockResolvedValueOnce(on());
+    await click('#btn-down');
+    stand(presenter);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(
+      on({ ...alert, lastBackNavigationHandled: true })
+    );
+    await click('#btn-back');
+    expect(presenter.getStrip()).toMatchObject({ text: alerted, level: 'notice' });
+  });
+
+  // One action can say two things. That it worked is the less important one.
+  it('does not hide what a deck says as it opens behind the news that it opened', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    const opens = (baseUrl: string) =>
+      host.engineLoadDeckContextFrame.mockResolvedValueOnce(
+        frame({ activeCardId: 'loaded-home', baseUrl, ...alert })
+      );
+    const quiet = () => visit('http://example.test/quiet.wml');
+    await quiet();
+    opens('http://example.test/loud.wml');
+    await visit('http://example.test/loud.wml');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: alerted, level: 'notice' });
+
+    await quiet();
+    opens('http://raw.test/');
+    refs.baseUrlInput.value = 'http://raw.test/';
+    await click('#btn-load-context');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: alerted, level: 'notice' });
+    // This is a Tools command, so the panel has room for the other half.
+    expect(toolsResult(refs)).toBe(WAVES_COPY.status.rawWmlLoaded);
+
+    await quiet();
+    opens(deckUrl);
+    refs.runModeSelectEl.value = 'local';
+    refs.runModeSelectEl.dispatchEvent(new Event('change'));
+    await flushAsyncWork();
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: alerted, level: 'notice' });
+  });
+
+  // A tick of the timer is under way when the user presses Health, whose host is slow. So when the timer's
+  // message arrives, a command is running, and it is the last thing that the user did.
+  it.each(['local', 'network'] as const)(
+    'a timer’s message is no answer to a command that runs meanwhile, on the %s route',
+    async (route) => {
+      const shell =
+        route === 'local' ? { ...(await bundled()), visit: undefined } : await network();
+      const { presenter, host, controller, click, press } = shell;
+      const on =
+        route === 'local'
+          ? onDeck
+          : (overrides = {}) =>
+              frame({ activeCardId: 'loaded-home', baseUrl: 'http://a.test/', ...overrides });
+      await shell.visit?.('http://a.test/');
+      host.engineHandleInputFrame.mockResolvedValueOnce(on());
+      await click('#btn-down');
+      // The engine repeats an alert in every frame until another script runs.
+      host.engineHandleInputFrame.mockResolvedValueOnce(on({ ...alert, focusedLinkIndex: 1 }));
+
+      let tick = (_: ReturnType<typeof frame>): void => undefined;
+      host.engineAdvanceTimeMsFrame.mockImplementationOnce(
+        () => new Promise((resolve) => (tick = resolve))
+      );
+      let answer = (_: string): void => undefined;
+      host.health.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      presenter.setStatus('event', 'Error: standing');
+      const ticking = controllerPrivates(controller).tickEngineTimerRuntime();
+      await click('#btn-health');
+      // A key waits for the tick, and the timer's message arrives first.
+      const pressed = press('ArrowDown');
+      expect(presenter.isCommandRunning()).toBe(true);
+      tick(on(alert));
+      await ticking;
+      expect(presenter.getStatus()).toBe(alerted);
+      expect(presenter.getStrip().text).toBe('Error: standing');
+      await pressed;
+      await flushAsyncWork();
+      expect(presenter.getSnapshot()?.focusedLinkIndex).toBe(1);
+      expect(presenter.getStrip().text).toBe('Error: standing');
+      await click('#btn-health');
+      expect(presenter.getStrip().text).toBe(healthy);
+      answer('late');
+      await flushAsyncWork();
+    }
+  );
+
+  it.each(['local', 'network'] as const)(
+    'a timer task that fails on its card is reported each time, on the %s route',
+    async (route) => {
+      const shell =
+        route === 'local' ? { ...(await bundled()), visit: undefined } : await network();
+      const { presenter, host, controller, click } = shell;
+      await shell.visit?.('http://a.test/');
+      const { activeCardId, baseUrl } = presenter.getSnapshot()!;
+      const on = (lastRuntimeFailureCode?: string) =>
+        frame({ activeCardId, baseUrl, lastRuntimeFailureCode });
+      host.engineHandleInputFrame.mockResolvedValue(on());
+      const tick = async (code?: string) => {
+        host.engineAdvanceTimeMsFrame.mockResolvedValueOnce(on(code));
+        await controllerPrivates(controller).tickEngineTimerRuntime();
+      };
+      const failed = {
+        word: 'loaded',
+        text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeTaskFailed),
+        level: 'error'
+      };
+      await tick('WML_TASK_FAILED');
+      expect(presenter.getStrip()).toEqual(failed);
+      // No command left it, so none takes it back, and the next tick does not either.
+      await click('#btn-down');
+      await click('#btn-enter');
+      await tick();
+      expect(presenter.getStrip()).toEqual(failed);
+
+      // OK fails in the same way just before the timer does. The timer's failure is another one, so it stands
+      // once OK has worked.
+      host.engineHandleInputFrame.mockResolvedValueOnce(on('WML_TASK_FAILED'));
+      await click('#btn-enter');
+      await tick('WML_TASK_FAILED');
+      await click('#btn-enter');
+      expect(presenter.getStrip()).toEqual(failed);
+    }
+  );
+
+  it('a link that a timer follows gives way to a more important message', async () => {
+    const { presenter, host, controller, click } = await bundled();
+    for (const [stands, shown] of [
+      [() => presenter.setStatus('event', 'Error: standing'), 'Error: standing'],
+      [() => presenter.clearStatus(), captured]
+    ] as const) {
+      // No link waits yet, so that the next one is news.
+      host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
+      await click('#btn-down');
+      stands();
+      host.engineAdvanceTimeMsFrame.mockResolvedValueOnce(
+        onDeck({ externalNavigationIntent: out })
+      );
+      await controllerPrivates(controller).tickEngineTimerRuntime();
+      expect(presenter.getStatus()).toBe(captured);
+      expect(presenter.getStrip().text).toBe(shown);
+    }
+  });
+
+  it.each([
+    ['answers', fetchOk({ wml: '<wml/>' }), WAVES_COPY.status.readyNetwork, 'a notice'],
+    ['does not', gatewayTimeoutResponse(), WAVES_COPY.status.gatewayCheckFailed, 'an error']
+  ] as const)(
+    'the check of a gateway that %s gives way to a more important message',
+    async (_, response, said, standing) => {
+      const { refs, presenter, host, click } = await bundled();
+      const stand = STANDING.find(([name]) => name === standing)![1];
+      let finish = (): void => undefined;
+      host.fetchDeck.mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve(response)))
+      );
+      vi.useFakeTimers();
+      try {
+        refs.runModeSelectEl.value = 'network';
+        refs.runModeSelectEl.dispatchEvent(new Event('change'));
+        await vi.advanceTimersByTimeAsync(0);
+        stand(presenter);
+        const { text } = presenter.getStrip();
+        // The user chose the route. That was the last thing they did, and the check is still not its answer.
+        for (let attempt = 0; attempt < WAVES_CONFIG.networkProbeMaxAttempts; attempt += 1) {
+          finish();
+          await vi.advanceTimersByTimeAsync(WAVES_CONFIG.networkProbeDelayMs);
+        }
+        const report = said(refs.fetchUrlInput.value, 'gateway timed out');
+        expect(presenter.getStatus()).toBe(report);
+        expect(presenter.getStrip().text).toBe(text);
+      } finally {
+        vi.useRealTimers();
+      }
+      await click('#btn-health');
+      expect(presenter.getStrip().text).toBe(healthy);
+    }
+  );
+
+  // The user chooses Network, and opens something else while the check of the address that was there still runs.
+  it.each([
+    ['Go', 'Opened http://example.test/other.wml'],
+    ['a failed load', WAVES_COPY.status.fetchFailed('gateway timed out')],
+    ['Back to a page that has to be fetched again', WAVES_COPY.status.navigateBackBrowser],
+    ['pasted WML', WAVES_COPY.status.rawWmlLoaded]
+  ])('%s ends the check of the gateway', async (load, said) => {
+    const { refs, presenter, host, click, visit } = await network();
+    if (load.startsWith('Back')) {
+      await visit('http://example.test/one.wml');
+      await visit('http://example.test/two.wml');
+      host.engineNavigateBackFrame.mockResolvedValue(
+        frame({ activeCardId: 'loaded-home', baseUrl: 'http://example.test/two.wml' })
+      );
+    }
+    const choose = async (mode: string) => {
+      refs.runModeSelectEl.value = mode;
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await flushAsyncWork();
+    };
+    await choose('local');
+    const checks: (() => void)[] = [];
+    host.fetchDeck.mockImplementationOnce(
+      () => new Promise((resolve) => checks.push(() => resolve(gatewayTimeoutResponse())))
+    );
+    await choose('network');
+    expect(checks).toHaveLength(1);
+    if (load === 'a failed load') host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    if (load.startsWith('Back')) await click('#btn-back');
+    else if (load === 'pasted WML') await click('#btn-load-context');
+    else await visit('http://example.test/other.wml');
+    expect(presenter.getStrip().text).toBe(said);
+
+    host.fetchDeck.mockClear();
+    vi.useFakeTimers();
+    try {
+      checks[0]!();
+      await vi.advanceTimersByTimeAsync(3 * WAVES_CONFIG.networkProbeDelayMs);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(host.fetchDeck).not.toHaveBeenCalled();
+    expect(presenter.getStatus()).toBe(said);
+  });
+
+  it('a result gives way once something that the user did later has been answered', async () => {
+    const shell = await bundled();
+    const { presenter, host, click } = shell;
+    await late(shell, host.health, '#btn-health', 'ok');
+    expect(presenter.getStrip().text).toBe(healthy);
+    const stand = () => presenter.setStatus('event', 'Error: standing');
+    await late(shell, host.health, '#btn-health', 'ok', stand);
+    expect(presenter.getStrip().text).toBe('Error: standing');
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+  });
+
+  // Two commands wait their turn, and then the user presses Health, which does not wait. So the second one starts
+  // after Health, and is not later for that. What it says is no reason to hide what Health says.
+  it.each([
+    ['a handset key', '#btn-enter'],
+    ['a key', 'Enter'],
+    ['a click on an item', 'item'],
+    ['the Back button', '#btn-back']
+  ])('Health is answered over the failure of %s that was pressed before it', async (_, control) => {
+    const shell = await bundled();
+    const { refs, presenter, host, click, press } = shell;
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+    await click('#btn-up');
+    let finish = (_: ReturnType<typeof frame>): void => undefined;
+    const failed = new Error('Card id not found');
+    host.engineHandleInputFrame
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockRejectedValueOnce(failed);
+    host.engineNavigateBackFrame.mockRejectedValueOnce(failed);
+    let answer = (_: string): void => undefined;
+    host.health.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+
+    await click('#btn-down');
+    if (control === 'item') await clickRow(shell, 0);
+    else await (control.startsWith('#') ? click(control) : press(control));
+    await click('#btn-health');
+    expect(presenter.getStrip().level).toBe('routine');
+    finish(withItem());
+    await flushAsyncWork();
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error(failed.message));
+    answer('ok');
+    await flushAsyncWork();
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it.each([
+    ['handset keys', '#btn-enter', '#btn-down'],
+    ['keys', 'Enter', 'ArrowDown'],
+    ['a handset key and a key', '#btn-enter', 'ArrowDown']
+  ])('the first of two quick presses of %s is answered', async (_, first, second) => {
+    const { presenter, host, click, press } = await bundled();
+    host.engineHandleInputFrame
+      .mockResolvedValueOnce(withItem({ externalNavigationIntent: out }))
+      .mockResolvedValueOnce(withItem({ externalNavigationIntent: out, focusedLinkIndex: 1 }));
+    presenter.setStatus('event', 'Error: standing');
+    await Promise.all(
+      [first, second].map((control) => (control.startsWith('#') ? click(control) : press(control)))
+    );
+    expect(host.engineHandleInputFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip().text).toBe(captured);
+  });
+
+  it('pasted WML that loads ends the failure before it, on the bar and in the word', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    const bar = refs.navigationPhaseBarEl!;
+    const fail = async () => {
+      host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+      await visit('http://example.test/network.wml');
+      expect(presenter.getStrip().word).toBe('failed');
+      expect(bar.hidden).toBe(false);
+    };
+    const key = async (activeCardId: string) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(frame({ activeCardId }));
+      await click('#btn-down');
+    };
+    refs.baseUrlInput.value = 'http://raw.test/';
+    // What the engine refuses opens nothing, so the failure stands.
+    await fail();
+    host.engineLoadDeckContextFrame.mockRejectedValueOnce(new Error('Malformed XML: x'));
+    await click('#btn-load-context');
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+    expect(bar.hidden).toBe(false);
+
+    for (const before of [async () => undefined, () => visit('http://example.test/other.wml')]) {
+      await before();
+      await fail();
+      await click('#btn-load-context');
+      expect(presenter.getStrip()).toEqual({
+        word: 'loaded',
+        text: WAVES_COPY.status.rawWmlLoaded,
+        level: 'routine'
+      });
+      expect(bar.hidden).toBe(true);
+      // The next keys on the Network route hear of no failure either.
+      for (const card of ['raw-two', 'raw-three']) {
+        await key(card);
+        expect(presenter.getStrip().word).toBe('loaded');
+        expect(bar.hidden).toBe(true);
+      }
+    }
+  });
+
+  it('a route switch clears a gateway warning', async () => {
+    const { presenter, controller } = await bundled();
+    presenter.setStatus('event', 'gateway warning', 'notice', 'gateway-check');
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.localModeEnabled);
+  });
+
+  it('an unverified gateway is a warning over a deck that is still loaded', async () => {
+    const { refs, presenter, host, controller, click } = await bundled();
+    host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
+    vi.useFakeTimers();
+    try {
+      await controllerPrivates(controller).setRunMode('event', 'network', {
+        loadLocalOnEnter: false
+      });
+      await vi.advanceTimersByTimeAsync(2 * WAVES_CONFIG.networkProbeDelayMs);
+    } finally {
+      vi.useRealTimers();
+    }
+    const { gatewayCheckFailed } = WAVES_COPY.status;
+    expect(presenter.getStrip()).toEqual({
+      word: 'loaded',
+      text: gatewayCheckFailed(refs.fetchUrlInput.value, 'gateway timed out'),
+      level: 'notice'
+    });
+    expect(presenter.getSessionState()).toMatchObject({ navigationStatus: 'loaded' });
+    expect(presenter.getSessionState().lastError).toBeUndefined();
+
+    // The Tools window says so for as long as the strip does.
+    const toolsStatus = () => presenter.getDeveloperToolsState().hostStatus;
+    const warning = gatewayCheckFailed(
+      refs.fetchUrlInput.value,
+      WAVES_COPY.status.networkUnavailable
+    );
+    expect(toolsStatus()).toBe(warning);
+    presenter.setStatus('event', WAVES_COPY.status.snapshotRefreshed);
+    expect(presenter.getStrip().level).toBe('notice');
+    expect(toolsStatus()).toBe(warning);
+    host.fetchDeck.mockReset();
+    await click('#btn-fetch-url');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+    expect(toolsStatus()).toBe('Navigation: loaded');
+  });
+
+  it('a bundled deck reads as loaded after a network load was stopped', async () => {
+    const { presenter, host, controller, click, visit } = await network();
+    host.fetchDeck.mockImplementationOnce(() => new Promise(() => undefined));
+    await visit('http://example.test/slow.wml');
+    expect(presenter.getStrip().word).toBe('loading');
+    await click('#btn-fetch-url'); // reads Stop while the load runs
+    expect(presenter.getStrip()).toMatchObject({
+      word: 'stopped',
+      text: WAVES_COPY.status.navigationStopped
+    });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
+    expect(presenter.getStrip().word).toBe('stopped');
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: true });
+    expect(presenter.getStrip().word).toBe('loaded');
+  });
+
+  it.each([
+    ['#btn-enter', 'Enter'],
+    ['Enter', '#btn-enter'],
+    ['#btn-down', 'ArrowDown'],
+    ['ArrowDown', '#btn-down'],
+    ['#btn-up', 'ArrowUp'],
+    ['ArrowUp', '#btn-up'],
+    ['#btn-back', 'Backspace'],
+    ['Backspace', '#btn-back']
+  ])('an error left by %s goes when %s runs the same command', async (first, second) => {
+    const { presenter, host, click, press } = await bundled();
+    const use = (control: string) => (control.startsWith('#') ? click(control) : press(control));
+    for (const call of [host.engineHandleInputFrame, host.engineNavigateBackFrame]) {
+      call.mockRejectedValueOnce(new Error('Card id not found'));
+      call.mockResolvedValueOnce(onDeck());
+    }
+    await use(first);
+    const failed = WAVES_COPY.status.error('Card id not found');
+    expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    await use(second);
+    expect(presenter.getStrip().level).toBe('routine');
+  });
+
+  // A frame with one item on the first row, and where a click lands. jsdom lays nothing out.
+  const withItem = (
+    overrides: Parameters<typeof frame>[0] = {},
+    kind: 'link' | 'input' = 'link'
+  ) => {
+    const shown = onDeck(overrides);
+    const region = { x: 0, y: 0, width: 5, height: 1, actionId: 'focus:0', targetKind: kind };
+    const focus = { index: 0, focusId: 'focus:0', targetKind: kind };
+    return { ...shown, presentation: { ...shown.presentation, hitRegions: [region], focus } };
+  };
+  const clickRow = async ({ refs, presenter }: Awaited<ReturnType<typeof bundled>>, y: number) => {
+    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y });
+    refs.viewportEl.querySelector('canvas')!.click();
+    await flushAsyncWork();
+  };
+
+  it('a click on an item is the OK command, and a click beside the items is not', async () => {
+    const shell = await bundled();
+    const { presenter, host, click } = shell;
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
+    await click('#btn-down');
+    host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-enter');
+    const failed = WAVES_COPY.status.error('Card id not found');
+    for (const other of [() => click('#btn-down'), () => clickRow(shell, 3)]) {
+      await other();
+      expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    }
+    await clickRow(shell, 0);
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  it('a click that waited until the display changed runs nothing and clears nothing', async () => {
+    const shell = await bundled();
+    const { presenter, host, click, controller } = shell;
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
+    await click('#btn-down');
+    host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-enter');
+    const calls = host.engineHandleInputFrame.mock.calls.length;
+    // A timer's tick changes the display while the click waits for it, and says nothing.
+    const changed = withItem({ focusedLinkIndex: 1 });
+    changed.presentation = { ...changed.presentation, frameId: 'another-frame' };
+    host.engineAdvanceTimeMsFrame.mockResolvedValueOnce(changed);
+    const tick = controllerPrivates(controller).tickEngineTimerRuntime();
+    await clickRow(shell, 0);
+    await tick;
+    expect(presenter.getSnapshot()?.focusedLinkIndex).toBe(1);
+    expect(host.engineHandleInputFrame.mock.calls.length).toBe(calls);
+    expect(presenter.getStrip()).toMatchObject({ level: 'error' });
+  });
+
+  it('Backspace in a field is an edit, not Back', async () => {
+    const { presenter, host, click, press, edit } = await bundled();
+    host.engineNavigateBackFrame.mockRejectedValueOnce(new Error('Card id not found'));
+    await click('#btn-back');
+    const failed = WAVES_COPY.status.error('Card id not found');
+    expect(presenter.getStrip().text).toBe(failed);
+
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem({}, 'input'));
+    await click('#btn-down');
+    const edited = withItem({ ...edit, focusedInputEditValue: 'bo' }, 'input');
+    const opened = withItem({ ...edit, focusedInputEditValue: 'bob' }, 'input');
+    host.engineBeginFocusedInputEditFrame.mockResolvedValueOnce(opened);
+    host.engineSetFocusedInputEditDraftFrame.mockResolvedValue(edited);
+    await press('Backspace'); // opens the field
+    await press('Backspace'); // the field is open
+    expect(host.engineSetFocusedInputEditDraftFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip().text).toBe(failed);
+
+    // An edit that failed is dealt with by the next one, whichever key makes it.
+    host.engineSetFocusedInputEditDraftFrame.mockRejectedValueOnce(new Error('No draft'));
+    await press('b');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error('No draft'));
+    await press('Backspace');
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  it.each([
+    ['handset Down', '#btn-down'],
+    ['handset OK', '#btn-enter'],
+    ['keyboard Down', 'ArrowDown'],
+    ['keyboard Enter', 'Enter']
+  ])('an empty field refused by %s stops being an error once it is typed in', async (_, by) => {
+    // Review Focus 2
+    const { presenter, host, click, press, openField, type } = await bundled();
+    await openField();
+    host.engineHandleInputFrame.mockRejectedValueOnce(emptyRefusal);
+    await (by.startsWith('#') ? click(by) : press(by));
+    const refused = WAVES_COPY.status.error(emptyRefusal);
+    // The deck is still loaded. Only the field was refused.
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: refused, level: 'error' });
+    await type('b');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+    host.engineHandleInputFrame.mockResolvedValueOnce(onDeck({ focusedLinkIndex: 1 }));
+    await press('ArrowDown');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+  });
+
+  it('moving off a refused field clears its error, and scrolling past it does not', async () => {
+    const { refs, presenter, host, click, press } = await bundled();
+    // The refusal opens the field, but sends no frame: the last one still shows it closed.
+    host.engineHandleInputFrame.mockRejectedValueOnce(emptyRefusal);
+    await click('#btn-enter');
+    host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
+    refs.viewportEl
+      .querySelector('canvas')!
+      .dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true }));
+    await flushAsyncWork();
+    expect(presenter.getStrip().level).toBe('error');
+    host.engineHandleInputFrame.mockResolvedValueOnce(onDeck({ focusedLinkIndex: 1 }));
+    await press('ArrowDown');
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  const reset = {
+    word: 'loaded',
+    text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset),
+    level: 'error'
+  };
+  const failing = () => withItem({ lastRuntimeFailureCode: 'WML_CONTEXT_RESET' });
+
+  it('a runtime failure outlives other keys, clicks beside the items and scrolls', async () => {
+    const shell = await bundled();
+    const { refs, presenter, host, click, press } = shell;
+    host.engineHandleInputFrame.mockResolvedValueOnce(failing());
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toEqual(reset);
+    // The engine reports a failure once. The next calls come back without it.
+    host.engineHandleInputFrame.mockResolvedValue(withItem());
+    const canvas = refs.viewportEl.querySelector('canvas')!;
+    for (const input of [
+      () => click('#btn-down'),
+      () => press('ArrowUp'),
+      () => clickRow(shell, 3),
+      () => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true }))
+    ]) {
+      const calls = host.engineHandleInputFrame.mock.calls.length;
+      await input();
+      await flushAsyncWork();
+      expect(host.engineHandleInputFrame.mock.calls.length).toBe(calls + 1);
+      expect(presenter.getStrip()).toEqual(reset);
+    }
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    expect(presenter.getStrip().level).toBe('routine');
+  });
+
+  it.each(['#btn-enter', 'Enter', 'item'])(
+    'a runtime failure that OK left goes when %s succeeds, and comes back when it fails',
+    async (again) => {
+      const shell = await bundled();
+      const { presenter, host, click, press } = shell;
+      const run = () => {
+        if (again === 'item') return clickRow(shell, 0);
+        return again.startsWith('#') ? click(again) : press(again);
+      };
+      host.engineHandleInputFrame.mockResolvedValueOnce(failing());
+      await click('#btn-enter');
+      expect(presenter.getStrip()).toEqual(reset);
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await run();
+      expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+      host.engineHandleInputFrame.mockResolvedValueOnce(failing());
+      await run();
+      expect(presenter.getStrip()).toEqual(reset);
+    }
+  );
+
+  it('the second of two quick presses clears what the first one left', async () => {
+    const { presenter, host } = await bundled();
+    host.engineHandleInputFrame.mockResolvedValueOnce(failing()).mockResolvedValueOnce(withItem());
+    const ok = document.querySelector<HTMLButtonElement>('#btn-enter')!;
+    ok.click();
+    ok.click();
+    await flushAsyncWork();
+    expect(host.engineHandleInputFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip().text).toBe('');
+  });
+
+  // Everything that changes in the strip's part of the page while `run` runs.
+  const changesDuring = async (strip: HTMLElement, run: () => Promise<void>) => {
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(strip, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true
+    });
+    await run();
+    const changes = observer.takeRecords();
+    observer.disconnect();
+    return changes;
+  };
+
+  it.each(['#btn-enter', 'Enter', 'item'])(
+    'an error that comes back when %s fails again does not leave the page in between',
+    async (again) => {
+      const shell = await bundled();
+      const { refs, presenter, host, click, press } = shell;
+      const run = () => {
+        if (again === 'item') return clickRow(shell, 0);
+        return again.startsWith('#') ? click(again) : press(again);
+      };
+      const drawn = () => refs.statusEl.querySelector('#status-root')?.textContent;
+      const failed = WAVES_COPY.status.error('Card id not found');
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await click('#btn-down');
+
+      for (const [answer, text] of [
+        [() => Promise.reject(new Error('Card id not found')), failed],
+        [() => Promise.resolve(failing()), reset.text]
+      ] as const) {
+        host.engineHandleInputFrame.mockImplementationOnce(answer);
+        await run();
+        expect(drawn()).toBe(text);
+        let finish = (): void => undefined;
+        host.engineHandleInputFrame.mockImplementationOnce(
+          () => new Promise((resolve) => (finish = () => resolve(answer())))
+        );
+        const changes = await changesDuring(refs.statusEl, async () => {
+          await run();
+          // The engine is still at work, and the rules have already taken the error back.
+          expect(presenter.getStrip().text).toBe('');
+          expect(drawn()).toBe(text);
+          finish();
+          await flushAsyncWork();
+        });
+        expect(changes).toEqual([]);
+        expect(presenter.getStrip()).toMatchObject({ text, level: 'error' });
+      }
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await run();
+      expect(drawn()).toBe('');
+    }
+  );
+
+  it('Retry does not show the old failure on the strip before the next load starts', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const bar = refs.navigationPhaseBarEl!;
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    let finish = (): void => undefined;
+    host.engineSetViewportCols.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(snapshot())))
+    );
+    await click('#btn-navigation-retry');
+    expect(bar.hidden).toBe(true);
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    // The gap ends when the load starts, not when it ends.
+    let answer = (): void => undefined;
+    host.fetchDeck.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve(gatewayTimeoutResponse())))
+    );
+    finish();
+    await flushAsyncWork();
+    expect(presenter.getStrip()).toEqual({ word: 'loading', text: '', level: 'routine' });
+    expect(refs.statusEl.dataset.state).toBe('loading');
+    expect(refs.statusEl.querySelector('#status-root')?.textContent).toBe('');
+    expect(bar.hasAttribute('data-repeats-status')).toBe(false);
+    answer();
+    await flushAsyncWork();
+    expect(bar.hidden).toBe(false);
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+  });
+
+  it('a failure on the bar stays off the strip while the Library is opened and closed', async () => {
+    const { refs, presenter, host, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const bar = refs.navigationPhaseBarEl!;
+    for (const message of ['Library opened.', 'Library closed.']) {
+      presenter.setStatus('event', message);
+      expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+      expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    }
+  });
+
+  it('advises checking Kannel only when the last load found nothing at the address', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    const { fetchFailed, unreachableAdvice } = WAVES_COPY.status;
+    const unavailable = (): FetchResponse => ({
+      ...gatewayTimeoutResponse(),
+      error: { code: 'TRANSPORT_UNAVAILABLE', message: 'connection refused' }
+    });
+    const text = () => refs.navigationPhaseBarEl?.querySelector('#navigation-error-message');
+    await visit('http://example.test/one.wml');
+    await visit('http://example.test/two.wml');
+    host.fetchDeck.mockResolvedValueOnce(unavailable());
+    await visit('http://example.test/down.wml');
+    const advised = `${fetchFailed('connection refused')} ${unreachableAdvice}`;
+    expect(presenter.getStrip()).toEqual({ word: 'failed', text: advised, level: 'error' });
+    expect(text()?.textContent).toBe(advised);
+    expect(refs.navigationPhaseBarEl?.hasAttribute('data-repeats-status')).toBe(true);
+    expect(refs.liveAnnouncerEl.textContent).toBe(advised);
+
+    // Back goes straight to `connecting`. Retry and Go start at `preparing`.
+    for (const load of [
+      () => click('#btn-back'),
+      () => click('#btn-navigation-retry'),
+      () => visit('http://example.test/three.wml')
+    ]) {
+      host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+      await load();
+      expect(presenter.getStrip().text).toBe(fetchFailed('gateway timed out'));
+      host.fetchDeck.mockResolvedValueOnce(unavailable());
+      await visit('http://example.test/down.wml');
+      expect(presenter.getStrip().text).toBe(advised);
+    }
+  });
+
+  it('a runtime failure that Back left goes when Back succeeds, and not when OK does', async () => {
+    const { presenter, host, click } = await bundled();
+    const back = (code?: string) =>
+      onDeck({ lastBackNavigationHandled: true, lastRuntimeFailureCode: code });
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back('WML_CONTEXT_RESET'));
+    await click('#btn-back');
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back());
+    await click('#btn-back');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.navigateBackEngine);
+  });
+
+  it('a runtime failure that Enter left by picking from a list goes when Enter next succeeds', async () => {
+    const { presenter, host, click, press } = await bundled();
+    const list = { focusedSelectEditName: 'country', focusedSelectEditValue: 'CA' };
+    const pick = async (frame: ReturnType<typeof withItem>) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem(list));
+      await click('#btn-down');
+      host.engineCommitFocusedSelectEditFrame.mockResolvedValueOnce(frame);
+      await press('Enter');
+    };
+    for (const again of [
+      () => press('Enter'),
+      () => click('#btn-enter'),
+      // The next pick succeeds.
+      () => pick(withItem())
+    ]) {
+      await pick(failing());
+      expect(presenter.getStrip()).toEqual(reset);
+      host.engineHandleInputFrame.mockResolvedValue(withItem());
+      await press('ArrowDown');
+      expect(presenter.getStrip()).toEqual(reset);
+      await again();
+      expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+    }
+  });
+
+  it('Control+Backspace in a field goes Back, and clears the failure that it left', async () => {
+    const { presenter, host, controller, edit, openField } = await bundled();
+    const { keyboardIntentRouter } = controllerPrivates(controller);
+    const controlBackspace = async () => {
+      keyboardIntentRouter.handleWindowKeydown(
+        new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true })
+      );
+      await flushAsyncWork();
+    };
+    const back = (code?: string) =>
+      withItem({ ...edit, lastBackNavigationHandled: true, lastRuntimeFailureCode: code }, 'input');
+    await openField();
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back('WML_CONTEXT_RESET'));
+    await controlBackspace();
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back());
+    await controlBackspace();
+    expect(host.engineNavigateBackFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip()).toMatchObject({
+      text: WAVES_COPY.status.keyboardBackEngine,
+      level: 'routine'
+    });
+  });
+
+  it('a refused character stops being an error once the field is typed in', async () => {
+    const { presenter, host, press, edit, openField, type } = await bundled();
+    await openField();
+    await type('é');
+    host.engineHandleInputFrame.mockResolvedValueOnce(
+      onDeck({
+        ...edit,
+        focusedInputEditValue: 'é',
+        lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED'
+      })
+    );
+    await press('ArrowDown');
+    expect(presenter.getStrip()).toEqual({
+      word: 'loaded',
+      text: WAVES_COPY.status.error('username: That character is not allowed here.'),
+      level: 'error'
+    });
+    await type('b');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+  });
+
+  it('a field refused on a network deck does not read as a failed load', async () => {
+    const { presenter, host, click, press, visit } = await network();
+    await visit('http://example.test/form.wml');
+    const onForm = { activeCardId: 'loaded-home', baseUrl: 'http://example.test/form.wml' };
+    host.engineHandleInputFrame.mockRejectedValueOnce(emptyRefusal);
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'error' });
+    host.engineSetFocusedInputEditDraftFrame.mockResolvedValueOnce(
+      frame({ ...onForm, focusedInputEditName: 'username', focusedInputEditValue: 'b' })
+    );
+    host.engineBeginFocusedInputEditFrame.mockResolvedValueOnce(
+      frame({ ...onForm, focusedInputEditName: 'username', focusedInputEditValue: '' })
+    );
+    await press('b');
+    expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+  });
+
+  it('typing in a field leaves the error of a failed export alone', async () => {
+    vi.stubGlobal('isTauri', true);
+    const save = vi
+      .spyOn(timelineFileSave, 'saveTimelineFile')
+      .mockRejectedValue(new Error('Unable to save timeline.'));
+    const { presenter, host, click, press, openField, type } = await bundled();
+    await openField();
+    presenter.recordTimeline('snapshot', 'ok');
+    await click('#btn-export-timeline');
+    const failed = WAVES_COPY.status.error('Unable to save timeline.');
+    expect(presenter.getStrip().text).toBe(failed);
+    await type('b');
+    host.engineHandleInputFrame.mockResolvedValueOnce(onDeck({ focusedLinkIndex: 1 }));
+    await press('ArrowDown');
+    expect(presenter.getStrip().text).toBe(failed);
+    save.mockRestore();
+  });
+
+  it('does not report a link that was waiting before Bundled was chosen', async () => {
+    const { refs, presenter, host, controller, click } = await network();
+    const link = 'https://example.org/';
+    const waiting = onDeck({ externalNavigationIntent: link });
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    host.engineHandleInputFrame.mockResolvedValue(waiting);
+    await click('#btn-enter');
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
+    await click('#btn-down');
+    expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.status.handledKey('down'));
+    expect(presenter.getStatus()).toBe(WAVES_COPY.status.localModeEnabled);
+  });
+
+  it('reports a captured link once, and then lets each key speak', async () => {
+    const { refs, presenter, host, click, press } = await bundled();
+    const setStatus = vi.spyOn(presenter, 'setStatus');
+    const link = 'https://example.org/';
+    const captured = WAVES_COPY.status.localExternalIntentCaptured(link);
+    const posts = () => setStatus.mock.calls.filter(([, message]) => message === captured).length;
+    const waiting = onDeck({ externalNavigationIntent: link });
+    host.engineHandleInputFrame.mockResolvedValue(waiting);
+    await click('#btn-enter');
+    expect(posts()).toBe(1);
+    expect(refs.liveAnnouncerEl.textContent).toBe(captured);
+    await click('#btn-down');
+    expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.status.handledKey('down'));
+    await press('ArrowUp');
+    expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.status.keyboard('up'));
+    expect(posts()).toBe(1);
+    expect(presenter.getStatus()).toBe(captured);
+    // The same link, captured again after it was cleared, or on a fresh copy of the deck, is news.
+    host.engineClearExternalNavigationIntentFrame.mockResolvedValueOnce(onDeck());
+    await click('#btn-clear-intent');
+    await click('#btn-enter');
+    expect(posts()).toBe(2);
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    await click('#btn-enter');
+    expect(posts()).toBe(3);
   });
 });

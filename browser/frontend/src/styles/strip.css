@@ -1,0 +1,67 @@
+/* The status strip: one line, with the state word, then the message. The footer around it draws the line
+   above it. */
+.status-strip {
+  --strip-word: var(--waves-signal);
+  --strip-message: var(--waves-text);
+  --strip-icon: var(--waves-warning);
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  align-items: center;
+  gap: var(--space-xs);
+  overflow: hidden;
+  color: var(--strip-message);
+  font: var(--text-sm) / 1.4 var(--font-body);
+}
+/* The word has the colour of the state. The icon and the message have the colour of the level. */
+.status-strip[data-state='failed'] {
+  --strip-word: var(--waves-failure);
+}
+.status-strip[data-level='error'] {
+  --strip-message: var(--waves-failure);
+  --strip-icon: var(--waves-failure);
+}
+#status-state {
+  flex: none;
+  color: var(--strip-word);
+  font-weight: 700;
+}
+/* The message is cut, never wrapped. Its title holds all of it. */
+#status-root {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-strip-icon {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  color: var(--strip-icon);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.status-strip[data-level='error'] .status-strip-icon {
+  border-radius: 50%;
+}
+.status-strip-icon::before {
+  content: '!';
+}
+.status-strip[data-level='notice'] .status-strip-icon::before {
+  content: 'i';
+}
+/* While the failure bar repeats the message, the strip keeps only its word. */
+.phase-bar-slot[data-repeats-status] ~ .status-primary :is(#status-root, .status-strip-icon) {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  /* Highlight is made to be a background, and some palettes give it little contrast as text. */
+  .status-strip {
+    --strip-word: CanvasText;
+  }
+}

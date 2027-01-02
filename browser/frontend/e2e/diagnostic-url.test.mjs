@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { createWavesPage, NAMES } from './web/waves-page.mjs';
 
 test(
   'failed navigation projects URLs in the drawer, detached tools and downloaded timeline',
@@ -20,7 +21,7 @@ test(
     const page = await browser.newPage();
     await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
     await page.locator('[data-boot-phase="deck-ready"]').waitFor();
-    await page.getByRole('button', { name: 'Network', exact: true }).click();
+    const waves = createWavesPage(page);
 
     const base = 'https://unregistered.invalid/test';
     const nearMiss = 'tokenizer=keep-tokenizer&passwordHint=keep-hint';
@@ -30,16 +31,11 @@ test(
       '?token=QUERY-CONTROL&accessToken=CAMEL-CONTROL' +
       '&access_token=SNAKE-CONTROL&ACCESS-TOKEN=KEBAB-CONTROL#access_token=FRAGMENT-CONTROL';
     for (const url of [ordinary, credential]) {
-      await page.getByRole('combobox', { name: 'Address' }).fill(url);
-      await page.getByRole('button', { name: 'Load', exact: true }).click();
-      await page.waitForFunction((expected) => {
-        const session = window.__WAVENAV_STORY_EVIDENCE__.collect().session;
-        return session.navigationStatus === 'error' && session.requestedUrl === expected;
-      }, url);
+      assert.equal(await waves.openAddress(url), 'error');
+      assert.equal((await waves.evidence()).session.requestedUrl, url);
     }
 
-    await page.getByRole('button', { name: 'Developer Tools', exact: true }).click();
-    await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+    await waves.openTools('timeline');
     const panel = page.locator('#timeline');
     await expect(panel).toContainText(nearMiss);
     const drawer = await panel.innerText();
@@ -73,7 +69,7 @@ test(
           channel.postMessage({ type: 'ready' });
         })
     );
-    await detached.getByRole('tab', { name: 'Inspector', exact: true }).click();
+    await detached.getByRole('tab', { name: NAMES.events, exact: true }).click();
     await expect(detached.locator('[data-engine-debug-value="status"]')).toBeVisible();
     const inspector = await detached.locator('#devtools-panel-inspector').innerText();
     await detached.getByRole('tab', { name: 'Timeline', exact: true }).click();

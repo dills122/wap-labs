@@ -14,6 +14,7 @@ import {
   storyListLines
 } from './story-runner-lib.mjs';
 import { startVitePreview } from './vite-preview-harness.mjs';
+import { createWavesPage } from '../../../browser/frontend/e2e/web/waves-page.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HOST_SAMPLE_DIR = path.resolve(SCRIPT_DIR, '..');
@@ -93,6 +94,9 @@ async function collectEvidence(page) {
 }
 
 async function applyAction(page, action, target) {
+  const waves = createWavesPage(page);
+  // What takes the keys: the deck in Waves, and the whole page in the host sample.
+  const keyTarget = target === 'waves-browser' ? waves.control('deck') : page.locator('body');
   if (action.type === 'sequence') {
     for (const nestedAction of action.actions) {
       await applyAction(page, nestedAction, target);
@@ -144,20 +148,20 @@ async function applyAction(page, action, target) {
     return;
   }
   if (action.type === 'key') {
-    const selector =
+    const softkey =
       target === 'waves-browser'
-        ? `#btn-${action.key === 'enter' ? 'enter' : action.key}`
-        : `#press-${action.key}`;
-    await page.locator(selector).click();
+        ? waves.control(action.key === 'enter' ? 'ok' : action.key)
+        : page.locator(`#press-${action.key}`);
+    await softkey.click();
     return;
   }
   if (action.type === 'keyboard') {
-    await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+    await keyTarget.focus();
     await page.keyboard.press(action.key);
     return;
   }
   if (action.type === 'compose-text') {
-    await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+    await keyTarget.focus();
     const session = await page.context().newCDPSession(page);
     try {
       await session.send('Input.imeSetComposition', { text: action.text, selectionStart: action.text.length, selectionEnd: action.text.length });
@@ -169,14 +173,14 @@ async function applyAction(page, action, target) {
   }
   if (action.type === 'type-text' || action.type === 'type-at-focus') {
     if (action.type === 'type-text') {
-      await page.locator(target === 'waves-browser' ? '#viewport' : 'body').focus();
+      await keyTarget.focus();
     }
     await page.keyboard.type(action.text);
     return;
   }
   if (action.type === 'back') {
     if (target === 'waves-browser') {
-      await page.locator('#viewport').focus();
+      await keyTarget.focus();
       await page.keyboard.press('Backspace');
     } else {
       await page.locator('#press-back').click();
@@ -212,7 +216,7 @@ async function assertExpectationEventually(page, expectation, label) {
         }
       }
       if (expectation.liveAnnouncement !== undefined) {
-        const matches = await page.locator('#live-announcer').evaluate(
+        const matches = await createWavesPage(page).control('announcer').evaluate(
           (element, expected) => element.textContent === expected, expectation.liveAnnouncement
         );
         if (!matches) throw new Error(`${label}: live announcement matched: false`);
@@ -240,38 +244,19 @@ async function prepareStory(page, story) {
     return;
   }
 
-  await page.locator('#local-example').selectOption(story.example.key);
-  const localBaseUrl = `http://local.test/examples/${story.example.key}.wml`;
-  await waitForWavesDeck(page, story.example.key, localBaseUrl);
+  const waves = createWavesPage(page);
+  await waves.openExample(story.example.key);
 
   if (story.flow.setup?.runMode === 'network') {
-    await page.locator('#run-mode').selectOption('network');
     const fixtureUrl = `http://fixtures.test/examples/${encodeURIComponent(story.example.key)}.wml`;
-    await page.locator('#fetch-url').fill(fixtureUrl);
-    await page.locator('#btn-fetch-url').click();
-    await waitForWavesDeck(page, story.example.key, fixtureUrl);
+    const outcome = await waves.openAddress(fixtureUrl);
+    const { snapshot, status } = await waves.evidence();
+    if (outcome !== 'loaded' || snapshot?.baseUrl !== fixtureUrl) {
+      throw new Error(`${fixtureUrl} did not load: ${status}`);
+    }
   }
 
-  await page.locator('#viewport').focus();
-}
-
-async function waitForWavesDeck(page, exampleKey, expectedBaseUrl) {
-  await page.waitForFunction(
-    ({ key, baseUrl }) => {
-      const bridge = window.__WAVENAV_STORY_EVIDENCE__;
-      if (!bridge) {
-        return false;
-      }
-      const evidence = bridge.collect();
-      return (
-        evidence.activeExampleKey === key &&
-        evidence.snapshot?.baseUrl === baseUrl &&
-        evidence.session?.navigationStatus === 'loaded'
-      );
-    },
-    { key: exampleKey, baseUrl: expectedBaseUrl },
-    { timeout: 10_000 }
-  );
+  await waves.control('deck').focus();
 }
 
 async function runStory(browser, baseUrl, story, artifactRoot) {

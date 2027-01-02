@@ -44,9 +44,10 @@ Legend:
 
 ### Executable-story accounting
 
-The canonical corpus now contains 43 WML examples. Its 41 adjacent companions contain 52
-executable stories: 33 `host-sample` and 19 `waves-browser`. Therefore 41 examples have executable
-evidence and 2 remain intentionally without a companion. A WML metadata `testing-ac` checklist is prose acceptance guidance only and
+The canonical corpus now contains 68 WML examples. Its 66 adjacent companions contain 85
+executable stories: 40 `host-sample` and 45 `waves-browser`. Therefore 66 examples have executable
+evidence and 2 remain intentionally without a companion. The inventory below predates some of them, so it
+lists 38 of the examples; the companions are the complete list. A WML metadata `testing-ac` checklist is prose acceptance guidance only and
 is never counted as an executable story.
 
 The regression priorities follow the QA test-planner convention:

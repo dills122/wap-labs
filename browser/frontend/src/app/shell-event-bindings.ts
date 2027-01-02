@@ -1,5 +1,6 @@
 import type { EngineFrame, EngineKey } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
+import type { UserAction } from './strip/strip-state';
 
 // M1-08 residual: extracted from BrowserController's bindListeners/
 // unbindListeners so the controller no longer owns raw addEventListener
@@ -10,26 +11,28 @@ import type { BrowserShellRefs } from './browser-shell-template';
 // `actions`/`onWindowKeydown`, matching the constructor-injected pattern
 // already used by EngineTimerRuntime/StartupNetworkProbeController/
 // FocusedControlEditController.
+// Each action gets its own number, to post its answers with.
 export interface ShellEventBindingActions {
-  health(): Promise<void>;
-  loadRawWml(): Promise<void>;
-  fetchUrl(): Promise<void>;
-  fetchUrlEnter(event: Event): Promise<void>;
-  reload(): Promise<void>;
-  stopNavigation(): Promise<void>;
-  retryNavigation(): Promise<void>;
-  changeNavigationRoute(): Promise<void>;
-  showNavigationDetails(): Promise<void>;
-  returnFromNavigationError(): Promise<void>;
-  changeMode(): Promise<void>;
-  selectLocalExample(): Promise<void>;
-  loadLocalExample(): Promise<void>;
-  render(): Promise<void>;
-  navigateBack(): Promise<void>;
-  snapshot(): Promise<void>;
-  clearExternalIntent(): Promise<void>;
-  exportTimeline(): Promise<void>;
-  clearTimeline(): Promise<void>;
+  health(by: UserAction): Promise<void>;
+  loadRawWml(by: UserAction): Promise<void>;
+  fetchUrl(by: UserAction): Promise<void>;
+  fetchUrlEnter(by: UserAction, event: Event): Promise<void>;
+  reload(by: UserAction): Promise<void>;
+  stopNavigation(by: UserAction): Promise<void>;
+  retryNavigation(by: UserAction): Promise<void>;
+  changeNavigationRoute(by: UserAction): Promise<void>;
+  showNavigationDetails(by: UserAction): Promise<void>;
+  returnFromNavigationError(by: UserAction): Promise<void>;
+  changeMode(by: UserAction): Promise<void>;
+  selectLocalExample(by: UserAction): Promise<void>;
+  loadLocalExample(by: UserAction): Promise<void>;
+  render(by: UserAction): Promise<void>;
+  navigateBack(by: UserAction): Promise<void>;
+  snapshot(by: UserAction): Promise<void>;
+  clearExternalIntent(by: UserAction): Promise<void>;
+  exportTimeline(by: UserAction): Promise<void>;
+  clearTimeline(by: UserAction): Promise<void>;
+  // Draws its own number, as every key of the engine queue does.
   handleKey(key: EngineKey): Promise<void>;
 }
 
@@ -40,8 +43,11 @@ export interface ShellEventBindingsDependencies {
   // with timeline start/ok/error recording and status-on-error reporting.
   runAction: (
     actionName: string,
-    action: (event?: Event) => Promise<void>
-  ) => (event?: Event) => Promise<void>;
+    action: (by: UserAction, event?: Event) => Promise<void>
+  ) => (by: UserAction, event?: Event) => Promise<void>;
+  // Numbers what the user has just done. An action that waits its turn gets its
+  // number at the press all the same.
+  startAction(): UserAction;
   serializeEngineAction(action: () => Promise<void>): Promise<void>;
   interruptPendingNavigation?(): void;
   insertText(text: string): Promise<void>;
@@ -80,13 +86,18 @@ export class ShellEventBindings {
     if (this.bound) {
       this.unbind();
     }
-    const { refs, runAction, actions } = this.deps;
-    const runEngineAction = (
-      actionName: string,
-      action: (event?: Event) => Promise<void>
-    ): ((event?: Event) => Promise<void>) => {
-      const wrapped = runAction(actionName, action);
-      return (event?: Event) => this.deps.serializeEngineAction(() => wrapped(event));
+    const { refs, actions } = this.deps;
+    type Action = (by: UserAction, event?: Event) => Promise<void>;
+    const runAction = (actionName: string, action: Action) => {
+      const run = this.deps.runAction(actionName, action);
+      return (event?: Event) => run(this.deps.startAction(), event);
+    };
+    const runEngineAction = (actionName: string, action: Action) => {
+      const run = this.deps.runAction(actionName, action);
+      return (event?: Event) => {
+        const by = this.deps.startAction();
+        return this.deps.serializeEngineAction(() => run(by, event));
+      };
     };
 
     this.bindButton('#btn-health', runAction('health', actions.health));
@@ -118,9 +129,9 @@ export class ShellEventBindings {
       runAction('return-from-navigation-error', actions.returnFromNavigationError)
     );
 
-    const fetchUrlEnter = runAction('fetch-url-enter', async (event) => {
+    const fetchUrlEnter = runAction('fetch-url-enter', async (by, event) => {
       if (event) {
-        await actions.fetchUrlEnter(event);
+        await actions.fetchUrlEnter(by, event);
       }
     });
     const stopNavigation = runAction('stop-navigation', actions.stopNavigation);
@@ -235,18 +246,14 @@ export class ShellEventBindings {
   }
 
   private bindKeyButton(selector: string, key: EngineKey): void {
-    const { runAction, actions } = this.deps;
-    this.bindButton(
-      selector,
-      runAction(`handle-key-${key}`, async (event) => {
-        // Pointer navigation hands typing back to the deck. Keyboard activation
-        // keeps the button focused for continued Tab/Space navigation.
-        if ((key === 'up' || key === 'down') && event instanceof MouseEvent && event.detail > 0) {
-          this.deps.refs.viewportEl.focus({ preventScroll: true });
-        }
-        await actions.handleKey(key);
-      })
-    );
+    this.bindButton(selector, (event) => {
+      // Pointer navigation hands typing back to the deck. Keyboard activation
+      // keeps the button focused for continued Tab/Space navigation.
+      if (event instanceof MouseEvent && event.detail > 0) {
+        this.deps.refs.viewportEl.focus({ preventScroll: true });
+      }
+      void this.deps.actions.handleKey(key);
+    });
   }
 
   private bindEvent(

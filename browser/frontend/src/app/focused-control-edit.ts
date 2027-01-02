@@ -1,4 +1,5 @@
 import type { EngineFrame, EngineRuntimeSnapshot } from '../../../contracts/engine';
+import type { UserAction } from './strip/strip-state';
 
 export type ControlEditDisposition = 'unhandled' | 'handled' | 'handled-private' | 'handled-stop';
 
@@ -7,7 +8,7 @@ export interface FocusedControlEditHost {
   loadSnapshot(): Promise<EngineRuntimeSnapshot>;
   syncSnapshot(snapshot: EngineRuntimeSnapshot): void;
   recordTimeline(action: string, details: Record<string, unknown>): void;
-  applyFrame(frame: EngineFrame): void;
+  applyFrame(by: UserAction, frame: EngineFrame): void;
   beginFocusedInputEdit(): Promise<EngineFrame>;
   setFocusedInputEditDraft(value: string): Promise<EngineFrame>;
   commitFocusedInputEdit(): Promise<EngineFrame>;
@@ -21,16 +22,16 @@ export interface FocusedControlEditHost {
 export class FocusedControlEditController {
   constructor(private readonly host: FocusedControlEditHost) {}
 
-  async applyKey(key: string): Promise<ControlEditDisposition> {
+  async applyKey(by: UserAction, key: string): Promise<ControlEditDisposition> {
     const initial = this.host.getSnapshot() ?? (await this.host.loadSnapshot());
     if (initial.focusedSelectEditName) {
-      return this.applyFocusedSelectEditKey(initial, key);
+      return this.applyFocusedSelectEditKey(by, initial, key);
     }
     if (key === 'Enter' && !initial.focusedInputEditName) {
       const selectFrame = await this.host.beginFocusedSelectEdit();
       const selectSnapshot = selectFrame.snapshot;
       if (selectSnapshot.focusedSelectEditName) {
-        this.applyInteractiveFrame(selectFrame);
+        this.applyInteractiveFrame(by, selectFrame);
         this.host.recordTimeline('keyboard-select-edit-state', {
           key,
           handled: true,
@@ -42,15 +43,16 @@ export class FocusedControlEditController {
         return 'handled-stop';
       }
     }
-    return this.applyFocusedInputEditKey(initial, key, [...key].length === 1);
+    return this.applyFocusedInputEditKey(by, initial, key, [...key].length === 1);
   }
 
-  async insertText(text: string): Promise<ControlEditDisposition> {
+  async insertText(by: UserAction, text: string): Promise<ControlEditDisposition> {
     const snapshot = this.host.getSnapshot() ?? (await this.host.loadSnapshot());
-    return this.applyFocusedInputEditKey(snapshot, text, true);
+    return this.applyFocusedInputEditKey(by, snapshot, text, true);
   }
 
   private async applyFocusedInputEditKey(
+    by: UserAction,
     initialSnapshot: EngineRuntimeSnapshot,
     key: string,
     isText: boolean
@@ -108,7 +110,7 @@ export class FocusedControlEditController {
     const privateEdit =
       (isText || key === 'Backspace') &&
       (selection.type !== 'input' || selection.privateInput !== false);
-    this.applyInteractiveFrame(frame);
+    this.applyInteractiveFrame(by, frame);
     this.host.recordTimeline('keyboard-input-edit-state', {
       ...(privateEdit ? {} : { key }),
       handled: true,
@@ -119,6 +121,7 @@ export class FocusedControlEditController {
   }
 
   private async applyFocusedSelectEditKey(
+    by: UserAction,
     initialSnapshot: EngineRuntimeSnapshot,
     key: string
   ): Promise<ControlEditDisposition> {
@@ -148,7 +151,7 @@ export class FocusedControlEditController {
     }
 
     snapshot = frame.snapshot;
-    this.applyInteractiveFrame(frame);
+    this.applyInteractiveFrame(by, frame);
     this.host.recordTimeline('keyboard-select-edit-state', {
       key,
       handled: true,
@@ -159,8 +162,8 @@ export class FocusedControlEditController {
     return 'handled-stop';
   }
 
-  private applyInteractiveFrame(frame: EngineFrame): void {
-    this.host.applyFrame(frame);
+  private applyInteractiveFrame(by: UserAction, frame: EngineFrame): void {
+    this.host.applyFrame(by, frame);
     this.host.syncSnapshot(frame.snapshot);
   }
 }

@@ -1,5 +1,4 @@
 import type { HostSessionState } from '../../../contracts/transport';
-import type { EngineRuntimeSnapshot } from '../../../contracts/engine';
 import type { TauriHostClient } from '../../../contracts/generated/tauri-host-client';
 import { isTauri } from '@tauri-apps/api/core';
 import { BrowserController } from './browser-controller';
@@ -8,7 +7,6 @@ import { mountBrowserShell, type BrowserShellRefs } from './browser-shell-templa
 import { defaultRunMode, defaultStartUrl } from './defaults';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
-import { registerBrowserComponents } from '../components';
 import { bindDeveloperToolsHost } from './developer-tools-bridge';
 import { ApplicationCommandBridge } from './application-command-bridge';
 import { createEngineDebugSessionClient } from './engine-debug-client';
@@ -23,6 +21,7 @@ import {
 } from '../components/engine-debug-inspector';
 import { LibraryPreferencesController } from './library-preferences-controller';
 import { SessionRecoveryController } from './session-recovery-controller';
+import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 import { WindowStateController, type WindowStateAdapter } from './window-state-controller';
 
 const SAMPLE_WML = `<?xml version="1.0"?>
@@ -30,12 +29,12 @@ const SAMPLE_WML = `<?xml version="1.0"?>
 <wml>
   <card id="home">
     <p>${WAVES_COPY.sampleDeck.intro}</p>
-    <a href="#next">${WAVES_COPY.sampleDeck.next}</a>
-    <a href="https://example.org/">${WAVES_COPY.sampleDeck.external}</a>
+    <p><a href="#next">${WAVES_COPY.sampleDeck.next}</a></p>
+    <p><a href="https://example.org/">${WAVES_COPY.sampleDeck.external}</a></p>
   </card>
   <card id="next">
     <p>${WAVES_COPY.sampleDeck.nextCard}</p>
-    <a href="#home">${WAVES_COPY.sampleDeck.home}</a>
+    <p><a href="#home">${WAVES_COPY.sampleDeck.home}</a></p>
   </card>
 </wml>`;
 
@@ -61,10 +60,27 @@ export interface BrowserApplicationOptions {
   now?: () => number;
 }
 
+// A capture that is saved or cancelled takes back the failure of the one before.
+export const reportCaptureOutcome = (
+  presenter: BrowserPresenter,
+  by: UserAction,
+  outcome: 'saved' | 'cancelled' | 'failed'
+): void => {
+  const message = {
+    saved: WAVES_COPY.status.captureSaved,
+    cancelled: WAVES_COPY.status.captureCancelled,
+    failed: WAVES_COPY.status.captureFailed
+  }[outcome];
+  presenter.clearStatus('capture');
+  presenter.setToolsResult(by, message, outcome === 'failed' ? 'error' : 'routine', 'capture');
+};
+
+// Tauri serializes an inactive editor as null. Story snapshots can omit it.
 export const isWmlCommandEditingContext = (
-  snapshot: Pick<EngineRuntimeSnapshot, 'focusedInputEditName' | 'focusedSelectEditName'> | null
+  snapshot: { focusedInputEditName?: string | null; focusedSelectEditName?: string | null } | null
 ): boolean =>
-  snapshot?.focusedInputEditName !== undefined || snapshot?.focusedSelectEditName !== undefined;
+  typeof snapshot?.focusedInputEditName === 'string' ||
+  typeof snapshot?.focusedSelectEditName === 'string';
 
 export const composeBrowserApplication = (
   hostClient: TauriHostClient,
@@ -76,8 +92,6 @@ export const composeBrowserApplication = (
   if (descriptionMeta) {
     descriptionMeta.content = WAVES_COPY.app.description;
   }
-
-  registerBrowserComponents();
 
   const startUrl = options.startUrl ?? defaultStartUrl();
   const runMode = options.runMode ?? defaultRunMode(undefined, startUrl);
@@ -95,12 +109,12 @@ export const composeBrowserApplication = (
       client: createEngineDebugSessionClient(hostClient),
       ...(isTauri()
         ? {
+            // Only the user's own Export makes a capture, and this runs inside that click.
             onCapture: (capture) => {
-              void saveEngineDebugCapture(capture.json, (message, error) => {
-                presenter.setStatus(message);
-                if (error) presenter.showToast(message, 'error');
-                else if (message === 'Inspector capture saved.') presenter.showToast(message, 'ok');
-              });
+              const by = presenter.startAction();
+              void saveEngineDebugCapture(capture.json, (outcome) =>
+                reportCaptureOutcome(presenter, by, outcome)
+              );
             }
           }
         : {})
@@ -108,8 +122,11 @@ export const composeBrowserApplication = (
     const developerToolsBridge = bindDeveloperToolsHost({
       root: refs.developerToolsRootEl,
       getState: () => presenter.getDeveloperToolsState(),
-      onError: (message) =>
-        presenter.showToast(WAVES_COPY.status.developerToolsWindowFailed(message), 'error'),
+      onOpen: () => {
+        presenter.clearStatus('tools-window');
+        return presenter.startAction();
+      },
+      onError: (cause, message) => presenter.reportToolsWindowFailure(cause, message),
       onInspectorAction: (action) => debugInspectorController.dispatch(action)
     });
     presenter.attachDeveloperToolsBridge(developerToolsBridge);
@@ -126,13 +143,21 @@ export const composeBrowserApplication = (
       unsubscribe
     };
   }
+  const messages = {
+    notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) =>
+      presenter.setStatus(cause, message, level, source),
+    announce: (message: string) => presenter.announce(message),
+    startAction: () => presenter.startAction(),
+    runCommand: (source: string, run: (by: UserAction) => Promise<void>) =>
+      presenter.runCommand(source, run)
+  };
   const sessionRecovery: SessionRecoveryController = new SessionRecoveryController({
     shellAppearedAt,
     ...(options.now ? { now: options.now } : {}),
-    restoreSession: async (session): Promise<void> => {
-      await controller.restoreSafeSession(session);
+    restoreSession: async (cause, session): Promise<void> => {
+      await controller.restoreSafeSession(cause, session);
     },
-    notify: (message) => presenter.setStatus(message)
+    ...messages
   });
   const controller: BrowserController = new BrowserController(hostClient, presenter, refs, {
     onSafeSessionCommitted: (session): void => {
@@ -148,9 +173,9 @@ export const composeBrowserApplication = (
   const libraryPreferences = new LibraryPreferencesController({
     onTimelineRetentionChange: (retention) => presenter.setTimelineRetention(retention),
     onAccessibilityChange: (settings) => presenter.setHostAccessibility(settings),
-    openTarget: (target) => controller.openFavoriteTarget(target),
+    openTarget: (by, target) => controller.openFavoriteTarget(by, target),
     currentTarget: () => controller.currentFavoriteTarget(),
-    notify: (message) => presenter.setStatus(message)
+    ...messages
   });
   const commandBridge = new ApplicationCommandBridge({
     isWmlEditing: () => {

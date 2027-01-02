@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict';
 
 const pairs = [
-  ['title-ink', 'stage-canvas', 4.5],
-  ['title-ink', 'surface', 4.5],
-  ['secondary-ink', 'stage-canvas', 4.5],
-  ['secondary-ink', 'surface', 4.5],
-  ['secondary-ink', 'drawer-surface', 4.5],
-  ['action-ink', 'action', 4.5],
-  ['error-ink', 'recovery-surface', 4.5],
-  ['separator', 'surface', 3],
-  ['separator', 'drawer-surface', 3],
-  ['active-tab-indicator', 'drawer-surface', 3],
-  ['focus-ring', 'stage-canvas', 3],
+  ['text', 'stage', 4.5],
+  ['text', 'surface', 4.5],
+  ['text', 'failure-surface', 4.5],
+  ['muted-text', 'stage', 4.5],
+  ['muted-text', 'surface', 4.5],
+  ['on-signal', 'signal', 4.5],
+  ['signal', 'stage', 4.5],
+  ['signal', 'surface', 4.5],
+  ['failure', 'stage', 4.5],
+  ['failure', 'surface', 4.5],
+  ['failure', 'failure-surface', 4.5],
+  ['warning', 'stage', 4.5],
+  ['warning', 'surface', 4.5],
+  ['line', 'stage', 3],
+  ['line', 'surface', 3],
+  ['focus-ring', 'stage', 3],
   ['focus-ring', 'surface', 3],
-  ['focus-ring', 'drawer-surface', 3],
-  ['focus-ring', 'recovery-surface', 3]
+  ['focus-ring', 'failure-surface', 3]
 ];
 
 function luminance(rgb) {
@@ -23,6 +27,12 @@ function luminance(rgb) {
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+// WCAG contrast ratio of two colours, each given as 0 to 255 [red, green, blue].
+export function contrastRatio(a, b) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
 }
 
 export async function checkSoundingsContrast(browser, stylesheet) {
@@ -73,8 +83,7 @@ export async function checkSoundingsContrast(browser, stylesheet) {
               .filter(Boolean)
               .join('/');
             ratios.forEach(([bg, fg], index) => {
-              const [low, high] = [luminance(bg), luminance(fg)].sort((a, b) => a - b);
-              const ratio = (high + 0.05) / (low + 0.05);
+              const ratio = contrastRatio(bg, fg);
               const row = rows[index];
               row[label] = ratio.toFixed(2);
               if (ratio < row.minimum)

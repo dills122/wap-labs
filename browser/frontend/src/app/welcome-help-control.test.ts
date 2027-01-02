@@ -167,7 +167,7 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Take the Tour switches to local mode, selects the tutorial deck, and clicks load', () => {
+  it('Take the Tour switches to Bundled, selects the tutorial deck, and clicks load', () => {
     const refs = setup();
     const modeChangeSpy = vi.fn();
     refs.runModeSelectEl.addEventListener('change', modeChangeSpy);
@@ -184,7 +184,7 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Try Local Examples switches to local mode and focuses the example picker without loading anything', () => {
+  it('Try Bundled Examples switches to Bundled and focuses the example picker without loading anything', () => {
     const refs = setup();
     const loadClickSpy = vi.fn();
     refs.loadLocalBtnEl.addEventListener('click', loadClickSpy);
@@ -210,23 +210,23 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Connect to a WAP Server focuses the address field once an async mode change re-enables it', async () => {
-    const refs = setup();
-    refs.runModeSelectEl.value = 'local';
-    // The real mode handler disables the address field while the switch settles.
-    refs.runModeSelectEl.addEventListener('change', () => {
-      refs.fetchUrlInputEl.disabled = true;
-      setTimeout(() => {
-        refs.fetchUrlInputEl.disabled = false;
-      }, 0);
-    });
+  it.each([
+    ['local', 'connectNetworkBtn', 'fetchUrlInputEl'],
+    ['network', 'tryLocalBtn', 'localExampleSelectEl']
+  ] as const)(
+    'leaving %s waits for the destination control to become enabled',
+    async (mode, button, field) => {
+      const refs = setup();
+      refs.runModeSelectEl.value = mode;
+      refs[field].disabled = true;
+      bindWelcomeHelpControls(refs);
+      refs[button].click();
+      expect(document.activeElement).not.toBe(refs[field]);
 
-    bindWelcomeHelpControls(refs);
-    refs.connectNetworkBtn.click();
-    expect(document.activeElement).not.toBe(refs.fetchUrlInputEl);
-
-    await vi.waitFor(() => expect(document.activeElement).toBe(refs.fetchUrlInputEl));
-  });
+      refs[field].disabled = false;
+      await vi.waitFor(() => expect(document.activeElement).toBe(refs[field]));
+    }
+  );
 
   it('Take the Tour leaves keyboard focus on the handset viewport, not the page body', async () => {
     const refs = setup();

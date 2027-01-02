@@ -158,8 +158,16 @@ jobs:
           go-version-file: wml-server/go.mod
           cache: false
 
-      - name: Compare handset input and LCD rendering
-        run: node --test browser/frontend/e2e/web/input-equivalence.test.mjs
+      - name: Waves web tests
+        run: pnpm --dir browser/frontend run test:web
+
+      - name: Waves Bombadil suites
+        env:
+          # GitHub's runners block Chromium's user-namespace sandbox and ship the setuid helper
+          # without the setuid bit, so Chromium cannot start sandboxed there. The suites load only a
+          # page served from the runner itself.
+          WAVES_BOMBADIL_NO_SANDBOX: '1'
+        run: pnpm --dir browser/frontend run test:bombadil --suite all
 
       - name: Rendered accessibility gate
         env:
@@ -167,12 +175,29 @@ jobs:
           WAVES_ACCESSIBILITY_OUTPUT_DIR: browser/frontend/test-results/wbp-05a
         run: pnpm --dir browser/frontend run test:accessibility:rendered
 
+      # WebKit is advisory, so it cannot fail this job. Both steps come after the required ones and have
+      # continue-on-error, and a time limit, because a step that hangs would use up the job's own. On Linux, WebKit
+      # focuses a button that the pointer clicks. On macOS, as in the desktop app, it does not, so a required check
+      # needs a macOS runner (M1-36 in docs/waves/MAINTENANCE_WORK_ITEMS.md).
+      - name: Install pinned Playwright WebKit (advisory)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --dir browser/frontend exec playwright install --with-deps webkit
+
+      - name: Waves focus tests in WebKit (advisory)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --dir browser/frontend run test:web:webkit
+
       - name: Upload rendered accessibility failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rendered-accessibility-failure-evidence
-          path: browser/frontend/test-results/wbp-05a
+          path: |
+            browser/frontend/test-results/wbp-05a
+            browser/frontend/test-results/flow-timers
+            browser/frontend/test-results/bombadil
           if-no-files-found: ignore
           retention-days: 14
 

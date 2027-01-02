@@ -1,3 +1,4 @@
+import { bindFocusKeeper } from './host-view';
 import type { DeveloperToolsState } from './developer-tools-workspace';
 import {
   bindDeveloperToolsWorkspace,
@@ -9,6 +10,7 @@ import {
 } from '../components/engine-debug-inspector';
 import type { EngineDebugInspectorAction } from './engine-debug-session-controller';
 import type { EngineDebugInspectorViewModel } from './engine-debug-view-model';
+import type { StripCause } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 const DEVTOOLS_WINDOW_LABEL = 'developer-tools';
@@ -60,7 +62,11 @@ export interface DeveloperToolsHostBridge {
 interface BindDeveloperToolsHostOptions {
   root: HTMLElement;
   getState: () => DeveloperToolsState;
-  onError: (message: string) => void;
+  // The user asked for the window, so a failure to open it before is out of date. Returns what to report a
+  // failure to open it with. A later update that does not get through is nobody's request.
+  onOpen?: () => StripCause;
+  // Gets the whole message: the window did not open, or it is open and an update did not reach it.
+  onError: (cause: StripCause, message: string) => void;
   onInspectorAction?: (action: EngineDebugInspectorAction) => void;
 }
 
@@ -127,6 +133,7 @@ const dispatchDeveloperToolsAction = (action: DeveloperToolsAction): void => {
 export const bindDeveloperToolsHost = ({
   root,
   getState,
+  onOpen,
   onError,
   onInspectorAction
 }: BindDeveloperToolsHostOptions): DeveloperToolsHostBridge => {
@@ -140,12 +147,33 @@ export const bindDeveloperToolsHost = ({
   const channel = openWebChannel(webWindowName);
   let inspectorState: EngineDebugInspectorViewModel | undefined;
 
+  // The kinds of update whose failure has been reported. Each change in the app sends another update, and
+  // a window that has gone would otherwise be reported for every key. It is news again after an update has
+  // got through, and after the user has opened the window or the window has said that it is ready.
+  const reportedFailures = new Set<string>();
+  const send = async (event: string, payload: unknown, failure: string): Promise<void> => {
+    try {
+      const { emitTo } = await import('@tauri-apps/api/event');
+      await emitTo(DEVTOOLS_WINDOW_LABEL, event, payload);
+      reportedFailures.delete(event);
+    } catch {
+      if (reportedFailures.has(event)) return;
+      reportedFailures.add(event);
+      onError('event', failure);
+    }
+  };
+  const reportNotOpened = (cause: StripCause, error: unknown): void =>
+    onError(
+      cause,
+      WAVES_COPY.status.developerToolsWindowFailed(
+        error instanceof Error ? error.message : String(error)
+      )
+    );
+
   const publish = (state: DeveloperToolsState): void => {
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void import('@tauri-apps/api/event')
-        .then(({ emitTo }) => emitTo(DEVTOOLS_WINDOW_LABEL, DEVTOOLS_STATE_EVENT, state))
-        .catch((error: unknown) => onError(String(error)));
+      void send(DEVTOOLS_STATE_EVENT, state, WAVES_COPY.status.developerToolsStateFailed);
       return;
     }
     channel?.postMessage({ type: 'state', state } satisfies ChannelMessage);
@@ -155,9 +183,11 @@ export const bindDeveloperToolsHost = ({
     inspectorState = state;
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void import('@tauri-apps/api/event')
-        .then(({ emitTo }) => emitTo(DEVTOOLS_WINDOW_LABEL, DEVTOOLS_INSPECTOR_STATE_EVENT, state))
-        .catch(() => onError(WAVES_COPY.status.developerToolsInspectorStateFailed));
+      void send(
+        DEVTOOLS_INSPECTOR_STATE_EVENT,
+        state,
+        WAVES_COPY.status.developerToolsInspectorStateFailed
+      );
       return;
     }
     channel?.postMessage({
@@ -168,6 +198,7 @@ export const bindDeveloperToolsHost = ({
 
   const markReady = (): void => {
     connected = true;
+    reportedFailures.clear();
     publish(getState());
     if (inspectorState) publishInspector(inspectorState);
   };
@@ -223,12 +254,10 @@ export const bindDeveloperToolsHost = ({
           }
           unlisteners.push(stopReady, stopClosed, stopAction, stopInspectorAction);
         })
-        .catch((error: unknown) => {
-          onError(String(error));
-        })
+        .catch((error: unknown) => reportNotOpened('event', error))
     : Promise.resolve();
 
-  const openWindow = async (): Promise<void> => {
+  const openWindow = async (cause: StripCause): Promise<void> => {
     if (!openButton) return;
     openButton.setAttribute('aria-busy', 'true');
     try {
@@ -246,7 +275,7 @@ export const bindDeveloperToolsHost = ({
 
         const child = new WebviewWindow(DEVTOOLS_WINDOW_LABEL, {
           url: 'devtools.html',
-          title: 'Waves Developer Tools',
+          title: 'Waves Tools',
           width: 960,
           height: 680,
           minWidth: 720,
@@ -254,7 +283,7 @@ export const bindDeveloperToolsHost = ({
           center: true,
           resizable: true
         });
-        child.once('tauri://error', (event) => onError(String(event.payload)));
+        child.once('tauri://error', (event) => reportNotOpened(cause, event.payload));
         child.once('tauri://destroyed', markClosed);
         return;
       }
@@ -264,18 +293,19 @@ export const bindDeveloperToolsHost = ({
         webWindowName,
         'popup,width=960,height=680,resizable=yes,scrollbars=yes'
       );
-      if (!popup)
-        throw new Error('The developer tools window was blocked. Allow pop-ups and try again.');
+      if (!popup) throw new Error('The Tools window was blocked. Allow pop-ups and try again.');
       popup.focus();
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error));
+      reportNotOpened(cause, error);
     } finally {
       openButton.removeAttribute('aria-busy');
     }
   };
 
   const handleOpenClick = (): void => {
-    void openWindow();
+    const cause = onOpen?.() ?? 'event';
+    reportedFailures.clear();
+    void openWindow(cause);
   };
   openButton?.addEventListener('click', handleOpenClick);
 
@@ -315,7 +345,7 @@ const actionFromButton = (
 
 export const bindDeveloperToolsWindow = async (root: HTMLElement): Promise<() => void> => {
   const disposeWorkspace = bindDeveloperToolsWorkspace(root);
-  const cleanups: Array<() => void> = [disposeWorkspace];
+  const cleanups: Array<() => void> = [disposeWorkspace, bindFocusKeeper(root.ownerDocument)];
   const channel = openWebChannel(window.name);
   const dispose = (): void => {
     while (cleanups.length > 0) cleanups.pop()?.();

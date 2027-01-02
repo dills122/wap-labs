@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage, NAMES } from './waves-page.mjs';
 
 // The desktop window may not shrink below this; the toolbar must hold one clean row there.
 const tauriWindow = JSON.parse(
@@ -14,21 +15,8 @@ const tauriWindow = JSON.parse(
 ).app.windows[0];
 const MIN = { width: tauriWindow.minWidth, height: tauriWindow.minHeight };
 const FULL_LABEL_WIDTH = 1056; // 66rem: labels return when they fit
-const UTILITY = [
-  ['#btn-library', 'Library'],
-  ['#btn-preferences', 'Preferences'],
-  ['#btn-inspector', 'Developer Tools']
-];
-const CONTROLS = [
-  '.brand',
-  '#btn-back',
-  '#btn-reload',
-  '.omnibox',
-  '.mode-switch',
-  '#btn-library',
-  '#btn-preferences',
-  '#btn-inspector'
-];
+const UTILITY = ['library', 'preferences', 'tools'];
+const GROUPS = ['.brand', '.omnibox', '.mode-switch'];
 
 let outDir;
 let server;
@@ -61,8 +49,9 @@ async function open(viewport, mode, scheme) {
   const page = await browser.newPage({ viewport, colorScheme: scheme });
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
-  await page.locator(mode === 'network' ? '#btn-mode-network' : '#btn-mode-local').click();
-  return page;
+  const waves = createWavesPage(page);
+  await waves.switchRoute(mode);
+  return { page, waves };
 }
 
 const sizes = [
@@ -72,36 +61,38 @@ const sizes = [
   { width: 1280, height: 800 }
 ];
 
-for (const mode of ['local', 'network']) {
+for (const mode of ['bundled', 'network']) {
   for (const scheme of ['light', 'dark']) {
     for (const viewport of sizes) {
       describe(`${mode} ${scheme} ${viewport.width}x${viewport.height}`, () => {
         test('toolbar is one row with no overlap, clipping or horizontal scroll', async () => {
-          const page = await open(viewport, mode, scheme);
+          const { page, waves } = await open(viewport, mode, scheme);
           try {
+            const controls = [
+              ...GROUPS.map((selector) => [selector, page.locator(selector)]),
+              ...['back', 'reload', ...UTILITY].map((name) => [name, waves.control(name)])
+            ];
             const boxes = [];
-            for (const selector of CONTROLS) {
-              const box = await page.locator(selector).first().boundingBox();
-              assert.ok(box && box.width > 0, `${selector} visible`);
-              boxes.push({ selector, ...box });
+            for (const [name, control] of controls) {
+              const box = await control.first().boundingBox();
+              assert.ok(box && box.width > 0, `${name} visible`);
+              boxes.push({ name, ...box });
             }
             const navBox = await page.locator('.nav-toolbar').boundingBox();
             assert.ok(navBox.height <= 56, `single row, got ${navBox.height}px`);
             for (const a of boxes) {
-              assert.ok(a.x >= 0 && a.x + a.width <= viewport.width, `${a.selector} inside window`);
+              assert.ok(a.x >= 0 && a.x + a.width <= viewport.width, `${a.name} inside window`);
               assert.ok(
                 a.y >= navBox.y && a.y + a.height <= navBox.y + navBox.height + 1,
-                `${a.selector} inside toolbar row`
+                `${a.name} inside toolbar row`
               );
             }
-            const siblings = boxes.filter(
-              (b) => !['#btn-back', '#btn-reload'].includes(b.selector)
-            );
+            const siblings = boxes.filter((b) => !['back', 'reload'].includes(b.name));
             for (const [i, a] of siblings.entries()) {
               for (const b of siblings.slice(i + 1)) {
                 assert.ok(
                   a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5,
-                  `${a.selector} overlaps ${b.selector}`
+                  `${a.name} overlaps ${b.name}`
                 );
               }
             }
@@ -116,8 +107,8 @@ for (const mode of ['local', 'network']) {
               viewport.width
             );
             assert.ok(
-              await page
-                .locator('#btn-up')
+              await waves
+                .control('up')
                 .boundingBox()
                 .then((b) => b.y + b.height <= viewport.height),
               'handset keys reachable'
@@ -128,18 +119,18 @@ for (const mode of ['local', 'network']) {
         });
 
         test('utility buttons keep accessible names, tooltips and 44px targets', async () => {
-          const page = await open(viewport, mode, scheme);
+          const { page, waves } = await open(viewport, mode, scheme);
           try {
-            for (const [selector, name] of UTILITY) {
-              const button = page.locator(selector);
-              await expect(button).toHaveAccessibleName(name);
-              await expect(button).toHaveAttribute('title', name);
-              assert.ok((await button.boundingBox()).width >= 44, `${selector} target width`);
+            for (const name of UTILITY) {
+              const button = waves.control(name);
+              await expect(button).toHaveAccessibleName(NAMES[name]);
+              await expect(button).toHaveAttribute('title', NAMES[name]);
+              assert.ok((await button.boundingBox()).width >= 44, `${name} target width`);
               const label = button.locator('.toolbar-button-label');
               assert.equal(
                 await label.isVisible(),
                 viewport.width >= FULL_LABEL_WIDTH,
-                `${selector} label visibility`
+                `${name} label visibility`
               );
             }
           } finally {
@@ -152,19 +143,20 @@ for (const mode of ['local', 'network']) {
 }
 
 test('toolbar stays keyboard reachable with a visible focus ring at the minimum size', async () => {
-  const page = await open(MIN, 'local', 'light');
+  const { page, waves } = await open(MIN, 'bundled', 'light');
   try {
-    await page.locator('#btn-mode-network').focus();
+    const library = waves.control('library');
+    await waves.control('routeNetwork').focus();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#btn-library')).toBeFocused();
-    const ring = await page.locator('#btn-library').evaluate((el) => {
+    await expect(library).toBeFocused();
+    const ring = await library.evaluate((el) => {
       const s = getComputedStyle(el);
       return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
     });
     assert.notEqual(ring.style, 'none');
     assert.ok(ring.width >= 2);
     await page.keyboard.press('Enter');
-    await expect(page.locator('#btn-library')).toHaveAttribute('aria-expanded', 'true');
+    await expect(library).toHaveAttribute('aria-expanded', 'true');
   } finally {
     await page.close();
   }

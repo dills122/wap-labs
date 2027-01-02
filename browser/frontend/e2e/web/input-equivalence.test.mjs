@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { build, preview } from 'vite';
+import { createWavesPage, STATUS_TEXT } from './waves-page.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -34,17 +35,15 @@ async function startOrigin(t) {
   return url;
 }
 
-async function checkpoint(page, card, focus, text, status) {
-  const state = () =>
-    page.evaluate(() => {
-      const { activeCardId, focusedLinkIndex } =
-        window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot;
-      return [activeCardId, focusedLinkIndex];
-    });
+async function checkpoint(page, waves, card, focus, text, announcement) {
+  const state = async () => {
+    const { activeCardId, focusedLinkIndex } = (await waves.evidence()).snapshot;
+    return [activeCardId, focusedLinkIndex];
+  };
   await expect.poll(state).toEqual([card, focus]);
-  await expect(page.locator('#status-root')).toHaveText(status);
+  await expect(waves.control('announcer')).toHaveText(announcement);
   await expect(page.locator('[data-canvas-text-fallback]')).toContainText(text);
-  const canvas = page.locator('.viewport-canvas');
+  const canvas = waves.control('deckCanvas');
   await expect(canvas).toBeInViewport();
   // Exclude the host focus shadow at the LCD edges. Keep the first menu
   // rows (including both focus positions) inside the visible screenshot.
@@ -69,67 +68,78 @@ async function checkpoint(page, card, focus, text, status) {
 async function runRoute(page, base, input) {
   await page.goto(new URL('browser-story.html', base).href);
   await expect(page.locator('body')).toHaveAttribute('data-story-target', 'waves-browser');
-  await page.locator('#btn-mode-network').click();
-  await expect(page.locator('#status-root')).toContainText('Ready. WAP gateway responded at');
+  const waves = createWavesPage(page);
+  await waves.switchRoute('network');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayReady);
   const url = new URL('/input-equivalence.wml', base).href;
-  await page.locator('#fetch-url').fill(url);
-  await page.locator('#btn-fetch-url').click();
-  const loaded = 'Fetched and loaded deck from ' + url;
-  const home = await checkpoint(page, 'home', 0, 'Open Menu', loaded);
-  const viewport = page.locator('#viewport');
-  let activationStatus = loaded;
+  await waves.openAddress(url);
+  const loaded = STATUS_TEXT.loadedNetwork + url;
+  const home = await checkpoint(page, waves, 'home', 0, 'Open Menu', loaded);
+  const viewport = waves.control('deck');
+  let activation = loaded;
   if (input === 'keyboard') {
     await viewport.press('Enter');
-    activationStatus = 'Keyboard: enter';
+    activation = 'Keyboard: enter';
   } else if (input === 'handset') {
-    await page.locator('#btn-enter').click();
-    activationStatus = 'Handled key: enter';
+    await waves.control('ok').click();
+    activation = 'Handset key: enter';
   } else {
     // The origin's first paragraph precedes its link. Locate its painted row
     // in the render list so line wrapping at handset width is accounted for.
-    const position = await viewport.evaluate((el) => {
-      const link = window.__WAVENAV_STORY_EVIDENCE__
-        .collect()
-        .render.draw.find(
-          (command) => command.type === 'link' && command.text.includes('Open Menu')
-        );
-      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
-      return { x: 8, y: (link.y + 0.5) * lineHeight };
-    });
-    await page.locator('.viewport-canvas').click({ position });
+    const { render } = await waves.evidence();
+    const link = render.draw.find(
+      (command) => command.type === 'link' && command.text.includes('Open Menu')
+    );
+    const lineHeight = await viewport.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    await waves.control('deckCanvas').click({ position: { x: 8, y: (link.y + 0.5) * lineHeight } });
   }
-  const menu = await checkpoint(page, 'menu', 0, '1. Login', activationStatus);
+  const menu = await checkpoint(page, waves, 'menu', 0, '1. Login', activation);
   assert.notEqual(menu, home, 'opening the menu must repaint the LCD');
 
   const keyboard = input === 'keyboard';
   if (keyboard) await viewport.press('ArrowDown');
-  else await page.locator('#btn-down').click();
+  else await waves.control('down').click();
   const second = await checkpoint(
     page,
+    waves,
     'menu',
     1,
     '2. Register',
-    keyboard ? 'Keyboard: down' : 'Handled key: down'
+    keyboard ? 'Keyboard: down' : 'Handset key: down'
   );
   assert.notEqual(second, menu, 'moving focus must repaint the focused link');
   if (keyboard) await viewport.press('ArrowUp');
-  else await page.locator('#btn-up').click();
+  else await waves.control('up').click();
   assert.equal(
-    await checkpoint(page, 'menu', 0, '1. Login', keyboard ? 'Keyboard: up' : 'Handled key: up'),
+    await checkpoint(
+      page,
+      waves,
+      'menu',
+      0,
+      '1. Login',
+      keyboard ? 'Keyboard: up' : 'Handset key: up'
+    ),
     menu,
     'Up must restore the menu crop'
   );
 
   if (keyboard) await viewport.press('Backspace');
-  else await page.locator('#btn-back').click();
+  else await waves.control('back').click();
   const back = await checkpoint(
     page,
+    waves,
     'home',
     0,
     'Open Menu',
-    keyboard ? 'Keyboard: back (engine history)' : 'navigateBack invoked (engine history).'
+    STATUS_TEXT.backEngine
   );
   assert.equal(back, home, 'Back must restore the original home crop');
+  // Both ways back say the same on the strip. The Timeline has the name of the one that ran.
+  await waves.openTools('timeline');
+  const ways = JSON.parse(await page.locator('#timeline').innerText())
+    .filter(({ action, phase }) => phase === 'start' && /^(?:keyboard-backspace|navigate-back)$/.test(action))
+    .map(({ action }) => action);
+  assert.deepEqual(ways, [keyboard ? 'keyboard-backspace' : 'navigate-back']);
   return { home, menu, second, back };
 }
 

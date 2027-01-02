@@ -669,85 +669,135 @@ mod tests {
 
     #[test]
     fn prepares_connectionless_headers_with_versions_and_ordered_list_expansion() {
+        let text = |name: &str, value: &str| WspHeaderField {
+            name: name.into(),
+            value: value.into(),
+            name_encoding: WspHeaderNameEncoding::Text,
+        };
+        let quoted = r#"text/plain; note="a\",b""#;
+        let accept = |value: &str| WspHeaderField {
+            name_encoding: WspHeaderNameEncoding::Binary { page: 1 },
+            ..text("Accept", value)
+        };
+        let date = text("Date", "Tue, 15 Nov 1994 08:12:31 GMT");
         let input = WspHeaderBlock {
             headers: vec![
-                WspHeaderField {
-                    name: "Encoding-Version".to_string(),
-                    value: "1.2".to_string(),
-                    name_encoding: WspHeaderNameEncoding::Binary { page: 1 },
-                },
-                WspHeaderField {
-                    name: "Accept".to_string(),
-                    value: "text/plain, application/\"x,y\"".to_string(),
-                    name_encoding: WspHeaderNameEncoding::Binary { page: 1 },
-                },
+                text("encoding-version", "1.2"),
+                accept(r#"text/plain, application/"x,y""#),
+                text("aCcEpT", &format!("{quoted}, application/xml")),
+                date.clone(),
             ],
-            encoding_version_headers: Vec::new(),
+            encoding_version_headers: vec![WspEncodingVersionHeader {
+                code_page: None,
+                version: Some(WspEncodingVersion::V1_2),
+            }],
         };
-
-        let prepared =
-            prepare_connectionless_header_block(&input, WspEncodingVersion::V1_4, &[0x40, 0x40]);
-        let values: Vec<_> = prepared
-            .headers
-            .iter()
-            .map(|header| (header.name.as_str(), header.value.as_str()))
-            .collect();
+        let pages = [0x7f, 0x01, 0x40, 0x0f, 0x10, 0x40, 0x80];
+        let version = WspEncodingVersion::V1_4;
+        let prepared = prepare_connectionless_header_block(&input, version, &pages);
         assert_eq!(
-            values,
-            vec![
-                ("Accept", "text/plain"),
-                ("Accept", "application/\"x,y\""),
-                ("Encoding-Version", "1.4"),
-                ("Encoding-Version", "40 1.4"),
+            &prepared.headers[..5],
+            &[
+                accept("text/plain"),
+                accept(r#"application/"x,y""#),
+                text("aCcEpT", quoted),
+                text("aCcEpT", "application/xml"),
+                date
             ]
+        );
+        let advertisements: Vec<_> = prepared.headers[5..]
+            .iter()
+            .map(|header| {
+                assert_eq!(header.name, "Encoding-Version");
+                header.value.as_str()
+            })
+            .collect();
+        assert_eq!(advertisements, ["1.4", "10 1.4", "40 1.4", "7F 1.4"]);
+        assert_eq!(
+            prepared.encoding_version_headers,
+            [None, Some(0x10), Some(0x40), Some(0x7f)].map(|code_page| WspEncodingVersionHeader {
+                code_page,
+                version: Some(version)
+            })
+        );
+        assert_eq!(
+            prepare_connectionless_header_block(&prepared, version, &pages),
+            prepared
         );
     }
 
     #[test]
     fn strips_encoding_version_at_the_hop_boundary() {
-        let prepared = prepare_connectionless_header_block(
-            &WspHeaderBlock {
-                headers: vec![WspHeaderField {
-                    name: "User-Agent".to_string(),
-                    value: "WaveNav".to_string(),
-                    name_encoding: WspHeaderNameEncoding::Binary { page: 1 },
-                }],
-                encoding_version_headers: Vec::new(),
-            },
-            WspEncodingVersion::V1_3,
-            &[],
-        );
-        let forwarded = strip_hop_by_hop_encoding_version(&prepared);
-        assert_eq!(forwarded.headers.len(), 1);
-        assert_eq!(forwarded.headers[0].name, "User-Agent");
-        assert!(forwarded.encoding_version_headers.is_empty());
+        let application = WspHeaderBlock {
+            headers: vec![WspHeaderField {
+                name: "User-Agent".to_string(),
+                value: "WaveNav".to_string(),
+                name_encoding: WspHeaderNameEncoding::Binary { page: 1 },
+            }],
+            encoding_version_headers: Vec::new(),
+        };
+        let mut prepared =
+            prepare_connectionless_header_block(&application, WspEncodingVersion::V1_3, &[0x40]);
+        prepared
+            .headers
+            .last_mut()
+            .unwrap()
+            .name
+            .make_ascii_lowercase();
+        assert_eq!(strip_hop_by_hop_encoding_version(&prepared), application);
     }
 
     #[test]
     fn unsupported_encoding_response_drives_text_compatible_retry_policy() {
-        let response = WspEncodingVersionErrorResponse {
-            status_code: 400,
-            supported_header: WspEncodingVersionHeader {
-                code_page: None,
-                version: Some(WspEncodingVersion::V1_2),
-            },
+        use BinaryHeaderEncodingDecision::{UseBinary, UseTextFallback};
+        let policy = WspEncodingVersionPolicy {
+            server_max_version: WspEncodingVersion::V1_3,
+            ..Default::default()
         };
-        assert_eq!(
-            retry_recipient_version_after_unsupported_encoding(
-                response,
-                WspEncodingVersionPolicy::default()
+        for (supported, expected, encoding) in [
+            (
+                WspEncodingVersion::V1_2,
+                WspEncodingVersion::V1_2,
+                UseTextFallback,
             ),
-            WspEncodingVersion::V1_2
-        );
-        assert_eq!(
-            determine_outbound_header_encoding(
-                "Expect",
-                DEFAULT_HEADER_CODE_PAGE,
-                Some(WspEncodingVersion::V1_2),
-                &[],
-                WspEncodingVersionPolicy::default(),
+            (
+                WspEncodingVersion::V1_3,
+                WspEncodingVersion::V1_3,
+                UseBinary,
             ),
-            BinaryHeaderEncodingDecision::UseTextFallback
+            (
+                WspEncodingVersion::V1_4,
+                WspEncodingVersion::V1_3,
+                UseBinary,
+            ),
+        ] {
+            let response = WspEncodingVersionErrorResponse {
+                status_code: 400,
+                supported_header: WspEncodingVersionHeader {
+                    code_page: None,
+                    version: Some(supported),
+                },
+            };
+            let retry = retry_recipient_version_after_unsupported_encoding(response, policy);
+            assert_eq!(retry, expected);
+            assert_eq!(
+                determine_outbound_header_encoding(
+                    "Expect",
+                    DEFAULT_HEADER_CODE_PAGE,
+                    Some(retry),
+                    &[],
+                    policy
+                ),
+                encoding
+            );
+        }
+
+        let rejected = unsupported_binary_error_response(Some(0x40), policy);
+        assert_eq!(
+            retry_recipient_version_after_unsupported_encoding(rejected, policy),
+            policy.default_peer_version
         );
+        assert!(!extension_page_is_accepted_for_retry(0x40, rejected));
+        assert!(extension_page_is_accepted_for_retry(0x41, rejected));
     }
 }

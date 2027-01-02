@@ -23,6 +23,7 @@ describe('navigation-state load behavior', () => {
       }
     );
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/large',
       source: 'user',
       followExternalIntent: false
@@ -46,6 +47,7 @@ describe('navigation-state load behavior', () => {
       { onNavigationError: (message) => errors.push(message) }
     );
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/submit',
       method: 'POST',
       source: 'user',
@@ -66,6 +68,7 @@ describe('navigation-state load behavior', () => {
       onNavigationError: (message) => errors.push(message)
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/submit',
       method: 'POST',
       source: 'user',
@@ -83,6 +86,7 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -122,6 +126,7 @@ describe('navigation-state load behavior', () => {
     });
 
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -156,6 +161,7 @@ describe('navigation-state load behavior', () => {
 
     await expect(
       machine.loadTransportUrl({
+        cause: 'event',
         url: 'http://example.test/start.wml',
         source: 'user',
         followExternalIntent: false
@@ -210,11 +216,13 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/stable.wml',
       source: 'user',
       followExternalIntent: false
     });
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/unavailable.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -238,6 +246,7 @@ describe('navigation-state load behavior', () => {
     machine.recoverToCommittedState();
     expect(machine.getSessionState()).toMatchObject({
       navigationStatus: 'loaded',
+      requestedUrl: 'http://example.test/stable.wml',
       finalUrl: 'http://example.test/stable.wml',
       activeCardId: 'stable'
     });
@@ -268,6 +277,7 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -301,6 +311,7 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -330,6 +341,7 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -371,6 +383,7 @@ describe('navigation-state load behavior', () => {
       });
 
       const result = await machine.loadTransportUrl({
+        cause: 'event',
         url: 'http://example.test/deck.wmlc',
         source: 'user',
         followExternalIntent: true
@@ -405,6 +418,7 @@ describe('navigation-state load behavior', () => {
     });
 
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
@@ -435,26 +449,27 @@ describe('navigation-state load behavior', () => {
     });
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true
     });
 
-    expect(navigationErrors).toEqual([
-      { message: 'Fetch succeeded but returned no WML payload.', kind: 'parse' }
-    ]);
+    expect(navigationErrors).toEqual([{ message: 'The reply was empty.', kind: 'parse' }]);
   });
 
   it('does not push duplicate history entry when reload uses pushHistory=false', async () => {
     const machine = createNavigationStateMachine(createHostClientMock(), 'http://seed.test');
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: true,
       pushHistory: true
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'reload',
       followExternalIntent: false,
@@ -478,6 +493,7 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'reload',
       followExternalIntent: false,
@@ -504,11 +520,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/next.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -543,11 +561,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/submit',
       method: 'GET',
       source: 'external-intent',
@@ -595,11 +615,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/next.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -631,11 +653,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
     });
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://blocked.test/next.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -672,6 +696,7 @@ describe('navigation-state load behavior', () => {
     );
 
     const result = await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/invalid.wml',
       source: 'user',
       followExternalIntent: false
@@ -697,6 +722,7 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'wap://localhost/',
       source: 'user',
       followExternalIntent: false
@@ -730,6 +756,7 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       headers: {
         Accept: 'text/vnd.wap.wml'
@@ -738,6 +765,7 @@ describe('navigation-state load behavior', () => {
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/post-target.wml',
       method: 'POST',
       source: 'user',
@@ -749,7 +777,7 @@ describe('navigation-state load behavior', () => {
       }
     });
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
     expect(mode).toBe('host');
     expect(fetchRequests.at(-1)).toEqual({
       url: 'http://example.test/start.wml',
@@ -784,6 +812,7 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/login.wml',
       method: 'POST',
       source: 'user',
@@ -797,12 +826,13 @@ describe('navigation-state load behavior', () => {
       }
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/done.wml',
       source: 'user',
       followExternalIntent: false
     });
 
-    const mode = await machine.navigateBackWithFallback();
+    const mode = await machine.navigateBackWithFallback('event');
 
     expect(mode).toBe('host');
     expect(fetchRequests.at(-1)).toEqual({
@@ -860,6 +890,7 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/start.wml',
       source: 'user',
       followExternalIntent: false
@@ -887,11 +918,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/source.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/destination.wml#target',
       source: 'external-intent',
       followExternalIntent: false
@@ -935,11 +968,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/a.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/b.wml',
       source: 'user',
       followExternalIntent: false
@@ -949,7 +984,7 @@ describe('navigation-state load behavior', () => {
       'http://example.test/a.wml',
       'http://example.test/b.wml'
     ]);
-    await expect(machine.navigateBackWithFallback()).resolves.toBe('host');
+    await expect(machine.navigateBackWithFallback('event')).resolves.toBe('host');
     expect(machine.getSessionState().finalUrl).toBe('http://example.test/a.wml');
   });
 
@@ -977,11 +1012,13 @@ describe('navigation-state load behavior', () => {
     );
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/source.wml',
       source: 'user',
       followExternalIntent: false
     });
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/next.wml',
       source: 'external-intent',
       followExternalIntent: false
@@ -989,6 +1026,7 @@ describe('navigation-state load behavior', () => {
     expect(machine.getHistoryState().entries).toHaveLength(2);
 
     await machine.loadTransportUrl({
+      cause: 'event',
       url: 'http://example.test/fresh.wml',
       source: 'external-intent',
       followExternalIntent: false

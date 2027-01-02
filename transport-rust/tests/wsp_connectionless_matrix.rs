@@ -1,4 +1,4 @@
-use lowband_transport_rust::network::wdp::{TDUnitdataIndication, WdpAddress};
+use lowband_transport_rust::network::wdp::WdpAddress;
 use lowband_transport_rust::network::wsp::connectionless::{
     decode_connectionless_pdu, decode_wsp_status_code, encode_connectionless_pdu,
     encode_wsp_status_code, DecodedWspContentType, WspConnectionlessDecodeError,
@@ -6,11 +6,10 @@ use lowband_transport_rust::network::wsp::connectionless::{
 };
 use lowband_transport_rust::wsp_connectionless_primitive_profile::{
     decide_wsp_primitive, dispatch_unitdata_event, primitive_request_to_unitdata,
-    unitdata_indication_to_primitive, WspConnectionlessDispatch, WspConnectionlessEndpoint,
-    WspConnectionlessPrimitive, WspConnectionlessUnitdataEvent, WspEndpointRole,
-    WspMethodInvokePrimitive, WspMethodResultPrimitive, WspOutOfBandParameters,
-    WspPrimitiveDecision, WspPrimitiveDirection, WspPrimitiveMappingError, WspServicePrimitive,
-    WspUnitdataProvider,
+    WspConnectionlessDispatch, WspConnectionlessEndpoint, WspConnectionlessPrimitive,
+    WspConnectionlessUnitdataEvent, WspEndpointRole, WspMethodInvokePrimitive,
+    WspMethodResultPrimitive, WspOutOfBandParameters, WspPrimitiveDecision, WspPrimitiveDirection,
+    WspPrimitiveMappingError, WspServicePrimitive, WspUnitdataProvider,
 };
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -309,135 +308,116 @@ fn endpoint_role_matrix_is_exhaustive_and_stateless() {
 
 #[test]
 fn primitives_map_one_to_one_through_both_unitdata_saps() {
+    use WspEndpointRole::{Client, Server};
+
     let fixture = fixture();
-    let get_case = fixture
-        .pdu_cases
-        .iter()
-        .find(|case| case.kind == "get")
-        .expect("GET case");
-    let reply_case = fixture
-        .pdu_cases
-        .iter()
-        .find(|case| case.kind == "reply")
-        .expect("Reply case");
     let client = endpoint(&fixture.unitdata.client);
     let server = endpoint(&fixture.unitdata.server);
     let out_of_band = WspOutOfBandParameters {
         maximum_receive_unit: Some(fixture.unitdata.out_of_band.maximum_receive_unit),
         persistent_headers: fixture.unitdata.out_of_band.persistent_headers,
     };
-    let invoke = WspConnectionlessPrimitive::MethodInvoke(WspMethodInvokePrimitive {
-        direction: WspPrimitiveDirection::Req,
-        server: server.clone(),
-        client: client.clone(),
-        transaction_id: get_case.transaction_id,
-        method: WspConnectionlessMethod::Get,
-        uri: get_case.uri.clone().expect("GET URI"),
-        content_type: None,
-        headers: get_case.headers.clone(),
-        body: Vec::new(),
-    });
-    let reply_pdu = decode_connectionless_pdu(&reply_case.encoded).expect("Reply PDU");
-    let WspConnectionlessPdu::Reply {
-        transaction_id,
-        status_code,
-        content_type,
-        headers,
-        body,
-    } = reply_pdu
-    else {
-        panic!("expected Reply PDU")
-    };
-    let result = WspConnectionlessPrimitive::MethodResult(WspMethodResultPrimitive {
-        direction: WspPrimitiveDirection::Req,
-        client: client.clone(),
-        server: server.clone(),
-        transaction_id,
-        status_code,
-        content_type,
-        headers,
-        body,
-    });
-
-    let mut request_payloads = Vec::new();
-    for provider_name in &fixture.unitdata.providers {
-        let provider = provider(provider_name);
-        let request =
-            primitive_request_to_unitdata(WspEndpointRole::Client, provider, out_of_band, &invoke)
-                .expect("client request should map");
-        assert_eq!(request.provider, provider);
-        assert_eq!(request.out_of_band, out_of_band);
-        assert_eq!(request.request.source_address, client.address);
-        assert_eq!(request.request.source_port, client.port);
-        assert_eq!(request.request.destination_address, server.address);
-        assert_eq!(request.request.destination_port, server.port);
-        assert_eq!(request.request.user_data, get_case.encoded);
-        request_payloads.push(request.request.user_data.clone());
-
-        let indication = TDUnitdataIndication {
-            source_address: client.address.clone(),
-            source_port: client.port,
-            destination_address: Some(server.address.clone()),
-            destination_port: Some(server.port),
-            user_data: request.request.user_data,
+    let providers: Vec<_> = fixture
+        .unitdata
+        .providers
+        .iter()
+        .map(|name| provider(name))
+        .collect();
+    assert!(providers.contains(&WspUnitdataProvider::Wdp));
+    assert!(providers.contains(&WspUnitdataProvider::SecuritySap));
+    let mut covered = HashSet::new();
+    for case in &fixture.pdu_cases {
+        let (sender, receiver, source, destination) = match case.kind.as_str() {
+            "get" | "post" => (Client, Server, &client, &server),
+            "reply" => (Server, Client, &server, &client),
+            other => panic!("unexpected PDU kind {other}"),
         };
-        let dispatched = dispatch_unitdata_event(
-            WspEndpointRole::Server,
-            WspConnectionlessUnitdataEvent::Indication {
+        covered.insert((case.kind.as_str(), case.status_code));
+        // Keep the fixture's compact media encoding when a Reply uses a well-known token.
+        let content_type = match decode_connectionless_pdu(&case.encoded).expect("fixture PDU") {
+            WspConnectionlessPdu::Get { .. } => None,
+            WspConnectionlessPdu::Post { content_type, .. }
+            | WspConnectionlessPdu::Reply { content_type, .. } => Some(content_type),
+        };
+        let primitive = |direction| match case.status_code {
+            Some(status_code) => {
+                WspConnectionlessPrimitive::MethodResult(WspMethodResultPrimitive {
+                    direction,
+                    client: client.clone(),
+                    server: server.clone(),
+                    transaction_id: case.transaction_id,
+                    status_code,
+                    content_type: content_type.clone().expect("reply content type"),
+                    headers: case.headers.clone(),
+                    body: case.body.clone(),
+                })
+            }
+            None => WspConnectionlessPrimitive::MethodInvoke(WspMethodInvokePrimitive {
+                direction,
+                server: server.clone(),
+                client: client.clone(),
+                transaction_id: case.transaction_id,
+                method: if case.kind == "get" {
+                    WspConnectionlessMethod::Get
+                } else {
+                    WspConnectionlessMethod::Post
+                },
+                uri: case.uri.clone().expect("request URI"),
+                content_type: content_type.clone(),
+                headers: case.headers.clone(),
+                body: case.body.clone(),
+            }),
+        };
+        for &provider in &providers {
+            let mapped = primitive_request_to_unitdata(
+                sender,
                 provider,
-                indication,
-            },
-        )
-        .expect("server should receive method indication");
-        let WspConnectionlessDispatch::Primitive {
-            provider: delivered_provider,
-            primitive: delivered,
-        } = dispatched
-        else {
-            panic!("expected primitive dispatch")
-        };
-        assert_eq!(delivered_provider, provider);
-        assert_eq!(
-            *delivered,
-            WspConnectionlessPrimitive::MethodInvoke(WspMethodInvokePrimitive {
-                direction: WspPrimitiveDirection::Ind,
-                ..match invoke.clone() {
-                    WspConnectionlessPrimitive::MethodInvoke(value) => value,
-                    WspConnectionlessPrimitive::MethodResult(_) => unreachable!(),
-                }
-            })
-        );
+                out_of_band,
+                &primitive(WspPrimitiveDirection::Req),
+            )
+            .unwrap_or_else(|error| panic!("{} {provider:?}: {error}", case.name));
+            assert_eq!(mapped.provider, provider);
+            assert_eq!(mapped.out_of_band, out_of_band);
+            assert_eq!(mapped.request.source_address, source.address);
+            assert_eq!(mapped.request.source_port, source.port);
+            assert_eq!(mapped.request.destination_address, destination.address);
+            assert_eq!(mapped.request.destination_port, destination.port);
+            assert_eq!(mapped.request.user_data, case.encoded, "{}", case.name);
 
-        let response =
-            primitive_request_to_unitdata(WspEndpointRole::Server, provider, out_of_band, &result)
-                .expect("server result should map");
-        assert_eq!(response.request.user_data, reply_case.encoded);
-        let response_indication = TDUnitdataIndication {
-            source_address: server.address.clone(),
-            source_port: server.port,
-            destination_address: Some(client.address.clone()),
-            destination_port: Some(client.port),
-            user_data: response.request.user_data,
-        };
-        let delivered_result =
-            unitdata_indication_to_primitive(WspEndpointRole::Client, response_indication)
-                .expect("client should receive result indication");
-        let WspConnectionlessPrimitive::MethodResult(delivered_result) = delivered_result else {
-            panic!("expected method result")
-        };
-        assert_eq!(delivered_result.direction, WspPrimitiveDirection::Ind);
-        assert_eq!(delivered_result.transaction_id, transaction_id);
-        assert_eq!(delivered_result.status_code, status_code);
-
+            // Pass the actual datagram to the peer so a wrong address or port cannot be
+            // hidden by rebuilding the indication from the expected fixture values.
+            let event = WspConnectionlessUnitdataEvent::Indication {
+                provider: mapped.provider,
+                indication: mapped.request.into_datagram().into(),
+            };
+            assert_eq!(
+                dispatch_unitdata_event(receiver, event),
+                Ok(WspConnectionlessDispatch::Primitive {
+                    provider,
+                    primitive: Box::new(primitive(WspPrimitiveDirection::Ind)),
+                }),
+                "{} {provider:?}",
+                case.name
+            );
+        }
+    }
+    for required in [
+        ("get", None),
+        ("post", None),
+        ("reply", Some(200)),
+        ("reply", Some(404)),
+    ] {
+        assert!(covered.contains(&required), "missing fixture {required:?}");
+    }
+    for provider in providers {
         assert_eq!(
             dispatch_unitdata_event(
-                WspEndpointRole::Client,
+                Client,
                 WspConnectionlessUnitdataEvent::TransportError { provider }
             ),
             Ok(WspConnectionlessDispatch::IgnoredTransportError { provider })
         );
     }
-    assert_eq!(request_payloads[0], request_payloads[1]);
 }
 
 #[test]

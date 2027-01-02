@@ -79,6 +79,17 @@ Size is relative to slice 1, judged from how much code and how many tests each o
 | 4     | The Library, Preferences, and Welcome views are gone with no lost function.                                                                                          |
 | 5     | The old dock is gone with no lost function.                                                                                                                          |
 
+**Gaps that slice 1 closes with.** It is done apart from these, and each has a ticket. Users cannot reach
+`M1-33` and `M1-35` before Waves fetches scripts.
+
+| Ticket | What is left | Waits for |
+| --- | --- | --- |
+| `C5-13` | In the desktop app, an empty field that is refused says "Engine command failed.", and the error outlives the correction | The engine: a failure code for the refusal (engine item 5) |
+| `C5-14` | A script's error or alert that comes again on the same card is not shown. `M1-37` is the host's part | The engine: a number for each script execution |
+| `M1-33` | A script's alert hides the link that the same script captured | The change that fetches scripts |
+| `M1-34` | The app's first picture has the system's theme and not the saved one, also in the separate Tools window | Slice 2b, which draws the handset from first paint |
+| `M1-35` | Every key schedules a script's timer again, in the Timeline only | `C5-14` |
+
 **Order.** 1, 2a, and 2b run one after another. Slices 3 and 4 can then run at the same time; whichever
 merges second re-records the screenshots. Slice 5 comes last: the architecture needs only 2b for it, but
 it deletes the old styles, which the Library and Preferences use until slice 4 replaces them.
@@ -95,10 +106,10 @@ it except slice 3, by item 1.
 
 | #   | Work                                                                                                                                 | When, relative to the slices                                             | State                                                                  |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 1   | **Empty-field check on softkeys.** A softkey can submit a form that OK refuses.                                                      | Before slice 3 closes; best before it starts                             | Built as `C5-08` ([plan](BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md)); awaiting review and merge |
-| 2   | **Up and Down scroll the display**, so the focused item stays visible. A defect today, whatever the next item's answer.              | Any time; best before slice 3, which tests the keys. Must precede item 3 | Built as `F2-04` ([plan](BENCH_ENGINE_DISPLAY_PLAN.md), Part A); awaiting review and merge |
+| 1   | **Empty-field check on softkeys.** A softkey can submit a form that OK refuses.                                                      | Before slice 3 closes; best before it starts                             | Built and merged as `C5-08` ([plan](BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md)) |
+| 2   | **Up and Down scroll the display**, so the focused item stays visible. A defect today, whatever the next item's answer.              | Any time; best before slice 3, which tests the keys. Must precede item 3 | Built and merged as `F2-04` ([plan](BENCH_ENGINE_DISPLAY_PLAN.md), Part A) |
 | 3   | **A second, shorter display**, 20 columns by 6 rows, that Waves opens on. The 20 by 20 display stays as the engine's test reference. | After item 2 and slice 2b. Ships together with its host change           | Decided by the owner. [Planned](BENCH_ENGINE_DISPLAY_PLAN.md), Part B, as `F2-05`, eight steps |
-| 4   | **Card title** (`C5-07`): one optional `title` field on the frame.                                                                   | Any time. The title bar appears once this and slice 3 are both in        | [Planned](BENCH_ENGINE_CARD_TITLE_PLAN.md) in seven steps, engine only |
+| 4   | **Card title** (`C5-07`): one optional `title` field on the frame.                                                                   | Any time. The title bar appears once this and slice 3 are both in        | Built and merged as `C5-07` ([plan](BENCH_ENGINE_CARD_TITLE_PLAN.md)), engine only |
 | 5   | **A failure code for an empty refusal**, so the native host keeps the refused field open and says why. Found while planning item 1. The ticket must also decide what Help and other authored actions that are not `accept` do while a refused draft is open, because keeping the field open in the native host brings that behaviour with it. Today on WASM the field stays open after any refusal and those actions are then refused too; on the native host they still run after an untouched empty field is refused, and are refused only while the user's own invalid draft is open. | Before item 3 ships | Needs its own small ticket and plan |
 
 - **Why item 3 waits for 2b.** Today's handset is a fixed size, so a 6-row frame would leave most of it

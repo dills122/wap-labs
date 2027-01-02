@@ -12,6 +12,28 @@ const actionButton = (id: string, action: string, label: string, primary = false
   >${label}</button>
 `;
 
+// The docked panel has the status strip below it. This line is for the result of a command in the panel that
+// the strip cannot show. It is plain text, because the announcer has already said it.
+const dockedResult = (): string => `
+  <p id="developer-tools-result" class="developer-tools-activity" hidden>
+    <span>${WAVES_COPY.shell.status}</span>
+    <samp></samp>
+  </p>
+`;
+
+// The separate window has only this.
+const windowStatus = (): string => `
+  <p class="developer-tools-activity">
+    <span>${WAVES_COPY.shell.status}</span>
+    <output
+      id="developer-tools-host-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >${WAVES_COPY.status.ready}</output>
+  </p>
+`;
+
 export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked') => {
   const headingTag = surface === 'window' ? 'h1' : 'h2';
   const runtimeHeadingTag = surface === 'window' ? 'h2' : 'h3';
@@ -46,13 +68,7 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
                 : ''
             }
           </div>
-          <p class="developer-tools-activity">
-            <span>${WAVES_COPY.shell.status}</span>
-            <output
-              id="developer-tools-host-status"
-              ${surface === 'window' ? 'role="status" aria-live="polite" aria-atomic="true"' : ''}
-            >${WAVES_COPY.status.ready}</output>
-          </p>
+          ${surface === 'window' ? windowStatus() : dockedResult()}
         </header>
 
         <div

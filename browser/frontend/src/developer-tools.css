@@ -137,14 +137,19 @@
   line-height: 1.35;
 }
 
+.developer-tools-activity[hidden] {
+  display: none;
+}
+
 .developer-tools-activity span {
   color: var(--host-text);
   font-family: var(--font-body);
   font-weight: 650;
 }
 
-.developer-tools-activity output {
+.developer-tools-activity :is(output, samp) {
   min-width: 0;
+  font: inherit;
   overflow-wrap: anywhere;
 }
 

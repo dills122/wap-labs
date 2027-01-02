@@ -12,6 +12,8 @@ import {
   WAVES_BASELINE_MAX_RUNS,
   WAVES_BASELINE_MIN_RUNS
 } from './waves-baseline-run-policy.mjs';
+import { STATUS_TEXT, createWavesPage } from '../../../browser/frontend/e2e/web/waves-page.mjs';
+import { shellOrder } from '../../../browser/frontend/scripts/keyboard-focus.mjs';
 
 const execFileAsync = promisify(execFile);
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -59,33 +61,6 @@ const summarize = (samples) => {
     max: round(sorted.at(-1)),
     samples: samples.map(round)
   };
-};
-
-const waitForReady = async (page) => {
-  await page.waitForFunction(
-    () => {
-      const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-      return (
-        document.body.dataset.bootPhase === 'deck-ready' &&
-        Boolean(evidence?.activeExampleKey) &&
-        evidence.session?.navigationStatus === 'loaded'
-      );
-    },
-    null,
-    { timeout: 10_000 }
-  );
-};
-
-const loadExample = async (page, exampleKey) => {
-  await page.locator('#local-example').selectOption(exampleKey);
-  await page.waitForFunction((key) => {
-    const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-    return (
-      evidence?.activeExampleKey === key &&
-      evidence.snapshot?.baseUrl === `http://local.test/examples/${key}.wml` &&
-      evidence.session?.navigationStatus === 'loaded'
-    );
-  }, exampleKey);
 };
 
 const auditLayout = async (page, expectedRailOpen) => {
@@ -186,27 +161,12 @@ const ensureDisclosureOpenWithKeyboard = async (page, summarySelector, detailsSe
   );
 };
 
-const EXPECTED_LOCAL_TAB_ORDER = [
-  'btn-reload',
-  'local-example',
-  'btn-load-local',
-  'btn-mode-local',
-  'btn-mode-network',
-  'btn-library',
-  'btn-preferences',
-  'btn-inspector',
-  'btn-welcome-toggle',
-  'viewport',
-  'btn-up',
-  'btn-enter',
-  'btn-down',
-  'viewport-cols',
-  'handset-scale-select'
-];
+// Back stays enabled without history, because WML requires the action to be reachable.
+const EXPECTED_TAB_ORDER = shellOrder({ stage: 'handset' }).map((selector) => selector.slice(1));
 
-const auditKeyboard = async (page) => {
-  await loadExample(page, 'basic');
-  await page.locator('#btn-welcome-toggle').focus();
+const auditKeyboard = async (page, waves) => {
+  await waves.openExample('basic');
+  await waves.control('help').focus();
   await page.keyboard.press('Enter');
   assert.equal(
     await page.locator('#welcome-help-panel').isVisible(),
@@ -220,10 +180,10 @@ const auditKeyboard = async (page) => {
     'Welcome closes from Enter'
   );
 
-  await page.locator('#btn-inspector').focus();
+  await waves.control('tools').focus();
   await page.keyboard.press('Enter');
   assert.equal(
-    await page.locator('#developer-tools-workspace').isVisible(),
+    await waves.control('toolsView').isVisible(),
     true,
     'Developer Tools opens from Enter'
   );
@@ -237,51 +197,41 @@ const auditKeyboard = async (page) => {
   assert.equal(await page.locator('#wml-input').isVisible(), true, 'Source tab opens from Enter');
   await page.locator('#btn-health').focus();
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() =>
-    window.__WAVENAV_STORY_EVIDENCE__
-      ?.collect()
-      .status.includes('Health: waves-browser-test-host:ok')
+  await page.waitForFunction(
+    (health) => window.__WAVENAV_STORY_EVIDENCE__?.collect().status.includes(health),
+    `${STATUS_TEXT.health} waves-browser-test-host:ok`
   );
-  await page.locator('#btn-inspector').focus();
+  await waves.control('tools').focus();
   await page.keyboard.press('Enter');
   assert.equal(
-    await page.locator('#developer-tools-workspace').isVisible(),
+    await waves.control('toolsView').isVisible(),
     false,
     'Developer Tools closes from Enter'
   );
 
-  const initiallyBackAvailable = await page.locator('#btn-back').isEnabled();
   const initialOrder = await collectTabOrder(page);
-  assert.deepEqual(
-    initialOrder,
-    initiallyBackAvailable ? ['btn-back', ...EXPECTED_LOCAL_TAB_ORDER] : EXPECTED_LOCAL_TAB_ORDER,
-    'local-mode shell tab order must be stable'
-  );
+  assert.deepEqual(initialOrder, EXPECTED_TAB_ORDER, 'local-mode shell tab order must be stable');
 
-  await page.locator('#viewport').focus();
+  await waves.control('deck').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(
     () => window.__WAVENAV_STORY_EVIDENCE__?.collect().snapshot?.activeCardId === 'next'
   );
-  assert.equal(
-    await page.locator('#btn-back').isEnabled(),
-    true,
-    'Back enables after card navigation'
-  );
+  assert.equal(await waves.control('back').isEnabled(), true, 'Back enables after card navigation');
   const backEnabledOrder = await collectTabOrder(page);
   assert.deepEqual(
     backEnabledOrder,
-    ['btn-back', ...EXPECTED_LOCAL_TAB_ORDER],
+    EXPECTED_TAB_ORDER,
     'enabled Back must enter the first toolbar tab stop'
   );
 
-  await page.locator('#btn-back').focus();
+  await waves.control('back').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(
     () => window.__WAVENAV_STORY_EVIDENCE__?.collect().snapshot?.activeCardId === 'home'
   );
 
-  await page.locator('#btn-reload').focus();
+  await waves.control('reload').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(
     () => window.__WAVENAV_STORY_EVIDENCE__?.collect().session?.navigationStatus === 'loaded'
@@ -308,7 +258,7 @@ const measureStartup = async (browser, baseUrl) => {
     const context = await browser.newContext({ viewport: viewports.default });
     const page = await context.newPage();
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-    await waitForReady(page);
+    await createWavesPage(page).waitForLoaded();
     samples.push(await page.evaluate(() => performance.now()));
     await context.close();
   }
@@ -318,50 +268,17 @@ const measureStartup = async (browser, baseUrl) => {
 const measureNavigationAndInput = async (browser, baseUrl) => {
   const context = await browser.newContext({ viewport: viewports.default });
   const page = await context.newPage();
+  const waves = createWavesPage(page);
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await waitForReady(page);
+  await waves.waitForLoaded();
 
   const navigationSamples = [];
   for (let index = 0; index < RUNS; index += 1) {
     const exampleKey = index % 2 === 0 ? 'historyBackStack' : 'basic';
-    navigationSamples.push(
-      await page.evaluate(async (key) => {
-        const select = document.querySelector('#local-example');
-        if (!(select instanceof HTMLSelectElement)) {
-          throw new Error('local example control is unavailable');
-        }
-        if (![...select.options].some((option) => option.value === key)) {
-          throw new Error(`missing baseline example: ${key}`);
-        }
-        select.value = key;
-        const startedAt = performance.now();
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        const expectedBaseUrl = `http://local.test/examples/${key}.wml`;
-        return new Promise((resolve, reject) => {
-          const timeout = window.setTimeout(
-            () => reject(new Error(`navigation timeout: ${key}`)),
-            5000
-          );
-          const check = () => {
-            const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-            if (
-              evidence?.activeExampleKey === key &&
-              evidence.snapshot?.baseUrl === expectedBaseUrl &&
-              evidence.session?.navigationStatus === 'loaded'
-            ) {
-              window.clearTimeout(timeout);
-              resolve(performance.now() - startedAt);
-              return;
-            }
-            requestAnimationFrame(check);
-          };
-          requestAnimationFrame(check);
-        });
-      }, exampleKey)
-    );
+    navigationSamples.push(await waves.timeExampleLoad(exampleKey));
   }
 
-  await loadExample(page, 'basic');
+  await waves.openExample('basic');
 
   const inputRenderSamples = [];
   for (let index = 0; index < RUNS; index += 1) {
@@ -409,11 +326,12 @@ const measureNavigationAndInput = async (browser, baseUrl) => {
 const captureWindowEvidence = async (browser, baseUrl, name, viewport, expectedRailOpen) => {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
+  const waves = createWavesPage(page);
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await waitForReady(page);
+  await waves.waitForLoaded();
   const layout = await auditLayout(page, expectedRailOpen);
   await page.screenshot({ path: path.join(outputDir, `${name}.png`), fullPage: false });
-  const keyboard = await auditKeyboard(page);
+  const keyboard = await auditKeyboard(page, waves);
   await context.close();
   return { layout, keyboard, screenshot: `${name}.png` };
 };

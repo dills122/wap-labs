@@ -49,6 +49,7 @@ apart from two stale web tests that Task 1 repairs.
 | static   | `pnpm --dir browser/frontend run typecheck`, then `lint`, then `format:check` | no errors                               |
 | web      | `pnpm --dir browser/frontend run test:web` (exists after Task 3)              | `fail 0`, then `7 passed`               |
 | rendered | `pnpm --dir browser/frontend run test:accessibility:rendered` (needs Docker)  | `PASS WBP-05A rendered accessibility …` |
+| bombadil | `pnpm --dir browser/frontend run test:bombadil --suite all` (CI runs it too)  | a `completed` line for all five suites  |
 | story    | `pnpm test:story waves`                                                       | `RESULT 44 passed, 0 failed`            |
 | native   | `pnpm --dir browser/frontend run test:native-kannel:unit`                     | `fail 0`                                |
 | docs     | `pnpm docs:check`                                                             | `Active documentation links OK`         |
@@ -253,7 +254,7 @@ test('browser changes run every Waves web test', () => {
 
 - [ ] **Step 2: Run it.** `node --test scripts/tests/verify.test.mjs`. Expected: FAIL, `undefined`.
 - [ ] **Step 3: Implement.**
-  - `package.json`: `"test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line"`
+  - `package.json`: `"test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line --output test-results/flow-timers"`
     and `"test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs"`.
   - `verify-lib.mjs`: add the `web tests` command to the `browser` stage after `rendered accessibility`,
     and a `go` prerequisite like the `wml-server` stage has.

@@ -3,6 +3,7 @@ import type { EngineFrame, EngineRuntimeSnapshot, RenderList } from '../../../co
 import type { TauriHostClient } from '../../../contracts/generated/tauri-host-client';
 import type { EngineTraceEntry, WmlEngineWasm } from '../../../../engine-wasm/contracts/wml-engine';
 import { MemoryApplicationStateStore } from '../app/application-state-store';
+import { createGuardedTauriInvoke } from '../app/tauri-invoke-guard';
 import { createDeterministicFixtureFetch } from './deterministic-fixture-fetch';
 import type {
   BrowserTestDelayableCommand,
@@ -249,7 +250,11 @@ export const createWasmBrowserTestHost = async (
   };
 
   const delayedCommandCounts: Partial<Record<BrowserTestDelayableCommand, number>> = {};
-  const client = withCommandDelays(baseClient, options, delayedCommandCounts);
+  const client = withCommandDelays(
+    options.nativeErrors ? withNativeErrors(baseClient) : baseClient,
+    options,
+    delayedCommandCounts
+  );
 
   return {
     client,
@@ -260,6 +265,23 @@ export const createWasmBrowserTestHost = async (
     }
   };
 };
+
+// The desktop app hides what the engine says: HostCommandError::engine_failure in
+// browser/src-tauri/src/host_contract.rs. The error then crosses the same guard as there.
+const nativeEngineFailure = createGuardedTauriInvoke(() =>
+  Promise.reject({ code: 'ENGINE_FAILURE', message: 'Engine command failed.', recoverable: true })
+);
+const withNativeErrors = (client: TauriHostClient): TauriHostClient =>
+  new Proxy(client, {
+    get(target, property, receiver) {
+      const member = Reflect.get(target, property, receiver);
+      if (typeof property !== 'string' || !property.startsWith('engine')) return member;
+      return (...args: unknown[]) =>
+        (Reflect.apply(member, target, args) as Promise<unknown>).catch(() =>
+          nativeEngineFailure(property)
+        );
+    }
+  });
 
 const withCommandDelays = (
   client: TauriHostClient,

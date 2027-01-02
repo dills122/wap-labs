@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { createWavesPage } from './web/waves-page.mjs';
 
 test('a detached Timeline clears only its owner and retires on parent reload', async (t) => {
   const server = await createServer({
@@ -19,8 +20,7 @@ test('a detached Timeline clears only its owner and retires on parent reload', a
   for (const page of [owner, sibling]) {
     await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
     await page.locator('[data-boot-phase="deck-ready"]').waitFor();
-    await page.getByRole('button', { name: 'Developer Tools', exact: true }).click();
-    await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+    await createWavesPage(page).openTools('timeline');
     for (let i = 0; i < 3; i++) await page.locator('#btn-snapshot').click();
     await expect(page.locator('#btn-export-timeline')).toBeEnabled();
   }

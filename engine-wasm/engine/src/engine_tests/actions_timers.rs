@@ -29,7 +29,7 @@ fn enter_triggers_accept_do_action_when_no_links_exist() {
 }
 
 #[test]
-fn enter_accept_post_action_sets_external_navigation_post_context() {
+fn enter_accept_post_action_publishes_and_clears_url_and_post_context_together() {
     let mut engine = WmlEngine::new();
     let xml = r##"
         <wml>
@@ -75,6 +75,10 @@ fn enter_accept_post_action_sets_external_navigation_post_context() {
         post_context.payload.as_deref(),
         Some("username=alice&pin=0000")
     );
+
+    engine.clear_external_navigation_intent();
+    assert_eq!(engine.external_navigation_intent(), None);
+    assert_eq!(engine.external_navigation_request_policy(), None);
 }
 
 #[track_caller]

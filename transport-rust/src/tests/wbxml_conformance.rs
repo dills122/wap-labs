@@ -188,6 +188,10 @@ fn transport_wml_307_generic_wbxml_fixtures() {
     }
 
     let corpus: Corpus = read_json_fixture("wbxml_generic", "cases.json");
+    assert!(corpus
+        .cases
+        .iter()
+        .any(|case| case.kind.as_deref() == Some("wml")));
     for case in corpus.cases {
         let bytes = decode_hex(&case.bytes_hex);
         let (content_type, bytes) = match case.wsp_media_octet {
@@ -203,13 +207,14 @@ fn transport_wml_307_generic_wbxml_fixtures() {
             None => (case.content_type, bytes),
         };
         let decoded = decode_wbxml_for_content_type(&bytes, &content_type);
-        let url = "http://example.test/generic.wbxml";
+        let url = "http://example.test/start";
+        let redirected = "http://example.test/decks/generic.wbxml";
         let response = map_success_payload_response(SuccessPayloadParams {
             status: 200,
             is_wap_scheme: false,
             request_url: url,
             upstream_url: url,
-            final_url: url.to_owned(),
+            final_url: redirected.to_owned(),
             content_type,
             body: &bytes,
             attempt: 1,
@@ -232,8 +237,18 @@ fn transport_wml_307_generic_wbxml_fixtures() {
                 match expected_kind {
                     crate::WbxmlDocumentKind::Wml13 => {
                         assert!(response.ok, "{}: {:?}", case.id, response.error);
+                        assert!(response.error.is_none(), "{}", case.id);
+                        assert_eq!(response.final_url, redirected, "{}", case.id);
+                        assert_eq!(response.wml.as_ref(), Some(&expected_xml), "{}", case.id);
                         assert_eq!(response.content_type, "application/vnd.wap.wbxml");
                         let input = response.engine_deck_input.expect("WML engine input");
+                        assert_eq!(input.base_url, redirected, "{}", case.id);
+                        assert_eq!(
+                            input.raw_bytes_base64,
+                            Some(BASE64.encode(&bytes)),
+                            "{}",
+                            case.id
+                        );
                         assert_eq!(input.content_type, "application/vnd.wap.wmlc");
                         assert_eq!(input.wml_xml, expected_xml);
                         let mut engine = wavenav_engine::WmlEngine::new();

@@ -1,25 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium, expect } from '@playwright/test';
-import { createServer } from 'vite';
+import { expect } from '@playwright/test';
+import { openStory } from './story-page.mjs';
 
 test('Timeline export follows the retained chronology in the browser story', async (t) => {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
-  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.close());
-  await server.listen();
-  const browser = await chromium.launch();
-  t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
-  await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
-  const load = page.locator('#btn-load-local');
-  await load.click();
-  await page.locator('#btn-enter').click();
-  await page.locator('#btn-inspector').click();
-  await page.locator('#devtools-tab-timeline').click();
+  const { page, waves } = await openStory(t);
+  await waves.openExample('basic');
+  await waves.control('ok').click();
+  await waves.openTools('timeline');
   const timeline = page.locator('#timeline');
   const entries = async () => JSON.parse(await timeline.innerText());
   const exportButton = page.locator('#btn-export-timeline');
@@ -51,7 +40,7 @@ test('Timeline export follows the retained chronology in the browser story', asy
     [['clear-timeline', 'ok']]
   );
   await checkUnavailable();
-  await load.click();
+  await waves.openExample('basic');
   await expect(exportButton).toBeEnabled();
   await checkDownload();
   const snapshot = page.locator('#btn-snapshot');
@@ -61,21 +50,18 @@ test('Timeline export follows the retained chronology in the browser story', asy
   assert.ok(retained.every((entry) => entry.action === 'snapshot'));
   await checkUnavailable();
 
-  await load.click();
+  await waves.openExample('basic');
   const beforeSave = await entries();
-  await page.locator('#btn-preferences').click();
-  await page.locator('#preference-retention').fill('25');
-  await page.locator('#btn-save-preferences').click();
-  await page.locator('#btn-preferences-close').click();
-  await page.locator('#btn-preferences').click();
+  await waves.savePreferences({ retention: 25 });
+  await waves.openPreferences();
   await expect(page.locator('#preference-retention')).toHaveValue('25');
-  await page.locator('#btn-preferences-close').click();
+  await waves.closePreferences();
   assert.deepEqual(await entries(), beforeSave.slice(-25));
   await checkDownload();
 
   for (let i = 0; i < 20; i++) await snapshot.click();
   await checkUnavailable();
-  await load.click();
+  await waves.openExample('basic');
   const latest = await entries();
   const lastSeq = latest.at(-1).seq;
   assert.ok(lastSeq > beforeSave.at(-1).seq + 25);

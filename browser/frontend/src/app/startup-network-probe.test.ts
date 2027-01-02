@@ -17,13 +17,9 @@ const createDeps = (
 ): StartupNetworkProbeDependencies & {
   recordTimeline: ReturnType<typeof vi.fn>;
   setStatus: ReturnType<typeof vi.fn>;
-  patchSessionState: ReturnType<typeof vi.fn>;
-  showToast: ReturnType<typeof vi.fn>;
 } => {
   const recordTimeline = vi.fn();
   const setStatus = vi.fn();
-  const patchSessionState = vi.fn();
-  const showToast = vi.fn();
 
   const base: StartupNetworkProbeDependencies = {
     fetchDeck: vi.fn(async (): Promise<FetchResponse> => ({
@@ -40,17 +36,13 @@ const createDeps = (
     setLastNetworkUrl: vi.fn(),
     recordTimeline,
     setStatus,
-    patchSessionState,
-    showToast,
     createHeaders: vi.fn(() => ({ Accept: 'text/vnd.wap.wml' })),
     wait: vi.fn(async () => undefined)
   };
 
   return Object.assign(base, overrides, {
     recordTimeline,
-    setStatus,
-    patchSessionState,
-    showToast
+    setStatus
   });
 };
 
@@ -79,7 +71,6 @@ describe('StartupNetworkProbeController', () => {
     expect(deps.setStatus).toHaveBeenCalledWith(
       WAVES_COPY.status.readyNetwork('wap://gateway.test/')
     );
-    expect(deps.patchSessionState).not.toHaveBeenCalled();
   });
 
   it('retries unreachable responses and reports that the gateway was not verified', async () => {
@@ -101,12 +92,7 @@ describe('StartupNetworkProbeController', () => {
     expect(deps.fetchDeck).toHaveBeenCalledTimes(3);
     expect(deps.wait).toHaveBeenCalledTimes(2);
     const expectedMessage = WAVES_COPY.status.gatewayCheckFailed('wap://gateway.test/', 'offline');
-    expect(deps.patchSessionState).toHaveBeenCalledWith({
-      navigationStatus: 'error',
-      lastError: expectedMessage
-    });
-    expect(deps.setStatus).toHaveBeenCalledWith(expectedMessage);
-    expect(deps.showToast).toHaveBeenCalledWith(expectedMessage, 'error');
+    expect(deps.setStatus).toHaveBeenCalledWith(expectedMessage, 'notice');
   });
 
   it('ignores stale failures after cancellation', async () => {
@@ -134,7 +120,6 @@ describe('StartupNetworkProbeController', () => {
     releaseProbe?.();
     await flushAsyncWork();
 
-    expect(deps.patchSessionState).not.toHaveBeenCalled();
-    expect(deps.showToast).not.toHaveBeenCalled();
+    expect(deps.setStatus).not.toHaveBeenCalled();
   });
 });

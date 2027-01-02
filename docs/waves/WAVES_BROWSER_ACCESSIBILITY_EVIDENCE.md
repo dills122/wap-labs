@@ -12,15 +12,15 @@ semantic tree. Engine-derived card/action semantic adaptation remains `WBP-09` s
 
 The shell now owns one visually hidden `role="status"`, `aria-live="polite"`, `aria-atomic="true"`
 announcement channel outside collapsible content. Navigation loading and failure status changes
-write that channel once. The visible status panel and recovery toast retain their messages and tone
-without acting as parallel live regions. Toast-only host events, including deterministic script
-dialogs and failures, reuse the same channel.
+write that channel once. The visible status strip and failure bar show their messages without
+acting as parallel live regions. Every other host message, including deterministic script dialogs and
+failures, reuses the same channel.
 
 ## Automated Evidence
 
 `browser/frontend/src/app/navigation-announcement.test.ts` observes the live-region mutation
 boundary directly and proves one write for each deterministic loading and failure state change. It
-also proves that the visible status and toast remain populated and that the mounted shell exposes
+also proves that the visible status strip stays populated and that the mounted shell exposes
 exactly one live-announcement channel.
 
 `pnpm --dir browser/frontend test:accessibility:rendered` builds `browser-story.html` for production,
@@ -111,8 +111,8 @@ When packaged macOS application output is enabled, run this smoke with VoiceOver
    the focused action remains visible and controls remain operable through vertical scrolling.
 3. Start a network navigation that reaches loading and then a deterministic failure. Confirm
    VoiceOver announces the loading change once and the failure change once while the visible status
-   and recovery toast remain available.
-4. Repeat a successful navigation and a toast-only script/dialog event to confirm the unified live
+   strip and the failure bar remain available.
+4. Repeat a successful navigation and a script dialog to confirm the unified live
    channel does not suppress later distinct messages.
 
 The repository currently has packaging disabled in `browser/src-tauri/tauri.conf.json`, so no

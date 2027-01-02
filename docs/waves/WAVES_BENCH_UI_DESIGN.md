@@ -290,12 +290,22 @@ One line along the bottom, always filled in.
   only errors. Failures use the failure colour and an icon and always include words.
 - Key echoes such as "Keyboard: down" are no longer status messages. They go to the Timeline
   only.
-- A warning, an error, or a script message stays until the next navigation or a message of the
-  same or higher importance. A routine message never replaces one.
+- An answer to the user's own action is always shown, whatever stands on the strip. An answer is
+  what a key, a click, a menu command, or a shortcut comes to, and includes what is posted while that
+  action runs, such as an alert from a script that it started or the result of the load it asked for.
+- A message that nobody asked for is an event: a timer ran out, or a start-up or background check
+  finished. An event is shown only if nothing more important stands. It replaces a message of the same
+  or a lower importance.
+- An answer that comes late counts as an event. It is late once something that the user did later has
+  been answered. A later action that says nothing, such as Down, makes nothing late.
+- When one action has two answers, such as a deck's alert and the news that the deck opened, the more
+  important one stands.
+- A message stays until the next navigation, until another message takes its place, or until D3
+  under [Answers to the delivery plan](#answers-to-the-delivery-plan) takes it back.
 - Right: a readout of profile, columns, and scale, for example `Class C · 20 cols · 2×`. It is
   a button that opens Preferences at Display.
 
-There are no toasts. Confirmations such as "Exported timeline JSON." are strip messages, and so
+There are no toasts. Confirmations such as "Timeline exported." are strip messages, and so
 are script dialog outcomes and script errors, which are toasts today. The polite live region for
 screen readers stays as it is.
 
@@ -424,6 +434,23 @@ Added by this design:
 - Each softkey is a button whose name is the affordance label.
 - A stage's state in the trace is always given in words as well as colour.
 - Focus order follows the layout: bar, handset, trace rail, Tools panel, status strip.
+- After any command, the keyboard focus is on a visible control, never on the page's body. If the command
+  hides the control that had it, the focus goes to the command's own button. Remove passes it to the
+  favorite that takes the removed one's place, or else to the one before it, or else to the control that
+  adds one. Not Now and a Retry that works pass it to the handset's display. At a launch the Welcome view
+  hides the display. Then Not Now and Reopen pass it to the Help button. If a load fails and nothing else
+  has the focus, Retry gets it. A click on plain text is not a command, and Tab leaves the page after the
+  last control.
+- A command that leads somewhere, such as Library, Edit address, or Details, puts the focus there.
+  Otherwise the app moves the focus only to save it, never to take it: a focus on a visible control stays.
+  There is one exception: a page that the user opens on the Network route, by address or by favorite, puts
+  the focus on the display once it has loaded, because the keys are for the deck then. Reload on that
+  route does the same, which is unchanged in slice 1. A bundled deck opened from the Library leaves the
+  focus on the Library button.
+- Once the user has pressed a key or the pointer, nothing that they asked for before moves the focus
+  again, whatever control it is on. That goes for a load that ends, too.
+- All of this holds in WebKit, where on macOS a click of the pointer does not focus a button: the focus
+  goes back to where it was.
 
 ## Where everything goes
 
@@ -575,7 +602,7 @@ The [delivery plan](BENCH_DELIVERY_PLAN.md) raised six questions about slice 1. 
 | #   | Question                                                                                      | Answer                                                                                                                                                                                                                                                 |
 | --- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | D1  | Until slice 2b a failed load would show in the failure bar and the strip.                     | While the bar shows the message, the strip says only "Failed". The rule goes when the bar goes.                                                                                                                                                        |
-| D2  | The docked tools status line, the recovery banner, and "Preferences saved." repeat the strip. | Drop the docked line; keep it in the separate Tools window. The banner and the Preferences message stay where they are and are announced without going to the strip.                                                                                   |
+| D2  | The docked tools status line, the recovery banner, and "Preferences saved." repeat the strip. | Drop the docked line; keep it in the separate Tools window. The banner stays where it is and is announced without going to the strip. "Preferences saved." goes to the strip and nowhere else (amended 2027-01-02, below).                                                                                   |
 | D3  | The strip can keep an error that is no longer true.                                           | Running a command again clears the error it left. A rejected character's error clears when the field is next edited.                                                                                                                                   |
 | D4  | Removing toasts loses the advice to check that Kannel is running.                             | The advice joins the failure message. The design lead words it with the rest of the status copy.                                                                                                                                                       |
 | D5  | Slice 1 breaks the native test driver.                                                        | Update it in slice 1 and run the native lane once before slice 1 closes. The owner starts that run.                                                                                                                                                    |
@@ -618,6 +645,23 @@ collapsed rail does on failure; Back and the right softkey; what the trace shows
 not measured; what Fit can deliver; what the route chip changes; what a History entry is; launch
 precedence; form posts and **Open over network**; what is saved; the Options list; and which
 strip messages persist.
+
+Amended 2027-01-02 by the design lead after the slice 1 QA pass: an answer to the user's own action is
+always shown; only events are held back by a more important message. Reason: with a message standing,
+the old rule left the answers to OK on a captured link, Back with no history, Reset, and Edit address
+visible nowhere. The rule is in [Status strip](#status-strip). D1 follows it: beside "Failed", the strip
+shows the latest answer since the failure, if there has been one. Two rulings followed the same day,
+after the review of that change. When one action produces two answers, the more important of the two
+stands. And a result is late only when a later action of the user's has already posted something, not
+when one has merely begun, so an answer is shown if no later action has been answered yet. The rule for the
+keyboard focus in [Accessibility](#accessibility) dates from the same day and the same QA pass.
+
+Amended 2027-01-02 by the design lead after the whole-branch review of slice 1: "Preferences saved." goes to the
+strip, as the answer to Reset Preferences does, and the line beside the Save button is gone. D2 had kept it there.
+Reason: after Enter in a Preferences field the line was below the fold at 1024×768 and 880×640, and it still stood
+there when a later save had failed.
+The rule for the keyboard focus in [Accessibility](#accessibility) was written more widely than it can hold. It now
+says "after any command" and names what it leaves out.
 
 ## Corrections to the deck
 

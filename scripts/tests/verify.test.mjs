@@ -80,6 +80,32 @@ test('browser frontend changes always select the real Chromium Waves story gate'
   );
 });
 
+// A unit test of the frontend holds the message catalog to this table.
+test('a change to the status copy table selects the browser lane, and other documents do not', () => {
+  const selects = (path) => byId(buildPlan('change', [path]), 'browser').selected;
+  assert.equal(selects('docs/waves/BENCH_STATUS_COPY.md'), true);
+  assert.equal(selects('docs/waves/BENCH_DELIVERY_PLAN.md'), false);
+});
+
+test('browser changes run every Waves web test', () => {
+  const plan = buildPlan('change', ['browser/frontend/src/app/browser-controller.ts']);
+  const web = byId(plan, 'browser').commands.find((command) => command.label === 'web tests');
+  assert.deepEqual(web?.args, ['--dir', 'browser/frontend', 'run', 'test:web']);
+});
+
+test('browser changes run the Waves Bombadil suites', () => {
+  const plan = buildPlan('change', ['browser/frontend/src/app/browser-controller.ts']);
+  const bombadil = byId(plan, 'browser').commands.find((command) => command.label === 'bombadil');
+  assert.deepEqual(bombadil?.args, [
+    '--dir',
+    'browser/frontend',
+    'run',
+    'test:bombadil',
+    '--suite',
+    'all'
+  ]);
+});
+
 test('change selects Go origin checks for WML server changes', () => {
   const lane = byId(buildPlan('change', ['wml-server/internal/origin/app.go']), 'wml-server');
   assert.equal(lane.selected, true);

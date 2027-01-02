@@ -61,13 +61,13 @@ export const ENGINE_DEBUG_EVENT_GROUPS: ReadonlyArray<{
 const ERROR_MESSAGES: Record<EngineDebugErrorCode, string> = {
   DEBUG_DISABLED:
     'The local host policy is disabled. Set WAVES_ENGINE_DEBUG_POLICY=enabled before launch.',
-  UNSUPPORTED_PROTOCOL_VERSION: 'The host does not support Inspector protocol version 1.',
-  SESSION_LIMIT_REACHED: 'Another local Inspector session is already open. Close it and try again.',
-  SESSION_NOT_FOUND: 'The Inspector session expired. Start a new local session.',
+  UNSUPPORTED_PROTOCOL_VERSION: 'The host does not support Events protocol version 1.',
+  SESSION_LIMIT_REACHED: 'Another local Events session is already open. Close it and try again.',
+  SESSION_NOT_FOUND: 'The Events session expired. Start a new local session.',
   INVALID_CURSOR: 'The event cursor was rejected. Start a new local session.',
-  INVALID_REQUEST: 'The bounded Inspector request was rejected.',
+  INVALID_REQUEST: 'The bounded Events request was rejected.',
   DEBUG_SOURCE_UNAVAILABLE: 'The engine diagnostic source is temporarily unavailable.',
-  INTERNAL_ERROR: 'The Inspector stopped after a sanitized host error.'
+  INTERNAL_ERROR: 'Events stopped after a sanitized host error.'
 };
 
 const phaseStatus = (
@@ -86,7 +86,7 @@ const phaseStatus = (
     case 'active':
       return {
         label: 'Capturing',
-        detail: 'Read-only polling is active while an Inspector surface is visible.'
+        detail: 'Read-only polling is active while the Events tab is visible.'
       };
     case 'closing':
       return { label: 'Stopping', detail: 'Polling is stopped and the local session is closing.' };
