@@ -80,7 +80,7 @@ mod generated {
 
     /// What the fixed seed must come across, and how often, for the tests to be worth
     /// running. Each limit is about a third of what it was when the line was written.
-    const SITUATIONS: [(&str, u32); 37] = [
+    const SITUATIONS: [(&str, u32); 46] = [
         ("OK accept done", 40),
         ("OK accept refused", 15),
         ("OK on a hidden item", 15),
@@ -88,6 +88,13 @@ mod generated {
         ("softkey accept refused", 7),
         ("template softkey", 60),
         ("leaving a field refused", 60),
+        ("Up", 160),
+        ("Down", 300),
+        ("click", 80),
+        ("wheel", 30),
+        ("opened", 25),
+        ("closed", 7),
+        ("cancelled", 9),
         ("typed", 15),
         ("picked", 5),
         ("timer ran its task", 5),
@@ -110,6 +117,8 @@ mod generated {
         ("timer", 300),
         ("label", 800),
         ("idle softkey", 250),
+        ("text", 800),
+        ("select", 700),
         ("variable in text", 350),
         ("line break", 250),
         ("tall link", 130),

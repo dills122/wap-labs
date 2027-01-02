@@ -208,6 +208,7 @@ impl<'d> Model<'d> {
         ];
         for inline in card.paras.iter().flatten() {
             match inline {
+                Inline::Text(_) => parts.push((true, "text")),
                 Inline::Var(_) => parts.push((true, "variable in text")),
                 Inline::Lines(count) => parts.push((*count > 1, "line break")),
                 Inline::Link { words, .. } => parts.push((*words > 100, "tall link")),
@@ -218,7 +219,7 @@ impl<'d> Model<'d> {
                     (input.default.is_some(), "default value"),
                     (input.max_len.is_some(), "length limit"),
                 ]),
-                Inline::Text(_) | Inline::Select { .. } => {}
+                Inline::Select { .. } => parts.push((true, "select")),
             }
         }
         let parts = parts.into_iter().filter(|(holds, _)| *holds);
@@ -350,7 +351,8 @@ impl<'d> Model<'d> {
         }
         let outcome = self.run(task);
         if matches!(outcome, Err(Refused::Empty(_))) {
-            // `C5-13` gives this refusal a code.
+            // `C5-13`, which `docs/waves/BENCH_ENGINE_FOLLOWUPS_PLAN.md` reserves, gives this
+            // refusal a code.
             self.failure = None;
         }
         outcome
@@ -456,7 +458,7 @@ impl<'d> Model<'d> {
                     self.shows = Some(Edge::Last);
                     let name = var(input.var);
                     return Err(if draft.is_empty() {
-                        // No code, until `C5-13`.
+                        // No code, until the same ticket.
                         Refused::Empty(name)
                     } else {
                         self.failure = Some(FORMAT_REJECTED);

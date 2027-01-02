@@ -336,6 +336,19 @@ fn situations(
             "template softkey",
             softkey.is_some_and(|action| action.source == EngineAffordanceSource::TemplateDo),
         ),
+        ("Up", step == Step::Up),
+        ("Down", step == Step::Down),
+        (
+            "click",
+            matches!(step, Step::Click(_)) && !was.hit_regions.is_empty(),
+        ),
+        (
+            "wheel",
+            matches!(step, Step::Wheel(_)) && max_offset(&was.viewport) > 0,
+        ),
+        ("opened", step == Step::Open && after.edit.is_some()),
+        ("closed", step == Step::Close && before.edit.is_some()),
+        ("cancelled", step == Step::Cancel && before.edit.is_some()),
         (
             "typed",
             matches!(step, Step::Type(_)) && matches!(before.edit, Some(Edit::Input(_))),
