@@ -17,10 +17,10 @@ use crate::rules::{
 };
 use crate::scroll::{check_press, check_sweep, draw, map, position, Map, Page, Press};
 
-const URL: &str = "https://example.test/deck.wml";
+pub const URL: &str = "https://example.test/deck.wml";
 /// Where `Task::External` leads from there.
 pub const AWAY: &str = "https://example.test/away";
-const MEDIA: &str = "text/vnd.wap.wml";
+pub const MEDIA: &str = "text/vnd.wap.wml";
 
 /// A deck, a display width, and what the user and the clock do.
 #[derive(Clone, Debug, PartialEq, Eq)]

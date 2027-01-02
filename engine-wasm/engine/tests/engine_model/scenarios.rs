@@ -110,6 +110,7 @@ fn softkey(kind: SoftkeyKind, task: Task) -> deck::Softkey {
     deck::Softkey {
         kind,
         named: false,
+        label: None,
         task,
     }
 }

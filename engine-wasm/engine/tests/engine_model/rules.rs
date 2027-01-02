@@ -5,13 +5,15 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 
 use wavenav_engine::{
+    EngineAffordance, EngineAffordanceSource, EngineControlAssociation, EngineFocusTargetKind,
     EngineFrameSegment, EngineHitRegion, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
-    EngineSelectionState, EngineViewport, WmlEngine,
+    EngineSelectionState, EngineViewport, ScriptNavigationMethodLiteral,
+    ScriptNavigationRequestIntentLiteral, ScriptNavigationRequestPolicyLiteral, WmlEngine,
 };
 
 use crate::deck::{option_value, select_var, var, SoftkeyKind, VARS};
-use crate::driver::{dispatch, Step, AWAY};
-use crate::model::{Edit, Model};
+use crate::driver::{dispatch, Step, AWAY, MEDIA, URL};
+use crate::model::{Edit, Item, Model};
 
 pub fn ensure(holds: bool, message: impl FnOnce() -> String) -> Result<(), String> {
     if holds {
@@ -289,6 +291,8 @@ pub fn check_model(
 ) -> Result<(), String> {
     same("card", &frame.card.id, &card_id(model.card))?;
     same("title", &frame.card.title, &model.title())?;
+    let deck = (&*frame.deck.base_url, &*frame.deck.content_type);
+    same("deck", deck, (URL, MEDIA))?;
     let focus = (!model.items().is_empty()).then_some(model.focus);
     same("focus", focus_index(frame), focus)?;
     same("pushes", engine.history_push_sequence(), model.pushes)?;
@@ -296,6 +300,9 @@ pub fn check_model(
 
     let request = model.external.then(|| AWAY.to_string());
     same("request", engine.external_navigation_intent(), request)?;
+    let policy = model.external.then(plain_request);
+    let found = engine.external_navigation_request_policy();
+    same_lines("request policy", found, policy)?;
 
     let failure = engine.last_runtime_failure_code();
     same("failure code", failure.as_deref(), model.failure)?;
@@ -305,38 +312,180 @@ pub fn check_model(
         message.is_some(),
         model.failure.is_some(),
     )?;
+    let back = engine.last_back_navigation_handled();
+    same(
+        "whether the last Back did anything",
+        back,
+        model.back_handled,
+    )?;
+
     for name in all_vars() {
         let expected = model.vars.get(&name).cloned();
         same(&format!("variable {name}"), engine.get_var(name), expected)?;
     }
+    check_fields(model, engine, frame)?;
 
-    let (draft, choice) = match &model.edit {
+    let actions: Vec<_> = frame
+        .affordances
+        .iter()
+        .cloned()
+        .map(|action| match action.do_name {
+            Some(_) => action,
+            // Where the text of an item wraps does not matter.
+            None => EngineAffordance {
+                label: action.label.split_whitespace().collect(),
+                ..action
+            },
+        })
+        .collect();
+    same_lines("actions", actions, actions_of(model))?;
+    let back = !model.history.is_empty() || has_prev_softkey(model);
+    same("whether Back is offered", frame.back_available, back)
+}
+
+/// What the host reads about the focused item and the open field.
+fn check_fields(
+    model: &Model,
+    engine: &WmlEngine,
+    frame: &EnginePresentationFrame,
+) -> Result<(), String> {
+    let (draft, option) = match &model.edit {
         Some(Edit::Input(draft)) => (Some(draft.clone()), None),
         Some(Edit::Select(option)) => (None, Some(option_value(*option))),
         None => (None, None),
     };
-    same("draft", engine.focused_input_edit_value(), draft)?;
-    same("choice", engine.focused_select_edit_value(), choice)?;
-    let editing = matches!(
-        frame.selection,
-        EngineSelectionState::Input { editing: true, .. }
-            | EngineSelectionState::Select { editing: true, .. }
-    );
-    same("whether a field is open", editing, model.edit.is_some())?;
+    let items = model.items();
+    let kind = |index: usize| match &items[index] {
+        Item::Link { .. } => EngineFocusTargetKind::Link,
+        Item::Input(_) => EngineFocusTargetKind::Input,
+        Item::Select { .. } => EngineFocusTargetKind::Select,
+    };
+    for region in &frame.hit_regions {
+        let expected = kind(item_of(&region.action_id)?);
+        same("kind of a region", region.target_kind, expected)?;
+    }
+    if let Some(focus) = &frame.focus {
+        same("kind of the focus", focus.target_kind, kind(model.focus))?;
+    }
 
-    let offered: Vec<_> = frame
-        .affordances
-        .iter()
-        .filter_map(|action| Some((action.do_name.as_deref()?, action.do_type.as_deref()?)))
-        .collect();
-    let softkeys = model.softkeys();
-    let expected: Vec<_> = softkeys
-        .iter()
-        .map(|offered| (&*offered.name, offered.softkey.kind.type_name()))
-        .collect();
-    same("softkeys", offered, expected)?;
-    let back = !model.history.is_empty() || has_prev_softkey(model);
-    same("whether Back is offered", frame.back_available, back)
+    let selection = match items.get(model.focus) {
+        None | Some(Item::Link { .. }) => EngineSelectionState::None,
+        Some(Item::Input(input)) => {
+            // The engine numbers the inputs of a card that share a name.
+            let shares =
+                |item: &&Item| matches!(item, Item::Input(other) if other.var == input.var);
+            let control_id = match items[..model.focus].iter().filter(shares).count() {
+                0 => var(input.var),
+                earlier => format!("{}#{}", var(input.var), earlier + 1),
+            };
+            EngineSelectionState::Input {
+                control_id,
+                name: var(input.var),
+                private_input: false,
+                editing: draft.is_some(),
+            }
+        }
+        Some(Item::Select { var, .. }) => EngineSelectionState::Select {
+            control_id: var.clone(),
+            editing: option.is_some(),
+            value: option.clone(),
+        },
+    };
+    same("selection", &frame.selection, &selection)?;
+
+    let (input, select) = match selection {
+        EngineSelectionState::Input { name, .. } => (Some(name), None),
+        EngineSelectionState::Select { control_id, .. } => (None, Some(control_id)),
+        EngineSelectionState::None => (None, None),
+    };
+    let input = input.filter(|_| draft.is_some());
+    let select = select.filter(|_| option.is_some());
+    same(
+        "name of the open input",
+        engine.focused_input_edit_name(),
+        input,
+    )?;
+    same(
+        "name of the open select",
+        engine.focused_select_edit_name(),
+        select,
+    )?;
+    same("draft", engine.focused_input_edit_value(), draft)?;
+    same("choice", engine.focused_select_edit_value(), option)
+}
+
+/// What the keys and buttons of a phone would offer: the focused item, the softkeys, and
+/// Back if no softkey is for that.
+fn actions_of(model: &Model) -> Vec<EngineAffordance> {
+    let action = |id: String, label: String, source, control| EngineAffordance {
+        action_id: id,
+        label,
+        enabled: true,
+        source,
+        control,
+        do_name: None,
+        do_type: None,
+    };
+    let mut actions = Vec::new();
+    if let Some(item) = model.focused() {
+        let source = match item {
+            Item::Link { .. } => EngineAffordanceSource::FocusedLink,
+            Item::Input(_) => EngineAffordanceSource::FocusedInput,
+            Item::Select { .. } => EngineAffordanceSource::FocusedSelect,
+        };
+        let text = model.item_text(model.focus, &item);
+        let label = text.split_whitespace().collect();
+        let id = format!("focus:{}", model.focus);
+        actions.push(action(id, label, source, EngineControlAssociation::Primary));
+    }
+    for offered in model.softkeys() {
+        let (softkey, name) = (offered.softkey, offered.name);
+        let source = if offered.from_template {
+            EngineAffordanceSource::TemplateDo
+        } else {
+            EngineAffordanceSource::CardDo
+        };
+        // OK belongs to the focused item, or else to the first accept softkey.
+        let has_primary = actions
+            .iter()
+            .any(|action| action.control == EngineControlAssociation::Primary);
+        let control = match softkey.kind {
+            SoftkeyKind::Prev => EngineControlAssociation::Back,
+            SoftkeyKind::Accept if !has_primary => EngineControlAssociation::Primary,
+            _ => EngineControlAssociation::Task,
+        };
+        actions.push(EngineAffordance {
+            do_name: Some(name.clone()),
+            do_type: Some(softkey.kind.type_name().to_string()),
+            ..action(format!("do:{name}"), model.label(softkey), source, control)
+        });
+    }
+    if !model.history.is_empty() && !has_prev_softkey(model) {
+        actions.push(action(
+            "history:back".to_string(),
+            "Back".to_string(),
+            EngineAffordanceSource::History,
+            EngineControlAssociation::Back,
+        ));
+    }
+    actions
+}
+
+/// How the host should load what `Task::External` asks for.
+fn plain_request() -> ScriptNavigationRequestPolicyLiteral {
+    ScriptNavigationRequestPolicyLiteral {
+        cache_control: None,
+        referer_url: None,
+        post_context: None,
+        request_intent: Some(ScriptNavigationRequestIntentLiteral {
+            method: ScriptNavigationMethodLiteral::Get,
+            enctype: "application/x-www-form-urlencoded".to_string(),
+            send_referer: false,
+            accept_charset: None,
+            same_deck: false,
+            post_fields: Vec::new(),
+        }),
+    }
 }
 
 /// Invariant 11, on a copy: Back retraces the cards visited, and then there are no

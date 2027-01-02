@@ -22,6 +22,7 @@ pub struct Card {
     pub on_backward: Option<Task>,
 }
 
+/// The title of a card or the label of a softkey.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Title {
     /// This many words.
@@ -77,6 +78,7 @@ pub struct Softkey {
     pub kind: SoftkeyKind,
     /// Whether it has a name of its own. Otherwise it goes by its type.
     pub named: bool,
+    pub label: Option<Title>,
     pub task: Task,
 }
 
@@ -262,8 +264,9 @@ fn dos_wml(list: &[Softkey], cards: usize) -> String {
             } else {
                 format!(r#" name="{name}""#)
             };
+            let label = title_wml("label", softkey.label.as_ref());
             let task = softkey.task.to_wml(cards);
-            format!(r#"<do type="{type_name}"{name}>{task}</do>"#)
+            format!(r#"<do type="{type_name}"{name}{label}>{task}</do>"#)
         })
         .collect()
 }

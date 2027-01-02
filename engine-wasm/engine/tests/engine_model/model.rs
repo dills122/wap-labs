@@ -61,6 +61,8 @@ pub enum Edit {
 pub struct Offered<'d> {
     pub name: String,
     pub softkey: &'d Softkey,
+    /// Whether the template has it, and not the card.
+    pub from_template: bool,
 }
 
 #[derive(Clone)]
@@ -82,6 +84,8 @@ pub struct Model<'d> {
     pub shows: Option<Edge>,
     /// The code that the host reads after a failure, until the next input clears it.
     pub failure: Option<&'static str>,
+    /// Whether the last Back did anything. Other input leaves it alone.
+    pub back_handled: bool,
     pub vars: HashMap<String, String>,
     /// What each input and select holds, by card and item. Two inputs can share a
     /// variable, and only one of them may allow its value.
@@ -109,6 +113,7 @@ impl<'d> Model<'d> {
             edit: None,
             shows: None,
             failure: None,
+            back_handled: false,
             vars: HashMap::new(),
             inputs: HashMap::new(),
             picks: HashMap::new(),
@@ -134,6 +139,13 @@ impl<'d> Model<'d> {
 
     fn variable(&self, name: String) -> String {
         self.vars.get(&name).cloned().unwrap_or_default()
+    }
+
+    /// The label of a softkey, or its type if that leaves it empty.
+    pub fn label(&self, softkey: &Softkey) -> String {
+        let label = softkey.label.as_ref().map(|label| self.fill_in(label));
+        let label = label.filter(|label| !label.is_empty());
+        label.unwrap_or_else(|| softkey.kind.type_name().to_string())
     }
 
     /// What the card says now, with its variables, the open draft, and the open choice.
@@ -167,7 +179,7 @@ impl<'d> Model<'d> {
     }
 
     /// The draft and the choice count before they are committed.
-    fn item_text(&self, index: usize, item: &Item) -> String {
+    pub fn item_text(&self, index: usize, item: &Item) -> String {
         let at = (self.card, index);
         let edit = self.edit.as_ref().filter(|_| index == self.focus);
         match (item, edit) {
@@ -213,9 +225,16 @@ impl<'d> Model<'d> {
         let own = named_softkeys(&self.card().dos);
         let mut added = named_softkeys(&self.deck.template);
         added.retain(|(name, _)| !own.iter().any(|(own, _)| own == name));
+        let offered = |from_template| {
+            move |(name, softkey)| Offered {
+                name,
+                softkey,
+                from_template,
+            }
+        };
         own.into_iter()
-            .chain(added)
-            .map(|(name, softkey)| Offered { name, softkey })
+            .map(offered(false))
+            .chain(added.into_iter().map(offered(true)))
             .filter(|offered| offered.softkey.task != Task::Noop)
             .collect()
     }
@@ -312,11 +331,14 @@ impl<'d> Model<'d> {
     /// Whether there was anything to do. A `prev` softkey counts even if its task
     /// fails, unless the task is to go back.
     pub fn back(&mut self) -> bool {
-        let Some(task) = self.task_of(SoftkeyKind::Prev) else {
-            return self.go_back();
+        self.back_handled = match self.task_of(SoftkeyKind::Prev) {
+            None => self.go_back(),
+            Some(task) => {
+                let anywhere = !self.history.is_empty();
+                self.run(task).is_err() || task != Task::Prev || anywhere
+            }
         };
-        let anywhere = !self.history.is_empty();
-        self.run(task).is_err() || task != Task::Prev || anywhere
+        self.back_handled
     }
 
     pub fn tick(&mut self, ms: u32) -> Outcome {

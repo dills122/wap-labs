@@ -128,6 +128,7 @@ fn softkey(a: u8, b: u8, c: u8) -> Softkey {
             _ => SoftkeyKind::Help,
         },
         named: a / 8 % 2 == 1,
+        label: (a / 16 % 2 == 1).then(|| title(c / 5, b / 10)),
         task: task(b, c),
     }
 }
