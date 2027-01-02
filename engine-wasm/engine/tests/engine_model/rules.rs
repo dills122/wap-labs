@@ -1,0 +1,221 @@
+//! What must hold after any input, whatever the deck. Each check says what it
+//! found, and the driver adds the step and the deck.
+
+use std::collections::HashSet;
+use std::fmt::Debug;
+
+use wavenav_engine::{
+    EngineFrameSegment, EngineInputEvent, EnginePresentationFrame, EngineViewport, WmlEngine,
+};
+
+use crate::deck::{select_var, var, VARS};
+use crate::driver::{dispatch, Step};
+
+pub fn ensure(holds: bool, message: impl FnOnce() -> String) -> Result<(), String> {
+    if holds {
+        Ok(())
+    } else {
+        Err(message())
+    }
+}
+
+pub fn same<T: Debug + PartialEq>(what: &str, found: T, expected: T) -> Result<(), String> {
+    ensure(found == expected, || {
+        format!("{what}: found {found:?}, expected {expected:?}")
+    })
+}
+
+/// Like [`same`], for values too long to print. Names the first line that differs,
+/// except the frame id, which differs whenever anything does.
+pub fn same_lines<T: Debug + PartialEq>(what: &str, found: T, expected: T) -> Result<(), String> {
+    ensure(found == expected, || {
+        let (found, expected) = (format!("{found:#?}"), format!("{expected:#?}"));
+        let differs = found
+            .lines()
+            .zip(expected.lines())
+            .find(|(a, b)| a != b && !a.contains("frame_id"));
+        let (found, expected) = differs.unwrap_or(("more or less", "the other"));
+        format!(
+            "{what}: found {}, expected {}",
+            found.trim(),
+            expected.trim()
+        )
+    })
+}
+
+/// What a host can read, apart from the trace and the failure code.
+#[derive(Debug, PartialEq)]
+pub struct Observed {
+    frame: EnginePresentationFrame,
+    vars: Vec<Option<String>>,
+    draft: Option<String>,
+    choice: Option<String>,
+    request: Option<String>,
+    pushes: u32,
+    timer_ms: Option<u32>,
+}
+
+pub fn observe(engine: &WmlEngine) -> Result<Observed, String> {
+    Ok(Observed {
+        frame: engine.render_frame().map_err(|error| error.to_string())?,
+        vars: all_vars().map(|name| engine.get_var(name)).collect(),
+        draft: engine.focused_input_edit_value(),
+        choice: engine.focused_select_edit_value(),
+        request: engine.external_navigation_intent(),
+        pushes: engine.history_push_sequence(),
+        timer_ms: engine.next_timer_wakeup_ms(),
+    })
+}
+
+/// Every variable that a generated deck can set. A card has at most 20 selects.
+pub fn all_vars() -> impl Iterator<Item = String> {
+    (0..VARS)
+        .map(var)
+        .chain((0..20).map(|nth| select_var(0, nth)))
+}
+
+/// One line per entry. The entries themselves cannot be compared.
+pub fn trace(engine: &WmlEngine) -> Vec<String> {
+    let entries = engine.trace_entries();
+    entries.iter().map(|entry| format!("{entry:?}")).collect()
+}
+
+/// Whether an item has focus and none of its rows is on the display.
+pub fn hidden(frame: &EnginePresentationFrame) -> bool {
+    frame.focus.as_ref().is_some_and(|focus| {
+        !frame
+            .hit_regions
+            .iter()
+            .any(|region| region.action_id == focus.focus_id)
+    })
+}
+
+/// How far the card can be scrolled.
+fn max_offset(viewport: &EngineViewport) -> u32 {
+    viewport.content_rows.saturating_sub(viewport.rows)
+}
+
+/// Invariants 3 to 6, and the second half of 1: any state can be drawn.
+pub fn check_frame(engine: &WmlEngine) -> Result<EnginePresentationFrame, String> {
+    let frame = engine.render_frame().map_err(|error| error.to_string())?;
+    let view = &frame.viewport;
+
+    ensure(
+        frame
+            .rows
+            .windows(2)
+            .all(|pair| pair[0].index < pair[1].index)
+            && frame.rows.iter().all(|row| row.index < view.rows),
+        || {
+            let rows: Vec<_> = frame.rows.iter().map(|row| row.index).collect();
+            format!("rows {rows:?} on a display of {}", view.rows)
+        },
+    )?;
+    for region in &frame.hit_regions {
+        ensure(
+            region.y + region.height <= view.rows && region.x + region.width <= view.cols,
+            || format!("{region:?} is outside {view:?}"),
+        )?;
+    }
+    ensure(view.offset_row <= max_offset(view), || {
+        format!("{view:?} is past the end of the card")
+    })?;
+
+    let focus_id = frame.focus.as_ref().map(|focus| focus.focus_id.as_str());
+    for segment in frame.rows.iter().flat_map(|row| &row.segments) {
+        if let EngineFrameSegment::Focusable {
+            focus_id: id,
+            focused,
+            ..
+        } = segment
+        {
+            ensure(*focused == (Some(id.as_str()) == focus_id), || {
+                format!("focus is {focus_id:?}, but {segment:?}")
+            })?;
+        }
+    }
+    let item_actions: Vec<_> = frame
+        .affordances
+        .iter()
+        .map(|action| action.action_id.as_str())
+        .filter(|id| id.starts_with("focus:"))
+        .collect();
+    same(
+        "actions of the focused item",
+        item_actions,
+        Vec::from_iter(focus_id),
+    )?;
+    ensure(focus_id.is_some() || frame.hit_regions.is_empty(), || {
+        "the card has an item, and none has focus".to_string()
+    })?;
+
+    let mut ids = HashSet::new();
+    for action in &frame.affordances {
+        ensure(ids.insert(&action.action_id), || {
+            format!("two actions are called {}", action.action_id)
+        })?;
+    }
+    Ok(frame)
+}
+
+/// Invariants 8 and 9.
+pub fn check_step(
+    step: Step,
+    before: &WmlEngine,
+    was: &EnginePresentationFrame,
+    after: &WmlEngine,
+    now: &EnginePresentationFrame,
+) -> Result<(), String> {
+    if let Step::Wheel(delta) = step {
+        let offset = i64::from(was.viewport.offset_row) + i64::from(delta);
+        let expected = offset.clamp(0, max_offset(&was.viewport).into());
+        same("offset", i64::from(now.viewport.offset_row), expected)?;
+        same("focus", &now.focus, &was.focus)?;
+    }
+    let entered_card = after.history_push_sequence() > before.history_push_sequence()
+        || after.browser_context_epoch() > before.browser_context_epoch();
+    if entered_card {
+        check_arrival(now)?;
+    }
+    Ok(())
+}
+
+/// A card that was just entered shows its first row and focuses its first item.
+pub fn check_arrival(frame: &EnginePresentationFrame) -> Result<(), String> {
+    same("offset on arrival", frame.viewport.offset_row, 0)?;
+    let focus = frame.focus.as_ref().map_or(0, |focus| focus.index);
+    same("focus on arrival", focus, 0)
+}
+
+/// Invariant 7. The failure code is not compared, because it belongs to the last
+/// input, and every input clears it.
+pub fn check_stale(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<(), String> {
+    let frame_id = format!("{}-old", now.frame_id);
+    let scroll = EngineInputEvent::Scroll {
+        frame_id: frame_id.clone(),
+        delta_rows: if now.viewport.offset_row == 0 { 1 } else { -1 },
+    };
+    let click = now
+        .hit_regions
+        .last()
+        .map(|region| EngineInputEvent::Click {
+            frame_id: frame_id.clone(),
+            x: region.x,
+            y: region.y,
+        });
+    let activate = now
+        .affordances
+        .last()
+        .map(|action| EngineInputEvent::ActivateAction {
+            frame_id,
+            action_id: action.action_id.clone(),
+        });
+    for event in [Some(scroll), click, activate].into_iter().flatten() {
+        let mut copy = engine.clone();
+        let result = dispatch(&mut copy, event.clone());
+        ensure(result.is_err(), || format!("{event:?} was not refused"))?;
+        same_lines("after an old frame", observe(&copy)?, observe(engine)?)?;
+        same_lines("after an old frame", trace(&copy), trace(engine))?;
+    }
+    Ok(())
+}

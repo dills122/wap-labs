@@ -11,6 +11,7 @@
 mod deck;
 mod decode;
 mod driver;
+mod rules;
 
 /// Everything that uses `proptest`, which is not built for WASM.
 #[cfg(not(target_arch = "wasm32"))]
@@ -23,7 +24,8 @@ mod generated {
     use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
 
     use crate::decode::{decode, Record};
-    use crate::driver::{load, Scenario, Seen};
+    use crate::driver::{load, run, Scenario, Seen};
+    use crate::rules::same;
 
     /// `PROPTEST_RNG_SEED` and `PROPTEST_CASES`, when set, win. There is no file of
     /// failing seeds: a seed means something else as soon as the generator changes.
@@ -49,9 +51,7 @@ mod generated {
         let seen = RefCell::new(Seen::new());
         let scenarios = vec(any::<Record>(), 0..80).prop_map(move |records| decode(&records, wild));
         let result = TestRunner::new(config(cases)).run(&scenarios, |scenario| {
-            rule(&scenario, &mut seen.borrow_mut()).map_err(|error| {
-                TestCaseError::fail(format!("{error}\n{}\n", scenario.deck.to_wml()))
-            })
+            rule(&scenario, &mut seen.borrow_mut()).map_err(TestCaseError::fail)
         });
         if let Err(error) = result {
             panic!("{error}");
@@ -62,14 +62,16 @@ mod generated {
     #[test]
     fn every_generated_deck_loads() {
         fn loads(scenario: &Scenario, _: &mut Seen) -> Result<(), String> {
-            let diagnostics = load(scenario)?.last_wml_load_diagnostics();
-            if diagnostics.is_empty() {
-                Ok(())
-            } else {
-                Err(format!("{diagnostics:?}"))
-            }
+            let diagnostics = load(scenario).map(|engine| engine.last_wml_load_diagnostics());
+            same("diagnostics", diagnostics, Ok(Vec::new()))
+                .map_err(|error| format!("{error}\n{}", scenario.deck.to_wml()))
         }
         check(false, 256, loads);
         check(true, 256, loads);
+    }
+
+    #[test]
+    fn engine_keeps_the_frame_rules() {
+        check(true, 128, run);
     }
 }
