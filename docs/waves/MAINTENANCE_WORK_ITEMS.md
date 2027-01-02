@@ -558,6 +558,30 @@ Completed maintenance tickets are archived in:
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). Deferred from Bench slice 1 Task 13, which does not restyle the handset.
 
+### M1-33 A script's alert hides the link that the same script captured (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3` until Waves fetches scripts. Do it with the change that does.
+3. `Files`:
+- `browser/frontend/src/app/browser-controller.ts` (`applyEngineMutation`, `handleExternalIntentInLocalMode`)
+- `browser/frontend/src/app/browser-presenter.ts` (`announceScriptDialogRequests`)
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+4. `Finding`:
+- In Bundled, one OK can run a script that raises an alert and then follows a link out of the deck. That one action has two answers. The strip keeps the more important one, which is the alert.
+- So `Link to … captured, not fetched.` is posted and never shown. Pressing OK again posts nothing: the alert is a repeat (`C5-14`), and a script link is not taken for a link that was run again. After another message has replaced the alert, OK looks dead.
+- Users cannot reach this today, because Waves fetches no scripts and every script link fails.
+- Reproduced on the real page by the review of Bench slice 1's first fix wave. Give the page's engine a script with `registerScripts` from `browser/frontend/e2e/web/story-page.mjs`, with these bytes: `[0x03, 2, ...'hi', 0x20, 0x05, 1, 0x03, n, ...url, 0x20, 0x03, 1, 0x00]`, which is an alert and then `WMLBrowser.go(url)`. Open `<a href="script:both.wmlsc">Run</a>` as pasted WML and press OK.
+5. `Build`:
+- Join the two messages into one, as several alerts in one frame already are, at the level of the more important.
+6. `Tests`:
+- A web test of the steps above: both halves can be read after one OK, and again after the Library was opened and closed.
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- One OK on such a link shows the alert and that the link was captured.
+- A second OK is answered too.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). The second OK depends on `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`
