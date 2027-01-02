@@ -290,8 +290,16 @@ One line along the bottom, always filled in.
   only errors. Failures use the failure colour and an icon and always include words.
 - Key echoes such as "Keyboard: down" are no longer status messages. They go to the Timeline
   only.
-- A warning, an error, or a script message stays until the next navigation or a message of the
-  same or higher importance. A routine message never replaces one.
+- An answer to the user's own action is always shown, whatever stands on the strip. An answer is
+  what a key, a click, a menu command, or a shortcut comes to, and includes what is posted while that
+  action runs, such as an alert from a script that it started or the result of the load it asked for.
+- Any other message is an event: a timer ran out, a start-up or background check finished, or an
+  earlier action finished after the user had done something else. An event is shown only if nothing
+  more important stands. It replaces a message of the same or a lower importance.
+- When one action has two answers, such as a deck's alert and the news that the deck opened, the more
+  important one is shown.
+- A message stays until the next navigation, until another message takes its place, or until D3
+  under [Answers to the delivery plan](#answers-to-the-delivery-plan) takes it back.
 - Right: a readout of profile, columns, and scale, for example `Class C · 20 cols · 2×`. It is
   a button that opens Preferences at Display.
 
@@ -618,6 +626,12 @@ collapsed rail does on failure; Back and the right softkey; what the trace shows
 not measured; what Fit can deliver; what the route chip changes; what a History entry is; launch
 precedence; form posts and **Open over network**; what is saved; the Options list; and which
 strip messages persist.
+
+Amended 2027-01-02 by the design lead after the slice 1 QA pass: an answer to the user's own action is
+always shown; only events are held back by a more important message. Reason: with a message standing,
+the old rule left the answers to OK on a captured link, Back with no history, Reset, and Edit address
+visible nowhere. The rule is in [Status strip](#status-strip). D1 follows it: beside "Failed", the strip
+shows the latest answer since the failure, if there has been one.
 
 ## Corrections to the deck
 

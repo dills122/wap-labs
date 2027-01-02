@@ -443,13 +443,23 @@ window, as `openWindow` already does for an existing window.
 
 ```ts
 export type StripLevel = 'routine' | 'notice' | 'error';
-export const postStripMessage = (current: StripMessage | null, next: StripMessage): StripMessage =>
-  current && rank(next.level) < rank(current.level) ? current : next;
+export type UserAction = number;
+export type StripCause = UserAction | 'event';
+export const postStripMessage = (
+  { message, latestAction }: Pick<StripState, 'message' | 'latestAction'>,
+  next: StripMessage
+): StripMessage;
 ```
 
+Every message carries its cause. `BrowserPresenter.startAction()` numbers each thing that the user does, and
+whatever comes of it is posted with that number. A message that nobody asked for is posted as `'event'`. So
+whether a message is an answer never depends on what happens to be running when it arrives. A message is
+shown if it answers the latest action and the one that stands does not, or if it ranks at least as high as
+the one that stands.
+
 `notice` covers warnings and script messages. A message clears when a load begins, and when a frame
-arrives with a different card, before that frame's own script messages are posted. `setStatus(message,
-level?)` keeps its signature for existing callers; the default level comes from `inferStatusTone`.
+arrives with a different card, before that frame's own script messages are posted. Callers use
+`setStatus(cause, message, level?, source?)`; the default level comes from `inferStatusTone`.
 Every toast caller becomes a `setStatus` call with a level. Several script dialogs in one frame are
 joined into one message.
 

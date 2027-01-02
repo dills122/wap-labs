@@ -21,7 +21,7 @@ import {
 } from '../components/engine-debug-inspector';
 import { LibraryPreferencesController } from './library-preferences-controller';
 import { SessionRecoveryController } from './session-recovery-controller';
-import type { StripLevel } from './strip/strip-state';
+import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 import { WindowStateController, type WindowStateAdapter } from './window-state-controller';
 
 const SAMPLE_WML = `<?xml version="1.0"?>
@@ -63,6 +63,7 @@ export interface BrowserApplicationOptions {
 // A capture that is saved or cancelled takes back the failure of the one before.
 export const reportCaptureOutcome = (
   presenter: BrowserPresenter,
+  by: UserAction,
   outcome: 'saved' | 'cancelled' | 'failed'
 ): void => {
   const message = {
@@ -71,7 +72,7 @@ export const reportCaptureOutcome = (
     failed: WAVES_COPY.status.captureFailed
   }[outcome];
   presenter.clearStatus('capture');
-  presenter.setToolsResult(message, outcome === 'failed' ? 'error' : 'routine', 'capture');
+  presenter.setToolsResult(by, message, outcome === 'failed' ? 'error' : 'routine', 'capture');
 };
 
 // Tauri serializes an inactive editor as null. Story snapshots can omit it.
@@ -108,9 +109,11 @@ export const composeBrowserApplication = (
       client: createEngineDebugSessionClient(hostClient),
       ...(isTauri()
         ? {
+            // Only the user's own Export makes a capture, and this runs inside that click.
             onCapture: (capture) => {
+              const by = presenter.startAction();
               void saveEngineDebugCapture(capture.json, (outcome) =>
-                reportCaptureOutcome(presenter, outcome)
+                reportCaptureOutcome(presenter, by, outcome)
               );
             }
           }
@@ -119,8 +122,11 @@ export const composeBrowserApplication = (
     const developerToolsBridge = bindDeveloperToolsHost({
       root: refs.developerToolsRootEl,
       getState: () => presenter.getDeveloperToolsState(),
-      onOpen: () => presenter.clearStatus('tools-window'),
-      onError: (error) => presenter.reportToolsWindowFailure(error),
+      onOpen: () => {
+        presenter.clearStatus('tools-window');
+        return presenter.startAction();
+      },
+      onError: (cause, error) => presenter.reportToolsWindowFailure(cause, error),
       onInspectorAction: (action) => debugInspectorController.dispatch(action)
     });
     presenter.attachDeveloperToolsBridge(developerToolsBridge);
@@ -138,16 +144,18 @@ export const composeBrowserApplication = (
     };
   }
   const messages = {
-    notify: (message: string, level?: StripLevel, source?: string) =>
-      presenter.setStatus(message, level, source),
+    notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) =>
+      presenter.setStatus(cause, message, level, source),
     announce: (message: string) => presenter.announce(message),
-    runCommand: (source: string, run: () => Promise<void>) => presenter.runCommand(source, run)
+    startAction: () => presenter.startAction(),
+    runCommand: (source: string, run: (by: UserAction) => Promise<void>) =>
+      presenter.runCommand(source, run)
   };
   const sessionRecovery: SessionRecoveryController = new SessionRecoveryController({
     shellAppearedAt,
     ...(options.now ? { now: options.now } : {}),
-    restoreSession: async (session): Promise<void> => {
-      await controller.restoreSafeSession(session);
+    restoreSession: async (cause, session): Promise<void> => {
+      await controller.restoreSafeSession(cause, session);
     },
     ...messages
   });
@@ -165,7 +173,7 @@ export const composeBrowserApplication = (
   const libraryPreferences = new LibraryPreferencesController({
     onTimelineRetentionChange: (retention) => presenter.setTimelineRetention(retention),
     onAccessibilityChange: (settings) => presenter.setHostAccessibility(settings),
-    openTarget: (target) => controller.openFavoriteTarget(target),
+    openTarget: (by, target) => controller.openFavoriteTarget(by, target),
     currentTarget: () => controller.currentFavoriteTarget(),
     ...messages
   });

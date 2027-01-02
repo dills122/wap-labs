@@ -225,10 +225,12 @@ pnpm --dir browser/frontend test:bombadil --suite all
 All the suites also check that every host surface on screen takes its background from the theme in
 use, and that the page's `color-scheme` matches that theme. The status strip on the page
 always has a state word, and shows what the strip's rules say in the story evidence, except that the
-failure bar takes over a message that both hold. Its word agrees with the session and the failure bar,
-and an error outlives routine messages while its reason stands. What Health, Render and Snapshot come to can be read on the strip or, while it holds
-something more important, in the docked Tools panel, and never in both. No toast ever appears. Each
-press of a handset arrow is announced.
+failure bar takes over a message that both hold. Its word agrees with the session and the failure bar.
+What the user does is answered where they can read it, whatever stood on the strip, and a message that
+nobody asked for never takes the place of a more important one. An error stays while its reason stands,
+unless another error or an answer takes its place. What Health, Render and Snapshot come to can be read on
+the strip or, if it comes late and the strip holds something more important, in the docked Tools panel, and
+never in both. No toast ever appears. Each press of a handset arrow is announced.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network
@@ -237,9 +239,10 @@ clicks, keys and typing use Chromium. Native Tauri, live transport and pixel com
 have separate tests. A run with no completed click, key press or typing fails. A passing
 run summarizes interactions, views and card IDs. For `waves` it also counts scrolls and the two
 steps of OK on a link that is off the display, for `refusals` the refused fields,
-for `recovery` the errors that the next OK took back, and for `navigation` the results that the
-docked Tools panel showed. `waves` fails if it does not reach the first step in 25 seconds,
-`refusals` if no field is refused in 20, and `recovery` if no failed action is run again in 20.
+for `recovery` the errors that the next OK took back, and for `navigation` the late results that the
+docked Tools panel showed. For those three it also counts the events that an error held back.
+`waves` fails if it does not reach the first step in 25 seconds, `refusals` if no field is refused in
+20, and `recovery` if no failed action is run again in 20.
 
 Each run prints a new trace path under the ignored `browser/frontend/test-results/bombadil/`
 directory. Replay with the suite named in the filename. The wrapper starts a fresh

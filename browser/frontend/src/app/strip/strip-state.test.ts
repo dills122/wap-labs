@@ -11,12 +11,34 @@ import {
   stripView,
   type BootPhase,
   type NavigationStatus,
+  type StripCause,
   type StripLevel,
   type StripMessage,
   type StripState
 } from './strip-state';
 
 describe('strip rules', () => {
+  const LEVELS = ['routine', 'notice', 'error'] as const;
+  const shownAfter = (
+    first: StripLevel,
+    second: StripLevel,
+    cause: StripCause,
+    stands: StripCause
+  ) =>
+    postStripMessage(
+      { message: { text: 'current', level: first, cause: stands }, latestAction: 7 },
+      { text: 'next', level: second, cause }
+    );
+  it.each(LEVELS.flatMap((first) => LEVELS.map((second) => [first, second] as const)))(
+    'with a message of level %s standing, an answer of level %s is shown',
+    (first, second) => {
+      for (const stands of [6, 'event'] as const) {
+        expect(shownAfter(first, second, 7, stands)).toMatchObject({ text: 'next', level: second });
+      }
+    }
+  );
+  // Each row holds for an event, for what an action comes to after the user has done something else, and for
+  // the second thing that one action has to say.
   it.each([
     ['routine', 'routine', 'next'],
     ['routine', 'notice', 'next'],
@@ -27,15 +49,23 @@ describe('strip rules', () => {
     ['error', 'routine', 'current'],
     ['error', 'notice', 'current'],
     ['error', 'error', 'next']
-  ] as const)('%s then %s shows the %s message', (first, second, shown) => {
-    const result = postStripMessage(
-      { text: 'current', level: first },
-      { text: 'next', level: second }
-    );
-    expect(result.text).toBe(shown);
-  });
+  ] as const)(
+    '%s, then a message of level %s that is not a new answer, shows the %s one',
+    (first, second, shown) => {
+      for (const stands of [7, 6, 'event'] as const) {
+        expect(shownAfter(first, second, 'event', stands).text).toBe(shown);
+        expect(shownAfter(first, second, 6, stands).text).toBe(shown);
+      }
+      expect(shownAfter(first, second, 7, 7).text).toBe(shown);
+    }
+  );
   it('clears by source only when the source matches', () => {
-    const message = { text: 'Error: x', level: 'error', source: 'export-timeline' } as const;
+    const message = {
+      text: 'Error: x',
+      level: 'error',
+      source: 'export-timeline',
+      cause: 1
+    } as const;
     expect(clearStripMessage(message, 'snapshot')).toBe(message);
     expect(clearStripMessage(message, 'export-timeline')).toBeNull();
     expect(clearStripMessage(message)).toBeNull();
@@ -144,6 +174,8 @@ const explore = <World, Operation>(
 const countOf = (operations: readonly unknown[], length: number): number =>
   Array.from({ length }, (_, n) => operations.length ** (n + 1)).reduce((sum, n) => sum + n, 0);
 const LENGTH = 5;
+// The longest takes a second. A busy machine that also measures coverage takes several.
+const LIMIT = 30_000;
 const RANK = { routine: 0, notice: 1, error: 2 };
 
 // The facts below are checked after each step. They are written from the design, not from the code: the
@@ -151,15 +183,17 @@ const RANK = { routine: 0, notice: 1, error: 2 };
 // the last stop.
 describe('strip state machine', () => {
   type Operation =
-    | { post: StripLevel; source?: string }
+    // An answer: the user does something, and this is what comes of it.
+    | { post: StripLevel; as: 'answer' | 'event'; source?: string }
     | { clear: string | null }
     | { navigation: NavigationStatus }
     | { boot: BootPhase };
   const WORDS = ['starting', 'ready', 'loading', 'loaded', 'stopped', 'failed'];
   const OPERATIONS: readonly Operation[] = [
     ...(['routine', 'notice', 'error'] as const).flatMap((post): Operation[] => [
-      { post },
-      { post, source: 'a' }
+      { post, as: 'answer' },
+      { post, as: 'answer', source: 'a' },
+      { post, as: 'event', source: 'a' }
     ]),
     { clear: null },
     { clear: 'a' },
@@ -175,7 +209,7 @@ describe('strip state machine', () => {
     stopped: boolean;
   }
   const start: World = {
-    state: { bootPhase: 'booting', navigation: 'none', message: null },
+    state: { bootPhase: 'booting', navigation: 'none', message: null, latestAction: 1 },
     status: 'idle',
     live: [],
     stopped: false
@@ -184,9 +218,12 @@ describe('strip state machine', () => {
   const apply = (world: World, operation: Operation, text: string): World => {
     const { state, status, live } = world;
     if ('post' in operation) {
-      const next = { text, level: operation.post, source: operation.source };
-      const message = postStripMessage(state.message, next);
-      return { ...world, state: { ...state, message }, live: [...live, next] };
+      const isAnswer = operation.as === 'answer';
+      const latestAction = state.latestAction + (isAnswer ? 1 : 0);
+      const cause: StripCause = isAnswer ? latestAction : 'event';
+      const next = { text, level: operation.post, source: operation.source, cause };
+      const message = postStripMessage({ ...state, latestAction }, next);
+      return { ...world, state: { ...state, message, latestAction }, live: [...live, next] };
     }
     if ('clear' in operation) {
       const { clear } = operation;
@@ -253,10 +290,16 @@ describe('strip state machine', () => {
     if (navigation === 'loaded' && after.status !== 'loaded') return 'Loaded needs a loaded deck';
     if ('post' in operation) {
       if (!message) return 'a post leaves a message';
-      if (shown && RANK[message.level] < RANK[shown.level]) return 'a post never lowers the level';
-      const outranked = shown !== null && RANK[operation.post] < RANK[shown.level];
-      if (!outranked && message.text !== text) return 'the same or a higher level always shows';
-      if (outranked && message !== shown) return 'a lower level changes nothing';
+      const isShown = message.text === text && message.level === operation.post;
+      if (operation.as === 'answer') {
+        if (!isShown) return 'an answer is always shown, at its own level';
+      } else {
+        const important = shown === null || RANK[operation.post] >= RANK[shown.level];
+        if (isShown !== important) {
+          return 'an event is shown exactly when its level is at least the level that stood';
+        }
+        if (!isShown && message !== shown) return 'an event that is not shown changes nothing';
+      }
     } else if ('clear' in operation) {
       if (operation.clear === null && message) return 'a clear with no source leaves no message';
       if (operation.clear !== null && shown?.source === operation.clear && message) {
@@ -271,41 +314,113 @@ describe('strip state machine', () => {
     return same(after, apply(before, operation, text)) ? null : 'a step has one outcome';
   };
 
-  it(`keeps its promises through every sequence of up to ${LENGTH} operations`, () => {
-    const seen = new Set<string>();
+  it(
+    `keeps its promises through every sequence of up to ${LENGTH} operations`,
+    { timeout: LIMIT },
+    () => {
+      const seen = new Set<string>();
+      const sequences = explore(
+        LENGTH,
+        OPERATIONS,
+        start,
+        apply,
+        (before, operation, text, after) => {
+          const { word, level } = stripView(after.state);
+          seen.add(word).add(level);
+          return brokenFact(before, operation, text, after);
+        }
+      );
+      expect(sequences).toBe(countOf(OPERATIONS, LENGTH));
+      // The facts would hold for a strip that never changed. Every word and level was reached.
+      expect([...seen].sort()).toEqual([...WORDS, 'error', 'notice', 'routine'].sort());
+    }
+  );
+});
+
+// An answer goes with the last thing that the user did. What an earlier action comes to after that is an event,
+// like a timer's message. One action can say two things, such as a script's alert and that the deck opened. The
+// test keeps its own record of what the user has done, and of what each message is about.
+describe('answers, late results, and events', () => {
+  type Operation =
+    | 'the user does something'
+    | { post: StripLevel; about: 'the last action' | 'an earlier action' | 'no action' }
+    | 'clear';
+  const OPERATIONS: readonly Operation[] = [
+    'the user does something',
+    ...(['routine', 'notice', 'error'] as const).flatMap((post) =>
+      (['the last action', 'an earlier action', 'no action'] as const).map((about) => ({
+        post,
+        about
+      }))
+    ),
+    'clear'
+  ];
+  interface World {
+    state: Pick<StripState, 'message' | 'latestAction'>;
+    done: number;
+    about: Readonly<Record<string, StripCause>>;
+  }
+  const start: World = { state: { message: null, latestAction: 2 }, done: 2, about: {} };
+  const causeOf = (about: 'the last action' | 'an earlier action' | 'no action', done: number) =>
+    about === 'no action' ? 'event' : about === 'the last action' ? done : done - 1;
+
+  const apply = (world: World, operation: Operation, text: string): World => {
+    const { state, done, about } = world;
+    if (operation === 'clear') return { ...world, state: { ...state, message: null } };
+    if (operation === 'the user does something') {
+      return { ...world, state: { ...state, latestAction: done + 1 }, done: done + 1 };
+    }
+    const cause = causeOf(operation.about, done);
+    const message = postStripMessage(state, { text, level: operation.post, cause });
+    return { state: { ...state, message }, done, about: { ...about, [text]: cause } };
+  };
+
+  it(`shows every answer, and holds back only events, in every sequence of up to ${LENGTH + 1}`, () => {
     const sequences = explore(
-      LENGTH,
+      LENGTH + 1,
       OPERATIONS,
       start,
       apply,
       (before, operation, text, after) => {
-        const { word, level } = stripView(after.state);
-        seen.add(word).add(level);
-        return brokenFact(before, operation, text, after);
+        if (typeof operation === 'string') return null;
+        const stood = before.state.message;
+        const isShown = after.state.message?.text === text;
+        const important = !stood || RANK[operation.post] >= RANK[stood.level];
+        if (operation.about !== 'the last action') {
+          return isShown === important
+            ? null
+            : 'a late result or an event is shown exactly when nothing more important stands';
+        }
+        if (important || before.about[stood.text] !== before.done) {
+          return isShown ? null : 'an answer is shown, whatever stood when the user acted';
+        }
+        return after.state.message === stood
+          ? null
+          : 'an action does not hide the more important thing that it said';
       }
     );
-    expect(sequences).toBe(countOf(OPERATIONS, LENGTH));
-    // The facts would hold for a strip that never changed. Every word and level was reached.
-    expect([...seen].sort()).toEqual([...WORDS, 'error', 'notice', 'routine'].sort());
+    expect(sequences).toBe(countOf(OPERATIONS, LENGTH + 1));
   });
 });
 
-// The design gives an error four ways to leave, and no others: a navigation, a message of the same or a
-// higher level, the command that left it running again, and, for a refused field, a change to the field.
-// A failed command here is a runtime failure, which the engine reports in one frame only.
+// The design gives an error five ways to leave, and no others: a navigation, an answer to something the user
+// did, an event of the same level, the command that left it running again, and, for a refused field, a change
+// to the field. A failed command here is a runtime failure, which the engine reports in one frame only.
 describe('messages and engine frames', () => {
   type Operation =
-    | { post: StripLevel; source?: string }
+    | { post: StripLevel; as: 'answer' | 'event'; source?: string }
     | { clear: null }
     | { run: 'activate' | 'down'; fails: boolean }
     // `nothing` is a key, a click or a scroll that the user notices nothing of.
     | { frame: 'nothing' | 'edit' | 'move' | 'card' };
   const OPERATIONS: readonly Operation[] = [
-    { post: 'routine' },
-    { post: 'notice', source: 'script' },
-    { post: 'error' },
-    { post: 'error', source: 'runtime-failure' },
-    { post: 'error', source: FIELD_REJECTION },
+    { post: 'routine', as: 'answer' },
+    { post: 'routine', as: 'event' },
+    { post: 'notice', as: 'answer', source: 'script' },
+    { post: 'notice', as: 'event', source: 'script' },
+    { post: 'error', as: 'answer' },
+    { post: 'error', as: 'event', source: 'runtime-failure' },
+    { post: 'error', as: 'answer', source: FIELD_REJECTION },
     { run: 'activate', fails: true },
     { run: 'activate', fails: false },
     { run: 'down', fails: false },
@@ -328,16 +443,29 @@ describe('messages and engine frames', () => {
     frame: typeof first;
     // Which command left each failure, by the failure's text.
     leftBy: Readonly<Record<string, string>>;
+    // Each step is a new action.
+    steps: number;
   }
 
-  const apply = (world: World, operation: Operation, text: string): World => {
-    const { message, frame, leftBy } = world;
+  const apply = (world: World, operation: Operation, text: string): World => ({
+    ...step(world, operation, text),
+    steps: world.steps + 1
+  });
+  const step = (
+    { message, frame, leftBy, steps }: World,
+    operation: Operation,
+    text: string
+  ): Omit<World, 'steps'> => {
+    const world = { message, frame, leftBy };
     if ('post' in operation) {
-      const { post, source } = operation;
+      const { post: level, as, source } = operation;
       const lastRuntimeFailureCode = source === 'runtime-failure' ? 'WML_CONTEXT_RESET' : undefined;
       return {
         ...world,
-        message: postStripMessage(message, { text, level: post, source }),
+        message: postStripMessage(
+          { message, latestAction: steps },
+          { text, level, source, cause: as === 'answer' ? steps : as }
+        ),
         frame: { ...frame, lastRuntimeFailureCode }
       };
     }
@@ -348,9 +476,9 @@ describe('messages and engine frames', () => {
       const after = { ...frame, lastRuntimeFailureCode };
       const left = messageAfterFrame(clearStripMessage(message, run), frame, after);
       const source = runtimeFailureSource(lastRuntimeFailureCode, run);
-      const failure = { text, level: 'error', source } as const;
+      const failure = { text, level: 'error', source, cause: steps } as const;
       return {
-        message: fails ? postStripMessage(left, failure) : left,
+        message: fails ? postStripMessage({ message: left, latestAction: steps }, failure) : left,
         frame: after,
         leftBy: fails ? { ...leftBy, [text]: run } : leftBy
       };
@@ -385,22 +513,24 @@ describe('messages and engine frames', () => {
       }
       return message === shown ? null : 'another command clears nothing';
     }
-    if (shown?.level !== 'error' || message === shown || 'clear' in operation) return null;
-    return operation.post === 'error' ? null : 'an error stays until it is dealt with';
+    if ('clear' in operation) return null;
+    if (operation.as === 'answer') return message?.text === text ? null : 'an answer is shown';
+    if (shown?.level !== 'error' || operation.post === 'error') return null;
+    return message === shown ? null : 'an event does not take an error away';
   };
 
   it(`keeps an error until it is dealt with, in every sequence of up to ${LENGTH}`, () => {
     const sequences = explore(
       LENGTH,
       OPERATIONS,
-      { message: null, frame: first, leftBy: {} },
+      { message: null, frame: first, leftBy: {}, steps: 1 },
       apply,
       brokenFact
     );
     expect(sequences).toBe(countOf(OPERATIONS, LENGTH));
   });
   it('clears nothing at the first frame, and any message at another deck', () => {
-    const message = { text: 'x', level: 'notice' } as const;
+    const message = { text: 'x', level: 'notice', cause: 'event' } as const;
     expect(messageAfterFrame(message, null, first)).toBe(message);
     expect(messageAfterFrame(message, first, { ...first, baseUrl: 'http://b.test/' })).toBeNull();
   });

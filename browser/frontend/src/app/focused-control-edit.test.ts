@@ -3,6 +3,9 @@ import type { FocusedControlEditHost } from './focused-control-edit';
 import { FocusedControlEditController } from './focused-control-edit';
 import { frame, snapshot } from './navigation-state.test-helpers';
 
+// The user action that the edits belong to.
+const ACTION = 3;
+
 const createHost = (
   overrides: Partial<FocusedControlEditHost> = {}
 ): {
@@ -93,7 +96,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('s')).toBe('handled');
+    expect(await controller.applyKey(ACTION, 's')).toBe('handled');
 
     expect(host.loadSnapshot).toHaveBeenCalledOnce();
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith('dills');
@@ -103,12 +106,12 @@ describe('FocusedControlEditController', () => {
     const { host, applyFrame, syncSnapshot } = createHost();
     const controller = new FocusedControlEditController(host);
 
-    const result = await controller.applyKey('B');
+    const result = await controller.applyKey(ACTION, 'B');
 
     expect(result).toBe('handled');
     expect(host.beginFocusedInputEdit).toHaveBeenCalledTimes(1);
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith('AB');
-    expect(applyFrame).toHaveBeenCalledTimes(1);
+    expect(applyFrame).toHaveBeenCalledExactlyOnceWith(ACTION, expect.anything());
     expect(syncSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({
         focusedInputEditName: 'username',
@@ -128,9 +131,9 @@ describe('FocusedControlEditController', () => {
     };
     const { host, recordTimeline } = createHost({ setFocusedInputEditDraft: async () => result });
     const controller = new FocusedControlEditController(host);
-    expect(await controller.insertText('é😀')).toBe('handled-private');
+    expect(await controller.insertText(ACTION, 'é😀')).toBe('handled-private');
     for (const key of ['8', '😀', 'Backspace']) {
-      expect((await controller.applyKey(key)) === 'handled-private').toBe(true);
+      expect((await controller.applyKey(ACTION, key)) === 'handled-private').toBe(true);
     }
     expect(recordTimeline.mock.calls.every(([, details]) => !('key' in details))).toBe(true);
   });
@@ -148,7 +151,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('1')).toBe('handled');
+    expect(await controller.applyKey(ACTION, '1')).toBe('handled');
 
     expect(host.beginFocusedInputEdit).not.toHaveBeenCalled();
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith('user1');
@@ -167,7 +170,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey(' ')).toBe('handled');
+    expect(await controller.applyKey(ACTION, ' ')).toBe('handled');
 
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith(' ');
   });
@@ -176,7 +179,7 @@ describe('FocusedControlEditController', () => {
     const { host, recordTimeline } = createHost();
     const controller = new FocusedControlEditController(host);
 
-    const result = await controller.applyKey('ArrowLeft');
+    const result = await controller.applyKey(ACTION, 'ArrowLeft');
 
     expect(result).toBe('unhandled');
     expect(host.beginFocusedInputEdit).not.toHaveBeenCalled();
@@ -190,12 +193,12 @@ describe('FocusedControlEditController', () => {
     const { host, applyFrame, syncSnapshot, recordTimeline } = createHost();
     const controller = new FocusedControlEditController(host);
 
-    const result = await controller.applyKey('Backspace');
+    const result = await controller.applyKey(ACTION, 'Backspace');
 
     expect(result).toBe('handled');
     expect(host.beginFocusedInputEdit).toHaveBeenCalledTimes(1);
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith('');
-    expect(applyFrame).toHaveBeenCalledTimes(1);
+    expect(applyFrame).toHaveBeenCalledExactlyOnceWith(ACTION, expect.anything());
     expect(syncSnapshot).toHaveBeenCalledTimes(1);
     expect(recordTimeline).toHaveBeenLastCalledWith(
       'keyboard-input-edit-state',
@@ -209,7 +212,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    const result = await controller.applyKey('Backspace');
+    const result = await controller.applyKey(ACTION, 'Backspace');
 
     expect(result).toBe('unhandled');
     expect(host.beginFocusedInputEdit).toHaveBeenCalledTimes(1);
@@ -229,13 +232,13 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('Backspace')).toBe('handled');
+    expect(await controller.applyKey(ACTION, 'Backspace')).toBe('handled');
     expect(host.setFocusedInputEditDraft).toHaveBeenCalledWith('A');
 
-    expect(await controller.applyKey('Escape')).toBe('handled');
+    expect(await controller.applyKey(ACTION, 'Escape')).toBe('handled');
     expect(host.cancelFocusedInputEdit).toHaveBeenCalledTimes(1);
 
-    expect(await controller.applyKey('Enter')).toBe('unhandled');
+    expect(await controller.applyKey(ACTION, 'Enter')).toBe('unhandled');
     expect(host.commitFocusedInputEdit).not.toHaveBeenCalled();
     expect(host.recordTimeline).toHaveBeenLastCalledWith(
       'keyboard-input-edit-state',
@@ -267,9 +270,9 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('Escape')).toBe('handled');
+    expect(await controller.applyKey(ACTION, 'Escape')).toBe('handled');
 
-    expect(applyFrame).toHaveBeenCalledWith(cancelled);
+    expect(applyFrame).toHaveBeenCalledWith(ACTION, cancelled);
     expect(syncSnapshot).toHaveBeenCalledWith(cancelled.snapshot);
   });
 
@@ -289,7 +292,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    await expect(controller.applyKey('3')).rejects.toThrow('draft rejected');
+    await expect(controller.applyKey(ACTION, '3')).rejects.toThrow('draft rejected');
 
     expect(applyFrame).not.toHaveBeenCalled();
     expect(syncSnapshot).not.toHaveBeenCalled();
@@ -303,7 +306,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('Enter')).toBe('unhandled');
+    expect(await controller.applyKey(ACTION, 'Enter')).toBe('unhandled');
 
     expect(host.beginFocusedSelectEdit).toHaveBeenCalledOnce();
     expect(host.commitFocusedSelectEdit).not.toHaveBeenCalled();
@@ -314,7 +317,7 @@ describe('FocusedControlEditController', () => {
     const { host, applyFrame, syncSnapshot } = createHost();
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('Enter')).toBe('handled-stop');
+    expect(await controller.applyKey(ACTION, 'Enter')).toBe('handled-stop');
     expect(host.beginFocusedSelectEdit).toHaveBeenCalledTimes(1);
 
     const engagedSnapshot = snapshot({
@@ -325,15 +328,15 @@ describe('FocusedControlEditController', () => {
     });
     vi.mocked(host.getSnapshot).mockReturnValue(engagedSnapshot);
 
-    expect(await controller.applyKey('ArrowDown')).toBe('handled-stop');
+    expect(await controller.applyKey(ACTION, 'ArrowDown')).toBe('handled-stop');
     expect(host.moveFocusedSelectEdit).toHaveBeenCalledWith(1);
 
-    expect(await controller.applyKey('Escape')).toBe('handled-stop');
+    expect(await controller.applyKey(ACTION, 'Escape')).toBe('handled-stop');
     expect(host.cancelFocusedSelectEdit).toHaveBeenCalledTimes(1);
 
-    expect(await controller.applyKey('Enter')).toBe('handled-stop');
+    expect(await controller.applyKey(ACTION, 'Enter')).toBe('handled-stop');
     expect(host.commitFocusedSelectEdit).toHaveBeenCalledTimes(1);
-    expect(applyFrame).toHaveBeenCalled();
+    expect(applyFrame.mock.calls.map(([by]) => by)).toEqual([ACTION, ACTION, ACTION, ACTION]);
     expect(syncSnapshot).toHaveBeenCalled();
   });
 
@@ -350,7 +353,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    expect(await controller.applyKey('ArrowUp')).toBe('handled-stop');
+    expect(await controller.applyKey(ACTION, 'ArrowUp')).toBe('handled-stop');
 
     expect(host.moveFocusedSelectEdit).toHaveBeenCalledWith(-1);
   });
@@ -371,7 +374,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    await expect(controller.applyKey('Enter')).rejects.toThrow('select commit failed');
+    await expect(controller.applyKey(ACTION, 'Enter')).rejects.toThrow('select commit failed');
 
     expect(applyFrame).not.toHaveBeenCalled();
     expect(syncSnapshot).not.toHaveBeenCalled();
@@ -390,7 +393,7 @@ describe('FocusedControlEditController', () => {
     });
     const controller = new FocusedControlEditController(host);
 
-    const result = await controller.applyKey('x');
+    const result = await controller.applyKey(ACTION, 'x');
 
     expect(result).toBe('unhandled');
     expect(recordTimeline).toHaveBeenCalledWith(

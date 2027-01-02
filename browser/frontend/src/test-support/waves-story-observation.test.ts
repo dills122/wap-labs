@@ -25,7 +25,7 @@ const longCard = (offsetRow: number): EnginePresentationFrame => ({
       : [{ x: 0, y: 19, width: 9, height: 1, actionId: 'focus:1', targetKind: 'link' }]
 });
 
-describe('the display in the story evidence', () => {
+describe('the story evidence', () => {
   let application: BrowserApplication;
   const display = () => window.__WAVENAV_STORY_EVIDENCE__?.collect().display;
   const install = (...frames: EnginePresentationFrame[]) => {
@@ -61,6 +61,21 @@ describe('the display in the story evidence', () => {
 
     document.querySelector<HTMLButtonElement>('#btn-down')?.click();
     await expect.poll(display).toEqual({ ...rows, offsetRow: 4, focusedItemShown: false });
+  });
+
+  it('counts every message, and posts its own as one that nobody asked for', async () => {
+    install(presentationStub);
+    await initializeBrowserApplication(application);
+    const evidence = window.__WAVENAV_STORY_EVIDENCE__!;
+    const { posts } = evidence.collect();
+    evidence.postStatus('Error: boom');
+    evidence.postStatus('Library opened.');
+    evidence.postStatus('Library opened.');
+    expect(evidence.collect()).toMatchObject({
+      posts: posts + 3,
+      status: 'Library opened.',
+      strip: { text: 'Error: boom' }
+    });
   });
 
   it('has no answer about the focused item on a card with nothing to focus', async () => {

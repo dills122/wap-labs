@@ -39,7 +39,13 @@ import {
 } from './local-examples';
 import { WAVES_CONFIG } from './waves-config';
 import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
-import { FIELD_REJECTION, isFieldRejection, runtimeFailureSource } from './strip/strip-state';
+import {
+  FIELD_REJECTION,
+  isFieldRejection,
+  runtimeFailureSource,
+  type StripCause,
+  type UserAction
+} from './strip/strip-state';
 import {
   parseLocalExampleFavoriteTarget,
   parseNetworkFavoriteTarget,
@@ -169,12 +175,12 @@ export class BrowserController {
           this.presenter.setSessionState(session);
           this.noteCommittedNetworkSession(session);
         },
-        onFrame: (frame) => {
-          this.applyFrame(frame);
+        onFrame: (frame, cause) => {
+          this.applyFrame(cause, frame);
           if (!this.bootDeckReadyEmitted) {
             this.bootDeckReadyEmitted = true;
             this.presenter.setBootPhase('deck-ready');
-            this.presenter.setStatus(WAVES_COPY.status.bootDeckReady);
+            this.presenter.setStatus(cause, WAVES_COPY.status.bootDeckReady);
           }
         },
         onNetworkDeckLoaded: (url) => {
@@ -218,7 +224,9 @@ export class BrowserController {
         this.lastNetworkUrl = url;
       },
       recordTimeline: (action, details) => this.presenter.recordTimeline(action, 'state', details),
-      setStatus: (message, level) => this.presenter.setStatus(message, level, 'gateway-check'),
+      // The user asked for the route, not for the check. It can finish seconds after any key.
+      setStatus: (message, level) =>
+        this.presenter.setStatus('event', message, level, 'gateway-check'),
       createHeaders: () => this.defaultNavigationHeaders(),
       wait
     });
@@ -268,12 +276,12 @@ export class BrowserController {
         ) {
           return;
         }
-        this.applyFrame(pending.frame);
+        this.applyFrame('event', pending.frame);
         this.syncLocalSessionFromSnapshot(snapshot);
       },
       handleExternalIntent: async (intentUrl, snapshot) => {
         if (this.runMode === 'local') {
-          await this.handleExternalIntentInLocalMode(intentUrl);
+          await this.handleExternalIntentInLocalMode('event', intentUrl);
           return;
         }
         if (
@@ -284,7 +292,7 @@ export class BrowserController {
         ) {
           return;
         }
-        await this.followExternalIntent(intentUrl, snapshot);
+        await this.followExternalIntent('event', intentUrl, snapshot);
       },
       recordTimeline: (action, phase, details) =>
         this.presenter.recordTimeline(action, phase, details)
@@ -294,7 +302,7 @@ export class BrowserController {
       loadSnapshot: () => this.hostClient.engineSnapshot(),
       syncSnapshot: (snapshot) => this.syncInteractiveSnapshot(snapshot),
       recordTimeline: (action, details) => this.presenter.recordTimeline(action, 'state', details),
-      applyFrame: (frame) => this.applyFrame(frame),
+      applyFrame: (by, frame) => this.applyFrame(by, frame),
       beginFocusedInputEdit: () => this.hostClient.engineBeginFocusedInputEditFrame(),
       setFocusedInputEditDraft: (value) =>
         this.hostClient.engineSetFocusedInputEditDraftFrame({ value }),
@@ -307,6 +315,7 @@ export class BrowserController {
     });
     this.keyboardIntentRouter = new KeyboardIntentRouter({
       runAction: this.withAction,
+      startAction: () => this.presenter.startAction(),
       toggleDeveloperTools: () => {
         const open = !(this.refs.utilityRailPanelEl?.open ?? this.refs.devDrawerEl.open);
         if (this.refs.utilityRailPanelEl) {
@@ -315,12 +324,16 @@ export class BrowserController {
         this.refs.devDrawerEl.open = open;
         return open;
       },
-      insertFocusedText: (text) =>
-        this.editFocusedControl(() => this.focusedControlEdit.insertText(text)),
-      applyFocusedControlEditKey: (key) =>
-        this.editFocusedControl(() => this.focusedControlEdit.applyKey(key), EDIT_KEYS[key]),
-      applyEngineKey: (key) => this.applyEngineKey(key),
-      navigateBackWithFallback: () => this.navigateBackWithFallback(),
+      insertFocusedText: (by, text) =>
+        this.editFocusedControl(by, () => this.focusedControlEdit.insertText(by, text)),
+      applyFocusedControlEditKey: (by, key) =>
+        this.editFocusedControl(
+          by,
+          () => this.focusedControlEdit.applyKey(by, key),
+          EDIT_KEYS[key]
+        ),
+      applyEngineKey: (by, key) => this.applyEngineKey(by, key),
+      navigateBackWithFallback: (by) => this.navigateBackWithFallback(by),
       interruptNavigationForBack: () => {
         const snapshot = this.presenter.getSnapshot();
         if (
@@ -332,7 +345,7 @@ export class BrowserController {
         }
       },
       waitForEngineTimerIdle: () => this.timerRuntime.whenIdle(),
-      setStatus: (message) => this.presenter.setStatus(message),
+      setStatus: (by, message) => this.presenter.setStatus(by, message),
       announce: (message) => this.presenter.announce(message),
       onActionInFlightChange: (inFlight) => {
         document.body.dataset.engineActionState = inFlight ? 'busy' : 'idle';
@@ -384,7 +397,7 @@ export class BrowserController {
     this.presenter.recordTimeline('bootstrap', 'state', {
       requestedUrl: this.refs.fetchUrlInput.value
     });
-    this.presenter.setStatus(WAVES_COPY.status.bootShellReady);
+    this.presenter.setStatus('event', WAVES_COPY.status.bootShellReady);
 
     this.populateLocalExampleOptions();
     this.renderActiveLocalExampleNotes();
@@ -394,7 +407,8 @@ export class BrowserController {
     this.timerRuntime.start();
     this.presenter.setBootPhase('engine-ready');
     const selectedMode = this.refs.runModeSelectEl.value === 'network' ? 'network' : 'local';
-    await this.setRunMode(selectedMode, { loadLocalOnEnter: true });
+    // Nobody asked for what loads at start-up, so it gives way to a warning about the saved state.
+    await this.setRunMode('event', selectedMode, { loadLocalOnEnter: true });
   }
 
   currentFavoriteTarget(): { title: string; target: FavoriteTarget } | undefined {
@@ -410,16 +424,19 @@ export class BrowserController {
     return target.ok ? { title: target.value.url, target: target.value } : undefined;
   }
 
-  async openFavoriteTarget(target: FavoriteTarget): Promise<void> {
-    await this.keyboardIntentRouter.serializeEngineAction(() => this.openFavoriteTargetNow(target));
+  async openFavoriteTarget(by: UserAction, target: FavoriteTarget): Promise<void> {
+    await this.keyboardIntentRouter.serializeEngineAction(() =>
+      this.openFavoriteTargetNow(by, target)
+    );
   }
 
-  private async openFavoriteTargetNow(target: FavoriteTarget): Promise<void> {
+  private async openFavoriteTargetNow(cause: StripCause, target: FavoriteTarget): Promise<void> {
     if (target.kind === 'network') {
-      await this.setRunMode('network', { loadLocalOnEnter: false });
+      await this.setRunMode(cause, 'network', { loadLocalOnEnter: false });
       this.refs.fetchUrlInput.value = target.url;
       syncRunModePresentation(this.refs.runModeSelectEl);
       await this.loadTransportUrl(
+        cause,
         target.url,
         'user',
         true,
@@ -436,31 +453,32 @@ export class BrowserController {
     }
     this.activeLocalExampleKey = example.key;
     this.refs.localExampleSelectEl.value = example.key;
-    await this.setRunMode('local', { loadLocalOnEnter: false });
-    await this.loadLocalDeck(example);
+    await this.setRunMode(cause, 'local', { loadLocalOnEnter: false });
+    await this.loadLocalDeck(cause, example);
     if (target.fragment) {
       const frame = await this.hostClient.engineNavigateToCardFrame({
         cardId: target.fragment.slice(1)
       });
-      this.applyFrame(frame);
+      this.applyFrame(cause, frame);
       this.syncLocalSessionFromSnapshot(frame.snapshot);
     }
   }
 
-  async restoreSafeSession(session: SafeSessionV1): Promise<void> {
+  async restoreSafeSession(cause: StripCause, session: SafeSessionV1): Promise<void> {
     await this.keyboardIntentRouter.serializeEngineAction(async () => {
       if (session.kind === 'local-example') {
         const target = parseLocalExampleFavoriteTarget(session.exampleId, session.fragment);
         if (!target.ok) throw new Error(target.issue.message);
-        await this.openFavoriteTargetNow(target.value);
+        await this.openFavoriteTargetNow(cause, target.value);
         return;
       }
       const target = parseNetworkFavoriteTarget(session.url);
       if (!target.ok) throw new Error(target.issue.message);
-      await this.setRunMode('network', { loadLocalOnEnter: false });
+      await this.setRunMode(cause, 'network', { loadLocalOnEnter: false });
       this.refs.fetchUrlInput.value = target.value.url;
       syncRunModePresentation(this.refs.runModeSelectEl);
       await this.loadTransportUrl(
+        cause,
         target.value.url,
         'user',
         true,
@@ -490,12 +508,12 @@ export class BrowserController {
   // bound arrow properties so they can be handed off by reference while still
   // resolving `this` correctly.
 
-  private readonly handleHealthClick = async (): Promise<void> => {
+  private readonly handleHealthClick = async (by: UserAction): Promise<void> => {
     const message = await this.hostClient.health();
-    this.presenter.setToolsResult(WAVES_COPY.status.health(message));
+    this.presenter.setToolsResult(by, WAVES_COPY.status.health(message));
   };
 
-  private readonly handleLoadRawWmlClick = async (): Promise<void> => {
+  private readonly handleLoadRawWmlClick = async (by: UserAction): Promise<void> => {
     this.presenter.clearForLoad();
     await this.setViewportCols();
     const frame = await this.hostClient.engineLoadDeckContextFrame({
@@ -504,7 +522,7 @@ export class BrowserController {
       contentType: 'text/vnd.wap.wml'
     });
     const snapshot = frame.snapshot;
-    this.applyFrame(frame, true);
+    this.applyFrame(by, frame, true);
     this.timerRuntime.resetScriptTimers();
     this.timerRuntime.applySnapshot(snapshot);
     this.presenter.setTransportResponse(null);
@@ -525,26 +543,27 @@ export class BrowserController {
     });
     this.committedDeck = undefined;
     void this.options.onUnsafeSessionCommitted?.();
-    this.presenter.setToolsResult(WAVES_COPY.status.rawWmlLoaded);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.rawWmlLoaded);
   };
 
-  private readonly handleFetchUrlClick = async (): Promise<void> => {
+  private readonly handleFetchUrlClick = async (by: UserAction): Promise<void> => {
     if (this.networkNavigationCancellable) {
-      await this.handleStopNavigationClick();
+      await this.handleStopNavigationClick(by);
       return;
     }
     await this.keyboardIntentRouter.serializeEngineAction(async () => {
       // Re-check after waiting for any preceding input edit. A navigation may
       // have started from another entry point while this action was queued.
       if (this.networkNavigationCancellable) {
-        await this.handleStopNavigationClick();
+        await this.handleStopNavigationClick(by);
         return;
       }
       if (this.runMode === 'local') {
-        await this.loadSelectedLocalDeck();
+        await this.loadSelectedLocalDeck(by);
         return;
       }
       await this.loadTransportUrl(
+        by,
         this.refs.fetchUrlInput.value,
         'user',
         true,
@@ -561,16 +580,17 @@ export class BrowserController {
     }
   }
 
-  private readonly handleFetchUrlEnter = async (): Promise<void> => {
+  private readonly handleFetchUrlEnter = async (by: UserAction): Promise<void> => {
     const address = this.refs.fetchUrlInput.value;
     this.interruptPendingNavigation();
     await this.keyboardIntentRouter.serializeEngineAction(async () => {
       if (this.runMode === 'local') {
-        await this.loadSelectedLocalDeck();
+        await this.loadSelectedLocalDeck(by);
         return;
       }
       this.refs.fetchUrlInput.value = address;
       await this.loadTransportUrl(
+        by,
         address,
         'user',
         true,
@@ -581,9 +601,9 @@ export class BrowserController {
     });
   };
 
-  private readonly handleReloadClick = async (): Promise<void> => {
+  private readonly handleReloadClick = async (by: UserAction): Promise<void> => {
     if (this.runMode === 'local') {
-      await this.loadSelectedLocalDeck();
+      await this.loadSelectedLocalDeck(by);
       return;
     }
     const snapshot = this.presenter.getSnapshot();
@@ -598,6 +618,7 @@ export class BrowserController {
     ) {
       this.refs.fetchUrlInput.value = snapshot.externalNavigationIntent;
       await this.loadTransportUrl(
+        by,
         snapshot.externalNavigationIntent,
         'external-intent',
         true,
@@ -611,6 +632,7 @@ export class BrowserController {
     const reloadUrl = networkLocation(state) ?? this.refs.fetchUrlInput.value;
     this.refs.fetchUrlInput.value = reloadUrl;
     await this.loadTransportUrl(
+      by,
       reloadUrl,
       'reload',
       true,
@@ -620,7 +642,7 @@ export class BrowserController {
     );
   };
 
-  private readonly handleStopNavigationClick = async (): Promise<void> => {
+  private readonly handleStopNavigationClick = async (by: UserAction): Promise<void> => {
     if (!this.networkNavigationCancellable) return;
     const cancellation = this.navigation.cancelPendingNavigation();
     if (cancellation) {
@@ -631,15 +653,15 @@ export class BrowserController {
       this.refs.fetchUrlInput.value = committedUrl;
     }
     this.presenter.clearNavigationPresentation();
-    this.presenter.setStatus(WAVES_COPY.status.navigationStopped);
+    this.presenter.setStatus(by, WAVES_COPY.status.navigationStopped);
     this.updateBackButtonAvailability();
   };
 
-  private readonly handleRetryNavigationClick = async (): Promise<void> => {
+  private readonly handleRetryNavigationClick = async (by: UserAction): Promise<void> => {
     const failed = this.lastFailedNavigation;
     if (this.navigation.getSessionState().navigationSource === 'history-back') {
       this.presenter.clearNavigationPresentation();
-      await this.handleNavigateBackClick();
+      await this.handleNavigateBackClick(by);
       return;
     }
     if (!failed) {
@@ -647,6 +669,7 @@ export class BrowserController {
     }
     this.presenter.clearNavigationPresentation();
     await this.loadTransportUrl(
+      by,
       failed.url,
       failed.source,
       failed.followExternalIntent,
@@ -656,11 +679,11 @@ export class BrowserController {
     );
   };
 
-  private readonly handleChangeNavigationRouteClick = async (): Promise<void> => {
+  private readonly handleChangeNavigationRouteClick = async (by: UserAction): Promise<void> => {
     this.refs.fetchUrlInput.disabled = false;
     this.refs.fetchUrlInput.focus();
     this.refs.fetchUrlInput.select();
-    this.presenter.setStatus(WAVES_COPY.navigation.chooseAnotherRoute);
+    this.presenter.setStatus(by, WAVES_COPY.navigation.chooseAnotherRoute);
   };
 
   private readonly handleShowNavigationDetailsClick = async (): Promise<void> => {
@@ -672,7 +695,7 @@ export class BrowserController {
     workspace?.querySelector<HTMLElement>('[data-devtools-value="navigation-status"]')?.focus();
   };
 
-  private readonly handleReturnFromNavigationErrorClick = async (): Promise<void> => {
+  private readonly handleReturnFromNavigationErrorClick = async (by: UserAction): Promise<void> => {
     this.navigation.recoverToCommittedState();
     this.lastFailedNavigation = undefined;
     const committedUrl = networkLocation(this.navigation.getSessionState());
@@ -682,49 +705,49 @@ export class BrowserController {
     }
     this.presenter.clearNavigationPresentation();
     this.presenter.clearStatus();
-    this.presenter.setStatus(WAVES_COPY.navigation.returnedToDeck);
+    this.presenter.setStatus(by, WAVES_COPY.navigation.returnedToDeck);
     this.refs.viewportEl.focus();
   };
 
-  private readonly handleChangeModeClick = async (): Promise<void> => {
+  private readonly handleChangeModeClick = async (by: UserAction): Promise<void> => {
     const nextMode: RunMode = this.refs.runModeSelectEl.value === 'network' ? 'network' : 'local';
-    await this.setRunMode(nextMode, { loadLocalOnEnter: false });
+    await this.setRunMode(by, nextMode, { loadLocalOnEnter: false });
   };
 
-  private readonly handleSelectLocalExampleClick = async (): Promise<void> => {
+  private readonly handleSelectLocalExampleClick = async (by: UserAction): Promise<void> => {
     this.activeLocalExampleKey = this.refs.localExampleSelectEl.value;
     this.renderActiveLocalExampleNotes();
     if (this.runMode === 'local') {
-      await this.loadSelectedLocalDeck();
+      await this.loadSelectedLocalDeck(by);
     }
   };
 
-  private readonly handleLoadLocalExampleClick = async (): Promise<void> => {
-    await this.loadSelectedLocalDeck();
+  private readonly handleLoadLocalExampleClick = async (by: UserAction): Promise<void> => {
+    await this.loadSelectedLocalDeck(by);
   };
 
-  private readonly handleRenderClick = async (): Promise<void> => {
-    await this.renderAndSnapshot();
-    this.presenter.setToolsResult(WAVES_COPY.status.renderedCurrentCard);
+  private readonly handleRenderClick = async (by: UserAction): Promise<void> => {
+    await this.renderAndSnapshot(by);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.renderedCurrentCard);
   };
 
-  private readonly handleNavigateBackClick = async (): Promise<void> => {
-    const mode = await this.navigateBackWithFallback();
+  private readonly handleNavigateBackClick = async (by: UserAction): Promise<void> => {
+    const mode = await this.navigateBackWithFallback(by);
     if (mode === 'engine') {
-      this.presenter.setStatus(WAVES_COPY.status.navigateBackEngine);
+      this.presenter.setStatus(by, WAVES_COPY.status.navigateBackEngine);
     } else if (mode === 'host') {
-      this.presenter.setStatus(WAVES_COPY.status.navigateBackBrowser);
+      this.presenter.setStatus(by, WAVES_COPY.status.navigateBackBrowser);
     } else if (mode === 'none') {
-      this.presenter.setStatus(WAVES_COPY.status.navigateBackNone);
+      this.presenter.setStatus(by, WAVES_COPY.status.navigateBackNone);
     }
   };
 
-  private readonly handleSnapshotClick = async (): Promise<void> => {
-    await this.renderAndSnapshot();
-    this.presenter.setToolsResult(WAVES_COPY.status.snapshotRefreshed);
+  private readonly handleSnapshotClick = async (by: UserAction): Promise<void> => {
+    await this.renderAndSnapshot(by);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.snapshotRefreshed);
   };
 
-  private readonly handleClearExternalIntentClick = async (): Promise<void> => {
+  private readonly handleClearExternalIntentClick = async (by: UserAction): Promise<void> => {
     const generation = this.navigation.captureNavigationGeneration();
     const frame = await this.hostClient.engineClearExternalNavigationIntentFrame();
     if (
@@ -734,14 +757,14 @@ export class BrowserController {
       return;
     }
     const snapshot = frame.snapshot;
-    this.applyFrame(frame);
+    this.applyFrame(by, frame);
     this.presenter.patchSessionState({
       externalNavigationIntent: snapshot.externalNavigationIntent
     });
-    this.presenter.setToolsResult(WAVES_COPY.status.clearedExternalIntent);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.clearedExternalIntent);
   };
 
-  private readonly handleExportTimelineClick = async (): Promise<void> => {
+  private readonly handleExportTimelineClick = async (by: UserAction): Promise<void> => {
     if (this.presenter.timelineLength() === 0) {
       throw new Error(WAVES_COPY.status.noTimelineToExport);
     }
@@ -750,18 +773,18 @@ export class BrowserController {
     this.presenter.recordTimeline('export-timeline', 'start');
     if (isTauri()) {
       if (!(await saveTimelineFile(contents))) {
-        this.presenter.setToolsResult(WAVES_COPY.status.timelineExportCancelled);
+        this.presenter.setToolsResult(by, WAVES_COPY.status.timelineExportCancelled);
         return;
       }
     } else {
       this.presenter.exportTimeline(contents);
     }
-    this.presenter.setToolsResult(WAVES_COPY.status.exportedTimeline);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.exportedTimeline);
   };
 
-  private readonly handleClearTimelineClick = async (): Promise<void> => {
+  private readonly handleClearTimelineClick = async (by: UserAction): Promise<void> => {
     this.presenter.clearTimeline();
-    this.presenter.setToolsResult(WAVES_COPY.status.clearedTimeline);
+    this.presenter.setToolsResult(by, WAVES_COPY.status.clearedTimeline);
   };
 
   private readonly handleKeyButtonPress = async (key: EngineKey): Promise<void> => {
@@ -807,10 +830,11 @@ export class BrowserController {
       }
       await this.withAction(
         'viewport-click',
-        () =>
+        (by) =>
           this.applyEngineMutation(
+            by,
             () => this.hostClient.engineHandleInputFrame({ event: input }),
-            () => this.navigation.applyEngineInput(input),
+            () => this.navigation.applyEngineInput(input, by),
             command
           ),
         command
@@ -828,7 +852,7 @@ export class BrowserController {
     event.preventDefault();
     const deltaRows = event.deltaY > 0 ? 1 : -1;
     void this.keyboardIntentRouter.serializeEngineAction(() =>
-      this.withAction('viewport-scroll', async () => {
+      this.withAction('viewport-scroll', async (by) => {
         const committedFrame = this.committedFrame;
         if (!committedFrame) {
           return;
@@ -839,8 +863,9 @@ export class BrowserController {
           deltaRows
         };
         await this.applyEngineMutation(
+          by,
           () => this.hostClient.engineHandleInputFrame({ event: input }),
-          () => this.navigation.applyEngineInput(input),
+          () => this.navigation.applyEngineInput(input, by),
           'viewport-scroll'
         );
       })()
@@ -936,7 +961,11 @@ export class BrowserController {
     this.updateBackButtonAvailability();
   }
 
-  private async setRunMode(mode: RunMode, options: { loadLocalOnEnter: boolean }): Promise<void> {
+  private async setRunMode(
+    cause: StripCause,
+    mode: RunMode,
+    options: { loadLocalOnEnter: boolean }
+  ): Promise<void> {
     this.presenter.clearStatus();
     this.startupProbe.cancel();
     const cancellation = this.navigation.cancelPendingNavigation();
@@ -957,21 +986,24 @@ export class BrowserController {
       // A link that was already waiting was followed on the Network route. It is not news here.
       this.reportedExternalIntent =
         this.presenter.getSnapshot()?.externalNavigationIntent ?? undefined;
-      this.presenter.setStatus(WAVES_COPY.status.localModeEnabled);
+      this.presenter.setStatus(cause, WAVES_COPY.status.localModeEnabled);
       if (options.loadLocalOnEnter || !this.presenter.hasRenderedDeck()) {
-        await this.loadSelectedLocalDeck();
+        await this.loadSelectedLocalDeck(cause);
       }
       this.updateBackButtonAvailability();
       return;
     }
 
     this.refs.fetchUrlInput.value = this.lastNetworkUrl || defaultStartUrl();
-    this.presenter.setStatus(WAVES_COPY.status.networkModeEnabled(this.refs.fetchUrlInput.value));
+    this.presenter.setStatus(
+      cause,
+      WAVES_COPY.status.networkModeEnabled(this.refs.fetchUrlInput.value)
+    );
     this.startupProbe.start();
     this.updateBackButtonAvailability();
   }
 
-  private async loadSelectedLocalDeck(): Promise<void> {
+  private async loadSelectedLocalDeck(cause: StripCause): Promise<void> {
     const selected = this.refs.localExampleSelectEl.value || this.activeLocalExampleKey;
     const example = findLocalDeckExample(selected);
     if (!example) {
@@ -979,7 +1011,7 @@ export class BrowserController {
     }
     this.activeLocalExampleKey = example.key;
     this.renderLocalExampleNotes(example);
-    await this.loadLocalDeck(example);
+    await this.loadLocalDeck(cause, example);
   }
 
   private renderActiveLocalExampleNotes(): void {
@@ -1006,7 +1038,7 @@ export class BrowserController {
     }
   }
 
-  private async loadLocalDeck(example: LocalDeckExample): Promise<void> {
+  private async loadLocalDeck(cause: StripCause, example: LocalDeckExample): Promise<void> {
     this.presenter.clearForLoad();
     await this.setViewportCols();
     const endNavigationProgress = this.presenter.beginNavigationProgress();
@@ -1018,7 +1050,7 @@ export class BrowserController {
         contentType: 'text/vnd.wap.wml'
       });
       const snapshot = frame.snapshot;
-      this.applyFrame(frame, true);
+      this.applyFrame(cause, frame, true);
       // A fresh deck load always clears the engine's nav stack (see U3).
       this.localBackAvailable = false;
       if (!this.bootDeckReadyEmitted) {
@@ -1044,19 +1076,22 @@ export class BrowserController {
       this.noteCommittedLocalSession(snapshot.activeCardId);
       this.timerRuntime.resetScriptTimers();
       this.timerRuntime.applySnapshot(snapshot);
-      this.presenter.setStatus(WAVES_COPY.status.loadedLocalDeck(example.label));
+      this.presenter.setStatus(cause, WAVES_COPY.status.loadedLocalDeck(example.label));
     } finally {
       endNavigationProgress();
       this.updateBackButtonAvailability();
     }
   }
 
-  private async handleExternalIntentInLocalMode(intentUrl: string): Promise<void> {
+  private async handleExternalIntentInLocalMode(
+    cause: StripCause,
+    intentUrl: string
+  ): Promise<void> {
     this.refs.fetchUrlInput.value = intentUrl;
     this.presenter.patchSessionState({ externalNavigationIntent: intentUrl });
     if (intentUrl === this.reportedExternalIntent) return;
     this.reportedExternalIntent = intentUrl;
-    this.presenter.setStatus(WAVES_COPY.status.localExternalIntentCaptured(intentUrl));
+    this.presenter.setStatus(cause, WAVES_COPY.status.localExternalIntentCaptured(intentUrl));
   }
 
   private syncLocalSessionFromSnapshot(snapshot: EngineRuntimeSnapshot): void {
@@ -1109,9 +1144,9 @@ export class BrowserController {
     });
   }
 
-  private async renderAndSnapshot(): Promise<EngineRuntimeSnapshot> {
+  private async renderAndSnapshot(by: UserAction): Promise<EngineRuntimeSnapshot> {
     const frame = await this.hostClient.engineRenderFrame();
-    this.applyFrame(frame);
+    this.applyFrame(by, frame);
     return frame.snapshot;
   }
 
@@ -1149,14 +1184,19 @@ export class BrowserController {
     );
   }
 
+  // Everything that the action comes to is posted as its answer: what it says, and how it fails.
   private withAction =
-    (actionName: string, action: (event?: Event) => Promise<void>, command?: string) =>
+    (
+      actionName: string,
+      action: (by: UserAction, event?: Event) => Promise<void>,
+      command?: string
+    ) =>
     (event?: Event): Promise<void> => {
       const source = command ?? this.commandOf(actionName);
-      return this.presenter.runCommand(source, async () => {
+      return this.presenter.runCommand(source, async (by) => {
         if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
         try {
-          await action(event);
+          await action(by, event);
           this.presenter.recordTimeline(actionName, 'ok');
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -1170,23 +1210,26 @@ export class BrowserController {
           }
           const report = WAVES_COPY.status.error(message);
           const from = fieldRejected ? FIELD_REJECTION : source;
-          if (TOOLS_ACTIONS.has(actionName)) this.presenter.setToolsResult(report, 'error', from);
-          else this.presenter.setStatus(report, 'error', from);
+          if (TOOLS_ACTIONS.has(actionName))
+            this.presenter.setToolsResult(by, report, 'error', from);
+          else this.presenter.setStatus(by, report, 'error', from);
           this.presenter.recordTimeline(actionName, 'error', { message });
         }
       });
     };
 
-  private async applyEngineKey(key: EngineKey): Promise<void> {
+  private async applyEngineKey(by: UserAction, key: EngineKey): Promise<void> {
     const input: EngineInputEvent = { type: 'key', key };
     await this.applyEngineMutation(
+      by,
       () => this.hostClient.engineHandleInputFrame({ event: input }),
-      () => this.navigation.applyEngineInput(input),
+      () => this.navigation.applyEngineInput(input, by),
       key === 'enter' ? 'activate' : key
     );
   }
 
   private async applyEngineMutation(
+    by: UserAction,
     mutateLocal: () => Promise<EngineFrame>,
     mutateNetwork: () => Promise<EngineRuntimeSnapshot | null>,
     command: string
@@ -1194,8 +1237,6 @@ export class BrowserController {
     if (this.navigation.isNavigationInFlight()) {
       return;
     }
-    // A handset key waits its turn, and the press before it can leave an error meanwhile.
-    this.presenter.clearStatus(command);
     const startingRunMode = this.runMode;
     const startingGeneration = this.navigation.captureNavigationGeneration();
     const previousSnapshot = this.presenter.getSnapshot();
@@ -1224,7 +1265,7 @@ export class BrowserController {
       return;
     }
     if (startingRunMode === 'local' && localFrame) {
-      this.applyFrame(localFrame);
+      this.applyFrame(by, localFrame);
       this.syncLocalSessionFromSnapshot(snapshot);
       this.noteLocalForwardNavigation(
         previousSnapshot?.historyPushSequence,
@@ -1236,34 +1277,40 @@ export class BrowserController {
       );
     }
     this.timerRuntime.applySnapshot(snapshot);
-    const failed = this.reportRuntimeFailure(snapshot, command);
+    const failed = this.reportRuntimeFailure(by, snapshot, command);
     if (snapshot.externalNavigationIntent) {
       // The user ran the waiting link again, so answer again.
       if (command === 'activate' && !failed && leadsOut(previousFrame, localFrame)) {
         this.reportedExternalIntent = undefined;
       }
-      await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
+      await this.followExternalIntent(by, snapshot.externalNavigationIntent, snapshot);
     }
   }
 
   // The edit controller applies its own frames, so their runtime failures are reported here.
   private async editFocusedControl(
+    by: UserAction,
     edit: () => Promise<ControlEditDisposition>,
     command = 'keyboard-control-edit'
   ): Promise<ControlEditDisposition> {
     const before = this.committedFrame;
     const disposition = await edit();
     const frame = this.committedFrame;
-    if (frame && frame !== before) this.reportRuntimeFailure(frame.snapshot, command);
+    if (frame && frame !== before) this.reportRuntimeFailure(by, frame.snapshot, command);
     return disposition;
   }
 
   // The presenter reports a runtime failure from any frame. This adds the command that raised it.
-  private reportRuntimeFailure(snapshot: EngineRuntimeSnapshot, command: string): boolean {
+  private reportRuntimeFailure(
+    by: UserAction,
+    snapshot: EngineRuntimeSnapshot,
+    command: string
+  ): boolean {
     const code = snapshot.lastRuntimeFailureCode;
     const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (!message) return false;
     this.presenter.setStatus(
+      by,
       WAVES_COPY.status.error(message),
       'error',
       runtimeFailureSource(code, command)
@@ -1271,13 +1318,18 @@ export class BrowserController {
     return true;
   }
 
-  private async followExternalIntent(url: string, snapshot: EngineRuntimeSnapshot): Promise<void> {
+  private async followExternalIntent(
+    cause: StripCause,
+    url: string,
+    snapshot: EngineRuntimeSnapshot
+  ): Promise<void> {
     if (this.runMode === 'local') {
-      await this.handleExternalIntentInLocalMode(url);
+      await this.handleExternalIntentInLocalMode(cause, url);
       return;
     }
     this.refs.fetchUrlInput.value = url;
     await this.loadTransportUrl(
+      cause,
       url,
       'external-intent',
       true,
@@ -1287,7 +1339,7 @@ export class BrowserController {
     );
   }
 
-  private async navigateBackWithFallback(): Promise<BackNavigationMode> {
+  private async navigateBackWithFallback(by: UserAction): Promise<BackNavigationMode> {
     // Control+Backspace in a field gets here as an edit, which clears only what an edit left.
     this.presenter.clearStatus('back');
     const startingRunMode = this.runMode;
@@ -1313,29 +1365,29 @@ export class BrowserController {
             this.localBackAvailable = false;
             return 'none';
           }
-          this.applyFrame(frame);
+          this.applyFrame(by, frame);
           this.syncLocalSessionFromSnapshot(after);
-          this.reportRuntimeFailure(after, 'back');
+          this.reportRuntimeFailure(by, after, 'back');
           return 'engine';
         } finally {
           this.navigation.finishNavigationOperation(generation);
         }
       }
 
-      const mode = await this.navigation.navigateBackWithFallback();
+      const mode = await this.navigation.navigateBackWithFallback(by);
       if (this.runMode !== startingRunMode) {
         return 'none';
       }
       const state = this.navigation.getSessionState();
       if (mode === 'failed') {
-        this.presenter.setStatus(this.navigationFailureStatus(state), 'error', 'navigation');
+        this.presenter.setStatus(by, this.navigationFailureStatus(state), 'error', 'navigation');
         return mode;
       }
       if (mode === 'engine') {
         const snapshot = this.presenter.getSnapshot();
-        if (snapshot) this.reportRuntimeFailure(snapshot, 'back');
+        if (snapshot) this.reportRuntimeFailure(by, snapshot, 'back');
         if (snapshot?.externalNavigationIntent) {
-          await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
+          await this.followExternalIntent(by, snapshot.externalNavigationIntent, snapshot);
           return this.navigation.getSessionState().navigationStatus === 'error'
             ? 'failed'
             : 'external';
@@ -1357,6 +1409,7 @@ export class BrowserController {
   }
 
   private async loadTransportUrl(
+    cause: StripCause,
     url: string,
     source: HostNavigationSource,
     followExternalIntent: boolean,
@@ -1367,7 +1420,7 @@ export class BrowserController {
     const startingRunMode = this.runMode;
     const startingGeneration = this.navigation.captureNavigationGeneration();
     if (startingRunMode === 'local') {
-      await this.loadSelectedLocalDeck();
+      await this.loadSelectedLocalDeck(cause);
       return null;
     }
     await this.setViewportCols();
@@ -1386,7 +1439,8 @@ export class BrowserController {
         followExternalIntent,
         pushHistory,
         requestPolicy,
-        headers
+        headers,
+        cause
       });
       const navigationGeneration = this.navigation.captureNavigationGeneration();
       const snapshot = await loadPromise;
@@ -1434,11 +1488,12 @@ export class BrowserController {
               : requestPolicy,
           headers
         };
-        this.presenter.setStatus(this.navigationFailureStatus(state), 'error', 'navigation');
+        this.presenter.setStatus(cause, this.navigationFailureStatus(state), 'error', 'navigation');
       } else if (state.navigationStatus === 'loaded' && state.finalUrl) {
         this.lastFailedNavigation = undefined;
         this.presenter.clearNavigationPresentation();
         this.presenter.setStatus(
+          cause,
           WAVES_COPY.status.fetchedAndLoadedDeck(projectDiagnosticUrl(state.finalUrl) ?? '')
         );
         if (source === 'user' || source === 'reload') {
@@ -1472,7 +1527,7 @@ export class BrowserController {
     };
   }
 
-  private applyFrame(frame: EngineFrame, deckLoaded = false): void {
+  private applyFrame(cause: StripCause, frame: EngineFrame, deckLoaded = false): void {
     const previous = this.committedFrame;
     const replacedDeck = deckLoaded || this.pendingNetworkDeckReset;
     const reset =
@@ -1494,7 +1549,7 @@ export class BrowserController {
       this.reportedExternalIntent = undefined;
     }
     this.committedFrame = frame;
-    this.presenter.setSnapshot(frame.snapshot);
+    this.presenter.setSnapshot(cause, frame.snapshot);
     this.presenter.drawRenderList(frame.render, { reset, reveal }, frame.presentation);
     this.shellEventBindings.syncTextInputFocus(frame.presentation.selection);
   }

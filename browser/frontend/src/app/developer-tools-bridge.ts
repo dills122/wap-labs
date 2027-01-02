@@ -9,6 +9,7 @@ import {
 } from '../components/engine-debug-inspector';
 import type { EngineDebugInspectorAction } from './engine-debug-session-controller';
 import type { EngineDebugInspectorViewModel } from './engine-debug-view-model';
+import type { StripCause } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 const DEVTOOLS_WINDOW_LABEL = 'developer-tools';
@@ -60,9 +61,10 @@ export interface DeveloperToolsHostBridge {
 interface BindDeveloperToolsHostOptions {
   root: HTMLElement;
   getState: () => DeveloperToolsState;
-  // The user asked for the window, so a failure to open it before is out of date.
-  onOpen?: () => void;
-  onError: (message: string) => void;
+  // The user asked for the window, so a failure to open it before is out of date. Returns what to report a
+  // failure to open it with. A later update that does not get through is nobody's request.
+  onOpen?: () => StripCause;
+  onError: (cause: StripCause, message: string) => void;
   onInspectorAction?: (action: EngineDebugInspectorAction) => void;
 }
 
@@ -159,7 +161,7 @@ export const bindDeveloperToolsHost = ({
     } catch (error) {
       if (reportedFailures.has(event)) return;
       reportedFailures.add(event);
-      onError(describe(error));
+      onError('event', describe(error));
     }
   };
 
@@ -248,11 +250,11 @@ export const bindDeveloperToolsHost = ({
           unlisteners.push(stopReady, stopClosed, stopAction, stopInspectorAction);
         })
         .catch((error: unknown) => {
-          onError(String(error));
+          onError('event', String(error));
         })
     : Promise.resolve();
 
-  const openWindow = async (): Promise<void> => {
+  const openWindow = async (cause: StripCause): Promise<void> => {
     if (!openButton) return;
     openButton.setAttribute('aria-busy', 'true');
     try {
@@ -278,7 +280,7 @@ export const bindDeveloperToolsHost = ({
           center: true,
           resizable: true
         });
-        child.once('tauri://error', (event) => onError(String(event.payload)));
+        child.once('tauri://error', (event) => onError(cause, String(event.payload)));
         child.once('tauri://destroyed', markClosed);
         return;
       }
@@ -291,16 +293,16 @@ export const bindDeveloperToolsHost = ({
       if (!popup) throw new Error('The Tools window was blocked. Allow pop-ups and try again.');
       popup.focus();
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error));
+      onError(cause, error instanceof Error ? error.message : String(error));
     } finally {
       openButton.removeAttribute('aria-busy');
     }
   };
 
   const handleOpenClick = (): void => {
-    onOpen?.();
+    const cause = onOpen?.() ?? 'event';
     reportedFailures.clear();
-    void openWindow();
+    void openWindow(cause);
   };
   openButton?.addEventListener('click', handleOpenClick);
 

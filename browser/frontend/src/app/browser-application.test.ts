@@ -13,6 +13,7 @@ import {
   type BrowserApplication
 } from './browser-application';
 import { createHostClientMock } from './navigation-state.test-helpers';
+import * as timelineFileSave from './timeline-file-save';
 import { WAVES_COPY } from './waves-copy';
 
 const STATE_EVENT = 'waves://developer-tools/state';
@@ -143,18 +144,42 @@ describe('messages from outside the controller', () => {
       ['failed', captureFailed, 'error'],
       ['saved', captureSaved, 'routine']
     ] as const) {
-      reportCaptureOutcome(presenter, outcome);
+      reportCaptureOutcome(presenter, presenter.startAction(), outcome);
       expect(presenter.getStrip()).toMatchObject({ text, level });
     }
   });
 
+  it('answers Export with the outcome of the capture, unless the user has moved on', async () => {
+    vi.stubGlobal('isTauri', true);
+    stubDesktopEvents(async () => undefined);
+    const presenter = compose();
+    const exportCapture = async (meanwhile: () => unknown) => {
+      let finish!: (saved: boolean) => void;
+      vi.spyOn(timelineFileSave, 'saveTimelineFile').mockReturnValueOnce(
+        new Promise((resolve) => (finish = resolve))
+      );
+      presenter.setStatus('event', 'Error: standing');
+      application.debugInspector?.controller.dispatch({ type: 'export' });
+      meanwhile();
+      finish(true);
+      await vi.waitFor(() => expect(presenter.getStatus()).toBe(WAVES_COPY.status.captureSaved));
+    };
+    await exportCapture(() => undefined);
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.captureSaved);
+    await exportCapture(() => presenter.startAction());
+    expect(presenter.getStrip().text).toBe('Error: standing');
+  });
+
   it('reports a Tools window that did not open until the user opens it', async () => {
     const presenter = compose();
+    const report = vi.spyOn(presenter, 'reportToolsWindowFailure');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const button = document.querySelector<HTMLButtonElement>('#btn-open-devtools-window');
     button?.click();
     expect(presenter.getStrip().level).toBe('error');
     expect(presenter.getStatus()).toContain('window was blocked');
+    // It answers the button.
+    expect(report).toHaveBeenCalledExactlyOnceWith(1, expect.any(String));
     open.mockReturnValue({ focus: vi.fn() } as unknown as Window);
     button?.click();
     expect(presenter.getStrip().text).toBe('');
@@ -177,6 +202,7 @@ describe('messages from outside the controller', () => {
       if (!working) await fail();
     });
     const presenter = compose();
+    const report = vi.spyOn(presenter, 'reportToolsWindowFailure');
     const announce = vi.spyOn(presenter, 'announce');
     const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
     const ready = 'waves://developer-tools/ready';
@@ -217,5 +243,7 @@ describe('messages from outside the controller', () => {
     await settle();
     expect(updates).toBe(6);
     expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });
+    // Nobody asked for an update, though the user asked for the window.
+    expect(new Set(report.mock.calls.map(([cause]) => cause))).toEqual(new Set(['event']));
   });
 });

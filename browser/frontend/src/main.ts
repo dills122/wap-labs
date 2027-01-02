@@ -47,7 +47,12 @@ const reportBootFailure = (error: unknown): void => {
       navigationStatus: 'error',
       lastError: message
     });
-    activeApplication.presenter.setStatus(WAVES_COPY.status.error(message), 'error', 'bootstrap');
+    activeApplication.presenter.setStatus(
+      'event',
+      WAVES_COPY.status.error(message),
+      'error',
+      'bootstrap'
+    );
     activeApplication.presenter.recordTimeline('bootstrap', 'error', { message });
     return;
   }

@@ -238,9 +238,9 @@ describe('Waves horizontal pan', () => {
       expect(range.closest('label')?.hidden).toBe(false);
 
       const example = { kind: 'local-example' as const, exampleId: defaultLocalDeckExample().key };
-      await controller.restoreSafeSession(example);
+      await controller.restoreSafeSession('event', example);
       pan(range.max);
-      await controller.restoreSafeSession(example);
+      await controller.restoreSafeSession('event', example);
       expect(range.valueAsNumber).toBe(0);
       expect(range.closest('label')?.hidden).toBe(false);
     } finally {
@@ -316,7 +316,7 @@ describe('Waves horizontal pan', () => {
     });
     try {
       host.engineLoadDeckContextFrame.mockReturnValueOnce(pendingDeck);
-      const reload = controller.restoreSafeSession({
+      const reload = controller.restoreSafeSession('event', {
         kind: 'local-example',
         exampleId: defaultLocalDeckExample().key
       });

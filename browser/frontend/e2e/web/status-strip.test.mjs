@@ -457,7 +457,7 @@ test('the word follows a failed load, Dismiss, and the next bundled deck', async
   await shows({ word: 'loaded', text: expect.stringContaining(STATUS_TEXT.loadedBundled) });
 });
 
-test('a more important message is not replaced, and the next deck clears it', async (t) => {
+test('an event does not replace a more important message, and the next deck clears it', async (t) => {
   const { waves, shows } = await openStrip(t);
   const post = waves.postStatus;
   await post('Snapshot refreshed.');
@@ -515,7 +515,7 @@ test('a very long message, or one with markup and line breaks, stays one line of
   }
 });
 
-test('while the failure bar holds the message, the strip says only Failed', async (t) => {
+test('while the failure bar holds the message, the strip says only Failed, until it has an answer', async (t) => {
   const { waves, word, message, agrees } = await openDrawn(t);
   assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
   const onlyFailed = async () => {
@@ -528,10 +528,20 @@ test('while the failure bar holds the message, the strip says only Failed', asyn
     await expect(waves.control('failureMessage')).toHaveText(await message.textContent());
   };
   await onlyFailed();
+  const failure = await message.textContent();
+  // Nobody asked for this, and the failure is more important.
+  await waves.postStatus('Snapshot refreshed.');
+  await onlyFailed();
+  // What the user does next is answered beside the word. The bar keeps the failure.
   await waves.openLibrary();
-  await onlyFailed();
+  await expect(message).toHaveText('Library opened.');
+  await expect(message).toBeVisible();
+  await expect(word).toHaveText('Failed');
+  await expect(waves.control('statusIcon')).toHaveCount(0);
+  await expect(waves.control('failureMessage')).toBeVisible();
+  await expect(waves.control('failureMessage')).toHaveText(failure);
+  await agrees();
   await waves.closeLibrary();
-  await onlyFailed();
   // Another error is nowhere else, so the strip shows it.
   await waves.postStatus('Error: Unable to save timeline.');
   await expect(message).toBeVisible();
@@ -541,34 +551,50 @@ test('while the failure bar holds the message, the strip says only Failed', asyn
   await expect(message).toHaveText('Back on the last deck that loaded.');
 });
 
-test('a Tools result that the strip cannot show is shown in the docked panel, and nowhere twice', async (t) => {
+test('a Tools result is on the strip, and one that comes late is in the docked panel', async (t) => {
   const { page, waves, message } = await openDrawn(t);
   const line = waves.control('toolsResult');
   const press = (name) => page.locator(`#btn-${name}`).click();
+  const fail = async () =>
+    assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
   await waves.openTools('timeline');
   await expect(line).toBeHidden();
-  // Nothing stands on the strip, so it shows the result.
+  // Nothing stands on the strip.
   await press('health');
   await expect(message).toContainText(STATUS_TEXT.health);
   await expect(line).toBeHidden();
 
-  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
-  await expect(line).toBeHidden();
   for (const [name, result] of [
     ['health', STATUS_TEXT.health],
     ['render', STATUS_TEXT.rendered],
     ['export-timeline', 'Timeline exported.']
   ]) {
+    await fail();
+    await expect(message).toBeHidden();
     await press(name);
-    await expect(line).toBeVisible();
-    await expect(line).toContainText(result);
+    await expect(message).toContainText(result);
+    await expect(message).toBeVisible();
     await expect(waves.control('announcer')).toContainText(result);
     await expect(waves.control('statusWord')).toHaveText('Failed');
-    await expect(message).toBeHidden();
-    assert.equal(await line.evaluate((el) => !!el.closest('[aria-live], [role], output')), false);
-    const { width } = await line.boundingBox();
-    assert.ok(width > 300, `the line is as wide as the panel: ${width}`);
+    await expect(waves.control('failureMessage')).toBeVisible();
+    await expect(line).toBeHidden();
   }
+
+  // Health, and Save before Health has an answer. Save says nothing on the strip, and it is then the last
+  // thing that the user did. So the result is late, and the failure is more important.
+  await fail();
+  const health = await page.locator('#btn-health').elementHandle();
+  await waves.control('preferencesSave').evaluate((save, health) => {
+    health.click();
+    save.click();
+  }, health);
+  await expect(line).toBeVisible();
+  await expect(line).toContainText(STATUS_TEXT.health);
+  await expect(waves.control('statusWord')).toHaveText('Failed');
+  await expect(message).toBeHidden();
+  assert.equal(await line.evaluate((el) => !!el.closest('[aria-live], [role], output')), false);
+  const { width } = await line.boundingBox();
+  assert.ok(width > 300, `the line is as wide as the panel: ${width}`);
   await waves.openAddress('http://fixtures.test/examples/basic.wml');
   await expect(message).toContainText(STATUS_TEXT.loadedNetwork);
   await expect(line).toBeHidden();

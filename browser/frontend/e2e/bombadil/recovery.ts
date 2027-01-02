@@ -1,6 +1,16 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { actions, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
-import { buttonClicks, ids, pressKeys, shell, strip, whenReady } from './common.ts';
+import {
+  buttonClicks,
+  drawnStrip,
+  ids,
+  isAnswered,
+  lateEvent,
+  pressKeys,
+  shell,
+  strip,
+  whenReady
+} from './common.ts';
 import { deckPress } from './deck-press.ts';
 import { RUNTIME_FAILED } from './error-texts.ts';
 export * from './properties.ts';
@@ -26,20 +36,23 @@ const onDeck = () => ['start', 'full'].includes(shell.current.card ?? '');
 
 const pressed = (focusBefore: string | null) => deckPress(focusBefore, shell.current);
 
-// The error goes when OK succeeds, and with nothing else: no other key, scroll or view takes it back.
+// The error goes when OK succeeds, and nothing else takes it back: no other key, scroll, view or event. The
+// answer to another command takes its place.
 export const errorStaysUntilOkSucceeds = always(() => {
   const before = strip.current;
+  const { posts } = drawnStrip.current;
   const { focus } = shell.current;
   if (!RUNTIME_FAILED.test(before.text)) return true;
   return next(() => {
     const after = strip.current;
     if (after.card !== before.card) return true;
-    return pressed(focus) === 'ok' ? after.text === '' : after.text === before.text;
+    if (pressed(focus) === 'ok') return after.text === '';
+    return after.text === before.text || isAnswered(posts);
   });
 });
 // The shared property of this name holds that a failed action stays on its card, because in the other suites
 // its command can only fail again. Here it can succeed, so this suite has its own rule in that place.
-export const errorOutlivesRoutineMessages = errorStaysUntilOkSucceeds;
+export const errorOutlivesEvents = errorStaysUntilOkSucceeds;
 
 // A run that never gets here checks nothing that this suite is for.
 export const anErrorIsTakenBack = eventually(() => {
@@ -56,7 +69,8 @@ export const explore = whenReady(
     [6, buttonClicks(ids.ok).when(onDeck)],
     [3, pressKeys(13).when(() => onDeck() && shell.current.focus === ids.deck)],
     [3, buttonClicks(ids.up, ids.down).when(onDeck)],
-    // Posts a routine message while the error stands, and hides the deck.
-    [2, buttonClicks(ids.library, ids.libraryClose)]
+    // Has an answer of its own while the error stands, and hides the deck.
+    [2, buttonClicks(ids.library, ids.libraryClose)],
+    [1, lateEvent.when(onDeck)]
   ])
 );

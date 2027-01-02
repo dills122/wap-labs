@@ -115,7 +115,7 @@ describe('BrowserController startup probe behavior', () => {
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
     let settled = false;
-    const modePromise = controllerPrivates(controller).setRunMode('network', {
+    const modePromise = controllerPrivates(controller).setRunMode('event', 'network', {
       loadLocalOnEnter: false
     });
     void modePromise.then(() => {
@@ -188,8 +188,10 @@ describe('BrowserController startup probe behavior', () => {
     };
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
-    await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
-    await controllerPrivates(controller).setRunMode('local', { loadLocalOnEnter: false });
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
+    await controllerPrivates(controller).setRunMode('event', 'local', { loadLocalOnEnter: false });
 
     resolveProbe?.({
       ok: false,

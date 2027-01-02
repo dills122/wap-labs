@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import table from '../../../../docs/waves/BENCH_STATUS_COPY.md?raw';
 import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
 import { EMPTY_REFUSED, FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
+import { EVENT, gatewayAnswered } from '../../e2e/bombadil/event-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
 import { RETIRED } from '../../e2e/bombadil/retired-names';
 import { inferStatusTone } from '../ui-helpers';
@@ -120,6 +121,12 @@ describe('Waves copy', () => {
       expect(shown(runtimeFailureCopy(code))).toMatch(RUNTIME_FAILED);
       expect(shown(runtimeFailureCopy(code))).not.toMatch(FIELD_REFUSED);
     }
+  });
+  it('has the gateway check that the Bombadil suites take for an event, and nothing else like it', () => {
+    const { readyNetwork, gatewayCheckFailed } = WAVES_COPY.status;
+    expect(readyNetwork('http://a.test/')).toBe(gatewayAnswered('http://a.test/'));
+    const events = [readyNetwork('x'), gatewayCheckFailed('x', 'x')];
+    expect(collectCopy(WAVES_COPY).filter((text) => EVENT.test(text))).toEqual(events);
   });
   it('uses the Bench names', () => {
     expect(WAVES_COPY.shell).toMatchObject({

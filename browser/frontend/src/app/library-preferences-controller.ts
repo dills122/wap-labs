@@ -21,18 +21,20 @@ import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-contr
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
 import { SHOW_VIEWPORT_EVENT } from './host-view';
-import type { StripLevel } from './strip/strip-state';
+import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 
 export interface LibraryPreferencesControllerOptions {
   store?: ApplicationStateStore;
   document?: Document;
-  openTarget: (target: FavoriteTarget) => Promise<void>;
+  openTarget: (by: UserAction, target: FavoriteTarget) => Promise<void>;
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
-  notify: (message: string, level?: StripLevel, source?: string) => void;
+  notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) => void;
   // For messages that are already on screen: tells screen readers only.
   announce: (message: string) => void;
+  // For a command that takes back no failure, such as opening a view.
+  startAction: () => UserAction;
   // Takes back the last failure, and draws that when the command ends.
-  runCommand: (source: string, run: () => Promise<void>) => Promise<void>;
+  runCommand: (source: string, run: (by: UserAction) => Promise<void>) => Promise<void>;
   onTimelineRetentionChange?: (retention: number) => void;
   onAccessibilityChange?: (settings: HostAccessibility) => void;
   download?: (filename: string, contents: string) => void;
@@ -229,14 +231,15 @@ export class LibraryPreferencesController {
   }
 
   private readonly run = (
-    action: () => void | Promise<void>,
+    action: (by: UserAction) => void | Promise<void>,
     failed: (message: string) => string = WAVES_COPY.status.applicationDataFailed
   ): Promise<void> =>
-    this.options.runCommand(MESSAGE_SOURCE, async () => {
+    this.options.runCommand(MESSAGE_SOURCE, async (by) => {
       try {
-        await action();
+        await action(by);
       } catch (error) {
         this.options.notify(
+          by,
           failed(error instanceof Error ? error.message : String(error)),
           'error',
           MESSAGE_SOURCE
@@ -278,6 +281,7 @@ export class LibraryPreferencesController {
     surface.focus();
     if (announce) {
       this.options.notify(
+        this.options.startAction(),
         surfaceSelector === '#library-surface'
           ? WAVES_COPY.status.libraryOpened
           : WAVES_COPY.status.preferencesOpened
@@ -397,7 +401,7 @@ export class LibraryPreferencesController {
       remove.addEventListener('keydown', preventRepeatedEnter);
       remove.addEventListener(
         'click',
-        () => void this.run(async () => this.removeFavorite(favorite))
+        () => void this.run((by) => this.removeFavorite(by, favorite))
       );
       actions.append(open, remove);
       row.append(text, actions);
@@ -405,7 +409,7 @@ export class LibraryPreferencesController {
     }
   }
 
-  private readonly addCurrentFavorite = async (): Promise<void> => {
+  private readonly addCurrentFavorite = async (by: UserAction): Promise<void> => {
     if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     if (this.importing) throw new Error(WAVES_COPY.errors.importInProgress);
     const candidate = this.options.currentTarget();
@@ -421,28 +425,28 @@ export class LibraryPreferencesController {
     if (!created.ok) throw new Error(created.issues.map((issue) => issue.message).join(' '));
     if (findFavoriteDuplicates(this.favorites, created.favorite).length > 0) {
       this.openLibrary(false);
-      this.options.notify(WAVES_COPY.status.favoriteExists);
+      this.options.notify(by, WAVES_COPY.status.favoriteExists);
       return;
     }
     this.favorites.push(created.favorite);
     await this.persistFavorites();
     this.renderFavorites();
     this.openLibrary(false);
-    this.options.notify(WAVES_COPY.status.favoriteAdded(created.favorite.title));
+    this.options.notify(by, WAVES_COPY.status.favoriteAdded(created.favorite.title));
   };
 
-  private async removeFavorite(favorite: Favorite): Promise<void> {
+  private async removeFavorite(by: UserAction, favorite: Favorite): Promise<void> {
     this.favorites = this.favorites.filter((entry) => entry.id !== favorite.id);
     await this.persistFavorites();
     this.renderFavorites();
-    this.options.notify(WAVES_COPY.status.favoriteRemoved(favorite.title));
+    this.options.notify(by, WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 
   // Opening writes no saved data, so a failure does not speak of it.
   private openFromLibrary(target: FavoriteTarget): void {
-    void this.run(async () => {
+    void this.run(async (by) => {
       this.closeSurfaces();
-      await this.options.openTarget(target);
+      await this.options.openTarget(by, target);
     }, WAVES_COPY.status.libraryOpenFailed);
   }
 
@@ -454,9 +458,9 @@ export class LibraryPreferencesController {
     }));
   }
 
-  private readonly requestImport = (): void => {
+  private readonly requestImport = (by: UserAction): void => {
     if (!this.writeAllowed) {
-      this.options.notify(WAVES_COPY.status.importReadOnly);
+      this.options.notify(by, WAVES_COPY.status.importReadOnly);
       return;
     }
     required<HTMLInputElement>(this.document, '#favorites-import-file').click();
@@ -468,7 +472,7 @@ export class LibraryPreferencesController {
     input.value = '';
     if (!file || !this.writeAllowed || this.importing) return;
     this.importing = true;
-    void this.run(async () => {
+    void this.run(async (by) => {
       const imported = importFavoritesJson(await file.text(), this.favorites);
       if (imported.status === 'rejected') throw new Error(imported.message);
       let entries = [...this.favorites];
@@ -490,7 +494,7 @@ export class LibraryPreferencesController {
         this.openLibrary(false);
         const decision = await this.resolveImportConflict(incoming, match);
         if (decision.outcome === 'cancel') {
-          this.options.notify(WAVES_COPY.status.importCancelled);
+          this.options.notify(by, WAVES_COPY.status.importCancelled);
           return;
         }
         const result = applyFavorite(entries, incoming, decision);
@@ -504,6 +508,7 @@ export class LibraryPreferencesController {
       this.renderFavorites();
       this.openLibrary(false);
       this.options.notify(
+        by,
         WAVES_COPY.status.favoritesImported(imported.favorites.length, imported.quarantined.length)
       );
     }).finally(() => {
@@ -527,9 +532,9 @@ export class LibraryPreferencesController {
     return { outcome: dialog.returnValue === 'keep' ? 'keep-both' : 'cancel' };
   }
 
-  private readonly exportFavorites = (): void => {
+  private readonly exportFavorites = (by: UserAction): void => {
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
-    this.options.notify(WAVES_COPY.status.favoritesExported(this.favorites.length));
+    this.options.notify(by, WAVES_COPY.status.favoritesExported(this.favorites.length));
   };
 
   private renderPreferences(): void {
@@ -593,12 +598,12 @@ export class LibraryPreferencesController {
     this.setSaveStatus(WAVES_COPY.status.preferencesSaved);
   };
 
-  private readonly resetPreferences = async (): Promise<void> => {
+  private readonly resetPreferences = async (by: UserAction): Promise<void> => {
     if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.clear('settings');
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify(WAVES_COPY.status.preferencesReset);
+    this.options.notify(by, WAVES_COPY.status.preferencesReset);
   };
 
   // Visible confirmation next to Save. The strip does not repeat it.
@@ -620,7 +625,7 @@ export class LibraryPreferencesController {
     confirmation.hidden = true;
   }
 
-  private readonly resetAll = async (): Promise<void> => {
+  private readonly resetAll = async (by: UserAction): Promise<void> => {
     if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.reset();
     this.favorites = [];
@@ -628,7 +633,7 @@ export class LibraryPreferencesController {
     this.renderPreferences();
     this.applyPresentationPreferences();
     this.hideResetConfirmation();
-    this.options.notify(WAVES_COPY.status.allDataReset);
+    this.options.notify(by, WAVES_COPY.status.allDataReset);
   };
 
   private applyPresentationPreferences(): void {

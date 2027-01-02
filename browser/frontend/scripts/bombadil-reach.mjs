@@ -1,5 +1,6 @@
 import { deckPress } from '../e2e/bombadil/deck-press.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from '../e2e/bombadil/error-texts.ts';
+import { EVENT } from '../e2e/bombadil/event-texts.ts';
 
 // Counts how often a Bombadil run reached what its suite is for. Takes the `shell`, `strip` and `drawnStrip`
 // of each state in the trace, in order, and compares it with the one before.
@@ -10,9 +11,11 @@ export function createReach() {
     secondOks: 0,
     refusals: 0,
     takenBack: 0,
-    toolsResults: 0
+    toolsResults: 0,
+    heldBack: 0
   };
   let toolsResult = null;
+  let posts = 0;
   let before;
   let refused = false;
   let failed = false;
@@ -22,6 +25,11 @@ export function createReach() {
     const shown = drawnStrip?.toolsResult ?? null;
     if (shown !== null && shown !== toolsResult) counts.toolsResults++;
     toolsResult = shown;
+    // An event that what stood on the strip kept off it.
+    const { posted = '', rules } = drawnStrip ?? {};
+    const isNew = drawnStrip?.posts > posts;
+    if (isNew && EVENT.test(posted) && rules?.text !== posted) counts.heldBack++;
+    if (isNew) posts = drawnStrip.posts;
     const wasRefused = refused;
     refused = FIELD_REFUSED.test(strip?.text ?? '');
     if (refused && !wasRefused) counts.refusals++;

@@ -67,6 +67,7 @@ describe('BrowserController select edit keyboard routing', () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     presenter.setSnapshot(
+      'event',
       snapshot({
         activeCardId: 'profile',
         focusedLinkIndex: 1
@@ -157,6 +158,7 @@ describe('BrowserController select edit keyboard routing', () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     presenter.setSnapshot(
+      'event',
       snapshot({
         activeCardId: 'profile',
         focusedLinkIndex: 1,

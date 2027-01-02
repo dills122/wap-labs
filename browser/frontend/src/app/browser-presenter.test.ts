@@ -106,7 +106,7 @@ describe('BrowserPresenter', () => {
     const refs = createRefs();
     refs.viewportEl.textContent = 'last committed card';
     const presenter = new BrowserPresenter(refs, initialSession, 20);
-    presenter.setStatus('Ready');
+    presenter.setStatus('event', 'Ready');
 
     presenter.showNavigationPhase({
       phase: 'connecting',
@@ -140,7 +140,7 @@ describe('BrowserPresenter', () => {
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'gateway timed out'
     );
-    presenter.setStatus('Fetch failed: gateway timed out');
+    presenter.setStatus('event', 'Fetch failed: gateway timed out');
     expect(refs.navigationPhaseBarEl?.querySelector('#navigation-error-message')?.textContent).toBe(
       'Fetch failed: gateway timed out'
     );
@@ -255,7 +255,7 @@ describe('BrowserPresenter', () => {
       lastScriptDialogRequests: [],
       lastScriptTimerRequests: []
     };
-    presenter.setSnapshot(snapshot);
+    presenter.setSnapshot('event', snapshot);
     expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
     presenter.setSessionState({
       ...initialSession,
@@ -263,13 +263,13 @@ describe('BrowserPresenter', () => {
       navigationStatus: 'loading'
     });
     expect(refs.activeDeckTitleEl.textContent).toBe('Basic Navigation');
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       ...snapshot,
       baseUrl: 'https://user:secret@other.test/news.wml?token=private#card'
     });
     expect(refs.activeDeckTitleEl.textContent).toBe('news.wml');
     expect(refs.activeDeckTitleEl.title).toBe('news.wml');
-    presenter.setSnapshot({ ...snapshot, baseUrl: 'malformed URL' });
+    presenter.setSnapshot('event', { ...snapshot, baseUrl: 'malformed URL' });
     expect(refs.activeDeckTitleEl.textContent).toBe('Deck View');
     presenter.dispose();
   });
@@ -283,7 +283,7 @@ describe('BrowserPresenter', () => {
       navigationStatus: 'loaded',
       finalUrl: 'http://local.test/start.wml'
     });
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       activeCardId: 'home',
       focusedLinkIndex: 0,
       baseUrl: 'http://local.test/start.wml',
@@ -416,14 +416,14 @@ describe('BrowserPresenter', () => {
         lastScriptTimerRequests: []
       };
 
-      presenter.setSnapshot(baseSnapshot);
+      presenter.setSnapshot('event', baseSnapshot);
       expect(presenter.getStrip()).toMatchObject({
         text: WAVES_COPY.status.scriptDialogAlert('Hi'),
         level: 'notice'
       });
 
       presenter.clearStatus();
-      presenter.setSnapshot({ ...baseSnapshot });
+      presenter.setSnapshot('event', { ...baseSnapshot });
       expect(presenter.getStrip().text).toBe('');
     } finally {
       vi.useRealTimers();
@@ -445,7 +445,7 @@ describe('BrowserPresenter', () => {
         lastScriptTimerRequests: []
       };
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_TASK_FAILED',
         lastRuntimeFailureMessage: 'private variable: secret-token'
@@ -459,16 +459,16 @@ describe('BrowserPresenter', () => {
       expect(refs.statusEl.textContent).not.toContain('secret-token');
 
       presenter.clearStatus();
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_TASK_FAILED',
         lastRuntimeFailureMessage: 'different technical detail'
       });
       expect(presenter.getStrip().text).toBe('');
 
-      presenter.setSnapshot(baseSnapshot);
+      presenter.setSnapshot('event', baseSnapshot);
       vi.runAllTimers();
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_CONTEXT_RESET',
         lastRuntimeFailureMessage: 'untrusted engine copy'
@@ -576,7 +576,7 @@ describe('BrowserPresenter', () => {
       const refs = createRefs();
       const presenter = new BrowserPresenter(refs, initialSession, 20);
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         activeCardId: 'home',
         focusedLinkIndex: 0,
         baseUrl: 'http://local.test/start.wml',
@@ -616,7 +616,7 @@ describe('BrowserPresenter', () => {
       const refs = createRefs();
       const presenter = new BrowserPresenter(refs, initialSession, 20);
 
-      presenter.setSnapshot({
+      presenter.setSnapshot('event', {
         activeCardId: 'home',
         focusedLinkIndex: 0,
         baseUrl: 'http://local.test/start.wml',
@@ -657,7 +657,7 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: 'computational'
       };
 
-      presenter.setSnapshot(baseSnapshot);
+      presenter.setSnapshot('event', baseSnapshot);
       expect(presenter.getStrip().text).toBe(
         WAVES_COPY.status.scriptExecutionFailed(
           'computation error',
@@ -668,7 +668,7 @@ describe('BrowserPresenter', () => {
       presenter.clearStatus();
       // lastScriptExecutionOk is sticky on the engine side -- a later
       // snapshot carrying the exact same trap must not report it again.
-      presenter.setSnapshot({ ...baseSnapshot });
+      presenter.setSnapshot('event', { ...baseSnapshot });
 
       expect(presenter.getStrip().text).toBe('');
     } finally {
@@ -758,7 +758,7 @@ describe('BrowserPresenter', () => {
       },
       timingMs: { encode: 1, udpRtt: 2, decode: 3 }
     });
-    presenter.setSnapshot({
+    presenter.setSnapshot('event', {
       activeCardId: 'login',
       focusedLinkIndex: 0,
       focusedInputEditName: 'pin',
@@ -829,24 +829,40 @@ describe('BrowserPresenter status strip', () => {
     document.body.innerHTML = '';
   });
 
-  it('keeps an error on the strip but still announces the routine message', () => {
-    presenter.setStatus('Error: boom');
-    presenter.setStatus('Snapshot refreshed.');
+  it('keeps an error on the strip but still announces the routine message of an event', () => {
+    presenter.setStatus('event', 'Error: boom');
+    presenter.setStatus('event', 'Snapshot refreshed.');
     expect(presenter.getStrip()).toMatchObject({ text: 'Error: boom', level: 'error' });
     expect(refs.liveAnnouncerEl.textContent).toBe('Snapshot refreshed.');
     expect(presenter.getStatus()).toBe('Snapshot refreshed.');
   });
+  it('shows an answer over an error, unless the user has done something else since', async () => {
+    const first = presenter.startAction();
+    presenter.setStatus('event', 'Error: boom');
+    await presenter.runCommand('health', async (by) => {
+      expect(by).not.toBe(first);
+      presenter.setStatus(first, 'Snapshot refreshed.');
+      expect(presenter.getStrip()).toMatchObject({ text: 'Error: boom', level: 'error' });
+      presenter.setStatus(by, 'Health: ok');
+      expect(presenter.getStrip()).toMatchObject({ text: 'Health: ok', level: 'routine' });
+      // What fails then is the same command's, and it says so.
+      presenter.setStatus(by, 'Error: no host');
+      presenter.setStatus(by, 'Health: ok');
+      expect(presenter.getStrip()).toMatchObject({ text: 'Error: no host', level: 'error' });
+    });
+  });
   it('keeps a saved-state warning through the first deck', () => {
     // Review Focus 1
-    presenter.setStatus(WAVES_COPY.recovery.stateReset, 'notice');
-    presenter.setSnapshot(snapshot({ activeCardId: 'home' }));
-    presenter.setStatus(WAVES_COPY.status.loadedLocalDeck('Basic Navigation'));
+    presenter.setStatus('event', WAVES_COPY.recovery.stateReset, 'notice');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home' }));
+    presenter.setStatus('event', WAVES_COPY.status.loadedLocalDeck('Basic Navigation'));
     expect(presenter.getStrip().text).toBe(WAVES_COPY.recovery.stateReset);
   });
   it('clears on a different card, then posts that card’s script messages as one', () => {
-    presenter.setSnapshot(snapshot({ activeCardId: 'a' }));
-    presenter.setStatus('Error: old');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a' }));
+    presenter.setStatus('event', 'Error: old');
     presenter.setSnapshot(
+      'event',
       snapshot({
         activeCardId: 'b',
         lastScriptDialogRequests: [
@@ -862,64 +878,67 @@ describe('BrowserPresenter status strip', () => {
     });
   });
   it('clears on the same card of a different deck', () => {
-    presenter.setSnapshot(snapshot({ activeCardId: 'home', baseUrl: 'http://a.test/' }));
-    presenter.setStatus('Error: old');
-    presenter.setSnapshot(snapshot({ activeCardId: 'home', baseUrl: 'http://b.test/' }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', baseUrl: 'http://a.test/' }));
+    presenter.setStatus('event', 'Error: old');
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', baseUrl: 'http://b.test/' }));
     expect(presenter.getStrip().text).toBe('');
   });
   it('keeps a runtime failure after the engine stops reporting it, until the card changes', () => {
     const reset = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset);
     presenter.setSnapshot(
+      'event',
       snapshot({ activeCardId: 'full', lastRuntimeFailureCode: 'WML_CONTEXT_RESET' })
     );
     const failed = { text: reset, level: 'error' };
     expect(presenter.getStrip()).toMatchObject(failed);
-    presenter.setSnapshot(snapshot({ activeCardId: 'full' }));
-    presenter.setSnapshot(snapshot({ activeCardId: 'full', focusedLinkIndex: 1 }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'full' }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'full', focusedLinkIndex: 1 }));
     expect(presenter.getStrip()).toMatchObject(failed);
-    presenter.setSnapshot(snapshot({ activeCardId: 'next' }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'next' }));
     expect(presenter.getStrip().text).toBe('');
   });
   it('drops an empty-field refusal when the field is edited or left, and not before', () => {
     const refused = { focusedInputEditName: 'username', focusedInputEditValue: '' };
     const refuse = () => {
-      presenter.setSnapshot(snapshot(refused));
-      presenter.setStatus('Error: refused', 'error', FIELD_REJECTION);
+      presenter.setSnapshot('event', snapshot(refused));
+      presenter.setStatus('event', 'Error: refused', 'error', FIELD_REJECTION);
     };
     refuse();
-    presenter.setSnapshot(snapshot(refused));
+    presenter.setSnapshot('event', snapshot(refused));
     expect(presenter.getStrip().text).toBe('Error: refused');
-    presenter.setSnapshot(snapshot({ ...refused, focusedInputEditValue: 'b' }));
+    presenter.setSnapshot('event', snapshot({ ...refused, focusedInputEditValue: 'b' }));
     expect(presenter.getStrip().text).toBe('');
     refuse();
-    presenter.setSnapshot(snapshot({ focusedLinkIndex: 1 }));
+    presenter.setSnapshot('event', snapshot({ focusedLinkIndex: 1 }));
     expect(presenter.getStrip().text).toBe('');
   });
   it('keeps a refused character after the engine has dropped its code, until the field changes', () => {
     const open = { focusedInputEditName: 'username', focusedInputEditValue: 'é' };
     presenter.setSnapshot(
+      'event',
       snapshot({ ...open, lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED' })
     );
     const refused = presenter.getStrip();
     expect(refused.level).toBe('error');
-    presenter.setSnapshot(snapshot(open));
+    presenter.setSnapshot('event', snapshot(open));
     expect(presenter.getStrip()).toEqual(refused);
-    presenter.setSnapshot(snapshot());
+    presenter.setSnapshot('event', snapshot());
     expect(presenter.getStrip().text).toBe('');
   });
   it('keeps an unrelated error while a field is edited', () => {
     const editing = { focusedInputEditName: 'username', focusedInputEditValue: '' };
-    presenter.setSnapshot(snapshot(editing));
-    presenter.setStatus('Error: Unable to save timeline.', 'error', 'export-timeline');
-    presenter.setSnapshot(snapshot({ ...editing, focusedInputEditValue: 'b' }));
+    presenter.setSnapshot('event', snapshot(editing));
+    presenter.setStatus('event', 'Error: Unable to save timeline.', 'error', 'export-timeline');
+    presenter.setSnapshot('event', snapshot({ ...editing, focusedInputEditValue: 'b' }));
     expect(presenter.getStrip().text).toBe('Error: Unable to save timeline.');
   });
   it('reports runtime and script failures as errors, announced once each', () => {
-    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: 'WML_TASK_FAILED' }));
+    presenter.setSnapshot('event', snapshot({ lastRuntimeFailureCode: 'WML_TASK_FAILED' }));
     const failed = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeTaskFailed);
     expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
     expect(refs.liveAnnouncerEl.textContent).toBe(failed);
     presenter.setSnapshot(
+      'event',
       snapshot({ lastScriptExecutionOk: false, lastScriptExecutionTrap: 'vm: test trap' })
     );
     const trap = WAVES_COPY.status.scriptExecutionFailed('script error', 'vm: test trap');
@@ -929,6 +948,7 @@ describe('BrowserPresenter status strip', () => {
   it('keeps a script error until the card changes, whichever script then succeeds', () => {
     const on = (activeCardId: string, ok: boolean) =>
       presenter.setSnapshot(
+        'event',
         snapshot({
           activeCardId,
           lastScriptExecutionOk: ok,
@@ -946,7 +966,8 @@ describe('BrowserPresenter status strip', () => {
   it('announces 97 equal failures once', () => {
     const observer = new MutationObserver(() => undefined);
     observer.observe(refs.liveAnnouncerEl, { childList: true });
-    for (let failure = 0; failure < 97; failure += 1) presenter.setStatus('Error: timed out');
+    for (let failure = 0; failure < 97; failure += 1)
+      presenter.setStatus('event', 'Error: timed out');
     expect(observer.takeRecords()).toHaveLength(1);
     expect(refs.liveAnnouncerEl.textContent).toBe('Error: timed out');
     observer.disconnect();
@@ -980,17 +1001,17 @@ describe('BrowserPresenter status strip', () => {
       `${fetchFailed('gateway timed out')} ${unreachableAdvice}`
     ]) {
       fail('gateway timed out');
-      presenter.setStatus(message, 'error', 'navigation');
+      presenter.setStatus('event', message, 'error', 'navigation');
       expect(bar().querySelector('#navigation-error-message')?.textContent).toBe(message);
       expect(bar().hasAttribute('data-repeats-status')).toBe(true);
       // The strip still holds the failure, so it still must not repeat it.
-      presenter.setStatus('Library opened.');
+      presenter.setStatus('event', 'Library opened.');
       expect(drawn()).toMatchObject({ level: 'error', text: message });
       expect(bar().hasAttribute('data-repeats-status')).toBe(true);
       // Another error is not on the bar, so the strip has to show it.
-      presenter.setStatus('Error: Unable to save timeline.');
+      presenter.setStatus('event', 'Error: Unable to save timeline.');
       expect(bar().hasAttribute('data-repeats-status')).toBe(false);
-      presenter.setStatus(message, 'error', 'navigation');
+      presenter.setStatus('event', message, 'error', 'navigation');
       presenter.clearNavigationPresentation();
       expect(bar().hasAttribute('data-repeats-status')).toBe(false);
     }
@@ -999,7 +1020,7 @@ describe('BrowserPresenter status strip', () => {
     const failing = (again: () => Promise<void>) =>
       presenter.runCommand('activate', async () => {
         await again();
-        presenter.setStatus('Error: boom', 'error', 'activate');
+        presenter.setStatus('event', 'Error: boom', 'error', 'activate');
       });
     const engine = Promise.resolve();
     await failing(() => engine);
@@ -1025,7 +1046,7 @@ describe('BrowserPresenter status strip', () => {
   });
 
   // Every sequence of four things that can happen to the strip, with two commands that can overlap.
-  // That is 10,000 pages. They take 3 seconds on a fast machine, and under coverage on a busy one more than
+  // That is 14,641 pages. They take 4 seconds on a fast machine, and under coverage on a busy one more than
   // the 5 that a test gets, so this one has a limit of its own.
   it('draws what the rules say, except for an error taken back while a command runs', async () => {
     const running = new Map<string, { end: () => void; over: Promise<void> }>();
@@ -1042,18 +1063,25 @@ describe('BrowserPresenter status strip', () => {
     };
     let cards = 0;
     const steps: Record<string, () => void | Promise<void>> = {
-      routine: () => presenter.setStatus('Snapshot refreshed.'),
-      notice: () => presenter.setStatus('Warning', 'notice', 'gateway-check'),
-      error: () => presenter.setStatus('Error: boom', 'error', 'ok'),
+      routine: () => presenter.setStatus('event', 'Library opened.'),
+      answer: () => presenter.setStatus(presenter.startAction(), 'Snapshot refreshed.'),
+      notice: () => presenter.setStatus('event', 'Warning', 'notice', 'gateway-check'),
+      error: () => presenter.setStatus('event', 'Error: boom', 'error', 'ok'),
       ok: () => toggle('ok'),
       export: () => toggle('export'),
       clear: () => presenter.clearStatus('ok'),
-      card: () => presenter.setSnapshot(snapshot({ activeCardId: `card-${(cards += 1)}` })),
+      card: () =>
+        presenter.setSnapshot('event', snapshot({ activeCardId: `card-${(cards += 1)}` })),
       load: () => presenter.setSessionState({ ...initialSession, navigationStatus: 'loading' }),
       failure: () => {
         presenter.setSessionState({ ...initialSession, navigationStatus: 'error' });
         fail('timed out');
-        presenter.setStatus(WAVES_COPY.status.fetchFailed('timed out'), 'error', 'navigation');
+        presenter.setStatus(
+          'event',
+          WAVES_COPY.status.fetchFailed('timed out'),
+          'error',
+          'navigation'
+        );
       },
       barGone: () => presenter.clearNavigationPresentation()
     };
@@ -1103,6 +1131,9 @@ describe('BrowserPresenter status strip', () => {
       ['result', 'Health: ok', 'routine'],
       ['result', 'Snapshot refreshed.', 'routine'],
       ['result', 'Error: no host', 'error'],
+      // The same, from a command that the user has followed with another.
+      ['late', 'Health: ok', 'routine'],
+      ['late', 'Snapshot refreshed.', 'routine'],
       ['status', 'Health: ok', 'routine'],
       ['status', 'Library opened.', 'routine'],
       ['status', 'Warning', 'notice'],
@@ -1120,13 +1151,19 @@ describe('BrowserPresenter status strip', () => {
       load('reset');
       let waiting: string | null = null;
       for (const [index, [kind, text, level]] of sequence.entries()) {
-        if (kind === 'result') {
-          presenter.setToolsResult(text!, level);
+        if (kind === 'result' || kind === 'late') {
+          const by = presenter.startAction();
+          if (kind === 'late') presenter.startAction();
+          presenter.setToolsResult(by, text!, level);
           waiting = text!;
-        } else if (kind === 'status') presenter.setStatus(text!, level);
+          // An answer is on the strip, so the panel has nothing to add.
+          if (kind === 'result' && presenter.getStrip().text !== text) {
+            faults.add(`${text} is not on the strip`);
+          }
+        } else if (kind === 'status') presenter.setStatus('event', text!, level);
         else if (kind === 'clear') presenter.clearStatus();
         else if (kind === 'card') {
-          presenter.setSnapshot(snapshot({ activeCardId: `card-${(cards += 1)}` }));
+          presenter.setSnapshot('event', snapshot({ activeCardId: `card-${(cards += 1)}` }));
         } else {
           load('load');
           waiting = null;
@@ -1151,11 +1188,11 @@ describe('BrowserPresenter status strip', () => {
   // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
   it.fails('shows an alert again when its script runs again on a card that was left', () => {
     const lastScriptDialogRequests = [{ type: 'alert' as const, message: 'Hi' }];
-    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
-    presenter.setSnapshot(snapshot({ activeCardId: 'b', lastScriptDialogRequests }));
-    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'b', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
     expect(presenter.getStrip().text).toBe('');
-    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
     expect(presenter.getStrip().text).toBe(WAVES_COPY.status.scriptDialogAlert('Hi'));
   });
   it('clears any message when a load starts, and when a page is fetched again for Back', () => {
@@ -1166,7 +1203,7 @@ describe('BrowserPresenter status strip', () => {
         requestedUrl: 'wap://example.test/start.wml'
       });
     for (const first of ['preparing', 'connecting'] as const) {
-      presenter.setStatus('Error: old');
+      presenter.setStatus('event', 'Error: old');
       phase('gateway');
       expect(presenter.getStrip().text).toBe('Error: old');
       phase(first);

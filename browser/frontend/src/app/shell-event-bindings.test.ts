@@ -102,13 +102,16 @@ const createDeps = (
     refs,
     actions,
     // Mirrors BrowserController's real `withAction`: run the action
-    // directly, ignoring the action name and forwarding the event.
-    runAction: (_actionName, action) => (event?: Event) => action(event),
+    // directly, ignoring the action name and forwarding the event with the
+    // number of the user action.
+    runAction: (_actionName, action) => (event?: Event) => action(ACTION, event),
     serializeEngineAction: (action) => action(),
     insertText: vi.fn(),
     onWindowKeydown
   };
 };
+
+const ACTION = 3;
 
 type ShellControlTarget =
   | { selector: string; eventType: 'click' }
@@ -291,7 +294,7 @@ describe('ShellEventBindings', () => {
       await Promise.resolve();
 
       expect(deps.serializeEngineAction).toHaveBeenCalledOnce();
-      expect(actions[actionName]).toHaveBeenCalledOnce();
+      expect(actions[actionName]).toHaveBeenCalledExactlyOnceWith(ACTION, expect.any(Event));
     }
   );
 
@@ -309,7 +312,7 @@ describe('ShellEventBindings', () => {
       await Promise.resolve();
 
       expect(deps.serializeEngineAction).not.toHaveBeenCalled();
-      expect(actions[actionName]).toHaveBeenCalledOnce();
+      expect(actions[actionName]).toHaveBeenCalledExactlyOnceWith(ACTION, expect.any(Event));
     }
   );
 
@@ -349,7 +352,7 @@ describe('ShellEventBindings', () => {
       new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
     );
     await Promise.resolve();
-    expect(actions.fetchUrlEnter).toHaveBeenCalledTimes(1);
+    expect(actions.fetchUrlEnter).toHaveBeenCalledExactlyOnceWith(ACTION, expect.any(Event));
   });
 
   it('routes Escape in the URL field to Stop navigation', async () => {

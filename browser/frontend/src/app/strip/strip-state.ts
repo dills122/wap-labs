@@ -8,16 +8,24 @@ export type StripLevel = 'routine' | 'notice' | 'error';
 export type StripNavigation = 'none' | 'loading' | 'loaded' | 'stopped' | 'failed';
 export type StripWord = 'starting' | 'ready' | 'loading' | 'loaded' | 'stopped' | 'failed';
 
+// One thing that the user did: a key, a click, a menu command. Each gets the next number.
+export type UserAction = number;
+// What led to a message. An answer carries the number of the action that it answers. A message that came of
+// nothing the user did, such as a timer's or a background check's, is an event.
+export type StripCause = UserAction | 'event';
+
 export interface StripMessage {
   text: string;
   level: StripLevel;
   // What the message is about, so that whoever posted it can take it back.
   source?: string;
+  cause: StripCause;
 }
 export interface StripState {
   bootPhase: BootPhase;
   navigation: StripNavigation;
   message: StripMessage | null;
+  latestAction: UserAction;
 }
 export interface StripView {
   word: StripWord;
@@ -27,8 +35,17 @@ export interface StripView {
 
 const RANK: Record<StripLevel, number> = { routine: 0, notice: 1, error: 2 };
 
-export const postStripMessage = (current: StripMessage | null, next: StripMessage): StripMessage =>
-  current && RANK[next.level] < RANK[current.level] ? current : next;
+// The answer to what the user did last is shown, whatever stood when they did it. Any other message gives way to
+// a more important one: an event, the late result of an action that the user has followed with another, and
+// the second thing that one action says, so that "Opened" does not hide the alert that the deck raised.
+export const postStripMessage = (
+  { message: current, latestAction }: Pick<StripState, 'message' | 'latestAction'>,
+  next: StripMessage
+): StripMessage => {
+  if (!current) return next;
+  const isNewAnswer = next.cause === latestAction && current.cause !== next.cause;
+  return isNewAnswer || RANK[next.level] >= RANK[current.level] ? next : current;
+};
 
 // Without a source, clears any message.
 export const clearStripMessage = (
@@ -54,7 +71,11 @@ const stripWord = (bootPhase: BootPhase, navigation: StripNavigation): StripWord
   if (!engineReady) return navigation === 'failed' ? 'failed' : 'starting';
   return navigation === 'none' ? 'ready' : navigation;
 };
-export const stripView = ({ bootPhase, navigation, message }: StripState): StripView => ({
+export const stripView = ({
+  bootPhase,
+  navigation,
+  message
+}: Omit<StripState, 'latestAction'>): StripView => ({
   word: stripWord(bootPhase, navigation),
   text: message?.text ?? '',
   level: message?.level ?? 'routine'

@@ -1,6 +1,6 @@
 import { always, next } from '@antithesishq/bombadil';
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
-import { buttonClicks, ids, pressKeys, selectors, shell, whenReady } from './common.ts';
+import { buttonClicks, ids, lateEvent, pressKeys, selectors, shell, whenReady } from './common.ts';
 export * from './properties.ts';
 
 // Fill only fixture URLs. The browser then submits with Go or Enter.
@@ -20,14 +20,26 @@ const addresses = actions(() => [
 const navigation = extract(({ window, document, lastAction }) => {
   const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
   return {
-    staged: !!lastAction && typeof lastAction === 'object' && 'Custom' in lastAction,
+    staged:
+      !!lastAction &&
+      typeof lastAction === 'object' &&
+      'Custom' in lastAction &&
+      lastAction.Custom.name === 'address',
     status: evidence?.session.navigationStatus ?? null,
     address: (document.getElementById(ids.address) as HTMLInputElement | null)?.value ?? '',
     // Before the first successful network load, the displayed deck is still local.
     committed: evidence?.snapshot?.baseUrl ?? null,
     recovery: !!document.getElementById(ids.recovery)?.checkVisibility(),
-    detailsFocused: document.activeElement?.matches(selectors.navigationStatus) ?? false
+    detailsFocused: document.activeElement?.matches(selectors.navigationStatus) ?? false,
+    toolsOpen: !!document.getElementById(ids.health)?.checkVisibility()
   };
+});
+
+// Presses Health, and Save in Preferences before Health has an answer. Save says nothing on the strip. So what
+// Health comes to is late, a failure on the strip keeps its place, and the docked Tools panel has to show it.
+const lateHealth = registerCustomAction('lateHealth', async (document) => {
+  document.getElementById(ids.health)!.click();
+  document.getElementById(ids.preferencesSave)!.click();
 });
 
 export const recoveryMatchesFailure = always(() => {
@@ -82,6 +94,8 @@ export const explore = whenReady(
     [4, buttonClicks(ids.library, ids.preferences, ids.help).when(recovering)],
     // Details opens the Tools panel. What these come to has to be seen although the failure stands.
     [3, buttonClicks(ids.health, ids.render, ids.snapshot).when(recovering)],
+    [1, actions(() => [lateHealth()]).when(() => recovering() && navigation.current.toolsOpen)],
+    [1, lateEvent.when(recovering)],
     [3, pressKeys(27).when(() => recovering() && shell.current.focus === ids.address)]
   ])
 );

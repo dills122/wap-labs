@@ -71,9 +71,9 @@ for (const [standing, stand] of STANDING) {
     await waves.openExample('basic');
     await captureLink({ waves });
     await idle(page);
-    await stand(waves);
     for (const [name, tab, text] of TOOLS) {
       await waves.openTools(tab);
+      await stand(waves);
       await press(page, name);
       await shownOnce(page, text);
     }
@@ -124,50 +124,53 @@ for (const [standing, stand] of STANDING) {
   });
 }
 
-// What the strip drops. Nothing else on the page has room for these, so a person who presses the button
-// sees no answer. Each works while nothing stands, so what the gap hides is the message, not the command.
-const BEHIND = 'a message that ranks below the one on the strip is shown somewhere, or after it';
-const DROPPED = [
+// The answer to what the user just did is shown, whatever stands on the strip. Each row: what has to be open for
+// the command, how it is run, and a part of its message. The other message comes just before the command, because
+// opening a view has an answer of its own.
+const ANSWERS = [
   [
     'a link out of a bundled deck, and a more important message before it',
-    captureLink,
-    'captured, not fetched',
-    ['a notice', 'an error']
+    ({ waves }) => waves.control('down').click(),
+    ({ waves }) => waves.control('ok').click(),
+    'captured, not fetched'
   ],
   [
     'Back with nothing to go back to',
+    async () => {},
     ({ waves }) => waves.control('back').click(),
-    'Nothing to go back to.',
-    ['a notice', 'an error']
+    'Nothing to go back to.'
   ],
   [
     'Reset Preferences',
-    async ({ waves }) => {
-      await waves.openPreferences();
-      await waves.control('preferencesReset').click();
-    },
-    'Preferences reset to defaults.',
-    ['a notice', 'an error']
+    ({ waves }) => waves.openPreferences(),
+    ({ waves }) => waves.control('preferencesReset').click(),
+    'Preferences reset to defaults.'
   ],
   [
     'Reset All',
     async ({ page, waves }) => {
       await waves.openPreferences();
       await press(page, 'request-reset-all');
-      await press(page, 'confirm-reset-all');
     },
-    'All saved data was reset.',
-    ['a notice', 'an error']
+    ({ page }) => press(page, 'confirm-reset-all'),
+    'All saved data was reset.'
+  ],
+  ['Library', async () => {}, ({ waves }) => waves.openLibrary(), 'Library opened.'],
+  [
+    'an export of favorites',
+    ({ waves }) => waves.openLibrary(),
+    ({ waves }) => waves.control('exportFavorites').click(),
+    'Exported 0 favorites.'
   ],
   [
     "a script's alert",
+    async () => {},
     ({ waves }) => waves.control('ok').click(),
-    'Script alert: "hello"',
-    ['an error']
+    'Script alert: "hello"'
   ]
 ];
-for (const [title, run, text, hiddenBehind] of DROPPED) {
-  test(`${title}: known gap`, async (t) => {
+for (const [title, prepare, run, text] of ANSWERS) {
+  test(title, async (t) => {
     const { page, waves } = await openStory(t);
     await registerScripts(page, { 'alert.wmlsc': SCRIPTS.alert('hello') });
     const open = async () => {
@@ -176,28 +179,58 @@ for (const [title, run, text, hiddenBehind] of DROPPED) {
         await shownOnce(page, STATUS_TEXT.rawLoaded);
       } else await waves.openExample('basic');
     };
-    for (const [standing, stand] of STANDING) {
+    for (const [, stand] of STANDING) {
       await open();
+      await prepare({ page, waves });
+      await idle(page);
       await stand(waves);
       await run({ page, waves });
       await expect.poll(async () => (await waves.evidence()).status).toContain(text);
-      if (hiddenBehind.includes(standing)) await notShownYet(page, text, BEHIND);
-      else await shownOnce(page, text);
+      await shownOnce(page, text);
     }
   });
 }
 
-// An error always stands when Edit address can be pressed, so its message is never shown. The review table
-// says so (docs/waves/BENCH_STATUS_COPY.md), but the exit condition does not except it.
-test('what to do after Edit address: known gap', async (t) => {
+// An error always stands when Edit address can be pressed.
+test('what to do after Edit address', async (t) => {
   const { page, waves } = await openStory(t);
   await waves.openAddress('http://fixtures.test/missing');
   await waves.control('editAddress').click();
   const text = 'Edit the address, then press Go.';
   await expect(waves.control('announcer')).toHaveText(text);
   await expect(waves.control('address')).toBeFocused();
-  await notShownYet(page, text, BEHIND);
+  await expect(waves.control('statusWord')).toHaveText('Failed');
+  await shownOnce(page, text);
 });
+
+// Nobody asked for what a timer does, so it gives way to a more important message. The first timer follows a
+// link out of the deck, which is routine. The second runs a script that raises an alert, which is a notice.
+for (const [what, href, text, hiddenBehind] of [
+  ['link', 'http://example.com/late', 'captured, not fetched', ['a notice', 'an error']],
+  ['alert', 'script:alert.wmlsc', 'Script alert: "late"', ['an error']]
+]) {
+  test(`a timer's ${what} does not take the place of a more important message`, async (t) => {
+    const { page, waves } = await openStory(t);
+    await registerScripts(page, { 'alert.wmlsc': SCRIPTS.alert('late') });
+    for (const [standing, stand] of STANDING) {
+      await openRaw(
+        page,
+        wml(
+          `<card id="wait"><onevent type="ontimer"><go href="${href}"/></onevent>` +
+            '<timer value="10"/><p>Wait</p></card>'
+        )
+      );
+      await shownOnce(page, STATUS_TEXT.rawLoaded);
+      await stand(waves);
+      const { text: stood } = (await waves.evidence()).strip;
+      await expect.poll(async () => (await waves.evidence()).status).toContain(text);
+      await idle(page);
+      const hidden = hiddenBehind.includes(standing);
+      await shownOnce(page, hidden ? stood : text);
+      assert.equal(await timesShown(page, text), hidden ? 0 : 1, `${what} over ${standing}`);
+    }
+  });
+}
 
 // The engine reports the failure, and the host throws the frame away, because shouldRenderTimerSnapshot
 // (src/app/navigation-state.ts) does not look at failure codes. The next key ends the report.
@@ -308,7 +341,7 @@ test('pasted WML that loads over a failed address: known gap', async (t) => {
   );
 });
 
-test('the separate Tools window shows each result once, in front of an older warning or error', async (t) => {
+test('the separate Tools window shows each result, in front of an older warning or error', async (t) => {
   const { page, waves, origin } = await openNetworkStory(t, async (path) =>
     path === '' ? null : wml('<card id="here"><p>Here</p></card>')
   );
@@ -326,9 +359,9 @@ test('the separate Tools window shows each result once, in front of an older war
   await expect(line).toContainText(STATUS_TEXT.gatewayUnverified);
   await press(tools, 'health');
   await expect(line).toHaveText('Health: completed.');
-  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayUnverified);
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.health);
   await shownOnce(page, STATUS_TEXT.health);
-  // Only the last result waits. Then an error is news, and the window shows that there is one.
+  // An error is news, and the window shows that there is one.
   await tools.locator('#devtools-tab-timeline').click();
   await press(tools, 'clear-timeline');
   await expect(line).toHaveText('Timeline cleared.');
@@ -336,6 +369,7 @@ test('the separate Tools window shows each result once, in front of an older war
   await expect(line).toHaveText('Error: Action failed.');
   await press(tools, 'clear-timeline');
   await expect(line).toHaveText('Timeline cleared.');
+  await shownOnce(page, 'Timeline cleared.');
   await waves.openAddress(`${origin}here`);
   await expect(line).toHaveText('Navigation: loaded');
 });

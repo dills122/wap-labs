@@ -1,9 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   KeyboardIntentRouter,
   type KeyboardIntentRouterDependencies
 } from './keyboard-intent-router';
 import { WAVES_COPY } from './waves-copy';
+
+// Each key is an action of its own, and these number them as the presenter does.
+let actions = 0;
+beforeEach(() => {
+  actions = 0;
+});
 
 const flushAsyncWork = async (turns = 4): Promise<void> => {
   for (let index = 0; index < turns; index += 1) {
@@ -38,7 +44,8 @@ const createDeps = (
     // Mirrors BrowserController's real `withAction`: run the action directly,
     // ignoring the action name (timeline recording is irrelevant here).
     insertFocusedText: async () => 'unhandled',
-    runAction: (_actionName, action) => action,
+    runAction: (_actionName, action) => () => action((actions += 1)),
+    startAction: () => (actions += 1),
     toggleDeveloperTools,
     applyFocusedControlEditKey,
     applyEngineKey,
@@ -91,7 +98,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true }));
     await router.whenIdle();
     expect(deps.announce.mock.calls).toEqual([['Handset key: down'], ['Keyboard: up']]);
-    expect(deps.setStatus.mock.calls).toEqual([[WAVES_COPY.status.keyboardBackNone]]);
+    expect(deps.setStatus.mock.calls).toEqual([[3, WAVES_COPY.status.keyboardBackNone]]);
   });
 
   it('publishes busy and idle around the complete serialized action queue', async () => {
@@ -188,7 +195,7 @@ describe('KeyboardIntentRouter', () => {
     recovery.hidden = true;
     press('z');
     await router.whenIdle();
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('z');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'z');
   });
 
   it('routes an engine-key intent through applyEngineKey and announces it', async () => {
@@ -205,7 +212,7 @@ describe('KeyboardIntentRouter', () => {
 
     await router.whenIdle();
 
-    expect(deps.applyEngineKey).toHaveBeenCalledWith('up');
+    expect(deps.applyEngineKey).toHaveBeenCalledWith(1, 'up');
     expect(deps.announce).toHaveBeenCalledTimes(1);
     expect(deps.announce.mock.invocationCallOrder[0]).toBeLessThan(
       deps.applyEngineKey.mock.invocationCallOrder[0]
@@ -220,8 +227,8 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
     await flushAsyncWork();
 
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('Enter');
-    expect(deps.applyEngineKey).toHaveBeenCalledWith('enter');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'Enter');
+    expect(deps.applyEngineKey).toHaveBeenCalledWith(1, 'enter');
   });
 
   it('does not fall through to the engine when focused select editing handles Enter', async () => {
@@ -233,7 +240,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
     await router.whenIdle();
 
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('Enter');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'Enter');
     expect(deps.applyEngineKey).not.toHaveBeenCalled();
   });
 
@@ -246,7 +253,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     await router.whenIdle();
 
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('ArrowDown');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'ArrowDown');
     expect(deps.applyEngineKey).not.toHaveBeenCalled();
   });
 
@@ -269,7 +276,7 @@ describe('KeyboardIntentRouter', () => {
     releaseTimer?.();
     await pressing;
 
-    expect(deps.applyEngineKey).toHaveBeenCalledWith('enter');
+    expect(deps.applyEngineKey).toHaveBeenCalledWith(1, 'enter');
     expect(router.isActionInFlight()).toBe(false);
   });
 
@@ -280,7 +287,7 @@ describe('KeyboardIntentRouter', () => {
     });
     const observed: string[] = [];
     const deps = createDeps({
-      applyEngineKey: vi.fn(async (key) => {
+      applyEngineKey: vi.fn(async (_by, key) => {
         observed.push(`start:${key}`);
         if (key === 'up') {
           await firstGate;
@@ -377,7 +384,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true }));
     await router.whenIdle();
 
-    expect(deps.setStatus).toHaveBeenLastCalledWith(expectedStatus);
+    expect(deps.setStatus).toHaveBeenLastCalledWith(1, expectedStatus);
   });
 
   it('retains back navigation when the focused WML target is not an input', async () => {
@@ -387,7 +394,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace' }));
     await flushAsyncWork();
 
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('Backspace');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'Backspace');
     expect(deps.navigateBackWithFallback).toHaveBeenCalledTimes(1);
   });
 
@@ -399,7 +406,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace' }));
     await flushAsyncWork();
 
-    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('Backspace');
+    expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith(1, 'Backspace');
     expect(deps.navigateBackWithFallback).not.toHaveBeenCalled();
   });
 
@@ -408,7 +415,7 @@ describe('KeyboardIntentRouter', () => {
     const gate = new Promise<void>((resolve) => {
       resolveGate = resolve;
     });
-    const applyEngineKey = vi.fn(async (key: 'up' | 'down' | 'enter') => {
+    const applyEngineKey = vi.fn(async (_by: number, key: 'up' | 'down' | 'enter') => {
       if (key === 'up') {
         await gate;
       }
@@ -423,14 +430,14 @@ describe('KeyboardIntentRouter', () => {
     // The second action must not have run yet -- the first is still pending
     // on the gate.
     expect(deps.applyEngineKey).toHaveBeenCalledTimes(1);
-    expect(deps.applyEngineKey).toHaveBeenCalledWith('up');
+    expect(deps.applyEngineKey).toHaveBeenCalledWith(1, 'up');
     expect(router.isActionInFlight()).toBe(true);
 
     resolveGate?.();
     await flushAsyncWork(20);
 
     expect(deps.applyEngineKey).toHaveBeenCalledTimes(2);
-    expect(deps.applyEngineKey).toHaveBeenLastCalledWith('down');
+    expect(deps.applyEngineKey).toHaveBeenLastCalledWith(2, 'down');
     expect(router.isActionInFlight()).toBe(false);
   });
 

@@ -1,6 +1,7 @@
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
 import { deckIds } from './deck-press.ts';
+import { EVENT, gatewayAnswered } from './event-texts.ts';
 
 // The only file here that says how the suites find the Waves host controls. The suites cannot import
 // the Playwright driver, so these ids repeat the ones in ../web/waves-page.mjs, under the same names
@@ -196,8 +197,10 @@ export const drawnStrip = extract(({ document, window }) => {
     // A command that waits in the queue has not started, so the queue counts too.
     commandRunning:
       (evidence?.commandRunning ?? false) || document.body?.dataset.engineActionState === 'busy',
-    // The last message posted, and the line in the docked Tools panel. The line is null while it is hidden.
+    // The last message posted, how many there have been, and the line in the docked Tools panel. The line is
+    // null while it is hidden.
     posted: evidence?.status ?? '',
+    posts: evidence?.posts ?? 0,
     toolsResult: seen(document.getElementById(ids.toolsResult))
       ? (document.querySelector(selectors.toolsResultText)?.textContent ?? '')
       : null,
@@ -208,6 +211,12 @@ export const drawnStrip = extract(({ document, window }) => {
     toasts: document.querySelectorAll(selectors.toast).length
   };
 });
+
+// Whether the strip now has the answer to something that the user did after `posts` messages.
+export const isAnswered = (posts: number) => {
+  const { posted, rules, ...now } = drawnStrip.current;
+  return now.posts > posts && rules?.text === posted && !EVENT.test(posted);
+};
 
 export const buttonClicks = (...wanted: string[]) =>
   clicks.filter(
@@ -225,6 +234,13 @@ export const pick = registerCustomAction('pickForm', async (document, _window, k
   picker.dispatchEvent(new Event('change', { bubbles: true }));
   document.getElementById(ids.deck)!.focus();
 });
+
+// The check of the gateway finishes, whatever the user is doing. Its real check ends when a load starts, so here
+// it would never find a failure on the strip.
+const finishCheck = registerCustomAction('finishGatewayCheck', async (_document, window) =>
+  window.__WAVENAV_STORY_EVIDENCE__?.postStatus(gatewayAnswered('http://late.test/'))
+);
+export const lateEvent = actions(() => [finishCheck()]);
 
 export const pressKeys = (...codes: number[]) =>
   actions(() => codes.map((code) => ({ PressKey: { code } })));

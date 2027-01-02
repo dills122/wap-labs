@@ -3,6 +3,7 @@ import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
 import {
   buttonClicks,
   ids,
+  lateEvent,
   pick,
   pressKeys,
   selectors,
@@ -68,7 +69,8 @@ export const explore = whenReady(
     [1, text('é').when(inField)],
     [2, pressKeys(8).when(inField)],
     [1, wheel.when(editing)],
-    // Posts a routine message while a refusal stands.
-    [1, buttonClicks(ids.library, ids.libraryClose).when(editing)]
+    // Has an answer of its own while a refusal stands.
+    [1, buttonClicks(ids.library, ids.libraryClose).when(editing)],
+    [1, lateEvent.when(editing)]
   ])
 );

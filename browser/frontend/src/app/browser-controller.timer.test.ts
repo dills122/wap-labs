@@ -148,7 +148,7 @@ describe('BrowserController local timer behavior', () => {
 
     const controller = new BrowserController(hostClient as never, presenter, refs);
     presenter.setSessionState(initialSession);
-    presenter.setSnapshot(snapshot({ activeCardId: 'home', focusedLinkIndex: 0 }));
+    presenter.setSnapshot('event', snapshot({ activeCardId: 'home', focusedLinkIndex: 0 }));
     await controllerPrivates(controller).tickEngineTimerRuntime();
 
     expect(engineRender).not.toHaveBeenCalled();

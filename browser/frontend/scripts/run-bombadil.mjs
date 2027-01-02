@@ -14,9 +14,12 @@ import { startWavesPreview } from './waves-preview.mjs';
 const reached = {
   waves: ({ scrolls, firstOks, secondOks }) =>
     `${scrolls} scrolls, ${firstOks} first OKs on a link off the display, ${secondOks} second OKs`,
-  refusals: ({ refusals }) => `${refusals} refused fields`,
-  recovery: ({ takenBack }) => `${takenBack} errors that the next OK took back`,
-  navigation: ({ toolsResults }) => `${toolsResults} results in the docked Tools panel`
+  refusals: ({ refusals, heldBack }) =>
+    `${refusals} refused fields, ${heldBack} events held back by an error`,
+  recovery: ({ takenBack, heldBack }) =>
+    `${takenBack} errors that the next OK took back, ${heldBack} events held back by one`,
+  navigation: ({ toolsResults, heldBack }) =>
+    `${toolsResults} late results in the docked Tools panel, ${heldBack} events held back by a failure`
 };
 
 // The CLI can hit its time limit during startup and still exit successfully.

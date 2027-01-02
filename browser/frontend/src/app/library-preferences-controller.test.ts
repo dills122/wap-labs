@@ -24,6 +24,9 @@ const flush = async (): Promise<void> => {
   await Promise.resolve();
 };
 
+// The number of the user action that a message answers.
+const ACTION = 3;
+
 afterEach(() => {
   document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-host-theme');
@@ -50,7 +53,8 @@ describe('integrated Library and Preferences', () => {
       }),
       notify,
       announce: vi.fn(),
-      runCommand: (_source, run) => run(),
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION),
       now: () => new Date('2026-08-02T12:00:00.000Z'),
       idFactory: () => 'favorite-basic'
     });
@@ -61,7 +65,7 @@ describe('integrated Library and Preferences', () => {
       expect(store.snapshot()?.favorites.entries).toHaveLength(1);
       expect(notify).toHaveBeenCalledTimes(1);
     });
-    expect(notify).toHaveBeenLastCalledWith('Added favorite: Basic navigation');
+    expect(notify).toHaveBeenLastCalledWith(ACTION, 'Added favorite: Basic navigation');
     expect(notify).toHaveBeenCalledTimes(1);
 
     const favoriteActions = Array.from(
@@ -69,7 +73,7 @@ describe('integrated Library and Preferences', () => {
     );
     favoriteActions.find((button) => button.textContent === 'Open')?.click();
     await vi.waitFor(() => expect(openTarget).toHaveBeenCalledTimes(1));
-    expect(openTarget).toHaveBeenCalledWith({
+    expect(openTarget).toHaveBeenCalledWith(ACTION, {
       kind: 'local-example',
       exampleId: 'basic',
       fragment: '#home'
@@ -82,9 +86,9 @@ describe('integrated Library and Preferences', () => {
     remove?.click();
     await vi.waitFor(() => {
       expect(store.snapshot()?.favorites.entries).toHaveLength(0);
-      expect(notify).toHaveBeenLastCalledWith('Removed favorite: Basic navigation');
+      expect(notify).toHaveBeenLastCalledWith(ACTION, 'Removed favorite: Basic navigation');
     });
-    expect(notify).toHaveBeenLastCalledWith('Removed favorite: Basic navigation');
+    expect(notify).toHaveBeenLastCalledWith(ACTION, 'Removed favorite: Basic navigation');
     controller.dispose();
   });
 
@@ -99,7 +103,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify,
       announce: vi.fn(),
-      runCommand: (_source, run) => run(),
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION),
       download
     });
     await controller.init();
@@ -131,6 +136,7 @@ describe('integrated Library and Preferences', () => {
     input?.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(store.snapshot()?.favorites.entries).toHaveLength(1));
     expect(notify).toHaveBeenLastCalledWith(
+      ACTION,
       'Imported 1 favorites. Left out 1 unsafe or invalid records.'
     );
 
@@ -151,7 +157,8 @@ describe('integrated Library and Preferences', () => {
         currentTarget: () => undefined,
         notify: vi.fn(),
         announce: vi.fn(),
-        runCommand: (_source, run) => run()
+        startAction: () => ACTION,
+        runCommand: (_source, run) => run(ACTION)
       });
       await controller.init();
       return controller;
@@ -180,7 +187,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify,
       announce,
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
 
@@ -205,7 +213,7 @@ describe('integrated Library and Preferences', () => {
     expect(document.documentElement.dataset.highContrast).toBe('true');
     // The words beside the Save button already say it on screen.
     expect(announce).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.status.preferencesSaved);
-    expect(notify).not.toHaveBeenCalledWith(WAVES_COPY.status.preferencesSaved);
+    expect(notify.mock.calls.flat()).not.toContain(WAVES_COPY.status.preferencesSaved);
 
     document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.click();
     expect(document.querySelector<HTMLElement>('#reset-all-confirmation')?.hidden).toBe(false);
@@ -214,6 +222,7 @@ describe('integrated Library and Preferences', () => {
       expect(store.snapshot()?.settings).toEqual(DEFAULT_APPLICATION_STATE_V1.settings)
     );
     expect(notify).toHaveBeenLastCalledWith(
+      ACTION,
       'All saved data was reset. The current deck is still open.'
     );
     controller.dispose();
@@ -227,13 +236,15 @@ describe('integrated Library and Preferences', () => {
       store: new MemoryApplicationStateStore(),
       openTarget: async () => undefined,
       currentTarget: () => target,
-      notify: (text, level = 'routine', source) => {
-        shown = postStripMessage(shown, { text, level, source });
+      notify: (cause, text, level = 'routine', source) => {
+        const state = { message: shown, latestAction: ACTION };
+        shown = postStripMessage(state, { text, level, source, cause });
       },
       announce: vi.fn(),
+      startAction: () => ACTION,
       runCommand: (source, run) => {
         shown = clearStripMessage(shown, source);
-        return run();
+        return run(ACTION);
       },
       download: vi.fn()
     });
@@ -255,6 +266,15 @@ describe('integrated Library and Preferences', () => {
     target = { title: 'Basic', target: { kind: 'local-example', exampleId: 'basic' as never } };
     add();
     await vi.waitFor(() => expect(shown).toMatchObject({ text: favoriteAdded('Basic') }));
+
+    // Save speaks beside its button and not on the strip, so there the failure only goes.
+    target = undefined;
+    add();
+    await vi.waitFor(() => expect(shown).toMatchObject(failure));
+    document
+      .querySelector<HTMLFormElement>('#preferences-form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(shown).toBeNull();
     controller.dispose();
   });
 
@@ -273,7 +293,8 @@ describe('integrated Library and Preferences', () => {
       }),
       notify,
       announce: vi.fn(),
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
     const { libraryOpenFailed, applicationDataFailed } = WAVES_COPY.status;
@@ -282,7 +303,7 @@ describe('integrated Library and Preferences', () => {
       document.querySelector<HTMLButtonElement>(selector)!.click();
       await vi.waitFor(() => expect(notify).toHaveBeenCalled());
     };
-    const failure = (text: string) => [text, 'error', 'application-data'];
+    const failure = (text: string) => [ACTION, text, 'error', 'application-data'];
 
     await click('#btn-add-favorite');
     await click('#library-example-list .btn');
@@ -306,7 +327,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      runCommand: (_source, run) => run(),
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION),
       onAccessibilityChange
     });
     await controller.init();
@@ -334,7 +356,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -361,7 +384,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -386,7 +410,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
     for (const selector of [
@@ -419,7 +444,8 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      runCommand: (_source, run) => run()
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
     expect(WAVES_COPY.recovery.futureState).toContain('until you reset it');

@@ -1,7 +1,8 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
-import { drawnStrip, ids, selectors, shell, strip } from './common.ts';
+import { drawnStrip, ids, isAnswered, selectors, shell, strip } from './common.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
+import { EVENT } from './event-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
 import { RETIRED } from './retired-names.ts';
 export * from '@antithesishq/bombadil/browser/defaults/properties';
@@ -158,6 +159,28 @@ export const toolsResultIsNeverInvisible = always(() => {
   const { drawn, posted, commandRunning, toolsResult } = drawnStrip.current;
   return commandRunning || toolsResult === posted || (!!drawn?.textIsSeen && drawn.text === posted);
 });
+// What the user does is answered where they can read it, whatever stood on the strip: on the strip, in the
+// failure bar, or, for a Tools command, in the panel. No deck here says two things in one action, so the last
+// message posted is the answer. A command that still runs may have more to say.
+export const everyAnswerCanBeRead = always(() => {
+  const { posts } = drawnStrip.current;
+  return next(() => {
+    const { drawn, posted, commandRunning, toolsResult, bar, ...now } = drawnStrip.current;
+    if (now.posts === posts || commandRunning || EVENT.test(posted)) return true;
+    return [drawn?.textIsSeen ? drawn.text : null, toolsResult, bar].includes(posted);
+  });
+});
+// Nobody asked for what an event says. It is shown over a message that matters no more than it does, and it
+// leaves any other where it is.
+export const eventGivesWay = always(() => {
+  const { posts, rules } = drawnStrip.current;
+  return next(() => {
+    const now = drawnStrip.current;
+    if (now.posts !== posts + 1 || !EVENT.test(now.posted) || !rules) return true;
+    // The gateway's good news is routine, and that is the only event in these suites.
+    return now.rules?.text === (rules.level === 'routine' ? now.posted : rules.text);
+  });
+});
 // From the moment that it is on the page, in every view.
 export const stripIsNeverEmpty = always(
   () => !drawnStrip.current.drawn || drawnStrip.current.drawn.label !== ''
@@ -193,12 +216,14 @@ export const stoppedNeedsAStop = always(() => {
     () => strip.current.word !== 'stopped' || word === 'stopped' || navigation === 'loading'
   );
 });
-// An error holds the strip while its reason stands, and only another error may take its place. A refused
-// field stays refused until it changes. A failed action stays on its card, though the engine reports it
-// once and has dropped it by the next key or scroll. OK would clear it by succeeding, but the one deck here
-// that raises it fails every time. A failed load stays while the failure bar shows it.
-export const errorOutlivesRoutineMessages = always(() => {
+// An error holds the strip while its reason stands, and no event takes its place. Only another error does, or
+// the answer to what the user does next. A refused field stays refused until it changes. A failed action
+// stays on its card, though the engine reports it once and has dropped it by the next key or scroll. OK would
+// clear it by succeeding, but the one deck here that raises it fails every time. A failed load stays while the
+// failure bar shows it.
+export const errorOutlivesEvents = always(() => {
   const before = strip.current;
+  const { posts } = drawnStrip.current;
   const refused = FIELD_REFUSED.test(before.text);
   const failed = RUNTIME_FAILED.test(before.text);
   if (!before.isError || !(refused || failed || before.failure !== null)) return true;
@@ -207,7 +232,7 @@ export const errorOutlivesRoutineMessages = always(() => {
     const over = refused
       ? fieldChanged(before, after)
       : before.card !== after.card || (!failed && before.failure !== after.failure);
-    return over || after.isError;
+    return over || after.isError || isAnswered(posts);
   });
 });
 // Once the refused field is edited or left, the strip stops saying that it is refused.

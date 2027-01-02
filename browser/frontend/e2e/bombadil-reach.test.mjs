@@ -14,10 +14,12 @@ const reach = (...changes) => {
     offDisplay: false
   };
   let text = '';
-  for (const { says = text, toolsResult = null, ...change } of [{}, ...changes]) {
+  let posts = 0;
+  for (const { says = text, toolsResult = null, posted, ...change } of [{}, ...changes]) {
     shell = { ...shell, click: null, key: null, ...change };
     text = says;
-    counter.add(shell, { text }, { toolsResult });
+    if (posted) posts++;
+    counter.add(shell, { text }, { toolsResult, posts, posted, rules: { text } });
   }
   return counter.counts;
 };
@@ -29,7 +31,8 @@ const none = {
   secondOks: 0,
   refusals: 0,
   takenBack: 0,
-  toolsResults: 0
+  toolsResults: 0,
+  heldBack: 0
 };
 
 test('a scroll is a press that moves the display by one row', () => {
@@ -72,6 +75,18 @@ test('a Tools result counts once while the panel shows it', () => {
     health
   );
   assert.equal(toolsResults, 3);
+});
+test('an event is held back when the strip goes on saying something else', () => {
+  const check = { posted: 'WAP gateway answered at http://late.test/.' };
+  const { heldBack } = reach(
+    { ...check, says: check.posted }, // Shown.
+    { posted: 'Error: x', says: 'Error: x' },
+    check,
+    {}, // The same message as before, and not a new one.
+    check,
+    { posted: 'Library opened.' } // Not an event.
+  );
+  assert.equal(heldBack, 2);
 });
 test('an error is taken back by an OK that leaves the strip without a message, on the same card', () => {
   const failed = { ...ok, says: 'Error: That action could not be completed.' };

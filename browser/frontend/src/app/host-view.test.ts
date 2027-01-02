@@ -21,7 +21,8 @@ const mount = async () => {
     currentTarget: () => undefined,
     notify: vi.fn(),
     announce: vi.fn(),
-    runCommand: (_source, run) => run()
+    startAction: () => 1,
+    runCommand: (_source, run) => run(1)
   });
   await controller.init();
   return { refs, controller };

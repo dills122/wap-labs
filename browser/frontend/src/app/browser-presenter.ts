@@ -53,10 +53,12 @@ import {
   runtimeFailureSource,
   stripView,
   type BootPhase,
+  type StripCause,
   type StripLevel,
   type StripMessage,
   type StripState,
-  type StripView
+  type StripView,
+  type UserAction
 } from './strip/strip-state';
 import { renderStatusStrip } from './strip/status-strip-view';
 
@@ -114,10 +116,16 @@ export class BrowserPresenter {
   private snapshotText = '';
   private transportResponseText = '';
   private statusText = '';
-  private strip: StripState = { bootPhase: 'booting', navigation: 'none', message: null };
+  private strip: StripState = {
+    bootPhase: 'booting',
+    navigation: 'none',
+    message: null,
+    latestAction: 0
+  };
   private commandsRunning = 0;
   // The last result of a Tools command that the strip has not been able to show, and the message that it
-  // found there. The docked panel and the separate window both read this.
+  // found there. That takes a result that came late, after the user had done something else. The docked panel
+  // and the separate window both read this.
   private waitingResult: { text: string; behind: StripMessage | null } | null = null;
   private latestRenderList: RenderList | null = null;
   private sessionStateDirty = true;
@@ -266,16 +274,25 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
-  // Every message is announced. The strip shows it unless it holds a more important one.
-  setStatus(message: string, level?: StripLevel, source?: string): void {
-    this.postStatus(message, level, source);
+  // The user has done something that the app is now going to answer. What comes of it is posted with the
+  // number that this returns, however long it takes, and everything else is posted as an event. So nothing
+  // depends on what happens to be running when a message arrives.
+  startAction(): UserAction {
+    this.strip = { ...this.strip, latestAction: this.strip.latestAction + 1 };
+    return this.strip.latestAction;
+  }
+
+  // Every message is announced. The strip shows the answer to what the user did last, and any other message
+  // unless it holds a more important one.
+  setStatus(cause: StripCause, message: string, level?: StripLevel, source?: string): void {
+    this.postStatus(cause, message, level, source);
     this.scheduleDeveloperPanelFlush();
   }
 
   // What a command in the Tools panel came to. If the strip holds something more important, the docked panel
   // shows it until the strip does, another result comes, or a load starts.
-  setToolsResult(message: string, level?: StripLevel, source?: string): void {
-    this.setStatus(message, level, source);
+  setToolsResult(by: UserAction, message: string, level?: StripLevel, source?: string): void {
+    this.setStatus(by, message, level, source);
     this.keepToolsResult(message);
   }
 
@@ -310,13 +327,14 @@ export class BrowserPresenter {
   }
 
   // The Tools window shows the status too. Sending it this message would fail again, and report again.
-  reportToolsWindowFailure(error: string): void {
+  reportToolsWindowFailure(cause: StripCause, error: string): void {
     const message = WAVES_COPY.status.developerToolsWindowFailed(error);
-    this.postStatus(message, 'error', 'tools-window');
+    this.postStatus(cause, message, 'error', 'tools-window');
     this.keepToolsResult(message);
   }
 
   private postStatus(
+    cause: StripCause,
     message: string,
     level: StripLevel = inferStatusTone(message) === 'error' ? 'error' : 'routine',
     source?: string
@@ -324,7 +342,7 @@ export class BrowserPresenter {
     this.statusText = message;
     if (this.matchesRecovery(message)) this.setPhaseBarText('#navigation-error-message', message);
     this.changeStrip({
-      message: postStripMessage(this.strip.message, { text: message, level, source })
+      message: postStripMessage(this.strip, { text: message, level, source, cause })
     });
     this.announceOnce(message);
     uiEvents.emit('status', { message, tone: inferStatusTone(message) });
@@ -343,11 +361,13 @@ export class BrowserPresenter {
   // A command takes back the error that it left last time. That is drawn once no command is running, so an
   // error that comes straight back stays still instead of blinking off and on. Any other change to the
   // strip is drawn at once.
-  async runCommand(source: string, run: () => Promise<void>): Promise<void> {
+  //
+  // `run` gets the action that the command is, to post its answers with.
+  async runCommand(source: string, run: (by: UserAction) => Promise<void>): Promise<void> {
     this.commandsRunning += 1;
     try {
       this.clearStatus(source);
-      await run();
+      await run(this.startAction());
     } finally {
       this.commandsRunning -= 1;
       this.drawStripWhenSettled();
@@ -619,7 +639,9 @@ export class BrowserPresenter {
     }
   }
 
-  setSnapshot(snapshot: EngineRuntimeSnapshot): void {
+  // `cause` says what the engine was asked to do when it made this frame: something for the user, or a timer's
+  // tick. What the frame reports, such as a script's alert, came of that.
+  setSnapshot(cause: StripCause, snapshot: EngineRuntimeSnapshot): void {
     this.changeStrip({
       message: messageAfterFrame(this.strip.message, this.latestSnapshot, snapshot)
     });
@@ -631,12 +653,12 @@ export class BrowserPresenter {
     this.latestSnapshot = snapshot;
     this.snapshotDirty = true;
     this.scheduleDeveloperPanelFlush();
-    this.announceRuntimeFailure(snapshot);
-    this.announceScriptDialogRequests(snapshot.lastScriptDialogRequests);
-    this.announceScriptExecutionFailure(snapshot);
+    this.announceRuntimeFailure(cause, snapshot);
+    this.announceScriptDialogRequests(cause, snapshot.lastScriptDialogRequests);
+    this.announceScriptExecutionFailure(cause, snapshot);
   }
 
-  private announceRuntimeFailure(snapshot: EngineRuntimeSnapshot): void {
+  private announceRuntimeFailure(cause: StripCause, snapshot: EngineRuntimeSnapshot): void {
     const code = snapshot.lastRuntimeFailureCode;
     if (!code) {
       this.announcedRuntimeFailureCode = null;
@@ -648,7 +670,7 @@ export class BrowserPresenter {
     this.announcedRuntimeFailureCode = code;
     const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (message) {
-      this.setStatus(WAVES_COPY.status.error(message), 'error', runtimeFailureSource(code));
+      this.setStatus(cause, WAVES_COPY.status.error(message), 'error', runtimeFailureSource(code));
     }
   }
 
@@ -798,7 +820,10 @@ export class BrowserPresenter {
   // change-detection and never surfaced it, so a script-triggered dialog was
   // invisible. Report it as a message instead of building an interactive
   // dialog subsystem, which would be scope creep beyond this deterministic MVP.
-  private announceScriptDialogRequests(requests: readonly ScriptDialogRequestSnapshot[]): void {
+  private announceScriptDialogRequests(
+    cause: StripCause,
+    requests: readonly ScriptDialogRequestSnapshot[]
+  ): void {
     if (requests.length === 0) {
       this.announcedDialogRequests = requests;
       return;
@@ -807,7 +832,7 @@ export class BrowserPresenter {
       return;
     }
     this.announcedDialogRequests = requests;
-    this.setStatus(requests.map(describeScriptDialogRequest).join(' '), 'notice', 'script');
+    this.setStatus(cause, requests.map(describeScriptDialogRequest).join(' '), 'notice', 'script');
   }
 
   // U2: the engine already classifies script failures via lastScriptExecutionOk
@@ -820,7 +845,7 @@ export class BrowserPresenter {
   // *last* script that ran, not "this render"), so track what was already
   // announced and only report again when the trap actually changes -- the same
   // dedup shape as announceScriptDialogRequests above.
-  private announceScriptExecutionFailure(snapshot: EngineRuntimeSnapshot): void {
+  private announceScriptExecutionFailure(cause: StripCause, snapshot: EngineRuntimeSnapshot): void {
     if (snapshot.lastScriptExecutionOk !== false) {
       return;
     }
@@ -841,6 +866,7 @@ export class BrowserPresenter {
     const categoryLabel = describeScriptErrorCategory(current.errorCategory);
     const message = current.trap ?? WAVES_COPY.errors.unknownTransportFailure;
     this.setStatus(
+      cause,
       WAVES_COPY.status.scriptExecutionFailed(categoryLabel, message),
       'error',
       'script'

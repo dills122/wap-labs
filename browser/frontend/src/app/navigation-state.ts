@@ -27,6 +27,7 @@ import {
   type HostHistoryState
 } from '../session-history';
 import { projectDiagnosticUrl } from './diagnostic-projection';
+import type { StripCause } from './strip/strip-state';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 
@@ -116,7 +117,8 @@ export interface NavigationHostClient {
 
 export interface NavigationHooks {
   onSessionState?(session: HostSessionState): void;
-  onFrame?(frame: EngineFrame): void;
+  // `cause` is what the operation that led to the frame was called with.
+  onFrame?(frame: EngineFrame, cause: StripCause): void;
   onSnapshot?(snapshot: EngineRuntimeSnapshot): void;
   onRender?(render: RenderList): void;
   onTransportResponse?(response: FetchResponse | null): void;
@@ -149,14 +151,22 @@ export interface LoadTransportOptions {
   followExternalIntent: boolean;
   pushHistory?: boolean;
   requestPolicy?: FetchRequestPolicy;
+  cause?: StripCause;
 }
 
+// An operation that is not told whom it is for is an event. The machine only hands this on with its frames.
 export interface NavigationStateMachine {
   loadTransportUrl(options: LoadTransportOptions): Promise<EngineRuntimeSnapshot | null>;
-  applyEngineKey(key: HandleKeyRequest['key']): Promise<EngineRuntimeSnapshot | null>;
-  applyEngineInput(event: EngineInputEvent): Promise<EngineRuntimeSnapshot | null>;
+  applyEngineKey(
+    key: HandleKeyRequest['key'],
+    cause?: StripCause
+  ): Promise<EngineRuntimeSnapshot | null>;
+  applyEngineInput(
+    event: EngineInputEvent,
+    cause?: StripCause
+  ): Promise<EngineRuntimeSnapshot | null>;
   applyEngineTimerTick(deltaMs: number): Promise<EngineRuntimeSnapshot | null>;
-  navigateBackWithFallback(): Promise<BackNavigationMode>;
+  navigateBackWithFallback(cause?: StripCause): Promise<BackNavigationMode>;
   beginNavigationOperation(): number;
   finishNavigationOperation(generation: number): void;
   captureNavigationGeneration(): number;
@@ -250,8 +260,8 @@ export const createNavigationStateMachine = (
     });
   };
 
-  const publishFrame = (frame: EngineFrame): void => {
-    hooks.onFrame?.(frame);
+  const publishFrame = (frame: EngineFrame, cause: StripCause): void => {
+    hooks.onFrame?.(frame, cause);
     hooks.onSnapshot?.(frame.snapshot);
     hooks.onRender?.(frame.render);
     syncSessionFromSnapshot(frame.snapshot);
@@ -669,7 +679,7 @@ export const createNavigationStateMachine = (
     });
     emitNavigationPhase('card', requestId, requestedUrl);
     if (publishLoadedFrame) {
-      publishFrame(frame);
+      publishFrame(frame, options.cause ?? 'event');
     }
     // A committed navigation establishes a fresh engine state, so a prior
     // terminal-intent quarantine no longer applies.
@@ -717,7 +727,8 @@ export const createNavigationStateMachine = (
             source: 'external-intent',
             followExternalIntent: false,
             pushHistory: true,
-            requestPolicy: nextRequestPolicy
+            requestPolicy: nextRequestPolicy,
+            cause: options.cause
           },
           generation,
           requestId
@@ -797,7 +808,8 @@ export const createNavigationStateMachine = (
   };
 
   const applyEngineFrameMutation = async (
-    mutate: () => Promise<EngineFrame>
+    mutate: () => Promise<EngineFrame>,
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null> => {
     if (isNavigationInFlight()) {
       return null;
@@ -821,15 +833,21 @@ export const createNavigationStateMachine = (
     } else {
       updateCurrentHistoryCard(hostHistory, frame.snapshot.activeCardId);
     }
-    publishFrame(frame);
+    publishFrame(frame, cause);
     return frame.snapshot;
   };
 
-  const applyEngineKey = (key: HandleKeyRequest['key']): Promise<EngineRuntimeSnapshot | null> =>
-    applyEngineFrameMutation(() => hostClient.engineHandleKeyFrame({ key }));
+  const applyEngineKey = (
+    key: HandleKeyRequest['key'],
+    cause: StripCause = 'event'
+  ): Promise<EngineRuntimeSnapshot | null> =>
+    applyEngineFrameMutation(() => hostClient.engineHandleKeyFrame({ key }), cause);
 
-  const applyEngineInput = (event: EngineInputEvent): Promise<EngineRuntimeSnapshot | null> =>
-    applyEngineFrameMutation(() => hostClient.engineHandleInputFrame({ event }));
+  const applyEngineInput = (
+    event: EngineInputEvent,
+    cause: StripCause = 'event'
+  ): Promise<EngineRuntimeSnapshot | null> =>
+    applyEngineFrameMutation(() => hostClient.engineHandleInputFrame({ event }), cause);
 
   const applyEngineTimerTick = async (deltaMs: number): Promise<EngineRuntimeSnapshot | null> => {
     if (isNavigationInFlight()) {
@@ -864,11 +882,13 @@ export const createNavigationStateMachine = (
     } else {
       updateCurrentHistoryCard(hostHistory, snapshot.activeCardId);
     }
-    publishFrame(frame);
+    publishFrame(frame, 'event');
     return snapshot;
   };
 
-  const navigateBackWithFallback = async (): Promise<BackNavigationMode> => {
+  const navigateBackWithFallback = async (
+    cause: StripCause = 'event'
+  ): Promise<BackNavigationMode> => {
     const generation = beginNavigationOperation();
     try {
       if (pendingHostCancellation) {
@@ -903,7 +923,7 @@ export const createNavigationStateMachine = (
         } else {
           updateCurrentHistoryCard(hostHistory, after.activeCardId);
         }
-        publishFrame(afterFrame);
+        publishFrame(afterFrame, cause);
         return 'engine';
       }
 
@@ -924,7 +944,7 @@ export const createNavigationStateMachine = (
                 if (!committed) {
                   return 'none';
                 }
-                publishFrame(restoredFrame);
+                publishFrame(restoredFrame, cause);
                 updateCurrentHistoryCard(hostHistory, restoredFrame.snapshot.activeCardId);
                 mergeSessionState({
                   historyIndex: hostHistory.index,
@@ -954,7 +974,8 @@ export const createNavigationStateMachine = (
               source: 'history-back',
               followExternalIntent: true,
               pushHistory: false,
-              requestPolicy: previous.requestPolicy
+              requestPolicy: previous.requestPolicy,
+              cause
             },
             generation,
             `waves-navigation-${generation}-history`,
@@ -977,7 +998,7 @@ export const createNavigationStateMachine = (
             if (!committed) {
               return 'none';
             }
-            publishFrame(restoredFrame);
+            publishFrame(restoredFrame, cause);
             const restoredSnapshot = restoredFrame.snapshot;
             updateCurrentHistoryCard(hostHistory, restoredSnapshot.activeCardId);
             mergeSessionState({

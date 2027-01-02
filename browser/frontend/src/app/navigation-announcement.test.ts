@@ -58,8 +58,8 @@ describe('navigation accessibility announcements', () => {
     expect(announcements.records).toHaveLength(2);
     expect(refs.liveAnnouncerEl.textContent).toBe(echo);
 
-    presenter.setStatus(WAVES_COPY.status.exportedTimeline);
-    presenter.setStatus(WAVES_COPY.status.exportedTimeline);
+    presenter.setStatus('event', WAVES_COPY.status.exportedTimeline);
+    presenter.setStatus('event', WAVES_COPY.status.exportedTimeline);
     await Promise.resolve();
     expect(announcements.records).toHaveLength(3);
     announcements.observer.disconnect();
@@ -73,7 +73,7 @@ describe('navigation accessibility announcements', () => {
     const announcements = observeAnnouncements(refs.liveAnnouncerEl);
     const message = WAVES_COPY.status.networkModeEnabled('http://example.test/start.wml');
 
-    presenter.setStatus(message);
+    presenter.setStatus('event', message);
     await Promise.resolve();
 
     expect(announcements.records).toHaveLength(1);
@@ -90,7 +90,7 @@ describe('navigation accessibility announcements', () => {
     const announcements = observeAnnouncements(refs.liveAnnouncerEl);
     const message = WAVES_COPY.status.fetchFailed('gateway timed out');
 
-    presenter.setStatus(message);
+    presenter.setStatus('event', message);
     await Promise.resolve();
 
     expect(announcements.records).toHaveLength(1);

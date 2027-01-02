@@ -43,9 +43,11 @@ The state word and the level describe the strip once Tasks 11 to 13 are in, not 
 
 - **State word.** "Unchanged" means the message does not affect it. That is usually Loaded, because a
   deck is open most of the time.
-- **Level.** A _routine_ message never replaces a _notice_ or an _error_. A _notice_ never replaces an
-  _error_. Notices and errors carry an icon. _Announced only_ is read out by screen readers and not
-  written on the strip. _Not on the strip_ appears somewhere else, as the row says.
+- **Level.** The answer to what the user just did is always shown, whatever its level. A message that
+  nobody asked for, such as a timer's or the gateway check's, is shown only if nothing more important
+  stands: an _error_ outranks a _notice_, and a _notice_ outranks a _routine_ message. Notices and
+  errors carry an icon. _Announced only_ is read out by screen readers and not written on the strip.
+  _Not on the strip_ appears somewhere else, as the row says.
 - **Retired name.** Today's text uses Local, Examples, Developer Tools, or Inspector, which Bench
   no longer uses.
 - **No caller.** Nothing shows this message. "delete" is the likely answer.
@@ -174,7 +176,7 @@ The state word and the level describe the strip once Tasks 11 to 13 are in, not 
 
 | Key                             | Today                                           | When it appears                                                                                                      | State word beside it                   | Level   | Final wording                      |
 | ------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------- | ---------------------------------- |
-| navigation.`chooseAnotherRoute` | Choose another address or route, then press Go. | Change route was pressed in the failure bar. While the failure is still on the strip, only screen readers hear this. | Failed                                 | routine | Edit the address, then press Go.   |
+| navigation.`chooseAnotherRoute` | Choose another address or route, then press Go. | Change route was pressed in the failure bar. The bar keeps the failure, and the strip shows this beside Failed.      | Failed                                 | routine | Edit the address, then press Go.   |
 | navigation.`returnedToDeck`     | Returned to the last committed deck.            | Return was pressed in the failure bar.                                                                               | Loaded, or Ready if no deck has opened | routine | Back on the last deck that loaded. |
 
 ## State words
