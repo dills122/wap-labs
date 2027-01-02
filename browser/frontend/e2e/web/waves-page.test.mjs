@@ -101,16 +101,6 @@ test('forceFailure shows the failure bar without a request, and clearForcedFailu
   await expect(waves.control('recovery')).toBeHidden();
   await expect(waves.control('retry')).toBeHidden();
 });
-test('failureToast is the error toast inside the recovery panel, and no other toast', async (t) => {
-  const { waves } = await openStory(t);
-  await expect(waves.control('failureToast')).toHaveCount(0);
-  await waves.openAddress('http://fixtures.test/examples/missing.wml');
-  await expect(waves.control('failureToast')).toBeVisible();
-  await expect(waves.control('recovery').locator('.toast-error')).toHaveCount(1);
-  await waves.control('dismiss').click();
-  await expect(waves.control('failureToast')).toHaveCount(0);
-  await expect(waves.control('toast')).toHaveCount(1);
-});
 test('timeExampleLoad measures until the chosen deck has loaded', async (t) => {
   const { waves } = await openStory(t, '?host-delay=engineLoadDeckContextFrame:300');
   const elapsed = await waves.timeExampleLoad('yourFirstDeck');
@@ -165,9 +155,9 @@ test('rewriting a file that a story page uses does not reload the page', async (
 
 // Later slices move or remove these. They may be named in the driver only, and in the one file that
 // holds the Bombadil suites' selectors. An id follows "#", or a quote, as in byId('btn-library'). The
-// driver's control name "toast" and the favorites file's target kind "local-example" are not ids.
+// favorites file's target kind "local-example" is not an id.
 const MOVING =
-  /(?:#|(?<!control\(|kind: )['"`])(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|toast|navigation-(?:phase-bar|recovery|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
+  /(?:#|(?<!kind: )['"`])(?:local-example(?!-)|btn-load-local|run-mode|btn-mode-(?:local|network)|btn-fetch-url|fetch-url|btn-library(?!-)|btn-preferences(?!-)|btn-inspector|btn-welcome-toggle|navigation-(?:phase-bar|recovery|error-\w+|correlation-id)|btn-navigation-\w+|handset-scale-select|viewport-cols)\b/;
 const FILES = globSync(
   [
     'e2e/*.mjs',
@@ -188,7 +178,6 @@ test('the guard sees an id written as a selector or on its own, but not other na
     "byId('btn-library')",
     'document.getElementById("fetch-url")',
     'byId(`navigation-phase-bar`)',
-    "byId('toast')",
     "click === 'btn-inspector'",
     "getElementById('navigation-recovery')"
   ]) {
@@ -199,7 +188,6 @@ test('the guard sees an id written as a selector or on its own, but not other na
     "byId('library-favorites-summary')",
     "page.locator('#local-example-notes')",
     "byId('local-example-notes')",
-    "waves.control('toast')",
     "kind: 'local-example'"
   ]) {
     assert.doesNotMatch(source, MOVING);

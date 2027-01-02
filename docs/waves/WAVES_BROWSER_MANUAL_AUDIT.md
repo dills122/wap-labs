@@ -165,7 +165,7 @@ Do not file missing safe-session crash recovery as an APP-SHELL regression; it r
   must be reachable, visible, and have an obvious focus indicator.
 - Repeat at effective 200 percent zoom, high contrast, and reduced motion. Check horizontal
   overflow, clipped controls, target size, and whether the LCD remains usable by vertical scroll.
-- Confirm loading, failure, and toast-only events use one announcement channel and do not duplicate
+- Confirm loading, failure, and script events use one announcement channel and do not duplicate
   spoken/status output.
 - Resize aggressively during navigation and while Developer Tools are open. No panic, blank shell,
   lost current frame, or unbounded layout loop is acceptable.

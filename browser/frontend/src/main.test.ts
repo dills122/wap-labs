@@ -34,7 +34,7 @@ describe('bootstrap boot-failure handling', () => {
     expect(banner?.textContent).toContain('missing #app root');
   });
 
-  it('surfaces a visible toast/status error when boot fails after the shell has mounted', async () => {
+  it('surfaces a visible status error when boot fails after the shell has mounted', async () => {
     // Force local run mode so controller.init() awaits the local deck load
     // chain (setRunMode -> loadSelectedLocalDeck -> loadLocalDeck ->
     // setViewportCols -> hostClient.engineSetViewportCols) directly, instead
@@ -57,10 +57,9 @@ describe('bootstrap boot-failure handling', () => {
       text: expect.stringContaining('Error:'),
       level: 'error'
     });
-    const toastEl = document.querySelector<HTMLDivElement>('#toast');
-    expect(toastEl).not.toBeNull();
-    expect(toastEl?.className).toContain('toast-error');
-    expect(toastEl?.textContent).toContain('Error:');
+    const statusEl = document.querySelector<HTMLElement>('#status');
+    expect(statusEl?.dataset.level).toBe('error');
+    expect(statusEl?.textContent).toContain('Error:');
   });
 
   it('reads Failed, not Starting, when boot fails before the engine is ready', async () => {

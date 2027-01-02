@@ -43,7 +43,6 @@
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 400;
-  --z-toast: 500;
   --z-tooltip: 600;
 
   /* Every host colour below is a role from waves-palette.css, so it follows Night, Day, high contrast
@@ -69,15 +68,8 @@
   --color-focus-outer: var(--waves-surface);
   --color-transparent: transparent;
 
-  --color-idle-bg: var(--waves-stage);
-  --color-idle-ink: var(--waves-text);
-  --color-idle-signal: var(--waves-muted-text);
-  --color-loading-bg: var(--waves-stage);
-  --color-loading-ink: var(--waves-signal);
   --color-loading-signal: var(--waves-signal);
-  --color-success-bg: var(--waves-stage);
   --color-success-ink: var(--waves-signal);
-  --color-success-signal: var(--waves-signal);
   --color-warning: var(--waves-warning);
   --color-warning-bg: var(--waves-surface);
   --color-danger: var(--waves-failure);
@@ -107,7 +99,6 @@
 
   --shadow-panel: 0 1px 2px var(--color-shadow-faint);
   --shadow-device: 0 18px 34px var(--color-shadow-device);
-  --shadow-toast: 0 10px 28px var(--color-shadow-medium);
 
   /* Compatibility aliases consumed by existing shell code and components. */
   --host-canvas: var(--color-canvas);
@@ -129,20 +120,9 @@
   --panel-bg: var(--color-surface-raised);
   --panel-heading-bg: var(--color-surface);
   --panel-heading-text: var(--color-ink);
-  --status-idle-bg: var(--color-idle-bg);
-  --status-idle-text: var(--color-idle-ink);
-  --status-idle-indicator: var(--color-idle-signal);
-  --status-loading-bg: var(--color-loading-bg);
-  --status-loading-text: var(--color-loading-ink);
   --status-loading-indicator: var(--color-loading-signal);
-  --status-ok-bg: var(--color-success-bg);
   --status-ok-text: var(--color-success-ink);
-  --status-ok-indicator: var(--color-success-signal);
-  --status-error-bg: var(--color-danger-bg);
-  --status-error-text: var(--color-danger-ink);
   --status-error-indicator: var(--color-danger);
-  --toast-ok-bg: var(--color-success-bg);
-  --toast-error-bg: var(--color-danger-bg);
   --handset-housing-bg: var(--color-device);
   --handset-housing-highlight: var(--color-device-raised);
   --handset-housing-shadow: var(--color-device-shadow);

@@ -106,10 +106,11 @@ Coordinator modules:
 
 UI component baseline:
 
-- Browser UI uses lightweight native Web Components built with `lit` (no React/Vue/Angular).
-- Component registration entrypoint: `src/components/index.ts`.
-- First component: `wv-status-panel` (`src/components/status-panel.ts`), used for runtime status/tone rendering.
-- Shared primitive: `wv-surface-panel` (`src/components/primitives/surface-panel.ts`) for reusable boxed sections.
+- Browser UI is plain HTML and CSS in the light DOM, with `lit` templates for the parts that redraw (no
+  React/Vue/Angular, and no custom elements).
+- Status strip: `src/app/strip/strip-state.ts` holds the rules for which message shows and what clears it,
+  and `src/app/strip/status-strip-view.ts` draws it. Every message goes through `BrowserPresenter.setStatus`.
+  There are no toasts.
 - WML viewport primitive mapping: `src/components/primitives/wml-render-primitives.ts` groups `RenderList.draw`
   commands by line and renders typed text/link segments with deterministic focus styling.
 - Default host presentation follows the `Authentic Core, Modern Console` direction: the native Tauri
@@ -220,9 +221,10 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
 
 All the suites also check that every host surface on screen takes its background from the theme in
-use, and that the page's `color-scheme` matches that theme. They read the status strip from the story
-evidence: its word agrees with the session and the failure bar, and an error outlives routine messages
-while its reason stands. Each press of a handset arrow is announced.
+use, and that the page's `color-scheme` matches that theme. The status strip on the page
+always has a state word, and shows what the strip's rules say in the story evidence, except that the
+failure bar takes over a message that both hold. Its word agrees with the session and the failure bar,
+and an error outlives routine messages while its reason stands. No toast ever appears. Each press of a handset arrow is announced.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network

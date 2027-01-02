@@ -31,7 +31,8 @@ export interface LibraryPreferencesControllerOptions {
   notify: (message: string, level?: StripLevel, source?: string) => void;
   // For messages that are already on screen: tells screen readers only.
   announce: (message: string) => void;
-  clearStatus: (source: string) => void;
+  // Takes back the last failure, and draws that when the command ends.
+  runCommand: (source: string, run: () => Promise<void>) => Promise<void>;
   onTimelineRetentionChange?: (retention: number) => void;
   onAccessibilityChange?: (settings: HostAccessibility) => void;
   download?: (filename: string, contents: string) => void;
@@ -155,8 +156,8 @@ export class LibraryPreferencesController {
       'app.add-favorite': () => void this.run(this.addCurrentFavorite),
       'app.library': () => this.openLibrary(),
       'app.preferences': () => this.openPreferences(),
-      'app.import-favorites': () => this.requestImport(),
-      'app.export-favorites': () => this.exportFavorites()
+      'app.import-favorites': () => void this.run(this.requestImport),
+      'app.export-favorites': () => void this.run(this.exportFavorites)
     };
   }
 
@@ -182,11 +183,11 @@ export class LibraryPreferencesController {
     );
     required<HTMLButtonElement>(this.document, '#btn-import-favorites').addEventListener(
       'click',
-      () => this.requestImport()
+      () => void this.run(this.requestImport)
     );
     required<HTMLButtonElement>(this.document, '#btn-export-favorites').addEventListener(
       'click',
-      () => this.exportFavorites()
+      () => void this.run(this.exportFavorites)
     );
     required<HTMLInputElement>(this.document, '#favorites-import-file').addEventListener(
       'change',
@@ -227,20 +228,20 @@ export class LibraryPreferencesController {
     this.document.querySelector('#btn-inspector')?.addEventListener('click', this.showViewport);
   }
 
-  private readonly run = async (action: () => Promise<void>): Promise<void> => {
-    this.options.clearStatus(MESSAGE_SOURCE);
-    try {
-      await action();
-    } catch (error) {
-      this.options.notify(
-        WAVES_COPY.status.applicationDataFailed(
-          error instanceof Error ? error.message : String(error)
-        ),
-        'error',
-        MESSAGE_SOURCE
-      );
-    }
-  };
+  private readonly run = (action: () => void | Promise<void>): Promise<void> =>
+    this.options.runCommand(MESSAGE_SOURCE, async () => {
+      try {
+        await action();
+      } catch (error) {
+        this.options.notify(
+          WAVES_COPY.status.applicationDataFailed(
+            error instanceof Error ? error.message : String(error)
+          ),
+          'error',
+          MESSAGE_SOURCE
+        );
+      }
+    });
 
   private openLibrary(announce = true): void {
     this.openSurface('#library-surface', '#btn-library', announce);
@@ -452,14 +453,13 @@ export class LibraryPreferencesController {
     }));
   }
 
-  private requestImport(): void {
-    this.options.clearStatus(MESSAGE_SOURCE);
+  private readonly requestImport = (): void => {
     if (!this.writeAllowed) {
       this.options.notify(WAVES_COPY.status.importReadOnly);
       return;
     }
     required<HTMLInputElement>(this.document, '#favorites-import-file').click();
-  }
+  };
 
   private readonly handleImportFile = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
@@ -526,11 +526,10 @@ export class LibraryPreferencesController {
     return { outcome: dialog.returnValue === 'keep' ? 'keep-both' : 'cancel' };
   }
 
-  private exportFavorites(): void {
-    this.options.clearStatus(MESSAGE_SOURCE);
+  private readonly exportFavorites = (): void => {
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
     this.options.notify(WAVES_COPY.status.favoritesExported(this.favorites.length));
-  }
+  };
 
   private renderPreferences(): void {
     if (!this.state) return;
@@ -601,7 +600,7 @@ export class LibraryPreferencesController {
     this.options.notify(WAVES_COPY.status.preferencesReset);
   };
 
-  // Visible confirmation next to Save; the status bar hides non-error status.
+  // Visible confirmation next to Save. The strip does not repeat it.
   private setSaveStatus(message: string): void {
     required<HTMLElement>(this.document, '#preferences-save-status').textContent = message;
   }

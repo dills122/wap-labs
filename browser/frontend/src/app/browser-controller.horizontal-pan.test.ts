@@ -67,7 +67,6 @@ function nowrapFrame(
 async function mountController() {
   document.body.innerHTML = '<div id="app"></div>';
   const refs = mountBrowserShell('', 'local');
-  refs.statusEl.setStatus = vi.fn();
   refs.viewportEl.style.fontSize = '14px';
   const canvas = refs.viewportCanvasEl!;
   Object.defineProperties(refs.viewportEl, {

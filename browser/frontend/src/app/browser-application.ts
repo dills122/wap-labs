@@ -7,7 +7,6 @@ import { mountBrowserShell, type BrowserShellRefs } from './browser-shell-templa
 import { defaultRunMode, defaultStartUrl } from './defaults';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
-import { registerBrowserComponents } from '../components';
 import { bindDeveloperToolsHost } from './developer-tools-bridge';
 import { ApplicationCommandBridge } from './application-command-bridge';
 import { createEngineDebugSessionClient } from './engine-debug-client';
@@ -73,8 +72,6 @@ export const reportCaptureOutcome = (
   }[outcome];
   presenter.clearStatus('capture');
   presenter.setStatus(message, outcome === 'failed' ? 'error' : 'routine', 'capture');
-  if (outcome === 'failed') presenter.showToast(message, 'error');
-  else if (outcome === 'saved') presenter.showToast(message, 'ok');
 };
 
 // Tauri serializes an inactive editor as null. Story snapshots can omit it.
@@ -94,8 +91,6 @@ export const composeBrowserApplication = (
   if (descriptionMeta) {
     descriptionMeta.content = WAVES_COPY.app.description;
   }
-
-  registerBrowserComponents();
 
   const startUrl = options.startUrl ?? defaultStartUrl();
   const runMode = options.runMode ?? defaultRunMode(undefined, startUrl);
@@ -146,7 +141,7 @@ export const composeBrowserApplication = (
     notify: (message: string, level?: StripLevel, source?: string) =>
       presenter.setStatus(message, level, source),
     announce: (message: string) => presenter.announce(message),
-    clearStatus: (source: string) => presenter.clearStatus(source)
+    runCommand: (source: string, run: () => Promise<void>) => presenter.runCommand(source, run)
   };
   const sessionRecovery: SessionRecoveryController = new SessionRecoveryController({
     shellAppearedAt,

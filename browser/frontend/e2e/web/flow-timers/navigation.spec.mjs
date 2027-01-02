@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -8,16 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { build, preview } from 'vite';
 import { createWavesPage, STATUS_TEXT } from '../waves-page.mjs';
-import { compareFooter } from './footer.mjs';
 
 const test = base.extend({
   waves: async ({ page }, use) => use(createWavesPage(page))
 });
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const { minWidth, minHeight } = JSON.parse(
-  await readFile(path.join(root, '../src-tauri/tauri.conf.json'))
-).app.windows[0];
 let temp, origin, previewServer, hostUrl, originUrl;
 test.beforeAll(async () => {
   temp = await mkdtemp(path.join(tmpdir(), 'waves-navigation-'));
@@ -232,32 +228,6 @@ for (const action of ['Stop', 'replace']) {
     }
   });
 }
-for (const zoom of [1, 2]) {
-  test.describe('minimum window at ' + zoom * 100 + '%', () => {
-    test.use({
-      viewport: { width: minWidth / zoom, height: minHeight / zoom },
-      deviceScaleFactor: zoom
-    });
-    test('routine navigation preserves the footer', async ({ page, waves }, testInfo) => {
-      await boot(page, waves);
-      await go(waves, '');
-      await expectCard(page, waves, 'home', 'Local WAP');
-      const footer = page.locator('.status-bar');
-      const before = await footer.screenshot();
-      await go(waves, 'about');
-      await expectCard(page, waves, 'about', 'Client');
-      await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.loadedNetwork);
-      const diff = await compareFooter(page, before, await footer.screenshot(), testInfo);
-      // Quarantine only the observed three-pixel rounding signature. Preserve
-      // the crops on every mismatch and fail normally for every other change.
-      if (zoom === 1 && process.platform === 'darwin' && diff.knownMinimumRounding) {
-        test.fail(true, 'Intermittent three-pixel minimum-window footer difference on macOS');
-      }
-      expect(diff.count, 'Changed footer pixels').toBe(0);
-    });
-  });
-}
-
 test('Go WML 1.3 home opens in the WASM engine', async ({ page, waves }) => {
   await boot(page, waves);
   const received = page.waitForResponse(originUrl + '?wml13');

@@ -200,24 +200,11 @@
   gap: var(--space-3xs);
   overflow: visible;
 }
-.status-bar .phase-bar-error-copy > span,
-.phase-bar-error-copy .toast-error {
+.status-bar .phase-bar-error-copy > span {
   white-space: normal;
   overflow-wrap: anywhere;
   max-height: 5.5em;
   overflow: auto;
-}
-.phase-bar-error-copy .toast-error {
-  position: static;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  box-shadow: none;
-}
-.phase-bar-error-copy:has(> .toast-error) #navigation-error-message {
-  display: none;
 }
 .phase-bar-slot .phase-bar-actions .btn {
   color: var(--waves-text);
@@ -276,10 +263,6 @@
    scrollable stage row so its first lines cannot slide under the deck title. */
 .browser-shell:has(.phase-bar-slot:not([hidden])) .handset-stage {
   grid-template-rows: auto minmax(min-content, 1fr);
-}
-
-.status-bar:has(.phase-bar-slot[data-repeats-status]:not([hidden])) .status-connection {
-  visibility: hidden;
 }
 
 /* At desktop zoom the three toolbar rows leave room for the in-flow actions. */

@@ -333,8 +333,6 @@ const locale = {
     scriptExecutionFailed: (categoryLabel: string, message: string) =>
       `Script error (${categoryLabel}): ${message}`,
     fetchedAndLoadedDeck: (url: string) => `Fetched and loaded deck from ${url}`,
-    networkUnavailableToast:
-      'Could not reach the WAP server or gateway. Check that Kannel is running and the address is reachable.',
     unreachableAdvice: 'Check that Kannel is running and the address is reachable.',
     networkUnavailable:
       'Could not reach the WAP server or gateway. Network mode remains available.',

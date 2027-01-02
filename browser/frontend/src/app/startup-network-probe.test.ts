@@ -17,11 +17,9 @@ const createDeps = (
 ): StartupNetworkProbeDependencies & {
   recordTimeline: ReturnType<typeof vi.fn>;
   setStatus: ReturnType<typeof vi.fn>;
-  showToast: ReturnType<typeof vi.fn>;
 } => {
   const recordTimeline = vi.fn();
   const setStatus = vi.fn();
-  const showToast = vi.fn();
 
   const base: StartupNetworkProbeDependencies = {
     fetchDeck: vi.fn(async (): Promise<FetchResponse> => ({
@@ -38,15 +36,13 @@ const createDeps = (
     setLastNetworkUrl: vi.fn(),
     recordTimeline,
     setStatus,
-    showToast,
     createHeaders: vi.fn(() => ({ Accept: 'text/vnd.wap.wml' })),
     wait: vi.fn(async () => undefined)
   };
 
   return Object.assign(base, overrides, {
     recordTimeline,
-    setStatus,
-    showToast
+    setStatus
   });
 };
 
@@ -97,7 +93,6 @@ describe('StartupNetworkProbeController', () => {
     expect(deps.wait).toHaveBeenCalledTimes(2);
     const expectedMessage = WAVES_COPY.status.gatewayCheckFailed('wap://gateway.test/', 'offline');
     expect(deps.setStatus).toHaveBeenCalledWith(expectedMessage, 'notice');
-    expect(deps.showToast).toHaveBeenCalledWith(expectedMessage, 'error');
   });
 
   it('ignores stale failures after cancellation', async () => {
@@ -126,6 +121,5 @@ describe('StartupNetworkProbeController', () => {
     await flushAsyncWork();
 
     expect(deps.setStatus).not.toHaveBeenCalled();
-    expect(deps.showToast).not.toHaveBeenCalled();
   });
 });

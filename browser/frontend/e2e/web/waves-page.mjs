@@ -51,11 +51,10 @@ const CONTROLS = Object.freeze({
   ok: '#btn-enter',
   down: '#btn-down',
   status: '#status',
+  statusWord: '#status-state',
+  statusIcon: '.status-strip-icon',
   statusMessage: '#status-root',
   announcer: '#live-announcer',
-  toast: '#toast',
-  // The error toast while it sits inside the recovery panel, in place of the error message.
-  failureToast: '#navigation-recovery #toast.toast-error',
   failure: '#navigation-phase-bar',
   recovery: '#navigation-recovery',
   failureTitle: '#navigation-error-title',
@@ -217,24 +216,37 @@ export function createWavesPage(page) {
   // Shows the failure bar as the app would, but without a request, and waits for the new layout.
   const forceFailure = ({ title = '', message = '' } = {}) =>
     control('failure').evaluate(
-      async (bar, texts) => {
+      async (bar, { recovery, texts }) => {
         for (const [selector, text] of texts) bar.querySelector(selector).textContent = text;
-        bar.querySelector('#navigation-recovery').hidden = false;
+        bar.querySelector(recovery).hidden = false;
         bar.dataset.navigationState = 'error';
         bar.hidden = false;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        // Reduced motion gives every change a 0.01 ms transition, and that can outlast the two frames.
+        const transitions = document.getAnimations().filter((it) => it instanceof CSSTransition);
+        await Promise.all(transitions.map(({ finished }) => finished.catch(() => undefined)));
       },
-      [
-        [CONTROLS.failureTitle, title],
-        [CONTROLS.failureMessage, message]
-      ]
+      {
+        recovery: CONTROLS.recovery,
+        texts: [
+          [CONTROLS.failureTitle, title],
+          [CONTROLS.failureMessage, message]
+        ]
+      }
     );
   const clearForcedFailure = () =>
-    control('failure').evaluate((bar) => {
-      bar.querySelector('#navigation-recovery').hidden = true;
+    control('failure').evaluate((bar, recovery) => {
+      bar.querySelector(recovery).hidden = true;
       bar.dataset.navigationState = 'idle';
       bar.hidden = true;
-    });
+    }, CONTROLS.recovery);
+
+  // Posts a message as the app would. Without a level, the app takes one from the words.
+  const postStatus = (message, level) =>
+    page.evaluate(
+      ([text, as]) => window.__WAVENAV_STORY_EVIDENCE__.postStatus(text, as ?? undefined),
+      [message, level]
+    );
 
   const readStatus = () => control('statusMessage').textContent();
   const readAnnouncement = () => control('announcer').textContent();
@@ -256,6 +268,7 @@ export function createWavesPage(page) {
     closeTools,
     forceFailure,
     clearForcedFailure,
+    postStatus,
     readStatus,
     readAnnouncement
   };

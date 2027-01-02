@@ -19,6 +19,7 @@ import { FocusedControlEditController, type ControlEditDisposition } from './foc
 import {
   createNavigationStateMachine,
   shouldRenderTimerSnapshot,
+  startsLoad,
   type BackNavigationMode,
   type NavigationErrorKind
 } from './navigation-state';
@@ -109,6 +110,8 @@ export class BrowserController {
   // so the status text can be worded distinctly for a network-layer failure
   // vs. a deck that fetched fine but didn't parse into usable WML.
   private lastNavigationErrorKind: NavigationErrorKind = 'network';
+  // Whether the last load failed because nothing answered at the address.
+  private networkUnreachable = false;
   // U3: back-button availability tracking. Network mode has an exact answer
   // (host history array); local mode observes the engine's committed history
   // push sequence, including duplicate same-card accesses, and still uses the
@@ -168,26 +171,16 @@ export class BrowserController {
         },
         onTransportResponse: (response) => this.presenter.setTransportResponse(response),
         onNetworkUnavailable: () => {
-          this.presenter.showToast(
-            WAVES_COPY.status.networkUnavailableToast,
-            'error',
-            WAVES_CONFIG.toastTtlMs,
-            false
-          );
+          this.networkUnreachable = true;
         },
         onNavigationError: (message, kind, context) => {
           this.lastNavigationErrorKind = kind;
           this.presenter.showNavigationFailure(message, context, this.presenter.hasRenderedDeck());
-          this.presenter.showToast(
-            kind === 'parse'
-              ? WAVES_COPY.status.deckParseFailed(message)
-              : WAVES_COPY.status.fetchFailed(message),
-            'error',
-            WAVES_CONFIG.toastTtlMs,
-            false
-          );
         },
-        onNavigationPhase: (context) => this.presenter.showNavigationPhase(context),
+        onNavigationPhase: (context) => {
+          if (startsLoad(context.phase)) this.networkUnreachable = false;
+          this.presenter.showNavigationPhase(context);
+        },
         onNavigationCancellableChange: (cancellable) =>
           this.updateNavigationCancellable(cancellable),
         onStateEvent: (action, details) => {
@@ -215,8 +208,6 @@ export class BrowserController {
       },
       recordTimeline: (action, details) => this.presenter.recordTimeline(action, 'state', details),
       setStatus: (message, level) => this.presenter.setStatus(message, level, 'gateway-check'),
-      showToast: (message, tone) =>
-        this.presenter.showToast(message, tone, WAVES_CONFIG.toastTtlMs, false),
       createHeaders: () => this.defaultNavigationHeaders(),
       wait
     });
@@ -755,7 +746,6 @@ export class BrowserController {
       this.presenter.exportTimeline(contents);
     }
     this.presenter.setStatus(WAVES_COPY.status.exportedTimeline);
-    this.presenter.showToast(WAVES_COPY.status.exportedTimeline, 'ok', WAVES_CONFIG.toastTtlMs);
   };
 
   private readonly handleClearTimelineClick = async (): Promise<void> => {
@@ -1150,30 +1140,31 @@ export class BrowserController {
 
   private withAction =
     (actionName: string, action: (event?: Event) => Promise<void>, command?: string) =>
-    async (event?: Event): Promise<void> => {
+    (event?: Event): Promise<void> => {
       const source = command ?? this.commandOf(actionName);
-      this.presenter.clearStatus(source);
-      if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
-      try {
-        await action(event);
-        this.presenter.recordTimeline(actionName, 'ok');
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const fieldRejected = isFieldRejection(message);
-        // A refused field leaves the deck loaded.
-        if (error instanceof NavigationActionFailure && !fieldRejected) {
-          this.presenter.patchSessionState({
-            navigationStatus: 'error',
-            lastError: message
-          });
+      return this.presenter.runCommand(source, async () => {
+        if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
+        try {
+          await action(event);
+          this.presenter.recordTimeline(actionName, 'ok');
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const fieldRejected = isFieldRejection(message);
+          // A refused field leaves the deck loaded.
+          if (error instanceof NavigationActionFailure && !fieldRejected) {
+            this.presenter.patchSessionState({
+              navigationStatus: 'error',
+              lastError: message
+            });
+          }
+          this.presenter.setStatus(
+            WAVES_COPY.status.error(message),
+            'error',
+            fieldRejected ? FIELD_REJECTION : source
+          );
+          this.presenter.recordTimeline(actionName, 'error', { message });
         }
-        this.presenter.setStatus(
-          WAVES_COPY.status.error(message),
-          'error',
-          fieldRejected ? FIELD_REJECTION : source
-        );
-        this.presenter.recordTimeline(actionName, 'error', { message });
-      }
+      });
     };
 
   private async applyEngineKey(key: EngineKey): Promise<void> {
@@ -1454,9 +1445,11 @@ export class BrowserController {
 
   private navigationFailureStatus(state: HostSessionState): string {
     const message = state.lastError ?? WAVES_COPY.errors.unknownTransportFailure;
-    return this.lastNavigationErrorKind === 'parse'
-      ? WAVES_COPY.status.deckParseFailed(message)
-      : WAVES_COPY.status.fetchFailed(message);
+    const { deckParseFailed, fetchFailed, unreachableAdvice } = WAVES_COPY.status;
+    if (this.lastNavigationErrorKind === 'parse') return deckParseFailed(message);
+    return this.networkUnreachable
+      ? `${fetchFailed(message)} ${unreachableAdvice}`
+      : fetchFailed(message);
   }
 
   private async tickEngineTimerRuntime(): Promise<void> {

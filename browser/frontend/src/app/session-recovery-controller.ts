@@ -26,7 +26,8 @@ export interface SessionRecoveryControllerOptions {
   notify: (message: string, level?: StripLevel, source?: string) => void;
   // For messages that are already on screen: tells screen readers only.
   announce: (message: string) => void;
-  clearStatus: (source: string) => void;
+  // Takes back the last failure, and draws that when the command ends.
+  runCommand: (source: string, run: () => Promise<void>) => Promise<void>;
 }
 
 const MESSAGE_SOURCE = 'recovery';
@@ -151,17 +152,16 @@ export class SessionRecoveryController {
   }
 
   private readonly handleRestore = (): void => {
-    void this.restoreCandidate(false);
+    void this.options.runCommand(MESSAGE_SOURCE, () => this.restoreCandidate(false));
   };
 
   private readonly handleDismiss = (): void => {
-    void this.dismissCandidate();
+    void this.options.runCommand(MESSAGE_SOURCE, () => this.dismissCandidate());
   };
 
   private async restoreCandidate(automaticLocal: boolean): Promise<void> {
     const candidate = this.candidate;
     if (!candidate || this.disposed) return;
-    this.options.clearStatus(MESSAGE_SOURCE);
     this.panel.dataset.recoveryState = 'restoring';
     this.restoreButton.disabled = true;
     this.dismissButton.disabled = true;
@@ -189,7 +189,6 @@ export class SessionRecoveryController {
 
   private async dismissCandidate(): Promise<void> {
     if (!this.candidate || this.disposed) return;
-    this.options.clearStatus(MESSAGE_SOURCE);
     this.candidate = undefined;
     await this.persistLatest();
     this.hide();

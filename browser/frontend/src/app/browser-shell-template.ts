@@ -1,4 +1,3 @@
-import type { WvStatusPanel } from '../components/status-panel';
 import { bindHandsetScaleControl } from './handset-scale-control';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
 import { bindHostView, inspectorVisible } from './host-view';
@@ -63,7 +62,7 @@ export interface BrowserShellRefs {
   viewportAccessibleTextEl?: HTMLSpanElement;
   activeDeckTitleEl?: HTMLElement;
   snapshotEl: HTMLPreElement;
-  statusEl: WvStatusPanel;
+  statusEl: HTMLElement;
   fetchUrlInput: HTMLInputElement;
   transportResponseEl: HTMLPreElement;
   sessionStateEl: HTMLPreElement;
@@ -72,7 +71,6 @@ export interface BrowserShellRefs {
   devDrawerEl: HTMLDetailsElement;
   developerToolsRootEl?: HTMLElement;
   utilityRailPanelEl?: HTMLDetailsElement;
-  toastEl: HTMLDivElement;
   liveAnnouncerEl: HTMLDivElement;
   runModeSelectEl: HTMLSelectElement;
   localExampleSelectEl: HTMLSelectElement;
@@ -101,7 +99,7 @@ export const mountBrowserShell = (
   const viewportColsInput = document.querySelector<HTMLInputElement>('#viewport-cols');
   const viewportEl = document.querySelector<HTMLDivElement>('#viewport');
   const snapshotEl = document.querySelector<HTMLPreElement>('#snapshot');
-  const statusEl = document.querySelector<WvStatusPanel>('#status');
+  const statusEl = document.querySelector<HTMLElement>('#status');
   const fetchUrlInput = document.querySelector<HTMLInputElement>('#fetch-url');
   const transportResponseEl = document.querySelector<HTMLPreElement>('#transport-response');
   const sessionStateEl = document.querySelector<HTMLPreElement>('#session-state');
@@ -109,7 +107,6 @@ export const mountBrowserShell = (
   const activeUrlLabelEl = document.querySelector<HTMLSpanElement>('#active-url-label');
   const devDrawerEl = document.querySelector<HTMLDetailsElement>('#dev-drawer');
   const developerToolsRootEl = document.querySelector<HTMLElement>('#developer-tools-workspace');
-  const toastEl = document.querySelector<HTMLDivElement>('#toast');
   const liveAnnouncerEl = document.querySelector<HTMLDivElement>('#live-announcer');
   const runModeSelectEl = document.querySelector<HTMLSelectElement>('#run-mode');
   const localExampleSelectEl = document.querySelector<HTMLSelectElement>('#local-example');
@@ -141,7 +138,6 @@ export const mountBrowserShell = (
     !activeUrlLabelEl ||
     !devDrawerEl ||
     !developerToolsRootEl ||
-    !toastEl ||
     !liveAnnouncerEl ||
     !runModeSelectEl ||
     !localExampleSelectEl ||
@@ -284,7 +280,6 @@ export const mountBrowserShell = (
     devDrawerEl,
     developerToolsRootEl,
     utilityRailPanelEl: utilityRailPanelEl ?? undefined,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,

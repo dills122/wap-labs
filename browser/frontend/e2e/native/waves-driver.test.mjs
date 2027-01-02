@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createWavesDriver } from './waves-driver.mjs';
 
 function element(overrides = {}) {
-  return {
+  const defaults = {
     async click() {},
     async clear() {},
     async sendKeys() {},
@@ -13,9 +13,10 @@ function element(overrides = {}) {
     },
     async isDisplayed() {
       return true;
-    },
-    ...overrides
+    }
   };
+  // Keeps a getter a getter, so that a test can change what an element says.
+  return Object.defineProperties(defaults, Object.getOwnPropertyDescriptors(overrides));
 }
 
 function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryMessages } = {}) {
@@ -94,13 +95,20 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
     ['#btn-enter', element({ click: async () => calls.push(['click', 'select']) })],
     ['#btn-down', element({ click: async () => calls.push(['click', 'down']) })],
     ['#live-announcer', element({ text: 'Keyboard: down' })],
-    ['#status', element({ isDisplayed: async () => !recoveryMessages, getAttribute: async () => recoveryMessages ? 'error' : 'idle' })]
+    ['#status', element({
+      getAttribute: async (name) =>
+        name === 'data-level' ? (recoveryMessages ? 'error' : 'routine') : null
+    })],
+    ['#status #status-root', element({
+      get text() { return statusText; },
+      isDisplayed: async () => !recoveryMessages
+    })],
+    ['#navigation-error-message', element({
+      text: recoveryMessages?.text,
+      isDisplayed: async () => recoveryMessages?.visible ?? false
+    })]
   ]);
   const driver = {
-    async findElements(selector) {
-      assert.match(selector, /#navigation-phase-bar/);
-      return recoveryMessages.map(({ text, visible }) => element({ text, isDisplayed: async () => visible }));
-    },
     async findElement(selector) {
       calls.push(['find', selector]);
       const found = elements.get(selector);
@@ -111,7 +119,6 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
       calls.push(['script', script, ...arguments_]);
       if (script.includes('return window.__wavesNativeStopTiming?.elapsedMs')) return 42;
       if (script.includes('return document.activeElement')) return arguments_[0];
-      if (script.includes('shadowRoot')) return statusText;
       if (script.includes('textContent')) return arguments_[0].text ?? 'Rendered deck text';
       return '';
     }
@@ -226,12 +233,21 @@ function wrappedDeckFixture(value) {
   });
 }
 
-test('hidden footer errors require an exact visible message in the recovery panel', async () => {
+test('a status is read from the strip, and is displayed there or, word for word, on the failure bar', async () => {
+  const { page: ready } = fixture();
+  assert.deepEqual(await ready.waitForStatus('Ready. '), {
+    text: 'Ready. WAP gateway responded at wap://localhost/', tone: 'neutral', displayed: true
+  });
+  assert.equal(await ready.isErrorDisplayed(), false);
   const text = 'Fetch failed: invalid address';
-  const unrelated = { text: 'Another error', visible: true };
-  for (const visible of [false, true]) {
-    const { page } = fixture({ recoveryMessages: [unrelated, { text, visible }] });
-    assert.deepEqual(await page.waitForStatus('Fetch failed:'), { text, tone: 'error', displayed: visible });
+  for (const [bar, displayed] of [
+    [{ text, visible: false }, false],
+    [{ text: 'Another error', visible: true }, false],
+    [{ text, visible: true }, true]
+  ]) {
+    const { page } = fixture({ recoveryMessages: bar });
+    assert.deepEqual(await page.waitForStatus('Fetch failed:'), { text, tone: 'error', displayed });
+    assert.equal(await page.isErrorDisplayed(), displayed);
   }
 });
 
@@ -470,19 +486,21 @@ test('navigation failure exposes the displayed category and correlation', async 
   assert.equal((await page.readNavigationFailure()).displayed, false);
 });
 
-test('script failure requires a visible error toast and can dismiss', async () => {
+test('a script failure is an error that the strip shows, until another message takes its place', async () => {
+  let level = 'error';
+  let text = 'Script error (host binding error): script unit not registered';
   let visible = true;
-  let className = 'toast toast-error';
-  const toast = element({
-    isDisplayed: async () => visible,
-    getAttribute: async () => className
-  });
-  const driver = {
-    findElement: async () => toast,
-    executeScript: async () => 'Script error (host binding error): script unit not registered'
+  const elements = {
+    '#status': element({ getAttribute: async (name) => name === 'data-level' ? level : null }),
+    '#status #status-root': element({ get text() { return text; }, isDisplayed: async () => visible }),
+    '#navigation-error-message': element({ text: '', isDisplayed: async () => false })
   };
   const page = createWavesDriver({
-    driver, selector: (value) => value,
+    driver: {
+      findElement: async (selector) => elements[selector],
+      executeScript: async (_script, target) => target.text
+    },
+    selector: (value) => value,
     waitUntil: async (condition) => {
       const value = await condition();
       if (!value) throw new Error('condition did not pass');
@@ -490,13 +508,14 @@ test('script failure requires a visible error toast and can dismiss', async () =
     }
   });
   assert.match(await page.waitForScriptFailure(), /host binding error/);
-  assert.equal(await page.isErrorToastVisible(), true);
-  await assert.rejects(page.waitForScriptFailureDismissed(), /condition did not pass/);
+  await assert.rejects(page.waitForScriptFailureCleared(), /condition did not pass/);
   visible = false;
-  assert.equal(await page.isErrorToastVisible(), false);
-  await page.waitForScriptFailureDismissed();
   await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
   visible = true;
-  className = 'toast toast-ok';
-  assert.equal(await page.isErrorToastVisible(), false);
+  level = 'notice';
+  await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  level = 'error';
+  text = 'Error: something else';
+  await assert.rejects(page.waitForScriptFailure(), /condition did not pass/);
+  await page.waitForScriptFailureCleared();
 });

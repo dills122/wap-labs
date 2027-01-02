@@ -39,7 +39,11 @@ import {
   projectSessionState,
   projectTransportResponse
 } from './diagnostic-projection';
-import type { NavigationFailureContext, NavigationPhaseContext } from './navigation-state';
+import {
+  startsLoad,
+  type NavigationFailureContext,
+  type NavigationPhaseContext
+} from './navigation-state';
 import { syncContextHeader } from './host-view';
 import {
   clearStripMessage,
@@ -53,23 +57,11 @@ import {
   type StripState,
   type StripView
 } from './strip/strip-state';
+import { renderStatusStrip } from './strip/status-strip-view';
 
 export type { BootPhase } from './strip/strip-state';
 
 const REPEAT_NAV_HINT_CLASS = 'viewport-navigation-hint';
-// One visible toast plus three pending notifications bounds the existing
-// six-second TTL backlog at 24 seconds. Identical notifications share a slot,
-// and recovery signals bypass the backlog entirely.
-export const TOAST_NOTIFICATION_CAPACITY = 4;
-const MAX_QUEUED_TOASTS = TOAST_NOTIFICATION_CAPACITY - 1;
-
-interface ToastNotification {
-  message: string;
-  tone: 'error' | 'ok';
-  ttlMs: number;
-  announce: boolean;
-}
-
 const SKELETON_LINE_CLASSES = [
   'skeleton-line',
   'skeleton-line skeleton-line-wide',
@@ -106,11 +98,6 @@ export class BrowserPresenter {
 
   private timelineState = createTimelineState();
 
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly toastHome: HTMLElement | null;
-  private toastShowing = false;
-  private activeToast: ToastNotification | undefined;
-  private toastQueue: ToastNotification[] = [];
   private hasRenderedContent = false;
   private announcedDialogRequests: readonly ScriptDialogRequestSnapshot[] = [];
   private announcedScriptFailure: {
@@ -127,6 +114,7 @@ export class BrowserPresenter {
   private transportResponseText = '';
   private statusText = '';
   private strip: StripState = { bootPhase: 'booting', navigation: 'none', message: null };
+  private commandsRunning = 0;
   private latestRenderList: RenderList | null = null;
   private sessionStateDirty = true;
   private timelineDirty = true;
@@ -153,7 +141,6 @@ export class BrowserPresenter {
 
   constructor(refs: BrowserShellRefs, initialSession: HostSessionState, maxTimelineEvents: number) {
     this.refs = refs;
-    this.toastHome = refs.toastEl.parentElement;
     this.maxTimelineEvents = maxTimelineEvents;
     this.hostSessionState = initialSession;
     const viewportElements =
@@ -162,6 +149,7 @@ export class BrowserPresenter {
         : ensureCanvasViewportElements(refs.viewportEl);
     this.viewportRenderer = new CanvasViewportRenderer(refs.viewportEl, viewportElements);
     this.refs.devDrawerEl.addEventListener('toggle', this.handleDevDrawerToggle);
+    this.drawStrip();
   }
 
   // U6: mirrors the listener registered in the constructor so BrowserController
@@ -174,10 +162,6 @@ export class BrowserPresenter {
     if (this.navigationProgressTimer) {
       clearTimeout(this.navigationProgressTimer);
       this.navigationProgressTimer = undefined;
-    }
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-      this.toastTimer = undefined;
     }
     this.developerToolsBridge?.dispose();
     this.developerToolsBridge = undefined;
@@ -223,14 +207,13 @@ export class BrowserPresenter {
   }
 
   setSessionState(next: HostSessionState): void {
-    this.strip = {
-      ...this.strip,
+    this.changeStrip({
       navigation: nextStripNavigation(
         this.strip.navigation,
         this.hostSessionState.navigationStatus,
         next.navigationStatus
       )
-    };
+    });
     this.hostSessionState = next;
     this.sessionStateDirty = true;
     this.scheduleDeveloperPanelFlush();
@@ -287,9 +270,7 @@ export class BrowserPresenter {
 
   // The Tools window shows the status too. Sending it this message would fail again, and report again.
   reportToolsWindowFailure(error: string): void {
-    const message = WAVES_COPY.status.developerToolsWindowFailed(error);
-    this.postStatus(message, 'error', 'tools-window');
-    this.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
+    this.postStatus(WAVES_COPY.status.developerToolsWindowFailed(error), 'error', 'tools-window');
   }
 
   private postStatus(
@@ -298,22 +279,12 @@ export class BrowserPresenter {
     source?: string
   ): void {
     this.statusText = message;
-    this.strip = {
-      ...this.strip,
+    if (this.matchesRecovery(message)) this.setPhaseBarText('#navigation-error-message', message);
+    this.changeStrip({
       message: postStripMessage(this.strip.message, { text: message, level, source })
-    };
-    const repeatsRecovery = this.matchesRecovery(message);
-    this.refs.navigationPhaseBarEl?.toggleAttribute('data-repeats-status', repeatsRecovery);
-    if (repeatsRecovery) {
-      this.setPhaseBarText('#navigation-error-message', message);
-    }
-    const tone = inferStatusTone(message);
-    if (statusSignalsSuccessfulRecovery(message, tone)) {
-      this.supersedeFailureToasts();
-    }
-    this.refs.statusEl.setStatus(message, tone);
+    });
     this.announceOnce(message);
-    uiEvents.emit('status', { message, tone });
+    uiEvents.emit('status', { message, tone: inferStatusTone(message) });
   }
 
   // The last message posted, whether or not the strip shows it.
@@ -323,7 +294,54 @@ export class BrowserPresenter {
 
   // Takes the message off the strip if it came from this source. Without a source, takes any message.
   clearStatus(source?: string): void {
-    this.strip = { ...this.strip, message: clearStripMessage(this.strip.message, source) };
+    this.changeStrip({ message: clearStripMessage(this.strip.message, source) }, 'when-settled');
+  }
+
+  // A command takes back the error that it left last time. That is drawn once no command is running, so an
+  // error that comes straight back stays still instead of blinking off and on. Any other change to the
+  // strip is drawn at once.
+  async runCommand(source: string, run: () => Promise<void>): Promise<void> {
+    this.commandsRunning += 1;
+    try {
+      this.clearStatus(source);
+      await run();
+    } finally {
+      this.commandsRunning -= 1;
+      this.drawStripWhenSettled();
+    }
+  }
+
+  isCommandRunning(): boolean {
+    return this.commandsRunning > 0;
+  }
+
+  private changeStrip(change: Partial<StripState>, draw: 'now' | 'when-settled' = 'now'): void {
+    const before = this.strip;
+    const after = { ...before, ...change };
+    this.strip = after;
+    if (
+      after.bootPhase === before.bootPhase &&
+      after.navigation === before.navigation &&
+      after.message === before.message
+    ) {
+      return;
+    }
+    if (draw === 'now') this.drawStrip();
+    else this.drawStripWhenSettled();
+  }
+
+  // Draws nothing if a command is running. The last one to end draws.
+  private drawStripWhenSettled(): void {
+    if (!this.isCommandRunning()) this.drawStrip();
+  }
+
+  private drawStrip(): void {
+    const view = this.getStrip();
+    renderStatusStrip(this.refs.statusEl, view);
+    this.refs.navigationPhaseBarEl?.toggleAttribute(
+      'data-repeats-status',
+      this.matchesRecovery(view.text)
+    );
   }
 
   getStrip(): StripView {
@@ -333,12 +351,11 @@ export class BrowserPresenter {
   // Bundled and raw decks load in one step, and the session never says that they are loading. Without
   // this, a strip that reads "Stopped" would keep doing so after the deck has loaded.
   noteLoadStarted(): void {
-    this.strip = { ...this.strip, navigation: 'loading' };
+    this.changeStrip({ navigation: 'loading' });
   }
 
   showNavigationPhase(context: NavigationPhaseContext): void {
-    // A page that Back fetches again starts at `connecting`.
-    if (context.phase === 'preparing' || context.phase === 'connecting') this.clearStatus();
+    if (startsLoad(context.phase)) this.changeStrip({ message: null });
     const bar = this.refs.navigationPhaseBarEl;
     if (!bar) {
       return;
@@ -400,16 +417,11 @@ export class BrowserPresenter {
   }
 
   private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
-    // Match the error while the bar is still visible. Otherwise placeToast
-    // moves it onto the restored deck, or a queued copy appears there later.
-    if (!visible && !bar.hidden) {
-      this.toastQueue = this.toastQueue.filter((toast) => !this.isRecoveryToast(toast));
-      if (this.isRecoveryToast(this.activeToast)) this.dismissToastAndShowNext();
-    }
     bar.hidden = !visible;
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
     if (recovery) recovery.hidden = !visible;
-    this.placeToast();
+    // Retry hides the bar before its load starts. The strip must not show the old failure in between.
+    this.drawStripWhenSettled();
     const status = this.refs.developerToolsRootEl?.querySelector(
       '[data-devtools-value="navigation-status"]'
     );
@@ -432,7 +444,7 @@ export class BrowserPresenter {
 
   setBootPhase(phase: BootPhase): void {
     document.body.setAttribute('data-boot-phase', phase);
-    this.strip = { ...this.strip, bootPhase: phase };
+    this.changeStrip({ bootPhase: phase });
     this.recordTimeline('boot-phase', 'state', { phase });
   }
 
@@ -539,113 +551,15 @@ export class BrowserPresenter {
     this.refs.viewportEl.querySelector(`.${REPEAT_NAV_HINT_CLASS}`)?.remove();
   }
 
-  showToast(
-    message: string,
-    tone: 'error' | 'ok' = 'error',
-    ttlMs: number = WAVES_CONFIG.toastTtlMs,
-    announce = true
-  ): void {
-    const notification = { message, tone, ttlMs, announce };
-    if (tone === 'ok') {
-      this.supersedeFailureToasts(notification);
-      return;
-    }
-    if (this.isDuplicateToast(notification)) {
-      return;
-    }
-    if (this.toastShowing) {
-      if (this.toastQueue.length >= MAX_QUEUED_TOASTS) {
-        this.toastQueue.shift();
-      }
-      this.toastQueue.push(notification);
-      return;
-    }
-    this.presentToast(notification);
-  }
-
-  // A navigation error has one in-flow message while its toast is alive.
-  // Other notifications retain their own lifetime and presentation.
-  private placeToast(): void {
-    const bar = this.refs.navigationPhaseBarEl;
-    const message = bar?.querySelector('#navigation-error-message');
-    const parent = this.isRecoveryToast(this.activeToast) ? message?.parentElement : this.toastHome;
-    if (parent && this.refs.toastEl.parentElement !== parent) parent.append(this.refs.toastEl);
-  }
-
-  private isRecoveryToast(toast: ToastNotification | undefined): boolean {
-    return toast?.tone === 'error' && this.matchesRecovery(toast.message);
-  }
-
-  private matchesRecovery(feedback: string): boolean {
+  // Whether the failure bar is on screen and holds this message, with or without what the status adds to it.
+  private matchesRecovery(message: string): boolean {
     const bar = this.refs.navigationPhaseBarEl;
     const error = bar?.querySelector('#navigation-error-message')?.textContent;
-    return Boolean(
-      !bar?.hidden &&
-      error &&
-      (feedback === error ||
-        feedback === WAVES_COPY.status.fetchFailed(error) ||
-        feedback === WAVES_COPY.status.deckParseFailed(error))
+    if (!error || bar?.hidden) return false;
+    const { fetchFailed, deckParseFailed, unreachableAdvice } = WAVES_COPY.status;
+    return [error, fetchFailed(error), deckParseFailed(error)].some(
+      (text) => message === text || message === `${text} ${unreachableAdvice}`
     );
-  }
-
-  private presentToast(notification: ToastNotification): void {
-    this.toastShowing = true;
-    this.activeToast = notification;
-    this.placeToast();
-    this.refs.toastEl.textContent = notification.message;
-    this.refs.toastEl.className = `toast toast-${notification.tone}`;
-    if (notification.announce) {
-      this.announceOnce(notification.message);
-    }
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-    }
-    this.toastTimer = setTimeout(() => {
-      this.dismissToastAndShowNext();
-    }, notification.ttlMs);
-  }
-
-  private dismissToastAndShowNext(): void {
-    if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.refs.toastEl.className = 'toast toast-hidden';
-    this.toastShowing = false;
-    this.activeToast = undefined;
-    this.toastTimer = undefined;
-    const next = this.toastQueue.shift();
-    if (next) {
-      this.presentToast(next);
-    }
-  }
-
-  private isDuplicateToast(notification: ToastNotification): boolean {
-    return [this.activeToast, ...this.toastQueue].some(
-      (candidate) =>
-        candidate?.message === notification.message && candidate.tone === notification.tone
-    );
-  }
-
-  private supersedeFailureToasts(success?: ToastNotification): void {
-    this.toastQueue = this.toastQueue.filter((notification) => notification.tone !== 'error');
-    if (this.activeToast?.tone === 'error') {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-        this.toastTimer = undefined;
-      }
-      this.refs.toastEl.className = 'toast toast-hidden';
-      this.toastShowing = false;
-      this.activeToast = undefined;
-    }
-    if (success) {
-      this.toastQueue = [];
-      this.presentToast(success);
-      return;
-    }
-    if (!this.toastShowing) {
-      const next = this.toastQueue.shift();
-      if (next) {
-        this.presentToast(next);
-      }
-    }
   }
 
   // Tells screen readers and changes nothing on screen. The same key pressed twice is announced
@@ -654,7 +568,7 @@ export class BrowserPresenter {
     this.refs.liveAnnouncerEl.replaceChildren(message);
   }
 
-  // A repeated failure, or a message that is both status and toast, is announced once.
+  // A repeated failure is announced once.
   private announceOnce(message: string): void {
     if (this.refs.liveAnnouncerEl.textContent !== message) {
       this.announce(message);
@@ -662,8 +576,9 @@ export class BrowserPresenter {
   }
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
-    const message = messageAfterFrame(this.strip.message, this.latestSnapshot, snapshot);
-    this.strip = { ...this.strip, message };
+    this.changeStrip({
+      message: messageAfterFrame(this.strip.message, this.latestSnapshot, snapshot)
+    });
     if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
       const title = activeDeckTitle(snapshot.baseUrl);
       this.refs.activeDeckTitleEl.dataset.deckTitle = title;
@@ -690,7 +605,6 @@ export class BrowserPresenter {
     const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (message) {
       this.setStatus(WAVES_COPY.status.error(message), 'error', runtimeFailureSource(code));
-      this.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
     }
   }
 
@@ -849,11 +763,7 @@ export class BrowserPresenter {
       return;
     }
     this.announcedDialogRequests = requests;
-    const messages = requests.map(describeScriptDialogRequest);
-    this.setStatus(messages.join(' '), 'notice', 'script');
-    for (const message of messages) {
-      this.showToast(message, 'ok', WAVES_CONFIG.toastTtlMs, false);
-    }
+    this.setStatus(requests.map(describeScriptDialogRequest).join(' '), 'notice', 'script');
   }
 
   // U2: the engine already classifies script failures via lastScriptExecutionOk
@@ -864,7 +774,7 @@ export class BrowserPresenter {
   // fatal trap produced no visible message distinct from a normal action.
   // `lastScriptExecutionOk` is sticky on the engine side (it reflects the
   // *last* script that ran, not "this render"), so track what was already
-  // announced and only toast again when the trap actually changes -- the same
+  // announced and only report again when the trap actually changes -- the same
   // dedup shape as announceScriptDialogRequests above.
   private announceScriptExecutionFailure(snapshot: EngineRuntimeSnapshot): void {
     if (snapshot.lastScriptExecutionOk !== false) {
@@ -886,9 +796,11 @@ export class BrowserPresenter {
     this.announcedScriptFailure = current;
     const categoryLabel = describeScriptErrorCategory(current.errorCategory);
     const message = current.trap ?? WAVES_COPY.errors.unknownTransportFailure;
-    const status = WAVES_COPY.status.scriptExecutionFailed(categoryLabel, message);
-    this.setStatus(status, 'error', 'script');
-    this.showToast(status, 'error', WAVES_CONFIG.toastTtlMs, false);
+    this.setStatus(
+      WAVES_COPY.status.scriptExecutionFailed(categoryLabel, message),
+      'error',
+      'script'
+    );
   }
 
   private writeTextIfChanged<T extends HTMLElement>(
@@ -958,15 +870,6 @@ const dialogRequestListsEqual = (
 
 const describeScriptErrorCategory = (category: string | undefined): string =>
   (category && SCRIPT_ERROR_CATEGORY_LABELS[category]) || 'script error';
-
-const statusSignalsSuccessfulRecovery = (
-  message: string,
-  tone: ReturnType<typeof inferStatusTone>
-): boolean =>
-  tone === 'ok' ||
-  message === WAVES_COPY.status.bootDeckReady ||
-  message === WAVES_COPY.status.rawWmlLoaded ||
-  message.startsWith(WAVES_COPY.status.loadedLocalDeck(''));
 
 // Mirrors the engine's deterministic dialog resolution
 // (engine-wasm/engine/src/wavescript/stdlib/dialogs.rs): confirm() always

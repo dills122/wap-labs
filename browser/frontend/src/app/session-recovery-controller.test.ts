@@ -54,7 +54,7 @@ describe('safe session and crash recovery', () => {
       restoreSession: vi.fn(),
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
 
     const preparation = controller.prepare();
@@ -87,7 +87,7 @@ describe('safe session and crash recovery', () => {
       restoreSession,
       notify,
       announce,
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
 
     await controller.prepare();
@@ -123,7 +123,7 @@ describe('safe session and crash recovery', () => {
       restoreSession,
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
 
     await controller.prepare();
@@ -149,7 +149,7 @@ describe('safe session and crash recovery', () => {
       restoreSession: vi.fn(),
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
 
     await controller.prepare();
@@ -182,7 +182,7 @@ describe('safe session and crash recovery', () => {
       restoreSession: vi.fn(),
       notify,
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.prepare();
     expect(notify).toHaveBeenCalledExactlyOnceWith(message, 'notice');
@@ -199,7 +199,7 @@ describe('safe session and crash recovery', () => {
       restoreSession: vi.fn().mockRejectedValue(new Error('offline')),
       notify,
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.prepare();
     document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')?.click();
@@ -228,8 +228,9 @@ describe('safe session and crash recovery', () => {
         shown = postStripMessage(shown, { text, level, source });
       },
       announce: vi.fn(),
-      clearStatus: (source) => {
+      runCommand: (source, run) => {
         shown = clearStripMessage(shown, source);
+        return run();
       }
     });
     await controller.prepare();
@@ -281,7 +282,7 @@ describe('safe session and crash recovery', () => {
       restoreSession: vi.fn(),
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
 
     await controller.prepare();

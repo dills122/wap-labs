@@ -10,11 +10,14 @@ const SELECTORS = Object.freeze({
   retry: '#btn-navigation-retry',
   returnToDeck: '#btn-navigation-return',
   viewport: '#viewport',
-  toast: '#toast',
   status: '#status',
+  statusMessage: '#status #status-root',
+  failureMessage: '#navigation-error-message',
   announcer: '#live-announcer',
   softkeys: Object.freeze({ up: '#btn-up', select: '#btn-enter', down: '#btn-down' })
 });
+
+const SCRIPT_FAILURE = 'Script error (host binding error):';
 
 const SAME_TASK_SUBMIT_SCRIPT = `
 const finalCharacter = arguments[0];
@@ -52,7 +55,7 @@ if (submission === 'enter') {
 // driver IPC and polling time do not inflate the browser's acknowledgement.
 const INSTALL_STOP_TIMING_SCRIPT = `
 const button = arguments[0];
-const status = document.querySelector('#status')?.shadowRoot?.querySelector('#status-root');
+const status = document.querySelector('#status #status-root');
 if (!(button instanceof HTMLButtonElement) || !status) throw new Error('Stop timing controls unavailable');
 const probe = { startedAt: null, elapsedMs: null, observer: null, onClick: null };
 probe.onClick = () => { probe.startedAt = performance.now(); };
@@ -100,31 +103,34 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
   };
   const readText = async (element) =>
     driver.executeScript('return arguments[0].textContent ?? "";', element);
-  const isVisibleError = async (toast) =>
-    (await toast.isDisplayed()) && (await toast.getAttribute('class')).split(/\s+/).includes('toast-error');
+  const readStatusText = async () => readText(await find(SELECTORS.statusMessage));
+  const readStatusLevel = async () => (await find(SELECTORS.status)).getAttribute('data-level');
+  // While the failure bar shows the message, the strip hides its own.
+  const isStatusDisplayed = async (text) => {
+    for (const name of [SELECTORS.statusMessage, SELECTORS.failureMessage]) {
+      const message = await find(name);
+      if ((await message.isDisplayed()) && (await readText(message)) === text) return true;
+    }
+    return false;
+  };
   const compactVisibleText = (value) => value.replace(/\s+/g, '');
-  const readStatusText = async (element) =>
-    driver.executeScript(
-      'return arguments[0].shadowRoot?.querySelector("#status-root")?.textContent ?? "";',
-      element
-    );
   const isBrowserInteractionIdle = async (navigationButton, body) => {
     const navigationAction = await navigationButton.getAttribute('data-navigation-action');
     if (navigationAction !== 'go') return false;
     return (await body.getAttribute('data-engine-action-state')) === 'idle';
   };
-  const waitForMessage = async (name, read, expected, description) => {
+  const waitForMessage = async (name, expected, description) => {
     const source = await find(name);
     const navigationButton = await find(SELECTORS.go);
     const body = await find(SELECTORS.body);
     return waitUntil(async () => {
-      const text = await read(source);
+      const text = await readText(source);
       if (!text.includes(expected)) return false;
       return (await isBrowserInteractionIdle(navigationButton, body)) ? text : false;
     }, { description: `${description} ${JSON.stringify(expected)}` });
   };
   const waitForStatusText = (expected) =>
-    waitForMessage(SELECTORS.status, readStatusText, expected, 'status text');
+    waitForMessage(SELECTORS.statusMessage, expected, 'status text');
   const waitForNavigationAction = async (expected) => {
     if (expected !== 'go' && expected !== 'stop') {
       throw new Error('navigation action must be go or stop');
@@ -393,45 +399,34 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
     },
 
     async waitForAnnouncement(expected) {
-      return waitForMessage(SELECTORS.announcer, readText, expected, 'announcement');
+      return waitForMessage(SELECTORS.announcer, expected, 'announcement');
     },
 
     async waitForStatus(expected) {
-      const status = await find(SELECTORS.status);
       const text = await waitForStatusText(expected);
-      const tone = await status.getAttribute('tone');
-      let displayed = await status.isDisplayed();
-      if (!displayed && tone === 'error') {
-        const messages = await driver.findElements(selector(
-          '#navigation-phase-bar[data-navigation-state="error"] .phase-bar-error-copy > :is(#navigation-error-message, #toast.toast-error)'
-        ));
-        for (const message of messages) {
-          if (await message.isDisplayed() && (await readText(message)) === text) {
-            displayed = true;
-            break;
-          }
-        }
-      }
-      return { text, tone, displayed };
+      const level = await readStatusLevel();
+      return {
+        text,
+        tone: level === 'error' ? 'error' : 'neutral',
+        displayed: await isStatusDisplayed(text)
+      };
     },
 
-    async isErrorToastVisible() {
-      return isVisibleError(await find(SELECTORS.toast));
+    async isErrorDisplayed() {
+      return (await readStatusLevel()) === 'error' && isStatusDisplayed(await readStatusText());
     },
 
     async waitForScriptFailure() {
-      const toast = await find(SELECTORS.toast);
       return waitUntil(async () => {
-        const text = await readText(toast);
-        if (!text.includes('Script error (host binding error):')) return false;
-        return (await isVisibleError(toast)) ? text : false;
+        const text = await readStatusText();
+        if (!text.includes(SCRIPT_FAILURE) || (await readStatusLevel()) !== 'error') return false;
+        return (await isStatusDisplayed(text)) ? text : false;
       }, { description: 'visible fatal script error' });
     },
 
-    async waitForScriptFailureDismissed() {
-      const toast = await find(SELECTORS.toast);
-      return waitUntil(async () => !(await toast.isDisplayed()), {
-        description: 'script error notification to dismiss'
+    async waitForScriptFailureCleared() {
+      return waitUntil(async () => !(await readStatusText()).includes(SCRIPT_FAILURE), {
+        description: 'script error to leave the status strip'
       });
     },
 

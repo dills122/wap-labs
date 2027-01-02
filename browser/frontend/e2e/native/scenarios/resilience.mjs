@@ -539,14 +539,13 @@ const scriptFailure = Object.freeze({
     await context.origin.waitForActionSettledExactlyOnce(actionID, {
       kind: 'navigation', phases: ['success'], signal: context.signal
     });
-    await context.waves.waitForScriptFailureDismissed();
-    await context.waves.waitForDeckText('Script failure fixture');
     context.observe({ phase: 'origin-confirmed' });
     const recovery = 'wap://localhost/examples/interop-check.wml';
     await context.waves.openWapUrl(recovery);
     context.observe({ phase: 'recovery-dispatched' });
     await context.waves.waitForDeckText('W13-A');
     await context.waves.waitForAddress(recovery);
+    await context.waves.waitForScriptFailureCleared();
     context.observe({ phase: 'recovered' });
     context.recordAssertion('native script failure recovery',
       'the visible missing-unit error retained the deck and a later gateway navigation succeeded');

@@ -240,16 +240,18 @@ const assertDeveloperToolsPanelContainment = async (
 };
 
 const assertDeveloperToolsCommandFeedback = async (page, name) => {
-  const activity = page.locator('#developer-tools-host-status');
+  const activity = createWavesPage(page).control('statusMessage');
+  // The docked panel would only repeat the strip.
+  await expect(page.locator('#developer-tools-host-status')).toHaveCount(0);
 
   await page.locator('#btn-health').click();
-  await expect(activity, `${name}: Health reports its host result inside DevTools`).toHaveText(
+  await expect(activity, `${name}: Health reports its host result on the strip`).toHaveText(
     new RegExp(`^${STATUS_TEXT.health} .+`)
   );
   const health = await activity.innerText();
 
   await page.locator('#btn-render').click();
-  await expect(activity, `${name}: Render confirms completion inside DevTools`).toHaveText(
+  await expect(activity, `${name}: Render confirms completion on the strip`).toHaveText(
     STATUS_TEXT.rendered
   );
   const render = await activity.innerText();
@@ -327,43 +329,22 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });
   await waves.control('help').click();
   await assertStatusRegionsDoNotOverlap(page, `${name}: handset visual`);
-  const footer = await page.evaluate(async () => {
-    const status = document.querySelector('#status');
-    const context = document.querySelector('.status-context');
-    status.setStatus('Handled key: down', 'idle');
-    await status.updateComplete;
-    const routineOpacity = getComputedStyle(
-      status.shadowRoot.querySelector('#status-root')
-    ).opacity;
-    status.setStatus('Fetch failed', 'error');
-    await status.updateComplete;
-    await new Promise(requestAnimationFrame);
-    const errorOpacity = getComputedStyle(status.shadowRoot.querySelector('#status-root')).opacity;
-    const contextDisplay = getComputedStyle(context).display;
-    status.setStatus('', 'idle');
-    await status.updateComplete;
-    return { routineOpacity, errorOpacity, contextDisplay };
-  });
-  assert.equal(footer.routineOpacity, '0', `${name}: routine status stays out of view`);
-  assert.equal(footer.errorOpacity, '1', `${name}: errors remain visible`);
-  assert.equal(
-    footer.contextDisplay,
-    'none',
+  await expect(
+    page.locator('.status-context'),
     `${name}: duplicate address and route stay out of view`
-  );
-  const footerBefore = await page.locator('.status-bar').screenshot();
-  await page.evaluate(async () => {
-    const status = document.querySelector('#status');
-    status.setStatus('Fetched and loaded another deck', 'ok');
-    document.querySelector('#route-label').textContent = 'Network — another.example';
-    document.querySelector('#active-url-label').textContent = 'wap://another.example/about';
-    await status.updateComplete;
-  });
-  const footerAfter = await page.locator('.status-bar').screenshot();
-  assert.ok(
-    footerBefore.equals(footerAfter),
-    `${name}: routine navigation must not change the footer`
-  );
+  ).toBeHidden();
+  for (const [level, text] of [
+    ['routine', 'Snapshot refreshed.'],
+    ['notice', 'Script alert("Hi") shown.'],
+    ['error', 'Error: ' + 'long '.repeat(1000)]
+  ]) {
+    await waves.postStatus(text, level);
+    await expect(waves.control('status')).toHaveAttribute('data-level', level);
+    await expect(waves.control('statusMessage')).toBeVisible();
+    const { height } = await waves.control('status').boundingBox();
+    assert.ok(height <= 28, `${name}: ${level} stays on one line`);
+  }
+  await waves.openExample('basic'); // a load clears the error, which would hide the Health result below
   const rectOf = (locator) =>
     locator.evaluate((element) => element.getBoundingClientRect().toJSON());
   const lcdSize = async () => {

@@ -1,6 +1,6 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
-import { ids, selectors, shell, strip } from './common.ts';
+import { drawnStrip, ids, selectors, shell, strip } from './common.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
 import { RETIRED } from './retired-names.ts';
@@ -58,9 +58,7 @@ export const coloursMatchTheme = always(() => {
 // The words on screen: each visible text node, and each visible element's label, tooltip and
 // placeholder. Status messages are left out until their wording is rewritten.
 const retiredNames = extract(({ document }) => {
-  const statusAreas = [ids.status, ids.toast, ids.announcer].map((id) =>
-    document.getElementById(id)
-  );
+  const statusAreas = [ids.status, ids.announcer].map((id) => document.getElementById(id));
   const shown = (element: Element) =>
     !statusAreas.some((area) => area?.contains(element)) &&
     // An option has no box of its own: it shows where its select shows.
@@ -89,9 +87,9 @@ export const noRetiredNameShown = always(
 
 const messages = extract(({ document, window }) => {
   const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-  const element = document.getElementById(ids.status);
   return {
-    status: element?.shadowRoot?.querySelector(selectors.statusMessage)?.textContent?.trim() ?? '',
+    // The last message posted, whether or not the strip shows it.
+    status: evidence?.status ?? '',
     announcement: document.getElementById(ids.announcer)?.textContent?.trim() ?? '',
     linkWaiting: !!evidence?.snapshot?.externalNavigationIntent
   };
@@ -125,6 +123,26 @@ export const waitingLinkIsReportedOnce = always(() => {
     return !waiting || !echo || refusalIsShown() || messages.current.announcement === echo;
   });
 });
+
+// The page shows what the rules say. An error that a command takes back is the one exception: it stays on
+// the page until no command is running, so that it does not blink if the command fails again. The message
+// is hidden exactly while the failure bar says the same. The icon is there exactly when a notice or an error
+// is there for it to mark.
+export const pageShowsTheStrip = always(() => {
+  const { drawn, rules, commandRunning, bar } = drawnStrip.current;
+  if (!drawn || !rules) return true;
+  if (drawn.word !== rules.word || drawn.label.toLowerCase() !== rules.word) return false;
+  const marked = drawn.textIsSeen && !!drawn.text && drawn.level !== 'routine';
+  if (drawn.iconIsSeen !== marked) return false;
+  if (commandRunning && !rules.text && drawn.text) return true;
+  if (drawn.text !== rules.text || drawn.level !== rules.level) return false;
+  return !rules.text || drawn.textIsSeen === (bar !== rules.text);
+});
+// From the moment that it is on the page, in every view.
+export const stripIsNeverEmpty = always(
+  () => !drawnStrip.current.drawn || drawnStrip.current.drawn.label !== ''
+);
+export const noToastExists = always(() => drawnStrip.current.toasts === 0);
 
 type Strip = typeof strip.current;
 const fieldChanged = (before: Strip, after: Strip) =>

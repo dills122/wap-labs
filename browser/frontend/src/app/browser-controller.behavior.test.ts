@@ -11,6 +11,7 @@ import { fetchOk, frame, renderStub, snapshot } from './navigation-state.test-he
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 import * as timelineFileSave from './timeline-file-save';
+import { uiEvents } from '../ui-helpers';
 
 const flushAsyncWork = async (): Promise<void> => {
   await Promise.resolve();
@@ -26,6 +27,7 @@ const createButton = (id: string): HTMLButtonElement => {
   return button;
 };
 
+let stopRecordingStatus: (() => void) | undefined;
 const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   document.body.innerHTML = '';
   createButton('btn-health');
@@ -73,7 +75,6 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
   const utilityRailPanelEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -96,11 +97,9 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   const localExampleGoalEl = document.createElement('p');
   const localExampleTestingAcEl = document.createElement('ul');
   const statusMessages: string[] = [];
-  const statusEl = {
-    setStatus: (message: string) => {
-      statusMessages.push(message);
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  stopRecordingStatus?.();
+  stopRecordingStatus = uiEvents.on('status', ({ message }) => statusMessages.push(message));
+  const statusEl = document.createElement('div');
 
   return {
     wmlInput,
@@ -116,7 +115,6 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
     activeUrlLabelEl,
     devDrawerEl,
     utilityRailPanelEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -250,6 +248,8 @@ const beginPendingInputDraft = async (
 };
 
 afterEach(() => {
+  stopRecordingStatus?.();
+  stopRecordingStatus = undefined;
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
@@ -297,7 +297,10 @@ describe('BrowserController behavior coverage', () => {
     await flushAsyncWork();
     expect(save).toHaveBeenCalledTimes(2);
     expect(refs.statusMessages).toContain(WAVES_COPY.status.exportedTimeline);
-    expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.exportedTimeline);
+    expect(presenter.getStrip()).toMatchObject({
+      text: WAVES_COPY.status.exportedTimeline,
+      level: 'routine'
+    });
     controller.dispose();
     save.mockRestore();
   });
@@ -322,7 +325,6 @@ describe('BrowserController behavior coverage', () => {
   it('shows network controls after restoring a network GET and local controls after restoring an example', async () => {
     document.body.innerHTML = '<div id="app"></div>';
     const refs = mountBrowserShell('', 'local');
-    refs.statusEl.setStatus = vi.fn();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const controller = new BrowserController(createHostClient() as never, presenter, refs);
     await controller.init('<wml><card id="seed"/></wml>');
@@ -1551,7 +1553,7 @@ describe('BrowserController behavior coverage', () => {
             }
           }
     );
-    const showToast = vi.spyOn(presenter, 'showToast');
+    const showFailure = vi.spyOn(presenter, 'showNavigationFailure');
     const controller = new BrowserController(hostClient as never, presenter, refs);
 
     await controller.init('<wml><card id="seed"/></wml>');
@@ -1559,7 +1561,7 @@ describe('BrowserController behavior coverage', () => {
     await controllerPrivates(controller).setRunMode('network', { loadLocalOnEnter: false });
     vi.mocked(hostClient.fetchDeck).mockClear();
     vi.mocked(hostClient.engineLoadDeckContextFrame).mockClear();
-    showToast.mockClear();
+    showFailure.mockClear();
 
     refs.fetchUrlInput.value = invokingUrl;
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
@@ -1588,7 +1590,7 @@ describe('BrowserController behavior coverage', () => {
       externalNavigationIntent: targetUrl,
       history: [expect.objectContaining({ url: invokingUrl, activeCardId: 'invoking-card' })]
     });
-    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showFailure).toHaveBeenCalledTimes(1);
     expect(refs.fetchUrlInput.value).toBe(targetUrl);
 
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
@@ -1599,7 +1601,7 @@ describe('BrowserController behavior coverage', () => {
     expect(
       vi.mocked(hostClient.fetchDeck).mock.calls.filter(([request]) => request.url === targetUrl)
     ).toHaveLength(2);
-    expect(showToast).toHaveBeenCalledTimes(2);
+    expect(showFailure).toHaveBeenCalledTimes(2);
 
     document.querySelector<HTMLButtonElement>('#btn-reload')?.click();
     await flushAsyncWork();
@@ -1609,7 +1611,7 @@ describe('BrowserController behavior coverage', () => {
     expect(
       vi.mocked(hostClient.fetchDeck).mock.calls.filter(([request]) => request.url === targetUrl)
     ).toHaveLength(3);
-    expect(showToast).toHaveBeenCalledTimes(3);
+    expect(showFailure).toHaveBeenCalledTimes(3);
 
     timerIntent = changedTargetUrl;
     await controllerPrivates(controller).tickEngineTimerRuntime();
@@ -1766,7 +1768,7 @@ describe('BrowserController behavior coverage', () => {
         const banner = refs.navigationPhaseBarEl!;
         const feedback = [
           refs.liveAnnouncerEl.textContent,
-          refs.toastEl.textContent,
+          refs.statusEl.textContent,
           banner.textContent
         ];
         for (const message of feedback) {
@@ -1791,7 +1793,7 @@ describe('BrowserController behavior coverage', () => {
     }
   );
 
-  it('shows a toast for a non-transport-unavailable fetch failure kind', async () => {
+  it('shows a fetch failure of a kind other than an unavailable transport', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1804,12 +1806,11 @@ describe('BrowserController behavior coverage', () => {
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
 
-    // Previously only TRANSPORT_UNAVAILABLE reached the toast; other failure
-    // kinds (timeout, non-200, malformed payload) only updated the quieter
-    // status panel. Every navigation-failure kind must now also toast.
-    expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.fetchFailed('gateway timed out'));
-    expect(refs.toastEl.className).toBe('toast toast-error');
-    // Status panel behavior is preserved, not replaced.
+    expect(presenter.getStrip()).toEqual({
+      word: 'failed',
+      text: WAVES_COPY.status.fetchFailed('gateway timed out'),
+      level: 'error'
+    });
     expect(presenter.getSessionState().lastError).toBe('gateway timed out');
   });
 
@@ -1894,8 +1895,7 @@ describe('BrowserController behavior coverage', () => {
 
   it('words a malformed-deck-payload failure distinctly from a network failure', async () => {
     // U2: a fetch that succeeded but returned no usable WML must not read
-    // like a network-layer "fetch failed" -- both toast and status text
-    // should say "Deck parse failed" instead.
+    // like a network-layer "fetch failed": the strip says "Deck parse failed".
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1919,7 +1919,7 @@ describe('BrowserController behavior coverage', () => {
     const expectedMessage = WAVES_COPY.status.deckParseFailed(
       'Fetch succeeded but returned no WML payload.'
     );
-    expect(refs.toastEl.textContent).toBe(expectedMessage);
+    expect(presenter.getStrip()).toMatchObject({ text: expectedMessage, level: 'error' });
     expect(refs.statusMessages.at(-1)).toBe(expectedMessage);
   });
 
@@ -1940,7 +1940,7 @@ describe('BrowserController behavior coverage', () => {
     await flushAsyncWork();
 
     const expectedMessage = WAVES_COPY.status.deckParseFailed('WML public ID mismatch');
-    expect(refs.toastEl.textContent).toBe(expectedMessage);
+    expect(presenter.getStrip()).toMatchObject({ text: expectedMessage, level: 'error' });
     expect(refs.statusMessages.at(-1)).toBe(expectedMessage);
     expect(presenter.getSessionState()).toMatchObject({
       navigationStatus: 'error',
@@ -2103,7 +2103,6 @@ it('switches Go to Stop only while a network fetch is cancellable', async () => 
 it('shows Details repeatedly before retrying a categorized failure exactly once', async () => {
   document.body.innerHTML = '<div id="app"></div>';
   const refs = mountBrowserShell('', 'local');
-  refs.statusEl.setStatus = vi.fn();
   const presenter = new BrowserPresenter(refs, initialSession, 20);
   const hostClient = createHostClient();
   const controller = new BrowserController(hostClient as never, presenter, refs);
@@ -2386,7 +2385,7 @@ describe('network toolbar navigation', () => {
   });
 
   it('retains failed Back history and retires the failure on Retry', async () => {
-    const { refs, presenter, host, click, visit } = await networkToolbar();
+    const { presenter, host, click, visit } = await networkToolbar();
     const about = 'http://origin.test/about';
     await visit(about);
     await visit('http://origin.test/e2e/recovery.wml');
@@ -2401,11 +2400,11 @@ describe('network toolbar navigation', () => {
       'true'
     );
     expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.fetchFailed('Failed to fetch'));
-    expect(refs.toastEl.classList.contains('toast-error')).toBe(true);
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
     await click('#btn-navigation-retry');
     expect(presenter.getSessionState()).toMatchObject({ finalUrl: about, historyIndex: 0 });
     expect.soft(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackBrowser);
-    expect(refs.toastEl.classList.contains('toast-error')).toBe(false);
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
     await click('#btn-back');
     expect(presenter.getStatus()).toBe(WAVES_COPY.status.navigateBackNone);
   });
@@ -2747,6 +2746,127 @@ describe('status strip', () => {
     await flushAsyncWork();
     expect(host.engineHandleInputFrame).toHaveBeenCalledTimes(2);
     expect(presenter.getStrip().text).toBe('');
+  });
+
+  // Everything that changes in the strip's part of the page while `run` runs.
+  const changesDuring = async (strip: HTMLElement, run: () => Promise<void>) => {
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(strip, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true
+    });
+    await run();
+    const changes = observer.takeRecords();
+    observer.disconnect();
+    return changes;
+  };
+
+  it.each(['#btn-enter', 'Enter', 'item'])(
+    'an error that comes back when %s fails again does not leave the page in between',
+    async (again) => {
+      const shell = await bundled();
+      const { refs, presenter, host, click, press } = shell;
+      const run = () => {
+        if (again === 'item') return clickRow(shell, 0);
+        return again.startsWith('#') ? click(again) : press(again);
+      };
+      const drawn = () => refs.statusEl.querySelector('#status-root')?.textContent;
+      const failed = WAVES_COPY.status.error('Card id not found');
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await click('#btn-down');
+
+      for (const [answer, text] of [
+        [() => Promise.reject(new Error('Card id not found')), failed],
+        [() => Promise.resolve(failing()), reset.text]
+      ] as const) {
+        host.engineHandleInputFrame.mockImplementationOnce(answer);
+        await run();
+        expect(drawn()).toBe(text);
+        let finish = (): void => undefined;
+        host.engineHandleInputFrame.mockImplementationOnce(
+          () => new Promise((resolve) => (finish = () => resolve(answer())))
+        );
+        const changes = await changesDuring(refs.statusEl, async () => {
+          await run();
+          // The engine is still at work, and the rules have already taken the error back.
+          expect(presenter.getStrip().text).toBe('');
+          expect(drawn()).toBe(text);
+          finish();
+          await flushAsyncWork();
+        });
+        expect(changes).toEqual([]);
+        expect(presenter.getStrip()).toMatchObject({ text, level: 'error' });
+      }
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem());
+      await run();
+      expect(drawn()).toBe('');
+    }
+  );
+
+  it('Retry does not show the old failure on the strip before the next load starts', async () => {
+    const { refs, host, click, visit } = await network();
+    host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const bar = refs.navigationPhaseBarEl!;
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    let finish = (): void => undefined;
+    host.engineSetViewportCols.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(snapshot())))
+    );
+    await click('#btn-navigation-retry');
+    expect(bar.hidden).toBe(true);
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    finish();
+    await flushAsyncWork();
+    expect(bar.hidden).toBe(false);
+    expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+  });
+
+  it('a failure on the bar stays off the strip while the Library is opened and closed', async () => {
+    const { refs, presenter, host, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const bar = refs.navigationPhaseBarEl!;
+    for (const message of ['Library opened.', 'Library closed.']) {
+      presenter.setStatus(message);
+      expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+      expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    }
+  });
+
+  it('advises checking Kannel only when the last load found nothing at the address', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    const { fetchFailed, unreachableAdvice } = WAVES_COPY.status;
+    const unavailable = (): FetchResponse => ({
+      ...gatewayTimeoutResponse(),
+      error: { code: 'TRANSPORT_UNAVAILABLE', message: 'connection refused' }
+    });
+    const text = () => refs.navigationPhaseBarEl?.querySelector('#navigation-error-message');
+    await visit('http://example.test/one.wml');
+    await visit('http://example.test/two.wml');
+    host.fetchDeck.mockResolvedValueOnce(unavailable());
+    await visit('http://example.test/down.wml');
+    const advised = `${fetchFailed('connection refused')} ${unreachableAdvice}`;
+    expect(presenter.getStrip()).toEqual({ word: 'failed', text: advised, level: 'error' });
+    expect(text()?.textContent).toBe(advised);
+    expect(refs.navigationPhaseBarEl?.hasAttribute('data-repeats-status')).toBe(true);
+    expect(refs.liveAnnouncerEl.textContent).toBe(advised);
+
+    // Back goes straight to `connecting`. Retry and Go start at `preparing`.
+    for (const load of [
+      () => click('#btn-back'),
+      () => click('#btn-navigation-retry'),
+      () => visit('http://example.test/three.wml')
+    ]) {
+      host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+      await load();
+      expect(presenter.getStrip().text).toBe(fetchFailed('gateway timed out'));
+      host.fetchDeck.mockResolvedValueOnce(unavailable());
+      await visit('http://example.test/down.wml');
+      expect(presenter.getStrip().text).toBe(advised);
+    }
   });
 
   it('a runtime failure that Back left goes when Back succeeds, and not when OK does', async () => {

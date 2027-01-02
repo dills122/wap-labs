@@ -86,14 +86,12 @@ async function failAfterCommit() {
 }
 
 async function returnWhileErrorIsVisible() {
-  const toast = waves.control('toast');
-  await expect(waves.control('failureToast')).toBeVisible();
+  await expect(waves.control('failureMessage')).toBeVisible();
   await click('dismiss');
-  // Waiting for the toast's normal expiry would mask a stale error on the deck.
   expect(await waves.control('recovery').isVisible()).toBe(false);
-  expect(await toast.isVisible(), 'Return must dismiss the navigation error immediately').toBe(
-    false
-  );
+  await expect(waves.control('status')).toHaveAttribute('data-level', 'routine');
+  await expect(waves.control('statusMessage')).toBeVisible();
+  await expect(waves.control('statusMessage')).toHaveText('Returned to the last committed deck.');
   await expect(waves.control('announcer')).toHaveText('Returned to the last committed deck.');
 }
 
@@ -169,7 +167,7 @@ test('failed Load and Retry keep typing out of the form until Return', async () 
   await returnWhileErrorIsVisible();
   await page.keyboard.type('z');
   await expect(lcd()).toContainText('[username: AHMEDxz]');
-  expect(await waves.control('toast').isVisible()).toBe(false);
+  await expect(waves.control('status')).toHaveAttribute('data-level', 'routine');
 });
 
 test('Escape after a failed fetch leaves recovery available', async () => {

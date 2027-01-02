@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import axe from 'axe-core';
+import { expect } from '@playwright/test';
 import { panelNames } from '../../scripts/keyboard-focus.mjs';
 import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
 import { measureRendered } from './rendered-contrast.mjs';
@@ -116,6 +117,13 @@ for (const [theme, colorScheme] of THEMES) {
         await assertScheme(page, scheme);
         await assertRoles(page, roles);
         await assertReadable(page);
+        if (name !== 'deck') return;
+        for (const level of ['notice', 'error']) {
+          await waves.postStatus('Something to read.', level);
+          await expect(waves.control('status')).toHaveAttribute('data-level', level);
+          await assertRoles(page, roles);
+          await assertReadable(page);
+        }
       });
     }
     test(`an open Tools window follows ${title} on every tab`, async (t) => {

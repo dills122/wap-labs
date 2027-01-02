@@ -50,7 +50,7 @@ describe('integrated Library and Preferences', () => {
       }),
       notify,
       announce: vi.fn(),
-      clearStatus: vi.fn(),
+      runCommand: (_source, run) => run(),
       now: () => new Date('2026-08-02T12:00:00.000Z'),
       idFactory: () => 'favorite-basic'
     });
@@ -99,7 +99,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify,
       announce: vi.fn(),
-      clearStatus: vi.fn(),
+      runCommand: (_source, run) => run(),
       download
     });
     await controller.init();
@@ -151,7 +151,7 @@ describe('integrated Library and Preferences', () => {
         currentTarget: () => undefined,
         notify: vi.fn(),
         announce: vi.fn(),
-        clearStatus: vi.fn()
+        runCommand: (_source, run) => run()
       });
       await controller.init();
       return controller;
@@ -180,7 +180,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify,
       announce,
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.init();
 
@@ -231,8 +231,9 @@ describe('integrated Library and Preferences', () => {
         shown = postStripMessage(shown, { text, level, source });
       },
       announce: vi.fn(),
-      clearStatus: (source) => {
+      runCommand: (source, run) => {
         shown = clearStripMessage(shown, source);
+        return run();
       },
       download: vi.fn()
     });
@@ -267,7 +268,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn(),
+      runCommand: (_source, run) => run(),
       onAccessibilityChange
     });
     await controller.init();
@@ -295,7 +296,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -322,7 +323,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -347,7 +348,7 @@ describe('integrated Library and Preferences', () => {
       currentTarget: () => undefined,
       notify: vi.fn(),
       announce: vi.fn(),
-      clearStatus: vi.fn()
+      runCommand: (_source, run) => run()
     });
     await controller.init();
     for (const selector of [

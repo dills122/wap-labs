@@ -4,8 +4,8 @@ import { expect } from '@playwright/test';
 import { openStory } from './story-page.mjs';
 import { STATUS_TEXT } from './waves-page.mjs';
 
-// The strip's rules, on real decks and the real engine. Nothing is drawn yet, so the strip is read from
-// the story evidence.
+// The strip's rules, on real decks and the real engine. The rules are read from the story evidence. The
+// tests at the end, and the Bombadil suites, hold the page to them.
 const openStrip = async (t, query) => {
   const { page, waves } = await openStory(t, query);
   const strip = async () => (await waves.evidence()).strip;
@@ -241,7 +241,7 @@ test('OK or a click on a link that is already waiting reports it again', async (
   const body = page.locator('body');
   const other = async () => {
     // Any other routine message takes the report off the strip.
-    await page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.postStatus('Snapshot refreshed.'));
+    await waves.postStatus('Snapshot refreshed.');
     await shows({ text: 'Snapshot refreshed.' });
   };
   await waves.openExample('basic');
@@ -308,7 +308,7 @@ test('OK on a form that is already waiting reports it again, and opening its fie
   await waves.control('ok').click();
   await shows({ text: expect.stringContaining('captured external intent') });
   const report = (await strip()).text;
-  await page.evaluate(() => window.__WAVENAV_STORY_EVIDENCE__.postStatus('Snapshot refreshed.'));
+  await waves.postStatus('Snapshot refreshed.');
   await page.keyboard.type('x');
   await shows({ text: 'Snapshot refreshed.' });
   await waves.control('ok').click();
@@ -413,9 +413,8 @@ test('the word follows a failed load, Dismiss, and the next bundled deck', async
 });
 
 test('a more important message is not replaced, and the next deck clears it', async (t) => {
-  const { page, waves, shows } = await openStrip(t);
-  const post = (...message) =>
-    page.evaluate((args) => window.__WAVENAV_STORY_EVIDENCE__.postStatus(...args), message);
+  const { waves, shows } = await openStrip(t);
+  const post = waves.postStatus;
   await post('Snapshot refreshed.');
   await shows({ text: 'Snapshot refreshed.', level: 'routine' });
   await post('Script alert("Hi") shown.', 'notice');
@@ -426,4 +425,137 @@ test('a more important message is not replaced, and the next deck clears it', as
   await shows({ text: 'Error: x', level: 'error' });
   await waves.openExample('basic');
   await shows({ word: 'loaded', level: 'routine' });
+});
+
+// From here on, what the page shows.
+const openDrawn = async (t, query) => {
+  const story = await openStrip(t, query);
+  const { waves, strip } = story;
+  const word = waves.control('statusWord');
+  const message = waves.control('statusMessage');
+  const agrees = async () => {
+    const { word: state, text, level } = await strip();
+    await expect(waves.control('status')).toHaveAttribute('data-state', state);
+    await expect(waves.control('status')).toHaveAttribute('data-level', level);
+    assert.equal(await message.textContent(), text);
+  };
+  return { ...story, word, message, agrees };
+};
+
+test('a very long message, or one with markup and line breaks, stays one line of plain text', async (t) => {
+  // Review Focus 4
+  const { page, waves, message, agrees } = await openDrawn(t);
+  const overflows = () => message.evaluate((el) => el.scrollWidth > el.clientWidth);
+  const markup = 'Script alert("<b>Hi</b>\n\n<img src=x>\tyou") shown.';
+  for (const [text, cut] of [
+    [markup, false],
+    [`Script alert("${'long '.repeat(1000)}") shown.`, true],
+    ['x'.repeat(5000), true],
+    [`${'line\n'.repeat(1000)}<b>end</b>`, true]
+  ]) {
+    for (const width of [880, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      await waves.openExample('basic');
+      const before = await page.locator('.status-bar').boundingBox();
+      await waves.postStatus(text, 'notice');
+      await agrees();
+      await expect(message).toHaveAttribute('title', text);
+      assert.equal(await waves.control('status').locator('b, img').count(), 0);
+      const { height } = await waves.control('status').boundingBox();
+      assert.equal(height, 28);
+      assert.deepEqual(await page.locator('.status-bar').boundingBox(), before);
+      if (cut || width === 880) assert.equal(await overflows(), cut);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  }
+});
+
+test('while the failure bar holds the message, the strip says only Failed', async (t) => {
+  const { waves, word, message, agrees } = await openDrawn(t);
+  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+  const onlyFailed = async () => {
+    await expect(word).toHaveText('Failed');
+    await expect(word).toBeVisible();
+    await expect(message).toBeHidden();
+    await expect(waves.control('statusIcon')).toBeHidden();
+    await expect(waves.control('failureMessage')).toBeVisible();
+    await agrees();
+    await expect(waves.control('failureMessage')).toHaveText(await message.textContent());
+  };
+  await onlyFailed();
+  await waves.openLibrary();
+  await onlyFailed();
+  await waves.closeLibrary();
+  await onlyFailed();
+  // Another error is nowhere else, so the strip shows it.
+  await waves.postStatus('Error: Unable to save timeline.');
+  await expect(message).toBeVisible();
+  await expect(waves.control('statusIcon')).toBeVisible();
+  await waves.control('dismiss').click();
+  await expect(message).toBeVisible();
+  await expect(message).toHaveText('Returned to the last committed deck.');
+});
+
+test('the word takes its colour from the state, and the icon and message from the level', async (t) => {
+  const { page, waves, word, message } = await openDrawn(t);
+  const role = (name) =>
+    page.evaluate((property) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.cssText = `transition: none; color: var(${property})`;
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    }, `--waves-${name}`);
+  const [signal, text, warning, failure] = await Promise.all(
+    ['signal', 'text', 'warning', 'failure'].map(role)
+  );
+  assert.equal(new Set([signal, text, warning, failure]).size, 4);
+  const colours = async (wordColour, messageColour, iconColour) => {
+    await expect(word).toHaveCSS('color', wordColour);
+    await expect(message).toHaveCSS('color', messageColour);
+    if (iconColour) await expect(waves.control('statusIcon')).toHaveCSS('color', iconColour);
+    else await expect(waves.control('statusIcon')).toHaveCount(0);
+  };
+  await waves.openExample('basic');
+  await colours(signal, text);
+  await waves.postStatus('Script alert("Hi") shown.', 'notice');
+  await colours(signal, text, warning);
+  await waves.postStatus('Error: Unable to save timeline.');
+  await expect(word).toHaveText('Loaded');
+  await colours(signal, failure, failure);
+  await waves.openAddress('http://fixtures.test/missing');
+  await waves.postStatus('Error: Unable to save timeline.');
+  await expect(word).toHaveText('Failed');
+  await colours(failure, failure, failure);
+});
+
+test('a command that fails again leaves its error on the page', async (t) => {
+  // The delay stands for an engine call that takes long enough to see.
+  const { page, waves, strip, message, agrees } = await openDrawn(
+    t,
+    '?host-delay=engineHandleInputFrame:300'
+  );
+  await waves.openExample('wml306PolicyRecovery');
+  await waves.control('ok').click();
+  await on(waves, 'failure');
+  await waves.control('ok').click();
+  const failed = 'Error: The requested page action could not be completed.';
+  await expect(message).toHaveText(failed);
+  await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+  await waves.control('status').evaluate((status) => {
+    window.stripChanges = [];
+    new MutationObserver((changes) => window.stripChanges.push(...changes)).observe(status, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true
+    });
+  });
+  await waves.control('ok').click();
+  await expect.poll(async () => (await strip()).text).toBe('');
+  await expect(message).toHaveText(failed);
+  await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+  await agrees();
+  await expect(message).toHaveText(failed);
+  assert.equal(await page.evaluate(() => window.stripChanges.length), 0);
 });

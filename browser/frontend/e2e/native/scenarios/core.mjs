@@ -302,11 +302,11 @@ const formRecovery = Object.freeze({
     await waves.pressFocusedKey('K');
     assert.equal(await waves.waitForDeckText('Layout: Compact'), draft, 'Error heading leaked typing into the form');
 
-    assert.ok(await waves.isErrorToastVisible(), 'Exercise Return while the retry error is visible');
+    assert.ok(await waves.isErrorDisplayed(), 'Exercise Return while the retry error is visible');
     await waves.returnToDeck();
     await waves.waitForAddress(form);
-    // Sample immediately. Waiting for dismissal would let the error expire on its own.
-    assert.equal(await waves.isErrorToastVisible(), false, 'Return left the retry error on the form');
+    // Sample immediately. Waiting could let another message replace the error.
+    assert.equal(await waves.isErrorDisplayed(), false, 'Return left the retry error on the form');
     await waves.pressFocusedKey('Z');
     await waves.waitForDeckText('[Alias: GUESTXZ]');
     await waves.pressSoftkey('down');

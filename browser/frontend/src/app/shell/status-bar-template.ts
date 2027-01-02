@@ -12,9 +12,7 @@ export const statusBarTemplate = () => `
   <footer class="status-bar" aria-label="${WAVES_COPY.shell.applicationStatus}">
     ${navigationPhaseBarTemplate()}
     <div class="status-primary">
-      <div class="status-readout status-connection">
-        <wv-status-panel id="status"></wv-status-panel>
-      </div>
+      <div id="status" class="status-strip"></div>
     </div>
     <div class="status-context">
       <span class="status-readout route-meta">

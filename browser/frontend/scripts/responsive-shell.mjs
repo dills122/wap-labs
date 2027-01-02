@@ -36,8 +36,7 @@ export async function checkResponsiveShell(browser, baseUrl) {
   async function failAddress(waves, suffix) {
     const url = 'http://fixtures.test/examples/' + suffix + '.wml';
     assert.equal(await waves.openAddress(url, { submit: 'enter' }), 'error');
-    await expect(waves.control('toast')).toHaveClass(/toast-error/);
-    await expect(waves.control('toast')).toBeVisible();
+    await expect(waves.control('failureMessage')).toBeVisible();
   }
 
   for (const zoom of [1, 2, 2.5, 3]) {
@@ -169,8 +168,16 @@ export async function checkResponsiveShell(browser, baseUrl) {
         }
         const failureText = waves
           .control('failureTitle')
-          .or(waves.control('toast'))
+          .or(waves.control('failureMessage'))
           .or(page.locator('#navigation-phase-label, .phase-bar-actions button'));
+        const measureStrip = async () => {
+          for (const level of ['routine', 'notice', 'error']) {
+            await waves.postStatus('Snapshot refreshed.', level);
+            await expect(waves.control('status')).toHaveAttribute('data-level', level);
+            await measure(waves.control('statusWord').or(waves.control('statusMessage')));
+          }
+          await waves.openExample('basic'); // clears the error
+        };
         const preferencesIntro = waves
           .control('preferencesView')
           .locator('.application-surface-header p');
@@ -178,6 +185,7 @@ export async function checkResponsiveShell(browser, baseUrl) {
         await measure(page.locator('#active-deck-title, .stage-heading-actions > span'));
         await measure(waves.control('loadExample'));
         await measureIcons('library', 'preferences', 'tools');
+        await measureStrip();
         await failAddress(waves, 'contrast-default');
         await measure(failureText);
         await waves.control('dismiss').click();
@@ -188,6 +196,7 @@ export async function checkResponsiveShell(browser, baseUrl) {
         await waves.closePreferences();
         await waves.savePreferences({ highContrast: true });
         await expect(page.locator('html')).toHaveAttribute('data-high-contrast', 'true');
+        await measureStrip();
         await waves.openPreferences();
         await measure(preferencesIntro);
         await waves.closePreferences();
@@ -220,20 +229,19 @@ export async function checkResponsiveShell(browser, baseUrl) {
   await scenario('#776 long address', 880, 640, async (page, waves) => {
     const suffix = 'long'.repeat(120);
     await failAddress(waves, suffix);
-    const toast = waves.control('toast');
-    await expect(toast).toContainText(suffix);
-    const [content, box, documentWidth] = await toast.evaluate((el) => [
+    const message = waves.control('failureMessage');
+    await expect(message).toBeVisible();
+    await expect(message).toContainText(suffix);
+    await expect(message).toHaveText(await waves.readStatus());
+    const [content, box, documentWidth] = await message.evaluate((el) => [
       el.scrollWidth,
       el.clientWidth,
       document.documentElement.scrollWidth
     ]);
-    assert.ok(content <= box, content + 'px content inside ' + box + 'px toast');
-    assert.equal(documentWidth, 880);
-    const fullStatus = await waves.control('status').evaluate((el) => el.message);
-    assert.equal(await toast.innerText(), fullStatus);
-    await expect(toast).toBeHidden({ timeout: 10000 });
-    const persistent = waves.control('failureMessage');
-    await expect(persistent).toBeVisible();
-    await expect(persistent).toHaveText(fullStatus);
+    assert.ok(content <= box, content + 'px content inside ' + box + 'px message');
+    assert.ok(documentWidth <= 880, 'document width ' + documentWidth);
+    // While the failure bar shows the message, the strip says only "Failed".
+    await expect(waves.control('statusWord')).toHaveText('Failed');
+    await expect(waves.control('statusMessage')).toBeHidden();
   });
 }

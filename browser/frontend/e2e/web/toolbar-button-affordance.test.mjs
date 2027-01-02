@@ -143,6 +143,32 @@ describe('buttons in forced colours', () => {
         assert.deepEqual(faults, []);
       });
 
+      it(`keeps the status strip legible under a visible edge: ${title}`, async (t) => {
+        const { page, waves } = await openForced(t, palette);
+        if (highContrast) await waves.savePreferences({ highContrast });
+        const faults = [];
+        for (const level of ['routine', 'notice', 'error']) {
+          await waves.postStatus('Something to read.', level);
+          await expect(waves.control('status')).toHaveAttribute('data-level', level);
+          const marks = level === 'routine' ? [] : ['statusIcon'];
+          await expect(waves.control('statusIcon')).toHaveCount(marks.length);
+          for (const name of ['statusWord', ...marks, 'statusMessage']) {
+            const { label } = await measureRendered(page, waves.control(name));
+            if (label < 4.5) faults.push(`${level}: ${name} ${label.toFixed(2)}`);
+          }
+          const { edges } = await measureRendered(page, page.locator('.status-bar'));
+          if (edges.top < 3) faults.push(`${level}: top edge ${edges.top.toFixed(2)}`);
+        }
+        // While the failure bar holds the message, the word is the whole strip.
+        await waves.openAddress('http://fixtures.test/missing');
+        await expect(waves.control('statusWord')).toHaveText('Failed');
+        await expect(waves.control('statusMessage')).toBeHidden();
+        await expect(waves.control('statusIcon')).toBeHidden();
+        const { label } = await measureRendered(page, waves.control('statusWord'));
+        if (label < 4.5) faults.push(`failed: statusWord ${label.toFixed(2)}`);
+        assert.deepEqual(faults, []);
+      });
+
       it(`keeps the handset's pan control legible: ${title}`, async (t) => {
         const { page, waves } = await openForced(t, palette);
         if (highContrast) await waves.savePreferences({ highContrast });
@@ -169,20 +195,6 @@ describe('buttons in forced colours', () => {
         assert.deepEqual(await findFaults(page, [button]), []);
         await hide();
       }
-    });
-
-    it(`keeps the mark of an error status legible: ${palette} palette`, async (t) => {
-      const { page, waves } = await openForced(t, palette);
-      await waves.control('columns').fill('0');
-      await assert.rejects(waves.openExample('basic'), /viewport cols/);
-      const colours = await waves.control('statusMessage').evaluate((status) => {
-        const { color, backgroundColor } = getComputedStyle(status, '::before');
-        return { color, backgroundColor };
-      });
-      assert.deepEqual(colours, {
-        color: await systemColour(page, 'CanvasText'),
-        backgroundColor: await systemColour(page, 'Canvas')
-      });
     });
   }
 

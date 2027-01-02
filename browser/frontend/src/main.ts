@@ -34,7 +34,7 @@ const bootstrap = async (): Promise<void> => {
 /**
  * Surfaces a boot failure instead of leaving the UI silently stuck (see
  * `bootstrap` below). If the shell/presenter mounted successfully before the
- * failure, reuse the existing status/toast surfaces. Otherwise (e.g.
+ * failure, reuse the existing status strip. Otherwise (e.g.
  * `mountBrowserShell` threw because `#app` is missing) fall back to a
  * minimal, dependency-free banner so the failure is still visible.
  */
@@ -48,7 +48,6 @@ const reportBootFailure = (error: unknown): void => {
       lastError: message
     });
     activeApplication.presenter.setStatus(WAVES_COPY.status.error(message), 'error', 'bootstrap');
-    activeApplication.presenter.showToast(WAVES_COPY.status.error(message), 'error');
     activeApplication.presenter.recordTimeline('bootstrap', 'error', { message });
     return;
   }

@@ -652,8 +652,7 @@ body.developer-tools-window textarea {
 }
 
 [data-developer-tools-surface='docked'] .developer-tools-heading,
-[data-developer-tools-surface='docked'] .developer-tools-actions,
-[data-developer-tools-surface='docked'] .developer-tools-activity {
+[data-developer-tools-surface='docked'] .developer-tools-actions {
   width: 100%;
   flex: 0 1 auto;
 }

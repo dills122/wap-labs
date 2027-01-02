@@ -12,6 +12,19 @@ const actionButton = (id: string, action: string, label: string, primary = false
   >${label}</button>
 `;
 
+// The main window has the status strip. The separate window has only this.
+const windowStatus = (): string => `
+  <p class="developer-tools-activity">
+    <span>${WAVES_COPY.shell.status}</span>
+    <output
+      id="developer-tools-host-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >${WAVES_COPY.status.ready}</output>
+  </p>
+`;
+
 export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked') => {
   const headingTag = surface === 'window' ? 'h1' : 'h2';
   const runtimeHeadingTag = surface === 'window' ? 'h2' : 'h3';
@@ -46,13 +59,7 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
                 : ''
             }
           </div>
-          <p class="developer-tools-activity">
-            <span>${WAVES_COPY.shell.status}</span>
-            <output
-              id="developer-tools-host-status"
-              ${surface === 'window' ? 'role="status" aria-live="polite" aria-atomic="true"' : ''}
-            >${WAVES_COPY.status.ready}</output>
-          </p>
+          ${surface === 'window' ? windowStatus() : ''}
         </header>
 
         <div

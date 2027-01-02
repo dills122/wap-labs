@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, type RenderList } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
-import { BrowserPresenter, TOAST_NOTIFICATION_CAPACITY } from './browser-presenter';
+import { BrowserPresenter } from './browser-presenter';
 import { snapshot } from './navigation-state.test-helpers';
 import { FIELD_REJECTION } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
@@ -16,7 +16,6 @@ const createRefs = (): BrowserShellRefs => {
   const timelineEl = document.createElement('pre');
   const activeUrlLabelEl = document.createElement('span');
   const devDrawerEl = document.createElement('details');
-  const toastEl = document.createElement('div');
   const liveAnnouncerEl = document.createElement('div');
   const wmlInput = document.createElement('textarea');
   const baseUrlInput = document.createElement('input');
@@ -43,11 +42,7 @@ const createRefs = (): BrowserShellRefs => {
       <button id="btn-navigation-return"></button>
     </div>
   `;
-  const statusEl = {
-    setStatus: () => {
-      // no-op
-    }
-  } as unknown as BrowserShellRefs['statusEl'];
+  const statusEl = document.createElement('div');
 
   return {
     wmlInput,
@@ -62,7 +57,6 @@ const createRefs = (): BrowserShellRefs => {
     timelineEl,
     activeUrlLabelEl,
     devDrawerEl,
-    toastEl,
     liveAnnouncerEl,
     runModeSelectEl,
     localExampleSelectEl,
@@ -403,177 +397,6 @@ describe('BrowserPresenter', () => {
     expect(refs.viewportEl.textContent).toContain('hello');
   });
 
-  it.each(['active', 'queued'])('clears only the %s recovery error on Return', (position) => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-      const unrelated = 'Script error in the current deck';
-      if (position === 'queued') presenter.showToast(unrelated, 'error', 1000);
-      presenter.showNavigationFailure(
-        'gateway timed out',
-        {
-          layer: 'gateway',
-          category: 'GATEWAY_TIMEOUT',
-          requestId: 'waves-navigation-2-1',
-          requestedUrl: 'wap://example.test/start.wml'
-        },
-        true
-      );
-      const failure = WAVES_COPY.status.fetchFailed('gateway timed out');
-      presenter.showToast(failure, 'error', 500, false);
-      presenter.setStatus(failure);
-      if (position === 'active') presenter.showToast(unrelated, 'error', 1000);
-
-      presenter.clearNavigationPresentation();
-      presenter.setStatus(WAVES_COPY.navigation.returnedToDeck);
-      expect(refs.toastEl.textContent).toBe(unrelated);
-      vi.advanceTimersByTime(500);
-      expect(refs.toastEl.className).toBe('toast toast-error');
-      vi.advanceTimersByTime(500);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-      expect(refs.liveAnnouncerEl.textContent).toBe(WAVES_COPY.navigation.returnedToDeck);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('queues a toast instead of clobbering one that is still showing', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      presenter.showToast('first message', 'error', 1000);
-      expect(refs.toastEl.textContent).toBe('first message');
-      expect(refs.toastEl.className).toBe('toast toast-error');
-      expect(refs.liveAnnouncerEl.textContent).toBe('first message');
-
-      // Fired before the first toast's TTL elapses -- must not clobber it.
-      presenter.showToast('second message', 'error', 1000);
-      expect(refs.toastEl.textContent).toBe('first message');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.textContent).toBe('second message');
-      expect(refs.toastEl.className).toBe('toast toast-error');
-      expect(refs.liveAnnouncerEl.textContent).toBe('second message');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('coalesces 97 identical failures into one accessible bounded notification', async () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-      const records: MutationRecord[] = [];
-      const observer = new MutationObserver((mutations) => records.push(...mutations));
-      observer.observe(refs.liveAnnouncerEl, { childList: true });
-
-      for (let failure = 0; failure < 97; failure += 1) {
-        presenter.showToast('gateway timed out', 'error', 1000);
-      }
-      await Promise.resolve();
-
-      const toastState = presenter as unknown as {
-        activeToast?: unknown;
-        toastQueue: unknown[];
-      };
-      expect(
-        Number(toastState.activeToast !== undefined) + toastState.toastQueue.length
-      ).toBeLessThanOrEqual(TOAST_NOTIFICATION_CAPACITY);
-      expect(toastState.toastQueue).toHaveLength(0);
-      expect(records).toHaveLength(1);
-      expect(refs.liveAnnouncerEl.textContent).toBe('gateway timed out');
-
-      vi.advanceTimersByTime(1000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-      observer.disconnect();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps a 10,000-notification burst within total toast capacity', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      for (let failure = 0; failure < 10_000; failure += 1) {
-        presenter.showToast(`failure-${failure}`, 'error', 1000, false);
-      }
-
-      const toastState = presenter as unknown as {
-        activeToast?: { message: string };
-        toastQueue: Array<{ message: string }>;
-      };
-      expect(toastState.activeToast?.message).toBe('failure-0');
-      expect(toastState.toastQueue.map(({ message }) => message)).toEqual([
-        'failure-9997',
-        'failure-9998',
-        'failure-9999'
-      ]);
-      expect(1 + toastState.toastQueue.length).toBe(TOAST_NOTIFICATION_CAPACITY);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('makes successful recovery visible immediately and discards stale failures', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-      const success = WAVES_COPY.status.fetchedAndLoadedDeck('http://local.test/recovered.wml');
-
-      presenter.showToast('first failure', 'error', 1000);
-      presenter.showToast('second failure', 'error', 1000);
-      presenter.showToast('third failure', 'error', 1000);
-      presenter.setStatus(success);
-
-      const toastState = presenter as unknown as {
-        activeToast?: unknown;
-        toastQueue: unknown[];
-      };
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-      expect(toastState.activeToast).toBeUndefined();
-      expect(toastState.toastQueue).toEqual([]);
-      expect(refs.liveAnnouncerEl.textContent).toBe(success);
-
-      vi.advanceTimersByTime(10_000);
-      expect(refs.toastEl.className).toBe('toast toast-hidden');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('announces a new script dialog request as a toast', () => {
-    vi.useFakeTimers();
-    try {
-      const refs = createRefs();
-      const presenter = new BrowserPresenter(refs, initialSession, 20);
-
-      presenter.setSnapshot({
-        activeCardId: 'home',
-        focusedLinkIndex: 0,
-        baseUrl: 'http://local.test/start.wml',
-        contentType: 'text/vnd.wap.wml',
-        lastBackNavigationHandled: false,
-        lastScriptDialogRequests: [{ type: 'confirm', message: 'Proceed?' }],
-        lastScriptTimerRequests: []
-      });
-
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.scriptDialogConfirm('Proceed?'));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('does not re-announce the same dialog request across repeated snapshots', () => {
     vi.useFakeTimers();
     try {
@@ -590,12 +413,14 @@ describe('BrowserPresenter', () => {
       };
 
       presenter.setSnapshot(baseSnapshot);
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.status.scriptDialogAlert('Hi'));
+      expect(presenter.getStrip()).toMatchObject({
+        text: WAVES_COPY.status.scriptDialogAlert('Hi'),
+        level: 'notice'
+      });
 
-      refs.toastEl.textContent = '__unchanged__';
+      presenter.clearStatus();
       presenter.setSnapshot({ ...baseSnapshot });
-
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      expect(presenter.getStrip().text).toBe('');
     } finally {
       vi.useRealTimers();
     }
@@ -622,16 +447,20 @@ describe('BrowserPresenter', () => {
         lastRuntimeFailureMessage: 'private variable: secret-token'
       });
 
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.errors.runtimeTaskFailed);
-      expect(refs.toastEl.textContent).not.toContain('secret-token');
+      const { error } = WAVES_COPY.status;
+      expect(presenter.getStrip()).toMatchObject({
+        text: error(WAVES_COPY.errors.runtimeTaskFailed),
+        level: 'error'
+      });
+      expect(refs.statusEl.textContent).not.toContain('secret-token');
 
-      refs.toastEl.textContent = '__unchanged__';
+      presenter.clearStatus();
       presenter.setSnapshot({
         ...baseSnapshot,
         lastRuntimeFailureCode: 'WML_TASK_FAILED',
         lastRuntimeFailureMessage: 'different technical detail'
       });
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      expect(presenter.getStrip().text).toBe('');
 
       presenter.setSnapshot(baseSnapshot);
       vi.runAllTimers();
@@ -640,8 +469,8 @@ describe('BrowserPresenter', () => {
         lastRuntimeFailureCode: 'WML_CONTEXT_RESET',
         lastRuntimeFailureMessage: 'untrusted engine copy'
       });
-      expect(refs.toastEl.textContent).toBe(WAVES_COPY.errors.runtimeContextReset);
-      expect(refs.toastEl.textContent).not.toContain('untrusted');
+      expect(presenter.getStrip().text).toBe(error(WAVES_COPY.errors.runtimeContextReset));
+      expect(refs.statusEl.textContent).not.toContain('untrusted');
     } finally {
       vi.useRealTimers();
     }
@@ -737,7 +566,7 @@ describe('BrowserPresenter', () => {
     }
   });
 
-  it('announces a fatal WMLScript trap as a distinctly worded toast', () => {
+  it('shows a fatal WMLScript trap in its own words', () => {
     vi.useFakeTimers();
     try {
       const refs = createRefs();
@@ -757,13 +586,13 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: 'resource'
       });
 
-      expect(refs.toastEl.textContent).toBe(
-        WAVES_COPY.status.scriptExecutionFailed(
+      expect(presenter.getStrip()).toMatchObject({
+        text: WAVES_COPY.status.scriptExecutionFailed(
           'resource limit error',
           'vm: stack overflow (limit=64)'
-        )
-      );
-      expect(refs.toastEl.className).toBe('toast toast-error');
+        ),
+        level: 'error'
+      });
     } finally {
       vi.useRealTimers();
     }
@@ -797,7 +626,7 @@ describe('BrowserPresenter', () => {
         lastScriptExecutionErrorCategory: category
       });
 
-      expect(refs.toastEl.textContent).toBe(
+      expect(presenter.getStrip().text).toBe(
         WAVES_COPY.status.scriptExecutionFailed(expectedLabel, 'vm: test trap')
       );
     } finally {
@@ -825,19 +654,19 @@ describe('BrowserPresenter', () => {
       };
 
       presenter.setSnapshot(baseSnapshot);
-      expect(refs.toastEl.textContent).toBe(
+      expect(presenter.getStrip().text).toBe(
         WAVES_COPY.status.scriptExecutionFailed(
           'computation error',
           'vm: type error (expected number)'
         )
       );
 
-      refs.toastEl.textContent = '__unchanged__';
+      presenter.clearStatus();
       // lastScriptExecutionOk is sticky on the engine side -- a later
-      // snapshot carrying the exact same trap must not re-toast.
+      // snapshot carrying the exact same trap must not report it again.
       presenter.setSnapshot({ ...baseSnapshot });
 
-      expect(refs.toastEl.textContent).toBe('__unchanged__');
+      expect(presenter.getStrip().text).toBe('');
     } finally {
       vi.useRealTimers();
     }
@@ -1110,6 +939,151 @@ describe('BrowserPresenter status strip', () => {
     on('b', true);
     expect(presenter.getStrip().text).toBe('');
   });
+  it('announces 97 equal failures once', () => {
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(refs.liveAnnouncerEl, { childList: true });
+    for (let failure = 0; failure < 97; failure += 1) presenter.setStatus('Error: timed out');
+    expect(observer.takeRecords()).toHaveLength(1);
+    expect(refs.liveAnnouncerEl.textContent).toBe('Error: timed out');
+    observer.disconnect();
+  });
+
+  const drawn = () => ({
+    word: refs.statusEl.dataset.state,
+    level: refs.statusEl.dataset.level,
+    text: refs.statusEl.querySelector('#status-root')?.textContent
+  });
+  const bar = () => refs.navigationPhaseBarEl!;
+  const fail = (message: string) =>
+    presenter.showNavigationFailure(
+      message,
+      {
+        layer: 'gateway',
+        category: 'GATEWAY_TIMEOUT',
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/start.wml'
+      },
+      true
+    );
+
+  it('is drawn from the start', () => {
+    expect(drawn()).toEqual({ word: 'starting', level: 'routine', text: '' });
+  });
+  it('leaves the message to the failure bar for as long as both hold it', () => {
+    const { fetchFailed, unreachableAdvice } = WAVES_COPY.status;
+    for (const message of [
+      fetchFailed('gateway timed out'),
+      `${fetchFailed('gateway timed out')} ${unreachableAdvice}`
+    ]) {
+      fail('gateway timed out');
+      presenter.setStatus(message, 'error', 'navigation');
+      expect(bar().querySelector('#navigation-error-message')?.textContent).toBe(message);
+      expect(bar().hasAttribute('data-repeats-status')).toBe(true);
+      // The strip still holds the failure, so it still must not repeat it.
+      presenter.setStatus('Library opened.');
+      expect(drawn()).toMatchObject({ level: 'error', text: message });
+      expect(bar().hasAttribute('data-repeats-status')).toBe(true);
+      // Another error is not on the bar, so the strip has to show it.
+      presenter.setStatus('Error: Unable to save timeline.');
+      expect(bar().hasAttribute('data-repeats-status')).toBe(false);
+      presenter.setStatus(message, 'error', 'navigation');
+      presenter.clearNavigationPresentation();
+      expect(bar().hasAttribute('data-repeats-status')).toBe(false);
+    }
+  });
+  it('a command that fails again leaves its error standing', async () => {
+    const failing = (again: () => Promise<void>) =>
+      presenter.runCommand('activate', async () => {
+        await again();
+        presenter.setStatus('Error: boom', 'error', 'activate');
+      });
+    const engine = Promise.resolve();
+    await failing(() => engine);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(refs.statusEl, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true
+    });
+    await failing(async () => {
+      // The rules have taken the error back, and the page still shows it.
+      expect(presenter.getStrip().text).toBe('');
+      expect(drawn().text).toBe('Error: boom');
+      await engine;
+    });
+    // A command that waits in the queue has its error taken back again when its turn comes.
+    await Promise.all([failing(() => engine), failing(async () => presenter.clearStatus())]);
+    expect(observer.takeRecords()).toEqual([]);
+    await presenter.runCommand('activate', () => engine);
+    expect(drawn().text).toBe('');
+    observer.disconnect();
+  });
+
+  // Every sequence of four things that can happen to the strip, with two commands that can overlap.
+  it('draws what the rules say, except for an error taken back while a command runs', async () => {
+    const running = new Map<string, { end: () => void; over: Promise<void> }>();
+    const toggle = async (source: string): Promise<void> => {
+      const command = running.get(source);
+      if (command) {
+        running.delete(source);
+        command.end();
+        return command.over;
+      }
+      let end = (): void => undefined;
+      const done = new Promise<void>((resolve) => (end = resolve));
+      running.set(source, { end, over: presenter.runCommand(source, () => done) });
+    };
+    let cards = 0;
+    const steps: Record<string, () => void | Promise<void>> = {
+      routine: () => presenter.setStatus('Snapshot refreshed.'),
+      notice: () => presenter.setStatus('Warning', 'notice', 'gateway-check'),
+      error: () => presenter.setStatus('Error: boom', 'error', 'ok'),
+      ok: () => toggle('ok'),
+      export: () => toggle('export'),
+      clear: () => presenter.clearStatus('ok'),
+      card: () => presenter.setSnapshot(snapshot({ activeCardId: `card-${(cards += 1)}` })),
+      load: () => presenter.setSessionState({ ...initialSession, navigationStatus: 'loading' }),
+      failure: () => {
+        presenter.setSessionState({ ...initialSession, navigationStatus: 'error' });
+        fail('timed out');
+        presenter.setStatus(WAVES_COPY.status.fetchFailed('timed out'), 'error', 'navigation');
+      },
+      barGone: () => presenter.clearNavigationPresentation()
+    };
+    const names = Object.keys(steps);
+    const sequences = names
+      .flatMap((a) => names.flatMap((b) => names.map((c) => [a, b, c])))
+      .flatMap((start) => names.map((d) => [...start, d]));
+    const faults = new Set<string>();
+    for (const sequence of sequences) {
+      refs = createRefs();
+      presenter = new BrowserPresenter(refs, initialSession, 20);
+      presenter.setBootPhase('deck-ready');
+      running.clear();
+      for (const [index, name] of sequence.entries()) {
+        const before = drawn();
+        await steps[name]?.();
+        const rules = presenter.getStrip();
+        const page = drawn();
+        const same = (Object.keys(page) as (keyof typeof page)[]).every(
+          (key) => page[key] === rules[key]
+        );
+        const settled = !presenter.isCommandRunning();
+        const standing = JSON.stringify(page) === JSON.stringify(before) && rules.text === '';
+        const message = bar().querySelector('#navigation-error-message')?.textContent;
+        const repeats = !bar().hidden && !!rules.text && message === rules.text;
+        if (
+          (settled || !standing ? !same : false) ||
+          (settled && repeats !== bar().hasAttribute('data-repeats-status'))
+        ) {
+          faults.add(sequence.slice(0, index + 1).join(', '));
+        }
+      }
+    }
+    expect([...faults]).toEqual([]);
+  });
+
   // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
   // tell an alert shown again from an old one. This waits for "engine: script execution sequence number".
   // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.

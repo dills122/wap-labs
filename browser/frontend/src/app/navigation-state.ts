@@ -33,7 +33,7 @@ import { WAVES_COPY } from './waves-copy';
 export type BackNavigationMode = 'engine' | 'host' | 'none' | 'failed' | 'external';
 
 // Distinguishes *why* loadTransportUrl failed so callers can word the
-// status/toast message differently instead of a single generic "fetch
+// status message differently instead of a single generic "fetch
 // failed" for every case (see U2 in USABILITY_RESILIENCE_BACKLOG.md):
 // 'network' covers transport-layer failures (timeout, non-200, protocol
 // error, TRANSPORT_UNAVAILABLE, external-intent hop limit); 'parse' covers a
@@ -42,6 +42,10 @@ export type BackNavigationMode = 'engine' | 'host' | 'none' | 'failed' | 'extern
 export type NavigationErrorKind = 'network' | 'parse';
 
 export type NavigationPhase = 'preparing' | 'connecting' | 'gateway' | 'decode' | 'deck' | 'card';
+
+// Whether a load starts with this phase. A page that Back fetches again starts at `connecting`.
+export const startsLoad = (phase: NavigationPhase): boolean =>
+  phase === 'preparing' || phase === 'connecting';
 
 export type NavigationFailureLayer =
   'request' | 'connection' | 'gateway' | 'response' | 'decode' | 'deck';
@@ -123,7 +127,7 @@ export interface NavigationHooks {
    * 'error' (timeout, non-200/protocol error, malformed/missing payload,
    * external-intent hop limit) - including TRANSPORT_UNAVAILABLE, which also
    * fires the more specific onNetworkUnavailable hook. Lets callers surface a
-   * consistent, visible failure indicator (e.g. a toast) regardless of which
+   * consistent, visible failure indicator regardless of which
    * failure kind occurred, instead of only the quieter status-panel text.
    */
   onNavigationError?(

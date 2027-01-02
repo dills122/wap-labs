@@ -12,7 +12,6 @@ export interface StartupNetworkProbeDependencies {
   setLastNetworkUrl(url: string): void;
   recordTimeline(action: string, details?: Record<string, unknown>): void;
   setStatus(message: string, level?: StripLevel): void;
-  showToast(message: string, tone: 'error' | 'ok'): void;
   createHeaders(): Record<string, string>;
   wait(ms: number): Promise<void>;
 }
@@ -79,9 +78,7 @@ export class StartupNetworkProbeController {
       return;
     }
     // A warning, not a failed load: the last deck is still loaded, so the session keeps its status.
-    const message = WAVES_COPY.status.gatewayCheckFailed(targetUrl, lastFailure);
-    this.deps.setStatus(message, 'notice');
-    this.deps.showToast(message, 'error');
+    this.deps.setStatus(WAVES_COPY.status.gatewayCheckFailed(targetUrl, lastFailure), 'notice');
   }
 
   private isCurrent(probeGeneration: number): boolean {

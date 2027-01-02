@@ -12,6 +12,8 @@ export interface WavesStoryEvidence {
   // important message.
   status: string;
   strip: StripView;
+  // The strip is drawn without the error that a command takes back only when no command is running.
+  commandRunning: boolean;
   session: ReturnType<BrowserApplication['presenter']['getSessionState']>;
   // The whole card. What is on the display is in the next field.
   render: ReturnType<BrowserApplication['presenter']['getRenderList']>;
@@ -57,6 +59,7 @@ export const installWavesStoryObservationBridge = (
       traceEntries: diagnostics.traceEntries(),
       status: application.presenter.getStatus(),
       strip: application.presenter.getStrip(),
+      commandRunning: application.presenter.isCommandRunning(),
       session: application.presenter.getSessionState(),
       render: application.presenter.getRenderList(),
       display: displayEvidence(application),

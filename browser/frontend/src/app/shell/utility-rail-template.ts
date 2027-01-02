@@ -10,5 +10,4 @@ export const utilityRailTemplate = () => `
       </div>
     </details>
   </aside>
-  <div id="toast" class="toast toast-hidden"></div>
 `;

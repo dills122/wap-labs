@@ -41,7 +41,6 @@ export const ids = {
   details: 'btn-navigation-details',
   dismiss: 'btn-navigation-return',
   status: 'status',
-  toast: 'toast',
   announcer: 'live-announcer'
 };
 export const tabIdPrefix = 'devtools-tab-';
@@ -53,8 +52,12 @@ export const selectors = {
   shell: '.browser-shell',
   deckCanvas: '#viewport .viewport-canvas',
   deckText: '[data-canvas-text-fallback]',
-  // Inside the shadow root of the status element.
+  statusWord: '#status-state',
+  statusIcon: '.status-strip-icon',
   statusMessage: '#status-root',
+  failureMessage: '#navigation-error-message',
+  // What a toast would be found by, if one came back.
+  toast: '[id*="toast" i], [class*="toast" i]',
   navigationStatus: '[data-devtools-value="navigation-status"]',
   failureRequest: '#navigation-correlation-id',
   selectedTab: '[role="tab"][aria-selected="true"]',
@@ -138,7 +141,7 @@ export const shell = extract(({ document, window, lastAction }) => {
   };
 });
 
-// What the status strip says, and what the page shows of the reasons for it.
+// What the rules say that the status strip holds, and what the page shows of the reasons for it.
 export const strip = extract(({ document, window }) => {
   const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
   const snapshot = evidence?.snapshot;
@@ -160,6 +163,36 @@ export const strip = extract(({ document, window }) => {
     item: snapshot?.focusedLinkIndex ?? null,
     draft: snapshot?.focusedInputEditValue ?? '',
     editing: !!snapshot?.focusedInputEditName
+  };
+});
+
+// What the page shows of the strip. Null until the app has put the strip on the page.
+export const drawnStrip = extract(({ document, window }) => {
+  const host = document.getElementById(ids.status);
+  const word = host?.querySelector(selectors.statusWord);
+  const message = host?.querySelector(selectors.statusMessage);
+  const seen = (element?: Element | null) =>
+    element?.checkVisibility({ visibilityProperty: true }) ?? false;
+  const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
+  return {
+    drawn: host
+      ? {
+          word: host.dataset.state ?? null,
+          level: host.dataset.level ?? null,
+          label: seen(word) ? (word?.textContent?.trim() ?? '') : '',
+          text: message?.textContent ?? null,
+          textIsSeen: seen(message),
+          iconIsSeen: seen(host.querySelector(selectors.statusIcon))
+        }
+      : null,
+    // The same facts by the rules.
+    rules: evidence ? { ...evidence.strip } : null,
+    commandRunning: evidence?.commandRunning ?? false,
+    // What the failure bar says, while it is on screen.
+    bar: seen(document.getElementById(ids.recovery))
+      ? (document.querySelector(selectors.failureMessage)?.textContent ?? '')
+      : null,
+    toasts: document.querySelectorAll(selectors.toast).length
   };
 });
 

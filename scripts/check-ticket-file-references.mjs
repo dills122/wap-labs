@@ -37,11 +37,19 @@ const successors = [
     'engine_runtime_internal/*',
     'engine-wasm/engine/src/engine_runtime_internal/*'
   ],
+  // Not literal successors. Bench slice 1 Task 13 deleted both web components. The status strip took over
+  // what the status panel showed, and nothing used the surface panel.
+  ...['U1', 'U4'].map((ticket) => [
+    'docs/waves/USABILITY_RESILIENCE_BACKLOG.md',
+    ticket,
+    'browser/frontend/src/components/status-panel.ts',
+    'browser/frontend/src/app/strip/status-strip-view.ts'
+  ]),
   [
     'docs/waves/USABILITY_RESILIENCE_BACKLOG.md',
     'U4',
     'browser/frontend/src/components/surface-panel.ts',
-    'browser/frontend/src/components/primitives/surface-panel.ts'
+    'browser/frontend/src/app/strip/status-strip-view.ts'
   ],
   // Not a literal successor. Bench slice 1 Task 8 deleted vendor/win95/ because nothing imported it.
   // The palette file is where host colours now live.

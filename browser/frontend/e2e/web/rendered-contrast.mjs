@@ -5,7 +5,8 @@ import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
 export async function measureRendered(page, control) {
   await control.scrollIntoViewIfNeeded();
   // `frame` is the control, and `label` is its text: one box for each piece. A field's text is not in
-  // the DOM, so its label is everything inside its padding.
+  // the DOM, so its label is everything inside its padding. Nor is a mark that CSS draws: its label is
+  // the whole control.
   const { frame, label, ground, corner } = await control.evaluate((el) => {
     const box = ({ left, top, right, bottom }) => ({ left, top, right, bottom });
     const frame = box(el.getBoundingClientRect());
@@ -26,6 +27,7 @@ export async function measureRendered(page, control) {
         range.selectNodeContents(walker.currentNode);
         boxes.push(...[...range.getClientRects()].map(box));
       }
+      if (!boxes.length) boxes.push(frame);
     }
     const toolbar = getComputedStyle(document.querySelector('.browser-chrome'));
     const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'];

@@ -349,13 +349,15 @@ test('interrupted Kannel response accepts the two observed transport failures', 
 test('native script failure stays visible and a later navigation recovers', async () => {
   const { context, calls, assertions } = fixture();
   context.waves.waitForScriptFailure = async () => { calls.push(['script-failure']); return 'Script error (host binding error): loader: script unit not registered'; };
-  context.waves.waitForScriptFailureDismissed = async () => { calls.push(['script-dismissed']); };
+  context.waves.waitForScriptFailureCleared = async () => { calls.push(['script-cleared']); };
   const scenario = RESILIENCE_SCENARIOS.find(({ id }) => id === 'ERR-NATIVE-005');
   assert.ok(scenario, 'missing native script failure scenario');
   await scenario.run(context);
   assert.ok(calls.some(([kind]) => kind === 'script-failure'));
-  assert.ok(calls.some(([kind]) => kind === 'script-dismissed'));
-  assert.ok(calls.some(([kind, address]) => kind === 'open' && address === 'wap://localhost/examples/interop-check.wml'));
+  const recovery = calls.findIndex(([kind, address]) => kind === 'open' && address === 'wap://localhost/examples/interop-check.wml');
+  assert.ok(recovery >= 0);
+  // The error stays on the strip until the next deck loads.
+  assert.ok(calls.findIndex(([kind]) => kind === 'script-cleared') > recovery);
   assert.equal(assertions.at(-1).name, 'native script failure recovery');
 });
 

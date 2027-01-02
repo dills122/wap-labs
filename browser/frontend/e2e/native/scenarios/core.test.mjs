@@ -296,7 +296,7 @@ function formFixture({ leak, staleError = false } = {}) {
     async readNavigationFailure() {
       return { displayed: true, correlation: retried ? 'Request 2' : 'Request 1' };
     },
-    async isErrorToastVisible() {
+    async isErrorDisplayed() {
       return retried && (!returned || staleError);
     },
     async returnToDeck() {
