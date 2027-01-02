@@ -195,7 +195,11 @@ export class BrowserController {
           this.presenter.showNavigationFailure(message, context, this.presenter.hasRenderedDeck());
         },
         onNavigationPhase: (context) => {
-          if (startsLoad(context.phase)) this.networkUnreachable = false;
+          if (startsLoad(context.phase)) {
+            this.networkUnreachable = false;
+            // The load finds out for itself. The check can be about another address, and it can end later.
+            this.startupProbe.cancel();
+          }
           this.presenter.showNavigationPhase(context);
         },
         onNavigationCancellableChange: (cancellable) =>
@@ -519,6 +523,7 @@ export class BrowserController {
 
   private readonly handleLoadRawWmlClick = async (by: UserAction): Promise<void> => {
     this.presenter.clearForLoad();
+    this.startupProbe.cancel();
     await this.setViewportCols();
     const frame = await this.hostClient.engineLoadDeckContextFrame({
       wmlXml: this.refs.wmlInput.value,

@@ -2960,6 +2960,51 @@ describe('status strip', () => {
     }
   );
 
+  // The user chooses Network, and opens something else while the check of the address that was there still runs.
+  it.each([
+    ['Go', 'Opened http://example.test/other.wml'],
+    ['a failed load', WAVES_COPY.status.fetchFailed('gateway timed out')],
+    ['Back to a page that has to be fetched again', WAVES_COPY.status.navigateBackBrowser],
+    ['pasted WML', WAVES_COPY.status.rawWmlLoaded]
+  ])('%s ends the check of the gateway', async (load, said) => {
+    const { refs, presenter, host, click, visit } = await network();
+    if (load.startsWith('Back')) {
+      await visit('http://example.test/one.wml');
+      await visit('http://example.test/two.wml');
+      host.engineNavigateBackFrame.mockResolvedValue(
+        frame({ activeCardId: 'loaded-home', baseUrl: 'http://example.test/two.wml' })
+      );
+    }
+    const choose = async (mode: string) => {
+      refs.runModeSelectEl.value = mode;
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await flushAsyncWork();
+    };
+    await choose('local');
+    const checks: (() => void)[] = [];
+    host.fetchDeck.mockImplementationOnce(
+      () => new Promise((resolve) => checks.push(() => resolve(gatewayTimeoutResponse())))
+    );
+    await choose('network');
+    expect(checks).toHaveLength(1);
+    if (load === 'a failed load') host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    if (load.startsWith('Back')) await click('#btn-back');
+    else if (load === 'pasted WML') await click('#btn-load-context');
+    else await visit('http://example.test/other.wml');
+    expect(presenter.getStrip().text).toBe(said);
+
+    host.fetchDeck.mockClear();
+    vi.useFakeTimers();
+    try {
+      checks[0]!();
+      await vi.advanceTimersByTimeAsync(3 * WAVES_CONFIG.networkProbeDelayMs);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(host.fetchDeck).not.toHaveBeenCalled();
+    expect(presenter.getStatus()).toBe(said);
+  });
+
   it('a result that comes after the user has done something else gives way', async () => {
     const shell = await bundled();
     const { presenter, host, click } = shell;
