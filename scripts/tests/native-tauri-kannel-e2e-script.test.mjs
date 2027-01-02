@@ -147,7 +147,7 @@ test('native E2E cache records exact Tauri crate provenance without unsupported 
 });
 
 test('native E2E maps semantic keyboard names to WebDriver key codes', () => {
-  assert.match(runnerSource, /keys: \{ Enter: Key\.ENTER, ArrowDown: Key\.ARROW_DOWN, Backspace: Key\.BACK_SPACE \}/);
+  assert.match(runnerSource, /keys: \{ Enter: Key\.ENTER, ArrowDown: Key\.ARROW_DOWN, Backspace: Key\.BACK_SPACE, Escape: Key\.ESCAPE \}/);
 });
 
 test('native E2E publishes an always-present advisory gate', () => {
@@ -199,6 +199,7 @@ test('native E2E entrypoint lists scenarios without starting the platform provid
       'NAV-NATIVE-002\tsmoke\tBack restores host deck history before same-deck card history',
       'NAV-NATIVE-003\tsmoke\tReload fetches once without duplicating host history',
       'NAV-NATIVE-004\tsmoke\tBack replays a POST after a failed navigation',
+      'FORM-NATIVE-001\tsmoke\tFailed Load and Retry protect the draft until Return restores form editing',
       'ERR-NATIVE-001\tsmoke\tInvalid address failure is visible and recoverable',
       'REQ-NATIVE-001\tsmoke\tOne navigation action produces one origin request',
       'RACE-NATIVE-001\tsmoke\tCancelled slow navigation cannot overwrite a newer deck',
