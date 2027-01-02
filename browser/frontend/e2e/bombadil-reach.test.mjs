@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createReach } from '../scripts/bombadil-reach.mjs';
+import { loadRaw } from './bombadil/deck-press.ts';
 
 // States of a run, each given as what changed since the one before. The display is on a long card.
 const reach = (...changes) => {
@@ -15,11 +16,14 @@ const reach = (...changes) => {
   };
   let text = '';
   let posts = 0;
-  for (const { says = text, toolsResult = null, posted, ...change } of [{}, ...changes]) {
+  for (const { says = text, toolsResult = null, bar = null, posted, ...change } of [
+    {},
+    ...changes
+  ]) {
     shell = { ...shell, click: null, key: null, ...change };
     text = says;
     if (posted) posts++;
-    counter.add(shell, { text }, { toolsResult, posts, posted, rules: { text } });
+    counter.add(shell, { text }, { toolsResult, bar, posts, posted, rules: { text } });
   }
   return counter.counts;
 };
@@ -32,7 +36,8 @@ const none = {
   refusals: 0,
   takenBack: 0,
   toolsResults: 0,
-  heldBack: 0
+  heldBack: 0,
+  pasted: 0
 };
 
 test('a scroll is a press that moves the display by one row', () => {
@@ -87,6 +92,12 @@ test('an event is held back when the strip goes on saying something else', () =>
     { posted: 'Library opened.' } // Not an event.
   );
   assert.equal(heldBack, 2);
+});
+test('pasted WML counts when it ends a failure', () => {
+  const load = { click: loadRaw };
+  const failed = { bar: 'Fetch failed: x' };
+  const { pasted } = reach(failed, load, load, failed, { ...load, ...failed }, {});
+  assert.equal(pasted, 1);
 });
 test('an error is taken back by an OK that leaves the strip without a message, on the same card', () => {
   const failed = { ...ok, says: 'Error: That action could not be completed.' };

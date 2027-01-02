@@ -3035,6 +3035,46 @@ describe('status strip', () => {
     expect(presenter.getStrip().text).toBe(captured);
   });
 
+  it('pasted WML that loads ends the failure before it, on the bar and in the word', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    const bar = refs.navigationPhaseBarEl!;
+    const fail = async () => {
+      host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+      await visit('http://example.test/network.wml');
+      expect(presenter.getStrip().word).toBe('failed');
+      expect(bar.hidden).toBe(false);
+    };
+    const key = async (activeCardId: string) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(frame({ activeCardId }));
+      await click('#btn-down');
+    };
+    refs.baseUrlInput.value = 'http://raw.test/';
+    // What the engine refuses opens nothing, so the failure stands.
+    await fail();
+    host.engineLoadDeckContextFrame.mockRejectedValueOnce(new Error('Malformed XML: x'));
+    await click('#btn-load-context');
+    expect(presenter.getStrip()).toMatchObject({ word: 'failed', level: 'error' });
+    expect(bar.hidden).toBe(false);
+
+    for (const before of [async () => undefined, () => visit('http://example.test/other.wml')]) {
+      await before();
+      await fail();
+      await click('#btn-load-context');
+      expect(presenter.getStrip()).toEqual({
+        word: 'loaded',
+        text: WAVES_COPY.status.rawWmlLoaded,
+        level: 'routine'
+      });
+      expect(bar.hidden).toBe(true);
+      // The next keys on the Network route hear of no failure either.
+      for (const card of ['raw-two', 'raw-three']) {
+        await key(card);
+        expect(presenter.getStrip().word).toBe('loaded');
+        expect(bar.hidden).toBe(true);
+      }
+    }
+  });
+
   it('a route switch clears a gateway warning', async () => {
     const { presenter, controller } = await bundled();
     presenter.setStatus('event', 'gateway warning', 'notice', 'gateway-check');

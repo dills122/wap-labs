@@ -219,7 +219,7 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
 | [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters, and the Failure Policy deck, whose action always fails. Mix refusals, corrections, submissions and the wheel. Check that a refusal stays on the strip until the field is corrected, and no longer, that the refused field stays open on its card, and that a failed action stays until the next card or load. |
 | [recovery](e2e/bombadil/recovery.ts) | A deck whose action runs out of memory once and then succeeds without a message. Mix OK and Enter with other keys and the Library. Check that the error stays until the action succeeds, and goes then. |
-| [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
+| [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Paste WML over a failure. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
 | [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. Saves Night and Day, so that the panel is seen in both. |
 
 All the suites also check that every host surface on screen takes its background from the theme in
@@ -240,7 +240,8 @@ have separate tests. A run with no completed click, key press or typing fails. A
 run summarizes interactions, views and card IDs. For `waves` it also counts scrolls and the two
 steps of OK on a link that is off the display, for `refusals` the refused fields,
 for `recovery` the errors that the next OK took back, and for `navigation` the late results that the
-docked Tools panel showed. For those three it also counts the events that an error held back.
+docked Tools panel showed and the failures that pasted WML ended. For those three it also counts the
+events that an error held back.
 `waves` fails if it does not reach the first step in 25 seconds, `refusals` if no field is refused in
 20, and `recovery` if no failed action is run again in 20.
 

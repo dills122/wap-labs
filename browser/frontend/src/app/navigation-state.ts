@@ -176,6 +176,7 @@ export interface NavigationStateMachine {
   quarantineExternalIntent(intentUrl: string, requestPolicy?: FetchRequestPolicy): void;
   cancelPendingNavigation(): Promise<void> | undefined;
   recoverToCommittedState(): void;
+  noteDirectLoad(): void;
   getSessionState(): HostSessionState;
   getHistoryState(): HostHistoryState;
 }
@@ -391,6 +392,16 @@ export const createNavigationStateMachine = (
     }
     mergeSessionState({
       navigationStatus: hostSessionState.finalUrl ? 'loaded' : 'idle',
+      requestedUrl: committedRequestedUrl,
+      lastError: undefined
+    });
+  };
+
+  // A deck was loaded straight into the engine, such as pasted WML. It has no address of its own here, but it
+  // is the last load, so a failure before it is over.
+  const noteDirectLoad = (): void => {
+    mergeSessionState({
+      navigationStatus: 'loaded',
       requestedUrl: committedRequestedUrl,
       lastError: undefined
     });
@@ -1054,6 +1065,7 @@ export const createNavigationStateMachine = (
     quarantineExternalIntent,
     cancelPendingNavigation,
     recoverToCommittedState,
+    noteDirectLoad,
     getSessionState: () => hostSessionState,
     getHistoryState: () => hostHistory
   };

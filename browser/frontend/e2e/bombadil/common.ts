@@ -1,6 +1,6 @@
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
-import { deckIds } from './deck-press.ts';
+import { deckIds, loadRaw } from './deck-press.ts';
 import { EVENT, gatewayAnswered } from './event-texts.ts';
 
 // The only file here that says how the suites find the Waves host controls. The suites cannot import
@@ -38,7 +38,7 @@ export const ids = {
   connectNetwork: 'btn-connect-network',
   // The Source tab of the Tools panel, which opens a deck that no example holds.
   rawWml: 'wml-input',
-  loadRaw: 'btn-load-context',
+  loadRaw,
   ...deckIds,
   deckInput: 'viewport-text-input',
   recovery: 'navigation-recovery',
@@ -241,6 +241,11 @@ const finishCheck = registerCustomAction('finishGatewayCheck', async (_document,
   window.__WAVENAV_STORY_EVIDENCE__?.postStatus(gatewayAnswered('http://late.test/'))
 );
 export const lateEvent = actions(() => [finishCheck()]);
+
+// Wraps cards in a document, for a deck that no example holds.
+export const wml = (cards: string) => `<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>${cards}</wml>`;
 
 export const pressKeys = (...codes: number[]) =>
   actions(() => codes.map((code) => ({ PressKey: { code } })));

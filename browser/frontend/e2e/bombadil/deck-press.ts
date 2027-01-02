@@ -1,5 +1,6 @@
-// What an action sends to the deck. Like retired-names.ts, it imports nothing, so that the runner can read a
+// What an action does to the deck. Like retired-names.ts, it imports nothing, so that the runner can read a
 // trace with it, as the suites read the page. common.ts takes these ids from here.
+export const loadRaw = 'btn-load-context'; // Opens the pasted WML.
 export const deckIds = { deck: 'viewport', up: 'btn-up', ok: 'btn-enter', down: 'btn-down' };
 
 // A handset button, or its key if the deck had the focus before.

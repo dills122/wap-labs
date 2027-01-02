@@ -1,6 +1,16 @@
 import { always, next } from '@antithesishq/bombadil';
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
-import { buttonClicks, ids, lateEvent, pressKeys, selectors, shell, whenReady } from './common.ts';
+import {
+  buttonClicks,
+  ids,
+  lateEvent,
+  pressKeys,
+  selectors,
+  shell,
+  tabIdPrefix,
+  whenReady,
+  wml
+} from './common.ts';
 export * from './properties.ts';
 
 // Fill only fixture URLs. The browser then submits with Go or Enter.
@@ -34,6 +44,19 @@ const navigation = extract(({ window, document, lastAction }) => {
     toolsOpen: !!document.getElementById(ids.health)?.checkVisibility()
   };
 });
+
+// Pastes WML on the Source tab. The button that opens it is below the fold, and the next click can reach it then.
+// The second is no deck, so it opens nothing and the failure stands.
+const pasted = [
+  wml('<card id="pasted"><p><a href="#more">More</a></p></card><card id="more"><p>More</p></card>'),
+  '<html></html>'
+];
+const paste = registerCustomAction('paste', async (document, _window, text: string) => {
+  document.getElementById(`${tabIdPrefix}source`)!.click();
+  (document.getElementById(ids.rawWml) as HTMLTextAreaElement).value = text;
+  document.getElementById(ids.loadRaw)!.scrollIntoView({ block: 'center' });
+});
+const pastes = actions(() => pasted.map((text) => paste(text)));
 
 // Presses Health, and Save in Preferences before Health has an answer. Save says nothing on the strip. So what
 // Health comes to is late, a failure on the strip keeps its place, and the docked Tools panel has to show it.
@@ -83,6 +106,7 @@ export const submissionLoadsOrPreservesDeck = always(() => {
 const network = () => shell.current.mode === 'network';
 const enterAddress = () => network() && !navigation.current.staged;
 const recovering = () => enterAddress() && navigation.current.recovery;
+const withTools = () => recovering() && navigation.current.toolsOpen;
 export const explore = whenReady(
   weighted([
     [1, buttonClicks(ids.routeNetwork).when(() => !network())],
@@ -94,7 +118,10 @@ export const explore = whenReady(
     [4, buttonClicks(ids.library, ids.preferences, ids.help).when(recovering)],
     // Details opens the Tools panel. What these come to has to be seen although the failure stands.
     [3, buttonClicks(ids.health, ids.render, ids.snapshot).when(recovering)],
-    [1, actions(() => [lateHealth()]).when(() => recovering() && navigation.current.toolsOpen)],
+    [1, actions(() => [lateHealth()]).when(withTools)],
+    // Pasted WML is a load too, and ends the failure. Its button is seldom in reach, so then it is pressed.
+    [3, pastes.when(withTools)],
+    [8, buttonClicks(ids.loadRaw).when(recovering)],
     [1, lateEvent.when(recovering)],
     [3, pressKeys(27).when(() => recovering() && shell.current.focus === ids.address)]
   ])

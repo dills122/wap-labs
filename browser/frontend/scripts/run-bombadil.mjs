@@ -18,8 +18,9 @@ const reached = {
     `${refusals} refused fields, ${heldBack} events held back by an error`,
   recovery: ({ takenBack, heldBack }) =>
     `${takenBack} errors that the next OK took back, ${heldBack} events held back by one`,
-  navigation: ({ toolsResults, heldBack }) =>
-    `${toolsResults} late results in the docked Tools panel, ${heldBack} events held back by a failure`
+  navigation: ({ toolsResults, heldBack, pasted }) =>
+    `${toolsResults} late results in the docked Tools panel, ${heldBack} events held back by a failure, ` +
+    `${pasted} failures ended by pasted WML`
 };
 
 // The CLI can hit its time limit during startup and still exit successfully.

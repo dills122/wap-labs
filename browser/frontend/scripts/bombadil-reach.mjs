@@ -1,4 +1,4 @@
-import { deckPress } from '../e2e/bombadil/deck-press.ts';
+import { deckPress, loadRaw } from '../e2e/bombadil/deck-press.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from '../e2e/bombadil/error-texts.ts';
 import { EVENT } from '../e2e/bombadil/event-texts.ts';
 
@@ -12,10 +12,12 @@ export function createReach() {
     refusals: 0,
     takenBack: 0,
     toolsResults: 0,
-    heldBack: 0
+    heldBack: 0,
+    pasted: 0
   };
   let toolsResult = null;
   let posts = 0;
+  let bar = null;
   let before;
   let refused = false;
   let failed = false;
@@ -30,6 +32,9 @@ export function createReach() {
     const isNew = drawnStrip?.posts > posts;
     if (isNew && EVENT.test(posted) && rules?.text !== posted) counts.heldBack++;
     if (isNew) posts = drawnStrip.posts;
+    // Pasted WML that took the place of a failed load.
+    if (shell.click === loadRaw && bar !== null && !drawnStrip?.bar) counts.pasted++;
+    bar = drawnStrip?.bar ?? null;
     const wasRefused = refused;
     refused = FIELD_REFUSED.test(strip?.text ?? '');
     if (refused && !wasRefused) counts.refusals++;

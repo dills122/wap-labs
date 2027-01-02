@@ -9,7 +9,8 @@ import {
   pressKeys,
   shell,
   strip,
-  whenReady
+  whenReady,
+  wml
 } from './common.ts';
 import { deckPress } from './deck-press.ts';
 import { RUNTIME_FAILED } from './error-texts.ts';
@@ -19,12 +20,10 @@ export * from './properties.ts';
 // into 20 variables, which is more than the engine's 1 MB holds. That empties the variables, so the next OK
 // has nothing to copy. In the decks of the other suites a command either fails every time or says what it did.
 const copies = Array.from({ length: 20 }, (_, n) => `<setvar name="V${n}" value="$(F)"/>`).join('');
-const deck = `<?xml version="1.0"?>
-<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
-<wml>
+const deck = wml(`
 <card id="start"><do type="accept"><go href="#full"><setvar name="F" value="${'x'.repeat(60_000)}"/></go></do><p>Start</p></card>
 <card id="full"><do type="accept"><refresh>${copies}</refresh></do><p>Full</p></card>
-</wml>`;
+`);
 // The action does not take the deck as its value, because the log prints that each time.
 const openDeck = registerCustomAction('openMemoryDeck', async (document) => {
   (document.getElementById(ids.rawWml) as HTMLTextAreaElement).value = deck;

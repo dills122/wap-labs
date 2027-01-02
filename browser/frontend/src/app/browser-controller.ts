@@ -539,6 +539,11 @@ export class BrowserController {
     // stack regardless of which mode is active (see U3).
     this.localBackAvailable = false;
     this.updateBackButtonAvailability();
+    if (this.runMode === 'network') {
+      this.lastFailedNavigation = undefined;
+      this.navigation.noteDirectLoad();
+      this.presenter.clearNavigationPresentation();
+    }
     this.presenter.noteLoadStarted();
     this.presenter.patchSessionState({
       navigationStatus: 'loaded',

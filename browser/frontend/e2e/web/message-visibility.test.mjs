@@ -353,17 +353,35 @@ test('a deck that loaded is not followed by a warning about the address before i
   }
 });
 
-// Load Raw WML replaces the deck and the session's status, but leaves the failure bar of the last load.
-test('pasted WML that loads over a failed address: known gap', async (t) => {
+// The failure bar and the word are about the last load, and pasted WML is one.
+test('pasted WML that loads over a failed address', async (t) => {
   const { page, waves } = await openStory(t);
   assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
-  await openRaw(page, wml('<card id="raw"><p>Raw</p></card>'));
-  await shownOnce(page, STATUS_TEXT.rawLoaded);
-  await expect(waves.control('statusWord')).toHaveText('Loaded');
-  await notYet(
-    expect(waves.control('recovery')).toBeHidden({ timeout: 1000 }),
-    'the page does not say both Loaded and that the navigation failed'
+  await openRaw(
+    page,
+    wml('<card id="raw"><p><a href="#two">Two</a></p></card><card id="two"><p>Two</p></card>')
   );
+  await shownOnce(page, STATUS_TEXT.rawLoaded);
+  const loaded = async () => {
+    await idle(page);
+    await expect(waves.control('statusWord')).toHaveText('Loaded');
+    await expect(waves.control('recovery')).toBeHidden();
+  };
+  await loaded();
+  for (const key of ['down', 'ok', 'back']) {
+    await waves.control(key).click();
+    await loaded();
+  }
+});
+
+// Pasted WML that is no deck opens nothing, so the failure before it still stands.
+test('pasted WML that does not load over a failed address', async (t) => {
+  const { page, waves } = await openStory(t);
+  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+  await openRaw(page, '<html></html>');
+  await shownOnce(page, STATUS_TEXT.error);
+  await expect(waves.control('statusWord')).toHaveText('Failed');
+  await expect(waves.control('recovery')).toBeVisible();
 });
 
 test('the separate Tools window shows each result, in front of an older warning or error', async (t) => {
