@@ -90,6 +90,71 @@ test('a refused field stays an error while the deck is only scrolled or clicked 
   }
 });
 
+// OK on card `full` copies 60 kB into 20 variables, which is more than the engine's 1 MB holds.
+const exhaustsMemory = `<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+<card id="start"><do type="accept"><go href="#full"><setvar name="F" value="${'x'.repeat(60_000)}"/></go></do><p>Start</p></card>
+<card id="full"><do type="accept"><refresh>${Array.from({ length: 20 }, (_, n) => `<setvar name="V${n}" value="$(F)"/>`).join('')}</refresh></do><p>Full</p></card>
+</wml>`;
+test('a runtime failure stays until the next navigation', async (t) => {
+  const { page, waves, shows } = await openStrip(t);
+  const canvas = waves.control('deckCanvas');
+  const staysThroughInput = async (failed) => {
+    await shows(failed);
+    for (const input of [
+      () => waves.control('down').click(),
+      () => waves.control('up').click(),
+      async () => {
+        const { height } = await canvas.boundingBox();
+        await canvas.click({ position: { x: 8, y: height - 8 } });
+      },
+      async () => {
+        await canvas.hover();
+        await page.mouse.wheel(0, 40);
+      }
+    ]) {
+      await input();
+      await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+      // The engine has already stopped reporting the failure.
+      await expect
+        .poll(async () => (await waves.evidence()).snapshot.lastRuntimeFailureCode)
+        .toBeUndefined();
+      await shows(failed);
+    }
+  };
+  const on = (card) =>
+    expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
+
+  await page.evaluate((wml) => {
+    document.querySelector('#wml-input').value = wml;
+    document.querySelector('#btn-load-context').click();
+  }, exhaustsMemory);
+  await on('start');
+  await waves.control('ok').click();
+  await on('full');
+  await waves.control('ok').click();
+  await staysThroughInput({
+    text: 'Error: Browser memory was exhausted. The page context was reset.',
+    level: 'error'
+  });
+  // A load is a navigation.
+  await waves.openExample('wml306PolicyRecovery');
+  await shows({ level: 'routine' });
+
+  await waves.control('ok').click();
+  await on('failure');
+  await waves.control('ok').click();
+  await staysThroughInput({
+    text: 'Error: The requested page action could not be completed.',
+    level: 'error'
+  });
+  // So is another card.
+  await waves.control('back').click();
+  await on('home');
+  await shows({ level: 'routine' });
+});
+
 test('correcting a field leaves an unrelated error alone', async (t) => {
   const story = await openStrip(t);
   const { page, waves, shows } = story;

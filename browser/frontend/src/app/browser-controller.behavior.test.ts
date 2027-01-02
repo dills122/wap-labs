@@ -2595,6 +2595,41 @@ describe('status strip', () => {
     expect(presenter.getStrip().text).toBe('');
   });
 
+  it('a runtime failure outlives keys, clicks and scrolls, until the next load', async () => {
+    const { refs, presenter, host, click, press } = await bundled();
+    host.engineHandleInputFrame.mockResolvedValueOnce(
+      onDeck({ lastRuntimeFailureCode: 'WML_CONTEXT_RESET' })
+    );
+    await click('#btn-enter');
+    const failed = {
+      word: 'loaded',
+      text: WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset),
+      level: 'error'
+    };
+    expect(presenter.getStrip()).toEqual(failed);
+    // The engine reports a failure once. The next calls come back without it.
+    host.engineHandleInputFrame.mockResolvedValue(onDeck());
+    const canvas = refs.viewportEl.querySelector('canvas')!;
+    // jsdom lays nothing out, so say where on the display the click lands.
+    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y: 0 });
+    for (const input of [
+      () => click('#btn-down'),
+      () => press('ArrowUp'),
+      () => click('#btn-enter'),
+      () => canvas.click(),
+      () => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true }))
+    ]) {
+      const calls = host.engineHandleInputFrame.mock.calls.length;
+      await input();
+      await flushAsyncWork();
+      expect(host.engineHandleInputFrame.mock.calls.length).toBe(calls + 1);
+      expect(presenter.getStrip()).toEqual(failed);
+    }
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    expect(presenter.getStrip().level).toBe('routine');
+  });
+
   it('a refused character stops being an error once the field is typed in', async () => {
     const { presenter, host, press, edit, openField, type } = await bundled();
     await openField();

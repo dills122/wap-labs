@@ -57,28 +57,22 @@ export const stripView = ({ bootPhase, navigation, message }: StripState): Strip
   };
 };
 
-// The source of every message about a refused field, whichever key, click, or softkey was refused. It
-// stands until the field is edited or left (fieldEditedOrLeft).
+// The source of every message about a refused field, whichever key, click, or softkey was refused.
 export const FIELD_REJECTION = 'field-rejection';
 
-// The engine returns this text, without a frame, when it refuses an empty value, which has no failure
-// code yet (BENCH_DELIVERY_PLAN.md, engine item 5).
+// The engine returns this text, without a frame, when it refuses an empty value. Engine lane item 5 in
+// docs/waves/BENCH_DELIVERY_PLAN.md gives that refusal a failure code. Remove this match when it lands.
 export const isFieldRejection = (message: string): boolean =>
   /^Input '.*' rejected: /.test(message);
+
+export const runtimeFailureSource = (code: string | undefined): string =>
+  code === 'WML_INPUT_FORMAT_REJECTED' ? FIELD_REJECTION : 'runtime-failure';
 
 type FocusedField = Pick<
   EngineRuntimeSnapshot,
   'focusedLinkIndex' | 'focusedInputEditName' | 'focusedInputEditValue'
 >;
-
-// A refused character has a failure code and leaves its field open. The engine keeps a code for one call
-// only, so the next key, click, or scroll drops it, even if the field is still refused.
-export const runtimeFailureSource = (
-  snapshot: Pick<EngineRuntimeSnapshot, 'lastRuntimeFailureCode' | 'focusedInputEditName'>
-): string =>
-  snapshot.lastRuntimeFailureCode === 'WML_INPUT_FORMAT_REJECTED' && snapshot.focusedInputEditName
-    ? FIELD_REJECTION
-    : 'runtime-failure';
+type FrameFacts = FocusedField & Pick<EngineRuntimeSnapshot, 'activeCardId' | 'baseUrl'>;
 
 // Whether the user edited the refused field, cancelled the edit, or moved off it between two frames. A
 // refusal of an empty value sends no frame, and it can open the field: a later frame then shows it open
@@ -87,3 +81,16 @@ export const fieldEditedOrLeft = (previous: FocusedField, next: FocusedField): b
   previous.focusedLinkIndex !== next.focusedLinkIndex ||
   (previous.focusedInputEditValue ?? '') !== (next.focusedInputEditValue ?? '') ||
   (!!previous.focusedInputEditName && !next.focusedInputEditName);
+
+// What is left of the message when a frame arrives. Another card clears any message, and a field that was
+// edited or left clears its refusal. That the engine has stopped reporting a failure clears nothing: it
+// reports one only until its next call, so any key, click, or scroll ends the report.
+export const messageAfterFrame = (
+  current: StripMessage | null,
+  previous: FrameFacts | null,
+  next: FrameFacts
+): StripMessage | null => {
+  if (!previous) return current;
+  if (previous.activeCardId !== next.activeCardId || previous.baseUrl !== next.baseUrl) return null;
+  return fieldEditedOrLeft(previous, next) ? clearStripMessage(current, FIELD_REJECTION) : current;
+};

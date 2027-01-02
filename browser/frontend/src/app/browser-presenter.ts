@@ -43,8 +43,7 @@ import type { NavigationFailureContext, NavigationPhaseContext } from './navigat
 import { syncContextHeader } from './host-view';
 import {
   clearStripMessage,
-  FIELD_REJECTION,
-  fieldEditedOrLeft,
+  messageAfterFrame,
   nextStripNavigation,
   postStripMessage,
   runtimeFailureSource,
@@ -652,7 +651,8 @@ export class BrowserPresenter {
   }
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
-    this.clearOutdatedStatus(this.latestSnapshot, snapshot);
+    const message = messageAfterFrame(this.strip.message, this.latestSnapshot, snapshot);
+    this.strip = { ...this.strip, message };
     if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
       const title = activeDeckTitle(snapshot.baseUrl);
       this.refs.activeDeckTitleEl.dataset.deckTitle = title;
@@ -664,19 +664,6 @@ export class BrowserPresenter {
     this.announceRuntimeFailure(snapshot);
     this.announceScriptDialogRequests(snapshot.lastScriptDialogRequests);
     this.announceScriptExecutionFailure(snapshot);
-  }
-
-  private clearOutdatedStatus(
-    previous: EngineRuntimeSnapshot | null,
-    next: EngineRuntimeSnapshot
-  ): void {
-    if (!next.lastRuntimeFailureCode) this.clearStatus('runtime-failure');
-    if (!previous) return;
-    if (previous.activeCardId !== next.activeCardId || previous.baseUrl !== next.baseUrl) {
-      this.clearStatus();
-    } else if (fieldEditedOrLeft(previous, next)) {
-      this.clearStatus(FIELD_REJECTION);
-    }
   }
 
   private announceRuntimeFailure(snapshot: EngineRuntimeSnapshot): void {
@@ -691,7 +678,7 @@ export class BrowserPresenter {
     this.announcedRuntimeFailureCode = code;
     const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (message) {
-      this.setStatus(WAVES_COPY.status.error(message), 'error', runtimeFailureSource(snapshot));
+      this.setStatus(WAVES_COPY.status.error(message), 'error', runtimeFailureSource(code));
       this.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
     }
   }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearStripMessage,
+  FIELD_REJECTION,
   fieldEditedOrLeft,
   isFieldRejection,
+  messageAfterFrame,
   nextStripNavigation,
   postStripMessage,
   runtimeFailureSource,
@@ -77,13 +79,11 @@ describe('strip rules', () => {
     expect(isFieldRejection(message)).toBe(refused);
   });
   it.each([
-    ['WML_INPUT_FORMAT_REJECTED', 'username', 'field-rejection'],
-    ['WML_INPUT_FORMAT_REJECTED', undefined, 'runtime-failure'],
-    ['WML_TASK_FAILED', 'username', 'runtime-failure']
-  ])('a failure %s with %s open comes from %s', (code, name, source) => {
-    expect(runtimeFailureSource({ lastRuntimeFailureCode: code, focusedInputEditName: name })).toBe(
-      source
-    );
+    ['WML_INPUT_FORMAT_REJECTED', 'field-rejection'],
+    ['WML_TASK_FAILED', 'runtime-failure'],
+    ['WML_CONTEXT_RESET', 'runtime-failure']
+  ])('a failure %s comes from %s', (code, source) => {
+    expect(runtimeFailureSource(code)).toBe(source);
   });
   const open = (focusedInputEditValue: string) => ({
     focusedLinkIndex: 0,
@@ -105,183 +105,274 @@ describe('strip rules', () => {
   });
 });
 
-// Every sequence of operations is run through the rules, and the facts below are checked after each
-// step. They are written from the design, not from the code: the test keeps its own record of what was
-// posted, what was cleared, and whether a load has started since the last stop.
-type Operation =
-  | { post: StripLevel; source?: string }
-  | { clear: string | null }
-  | { navigation: NavigationStatus }
-  | { boot: BootPhase };
-
-const LENGTH = 5; // about 1.5 million sequences
+// Runs every sequence of up to `length` operations through the rules, and returns how many there were.
+// Shorter sequences come first and only the last step is checked, so the first failure is a shortest one.
+const explore = <World, Operation>(
+  length: number,
+  operations: readonly Operation[],
+  start: World,
+  apply: (world: World, operation: Operation, text: string) => World,
+  brokenFact: (before: World, operation: Operation, text: string, after: World) => string | null
+): number => {
+  let sequences = 0;
+  const path: Operation[] = [];
+  const visit = (world: World, remaining: number): void => {
+    for (const operation of operations) {
+      path.push(operation);
+      const text = `message ${path.length}`;
+      const after = apply(world, operation, text);
+      if (remaining > 1) {
+        visit(after, remaining - 1);
+      } else {
+        sequences += 1;
+        const fact = brokenFact(world, operation, text, after);
+        if (fact) {
+          const steps = path.map((step) => JSON.stringify(step)).join(', ');
+          throw new Error(`broken after ${path.length} steps: ${fact}\n  ${steps}`);
+        }
+      }
+      path.pop();
+    }
+  };
+  for (let steps = 1; steps <= length; steps += 1) visit(start, steps);
+  return sequences;
+};
+const countOf = (operations: readonly unknown[], length: number): number =>
+  Array.from({ length }, (_, n) => operations.length ** (n + 1)).reduce((sum, n) => sum + n, 0);
+const LENGTH = 5;
 const RANK = { routine: 0, notice: 1, error: 2 };
-const WORDS = ['starting', 'ready', 'loading', 'loaded', 'stopped', 'failed'];
-const OPERATIONS: readonly Operation[] = [
-  ...(['routine', 'notice', 'error'] as const).flatMap((post): Operation[] => [
-    { post },
-    { post, source: 'a' }
-  ]),
-  { clear: null },
-  { clear: 'a' },
-  { clear: 'b' },
-  ...(['idle', 'loading', 'loaded', 'error'] as const).map((navigation) => ({ navigation })),
-  ...(['booting', 'shell-ready', 'engine-ready', 'deck-ready'] as const).map((boot) => ({ boot }))
-];
 
-interface World {
-  state: StripState;
-  status: NavigationStatus;
-}
-interface History {
-  // Posted and not cleared since, whether or not the strip showed them.
-  live: readonly StripMessage[];
-  stopped: boolean;
-}
-
-const apply = ({ state, status }: World, operation: Operation, text: string): World => {
-  if ('post' in operation) {
-    const next = { text, level: operation.post, source: operation.source };
-    return { state: { ...state, message: postStripMessage(state.message, next) }, status };
-  }
-  if ('clear' in operation) {
-    const message = clearStripMessage(state.message, operation.clear ?? undefined);
-    return { state: { ...state, message }, status };
-  }
-  if ('navigation' in operation) {
-    const next = operation.navigation;
-    const navigation = nextStripNavigation(state.navigation, status, next);
-    return { state: { ...state, navigation }, status: next };
-  }
-  return { state: { ...state, bootPhase: operation.boot }, status };
-};
-
-const record = (
-  history: History,
-  operation: Operation,
-  text: string,
-  status: NavigationStatus
-): History => {
-  if ('post' in operation) {
-    const posted = { text, level: operation.post, source: operation.source };
-    return { ...history, live: [...history.live, posted] };
-  }
-  if ('clear' in operation) {
-    const { clear } = operation;
-    return {
-      ...history,
-      live: clear === null ? [] : history.live.filter((message) => message.source !== clear)
-    };
-  }
-  if ('navigation' in operation) {
-    if (operation.navigation === 'loading') return { ...history, stopped: false };
-    if (operation.navigation === 'idle' && status === 'loading') {
-      return { ...history, stopped: true };
-    }
-  }
-  return history;
-};
-
-// Names the first fact that a step breaks.
-const brokenFact = (
-  before: World,
-  operation: Operation,
-  text: string,
-  after: World,
-  history: History
-): string | null => {
-  const shown = before.state.message;
-  const { message, navigation, bootPhase } = after.state;
-  const view = stripView(after.state);
-  const starting = bootPhase === 'booting' || bootPhase === 'shell-ready';
-  if (message && !history.live.some((posted) => posted.text === message.text)) {
-    return 'the shown message was posted and not cleared';
-  }
-  if (!WORDS.includes(view.word)) return 'the word is one of six';
-  if (view.word !== stripView({ ...after.state, message: null }).word) {
-    return 'the word does not depend on the message';
-  }
-  if (view.text !== (message?.text ?? '') || view.level !== (message?.level ?? 'routine')) {
-    return 'the view says what the message says';
-  }
-  if (starting !== (view.word === 'starting'))
-    return 'the word is Starting until the engine is ready';
-  if (history.stopped && navigation !== 'stopped') {
-    return 'a stopped load reads as stopped until another load starts';
-  }
-  if ((after.status === 'loading') !== (navigation === 'loading')) {
-    return 'the strip is loading exactly while a load is in flight';
-  }
-  if (navigation === 'failed' && after.status !== 'error') return 'Failed needs a failure';
-  if (navigation === 'loaded' && after.status !== 'loaded') return 'Loaded needs a loaded deck';
-  if ('post' in operation) {
-    if (!message) return 'a post leaves a message';
-    if (shown && RANK[message.level] < RANK[shown.level]) return 'a post never lowers the level';
-    const outranked = shown !== null && RANK[operation.post] < RANK[shown.level];
-    if (!outranked && message.text !== text) return 'the same or a higher level always shows';
-    if (outranked && message !== shown) return 'a lower level changes nothing';
-  } else if ('clear' in operation) {
-    if (operation.clear === null && message) return 'a clear with no source leaves no message';
-    if (operation.clear !== null && shown?.source === operation.clear && message) {
-      return 'a clear with the matching source leaves no message';
-    }
-    if (operation.clear !== null && shown?.source !== operation.clear && message !== shown) {
-      return 'a clear with another source changes nothing';
-    }
-  } else if (message !== shown) {
-    return 'only a post or a clear changes the message';
-  }
-  return null;
-};
-
-const same = (a: World, b: World): boolean =>
-  a.status === b.status &&
-  a.state.bootPhase === b.state.bootPhase &&
-  a.state.navigation === b.state.navigation &&
-  a.state.message?.text === b.state.message?.text &&
-  a.state.message?.level === b.state.message?.level &&
-  a.state.message?.source === b.state.message?.source;
-
+// The facts below are checked after each step. They are written from the design, not from the code: the
+// test keeps its own record of what was posted, what was cleared, and whether a load has started since
+// the last stop.
 describe('strip state machine', () => {
+  type Operation =
+    | { post: StripLevel; source?: string }
+    | { clear: string | null }
+    | { navigation: NavigationStatus }
+    | { boot: BootPhase };
+  const WORDS = ['starting', 'ready', 'loading', 'loaded', 'stopped', 'failed'];
+  const OPERATIONS: readonly Operation[] = [
+    ...(['routine', 'notice', 'error'] as const).flatMap((post): Operation[] => [
+      { post },
+      { post, source: 'a' }
+    ]),
+    { clear: null },
+    { clear: 'a' },
+    { clear: 'b' },
+    ...(['idle', 'loading', 'loaded', 'error'] as const).map((navigation) => ({ navigation })),
+    ...(['booting', 'shell-ready', 'engine-ready', 'deck-ready'] as const).map((boot) => ({ boot }))
+  ];
+  interface World {
+    state: StripState;
+    status: NavigationStatus;
+    // Posted and not cleared since, whether or not the strip showed them.
+    live: readonly StripMessage[];
+    stopped: boolean;
+  }
   const start: World = {
     state: { bootPhase: 'booting', navigation: 'none', message: null },
-    status: 'idle'
+    status: 'idle',
+    live: [],
+    stopped: false
+  };
+
+  const apply = (world: World, operation: Operation, text: string): World => {
+    const { state, status, live } = world;
+    if ('post' in operation) {
+      const next = { text, level: operation.post, source: operation.source };
+      const message = postStripMessage(state.message, next);
+      return { ...world, state: { ...state, message }, live: [...live, next] };
+    }
+    if ('clear' in operation) {
+      const { clear } = operation;
+      return {
+        ...world,
+        state: { ...state, message: clearStripMessage(state.message, clear ?? undefined) },
+        live: clear === null ? [] : live.filter((message) => message.source !== clear)
+      };
+    }
+    if ('navigation' in operation) {
+      const next = operation.navigation;
+      const stops = next === 'idle' && status === 'loading';
+      return {
+        ...world,
+        state: { ...state, navigation: nextStripNavigation(state.navigation, status, next) },
+        status: next,
+        stopped: next !== 'loading' && (world.stopped || stops)
+      };
+    }
+    return { ...world, state: { ...state, bootPhase: operation.boot } };
+  };
+
+  const same = (a: World, b: World): boolean =>
+    a.status === b.status &&
+    a.state.bootPhase === b.state.bootPhase &&
+    a.state.navigation === b.state.navigation &&
+    a.state.message?.text === b.state.message?.text &&
+    a.state.message?.level === b.state.message?.level &&
+    a.state.message?.source === b.state.message?.source;
+
+  const brokenFact = (
+    before: World,
+    operation: Operation,
+    text: string,
+    after: World
+  ): string | null => {
+    const shown = before.state.message;
+    const { message, navigation, bootPhase } = after.state;
+    const view = stripView(after.state);
+    const starting = bootPhase === 'booting' || bootPhase === 'shell-ready';
+    if (message && !after.live.some((posted) => posted.text === message.text)) {
+      return 'the shown message was posted and not cleared';
+    }
+    if (!WORDS.includes(view.word)) return 'the word is one of six';
+    if (view.word !== stripView({ ...after.state, message: null }).word) {
+      return 'the word does not depend on the message';
+    }
+    if (view.text !== (message?.text ?? '') || view.level !== (message?.level ?? 'routine')) {
+      return 'the view says what the message says';
+    }
+    if (starting !== (view.word === 'starting')) {
+      return 'the word is Starting until the engine is ready';
+    }
+    if (after.stopped && navigation !== 'stopped') {
+      return 'a stopped load reads as stopped until another load starts';
+    }
+    if ((after.status === 'loading') !== (navigation === 'loading')) {
+      return 'the strip is loading exactly while a load is in flight';
+    }
+    if (navigation === 'failed' && after.status !== 'error') return 'Failed needs a failure';
+    if (navigation === 'loaded' && after.status !== 'loaded') return 'Loaded needs a loaded deck';
+    if ('post' in operation) {
+      if (!message) return 'a post leaves a message';
+      if (shown && RANK[message.level] < RANK[shown.level]) return 'a post never lowers the level';
+      const outranked = shown !== null && RANK[operation.post] < RANK[shown.level];
+      if (!outranked && message.text !== text) return 'the same or a higher level always shows';
+      if (outranked && message !== shown) return 'a lower level changes nothing';
+    } else if ('clear' in operation) {
+      if (operation.clear === null && message) return 'a clear with no source leaves no message';
+      if (operation.clear !== null && shown?.source === operation.clear && message) {
+        return 'a clear with the matching source leaves no message';
+      }
+      if (operation.clear !== null && shown?.source !== operation.clear && message !== shown) {
+        return 'a clear with another source changes nothing';
+      }
+    } else if (message !== shown) {
+      return 'only a post or a clear changes the message';
+    }
+    return same(after, apply(before, operation, text)) ? null : 'a step has one outcome';
   };
 
   it(`keeps its promises through every sequence of up to ${LENGTH} operations`, () => {
     const seen = new Set<string>();
-    let sequences = 0;
-    const path: Operation[] = [];
-    const fail = (fact: string): never => {
-      const steps = path.map((operation) => JSON.stringify(operation)).join(', ');
-      throw new Error(`broken after ${path.length} steps: ${fact}\n  ${steps}`);
-    };
-    // Only the last step is checked, because the shorter sequences were checked before. So the first
-    // failure reported is also a shortest one.
-    const explore = (world: World, history: History, remaining: number): void => {
-      for (const operation of OPERATIONS) {
-        path.push(operation);
-        const text = `message ${path.length}`;
-        const after = apply(world, operation, text);
-        const next = record(history, operation, text, world.status);
-        if (remaining > 1) {
-          explore(after, next, remaining - 1);
-        } else {
-          sequences += 1;
-          const fact = brokenFact(world, operation, text, after, next);
-          if (fact) fail(fact);
-          if (!same(after, apply(world, operation, text))) fail('a step has one outcome');
-          const { word, level } = stripView(after.state);
-          seen.add(word).add(level);
-        }
-        path.pop();
+    const sequences = explore(
+      LENGTH,
+      OPERATIONS,
+      start,
+      apply,
+      (before, operation, text, after) => {
+        const { word, level } = stripView(after.state);
+        seen.add(word).add(level);
+        return brokenFact(before, operation, text, after);
       }
-    };
-    for (let length = 1; length <= LENGTH; length += 1) {
-      explore(start, { live: [], stopped: false }, length);
-    }
-    expect(sequences).toBe([1, 2, 3, 4, 5].reduce((sum, n) => sum + OPERATIONS.length ** n, 0));
+    );
+    expect(sequences).toBe(countOf(OPERATIONS, LENGTH));
     // The facts would hold for a strip that never changed. Every word and level was reached.
     expect([...seen].sort()).toEqual([...WORDS, 'error', 'notice', 'routine'].sort());
+  });
+});
+
+// The design gives an error four ways to leave, and no others: a navigation, a message of the same or a
+// higher level, the command that left it running again, and, for a refused field, a change to the field.
+describe('messages and engine frames', () => {
+  type Operation =
+    | { post: StripLevel; source?: string }
+    | { clear: string | null }
+    // `nothing` is a key, a click or a scroll that the user notices nothing of.
+    | { frame: 'nothing' | 'edit' | 'move' | 'card' };
+  const OPERATIONS: readonly Operation[] = [
+    { post: 'routine' },
+    { post: 'notice', source: 'script' },
+    { post: 'error' },
+    { post: 'error', source: 'runtime-failure' },
+    { post: 'error', source: FIELD_REJECTION },
+    { post: 'error', source: 'activate' },
+    { clear: 'activate' },
+    { clear: null },
+    { frame: 'nothing' },
+    { frame: 'edit' },
+    { frame: 'move' },
+    { frame: 'card' }
+  ];
+  const first = {
+    activeCardId: 'card 0',
+    baseUrl: 'http://a.test/',
+    focusedLinkIndex: 0,
+    focusedInputEditName: 'name' as string | undefined,
+    focusedInputEditValue: '' as string | undefined,
+    lastRuntimeFailureCode: undefined as string | undefined
+  };
+  interface World {
+    message: StripMessage | null;
+    frame: typeof first;
+  }
+
+  const apply = ({ message, frame }: World, operation: Operation, text: string): World => {
+    if ('post' in operation) {
+      const { post, source } = operation;
+      const failed = source === 'runtime-failure';
+      return {
+        message: postStripMessage(message, { text, level: post, source }),
+        // The engine reports a failure in one frame only.
+        frame: failed ? { ...frame, lastRuntimeFailureCode: 'WML_CONTEXT_RESET' } : frame
+      };
+    }
+    if ('clear' in operation) {
+      return { message: clearStripMessage(message, operation.clear ?? undefined), frame };
+    }
+    const next = { ...frame, lastRuntimeFailureCode: undefined };
+    if (operation.frame === 'edit') {
+      next.focusedInputEditName = 'name';
+      next.focusedInputEditValue = `${frame.focusedInputEditValue ?? ''}x`;
+    } else if (operation.frame !== 'nothing') {
+      next.focusedInputEditName = undefined;
+      next.focusedInputEditValue = undefined;
+      if (operation.frame === 'move') next.focusedLinkIndex += 1;
+      else next.activeCardId += '+';
+    }
+    return { message: messageAfterFrame(message, frame, next), frame: next };
+  };
+
+  const brokenFact = (before: World, operation: Operation, text: string, after: World) => {
+    const shown = before.message;
+    const { message } = after;
+    if ('frame' in operation) {
+      if (message && message !== shown) return 'a frame posts nothing';
+      if (operation.frame === 'card') return message ? 'another card clears any message' : null;
+      const corrected = shown?.source === FIELD_REJECTION && operation.frame !== 'nothing';
+      if (corrected) return message ? 'a corrected field is not an error' : null;
+      return message === shown ? null : 'a frame on the same card keeps the message';
+    }
+    if (shown?.level !== 'error' || message === shown) return null;
+    const ranBefore = 'clear' in operation && [null, shown.source].includes(operation.clear);
+    const replaced = 'post' in operation && operation.post === 'error' && message?.text === text;
+    return ranBefore || replaced ? null : 'an error stays until it is dealt with';
+  };
+
+  it(`keeps an error until it is dealt with, in every sequence of up to ${LENGTH}`, () => {
+    const sequences = explore(
+      LENGTH,
+      OPERATIONS,
+      { message: null, frame: first },
+      apply,
+      brokenFact
+    );
+    expect(sequences).toBe(countOf(OPERATIONS, LENGTH));
+  });
+  it('clears nothing at the first frame, and any message at another deck', () => {
+    const message = { text: 'x', level: 'notice' } as const;
+    expect(messageAfterFrame(message, null, first)).toBe(message);
+    expect(messageAfterFrame(message, first, { ...first, baseUrl: 'http://b.test/' })).toBeNull();
   });
 });

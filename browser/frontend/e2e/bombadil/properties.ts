@@ -1,6 +1,7 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
 import { ids, selectors, shell } from './common.ts';
+import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
 import { RETIRED } from './retired-names.ts';
 export * from '@antithesishq/bombadil/browser/defaults/properties';
@@ -139,22 +140,19 @@ const strip = extract(({ document, window }) => {
     failure: shown(ids.recovery)
       ? (document.querySelector(selectors.failureRequest)?.textContent ?? '')
       : null,
-    // The deck load, card and item that the user is on.
-    place: [
-      evidence?.session.runMode,
-      snapshot?.browserContextEpoch,
-      snapshot?.activeCardId,
-      snapshot?.focusedLinkIndex
-    ].join(' '),
+    // The deck load and card that the user is on, and the item on it that has the focus.
+    card: [evidence?.session.runMode, snapshot?.browserContextEpoch, snapshot?.activeCardId].join(
+      ' '
+    ),
+    item: snapshot?.focusedLinkIndex ?? null,
     draft: snapshot?.focusedInputEditValue ?? '',
     editing: !!snapshot?.focusedInputEditName
   };
 });
-const isRefusal = (text: string) =>
-  /^Error: (?:Input '.*' rejected: |(?:.*: )?Characters not allowed in this field\.$)/.test(text);
 type Strip = typeof strip.current;
 const fieldChanged = (before: Strip, after: Strip) =>
-  before.place !== after.place ||
+  before.card !== after.card ||
+  before.item !== after.item ||
   before.draft !== after.draft ||
   (before.editing && !after.editing);
 
@@ -175,23 +173,27 @@ export const stripWordMatchesNavigation = always(() => {
     (!stoppable || word === 'loading')
   );
 });
-// An error holds the strip while its reason stands: the field is still refused, or the failure bar still
-// shows the same request over the same card. Only another error may take its place.
+// An error holds the strip while its reason stands, and only another error may take its place. A refused
+// field stays refused until it changes. A failed action stays on its card, though the engine reports it
+// once and has dropped it by the next key or scroll. A failed load stays while the failure bar shows it.
 export const errorOutlivesRoutineMessages = always(() => {
   const before = strip.current;
-  const refused = isRefusal(before.text);
-  if (!before.isError || (!refused && before.failure === null)) return true;
+  const refused = FIELD_REFUSED.test(before.text);
+  const failed = RUNTIME_FAILED.test(before.text);
+  if (!before.isError || !(refused || failed || before.failure !== null)) return true;
   return next(() => {
     const after = strip.current;
     const over = refused
       ? fieldChanged(before, after)
-      : before.failure !== after.failure || before.place !== after.place;
+      : before.card !== after.card || (!failed && before.failure !== after.failure);
     return over || after.isError;
   });
 });
 // Once the refused field is edited or left, the strip stops saying that it is refused.
 export const correctedFieldIsNotAnError = always(() => {
   const before = strip.current;
-  if (!isRefusal(before.text)) return true;
-  return next(() => !fieldChanged(before, strip.current) || !isRefusal(strip.current.text));
+  if (!FIELD_REFUSED.test(before.text)) return true;
+  return next(
+    () => !fieldChanged(before, strip.current) || !FIELD_REFUSED.test(strip.current.text)
+  );
 });

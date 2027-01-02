@@ -215,7 +215,7 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | --- | --- |
 | [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. The main window's theme changes only on Save or Reset, and Preferences opens on the theme in use. Also turns high contrast on and off. |
 | [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
-| [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters. Mix refusals, corrections and submissions. Check that a refusal stays on the strip until the field is corrected, and no longer. |
+| [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters, and the Failure Policy deck, whose action always fails. Mix refusals, corrections, submissions and the wheel. Check that a refusal stays on the strip until the field is corrected, and no longer, and that a failed action stays until the next card or load. |
 | [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
 | [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
 

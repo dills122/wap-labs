@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
+import { FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
 import { RETIRED } from '../../e2e/bombadil/retired-names';
-import { WAVES_COPY } from './waves-copy';
+import { isFieldRejection } from './strip/strip-state';
+import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
 
 const collectCopy = (catalog: object, skip: readonly string[] = []): string[] =>
   Object.entries(catalog)
@@ -32,6 +35,28 @@ describe('Waves copy', () => {
       status.keyboardBackNone
     ]) {
       expect(outcome).not.toMatch(KEY_ECHO);
+    }
+  });
+  it('has the refusals and failures that the strip and the Bombadil suites look for', () => {
+    // The engine gives the refusal of an empty value no code, so the host goes by these words.
+    const text = engineSource.match(/format!\("(Input '\{\}' rejected: \{reason\})"/)?.[1];
+    const reason = engineSource.match(/InputRejection::Empty => "([^"]+)"/)?.[1];
+    const empty = text?.replace('{}', 'username').replace('{reason}', reason ?? '') ?? '';
+    expect(empty).toBe("Input 'username' rejected: empty value is not allowed");
+    expect(isFieldRejection(empty)).toBe(true);
+
+    const shown = (message: string | undefined) => WAVES_COPY.status.error(message ?? '');
+    for (const refusal of [
+      empty,
+      runtimeFailureCopy('WML_INPUT_FORMAT_REJECTED', 'username'),
+      runtimeFailureCopy('WML_INPUT_FORMAT_REJECTED')
+    ]) {
+      expect(shown(refusal)).toMatch(FIELD_REFUSED);
+      expect(shown(refusal)).not.toMatch(RUNTIME_FAILED);
+    }
+    for (const code of ['WML_TASK_FAILED', 'WML_CONTEXT_RESET']) {
+      expect(shown(runtimeFailureCopy(code))).toMatch(RUNTIME_FAILED);
+      expect(shown(runtimeFailureCopy(code))).not.toMatch(FIELD_REFUSED);
     }
   });
   it('uses the Bench names', () => {

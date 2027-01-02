@@ -1199,7 +1199,7 @@ export class BrowserController {
       this.presenter.setStatus(
         WAVES_COPY.status.error(runtimeFailureMessage),
         'error',
-        runtimeFailureSource(snapshot)
+        runtimeFailureSource(snapshot.lastRuntimeFailureCode)
       );
     }
     if (snapshot.externalNavigationIntent) {

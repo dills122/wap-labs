@@ -1034,11 +1034,17 @@ describe('BrowserPresenter status strip', () => {
     presenter.setSnapshot(snapshot({ activeCardId: 'home', baseUrl: 'http://b.test/' }));
     expect(presenter.getStrip().text).toBe('');
   });
-  it('drops a field error once the engine stops reporting it', () => {
-    // Review Focus 2
-    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED' }));
-    expect(presenter.getStrip().level).toBe('error');
-    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: undefined }));
+  it('keeps a runtime failure after the engine stops reporting it, until the card changes', () => {
+    const reset = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeContextReset);
+    presenter.setSnapshot(
+      snapshot({ activeCardId: 'full', lastRuntimeFailureCode: 'WML_CONTEXT_RESET' })
+    );
+    const failed = { text: reset, level: 'error' };
+    expect(presenter.getStrip()).toMatchObject(failed);
+    presenter.setSnapshot(snapshot({ activeCardId: 'full' }));
+    presenter.setSnapshot(snapshot({ activeCardId: 'full', focusedLinkIndex: 1 }));
+    expect(presenter.getStrip()).toMatchObject(failed);
+    presenter.setSnapshot(snapshot({ activeCardId: 'next' }));
     expect(presenter.getStrip().text).toBe('');
   });
   it('drops an empty-field refusal when the field is edited or left, and not before', () => {
@@ -1086,6 +1092,23 @@ describe('BrowserPresenter status strip', () => {
     const trap = WAVES_COPY.status.scriptExecutionFailed('script error', 'vm: test trap');
     expect(presenter.getStrip()).toMatchObject({ text: trap, level: 'error' });
     expect(refs.liveAnnouncerEl.textContent).toBe(trap);
+  });
+  it('keeps a script error until the card changes, whichever script then succeeds', () => {
+    const on = (activeCardId: string, ok: boolean) =>
+      presenter.setSnapshot(
+        snapshot({
+          activeCardId,
+          lastScriptExecutionOk: ok,
+          ...(ok ? {} : { lastScriptExecutionTrap: 'loader: script unit not registered (a.wmlsc)' })
+        })
+      );
+    on('a', false);
+    const failed = presenter.getStrip();
+    expect(failed.level).toBe('error');
+    on('a', true); // Another script, as far as the engine tells the host.
+    expect(presenter.getStrip()).toEqual(failed);
+    on('b', true);
+    expect(presenter.getStrip().text).toBe('');
   });
   it('clears any message when a load starts, and when a page is fetched again for Back', () => {
     const phase = (name: 'preparing' | 'connecting' | 'gateway') =>
