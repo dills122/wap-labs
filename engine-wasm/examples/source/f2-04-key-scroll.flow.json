@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "example": "f204KeyScroll",
+  "flows": [
+    {
+      "id": "keys-read-the-whole-card",
+      "title": "Up and Down show every row, and OK never follows a hidden link",
+      "workItems": ["F2-04"],
+      "specItems": ["WBP-08"],
+      "initial": {
+        "state": { "activeCardId": "home", "focusedLinkIndex": 0 },
+        "frame": {
+          "contractVersion": 3,
+          "profileId": "class-c-reference",
+          "cardId": "home",
+          "viewport": { "cols": 20, "rows": 20, "offsetRow": 0, "contentRows": 25 },
+          "affordances": [
+            {
+              "actionId": "focus:0",
+              "label": "First link",
+              "source": "focused-link",
+              "control": "primary",
+              "enabled": true
+            }
+          ],
+          "hitRegions": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 10,
+              "height": 1,
+              "actionId": "focus:0",
+              "targetKind": "link"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "type": "sequence",
+            "actions": [
+              { "type": "key", "key": "down" },
+              { "type": "key", "key": "down" },
+              { "type": "key", "key": "down" }
+            ]
+          },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 0 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 3, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:0",
+                  "label": "First link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": []
+            }
+          }
+        },
+        {
+          "action": { "type": "key", "key": "enter" },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 0 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 0, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:0",
+                  "label": "First link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "width": 10,
+                  "height": 1,
+                  "actionId": "focus:0",
+                  "targetKind": "link"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "sequence",
+            "actions": [
+              { "type": "key", "key": "down" },
+              { "type": "key", "key": "down" },
+              { "type": "key", "key": "down" },
+              { "type": "key", "key": "down" }
+            ]
+          },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 1 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 4, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:1",
+                  "label": "Last link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": [
+                {
+                  "x": 0,
+                  "y": 19,
+                  "width": 9,
+                  "height": 1,
+                  "actionId": "focus:1",
+                  "targetKind": "link"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": { "type": "key", "key": "down" },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 1 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 5, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:1",
+                  "label": "Last link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": [
+                {
+                  "x": 0,
+                  "y": 18,
+                  "width": 9,
+                  "height": 1,
+                  "actionId": "focus:1",
+                  "targetKind": "link"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": { "type": "key", "key": "down" },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 0 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 0, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:0",
+                  "label": "First link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "width": 10,
+                  "height": 1,
+                  "actionId": "focus:0",
+                  "targetKind": "link"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": { "type": "key", "key": "up" },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 1 },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "home",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 5, "contentRows": 25 },
+              "affordances": [
+                {
+                  "actionId": "focus:1",
+                  "label": "Last link",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": [
+                {
+                  "x": 0,
+                  "y": 18,
+                  "width": 9,
+                  "height": 1,
+                  "actionId": "focus:1",
+                  "targetKind": "link"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": { "type": "key", "key": "enter" },
+          "expect": {
+            "state": { "activeCardId": "last", "focusedLinkIndex": 0 },
+            "traceKinds": ["KEY", "ACTION_FRAGMENT"],
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "last",
+              "viewport": { "cols": 20, "rows": 20, "offsetRow": 0, "contentRows": 1 },
+              "affordances": [
+                {
+                  "actionId": "history:back",
+                  "label": "Back",
+                  "source": "history",
+                  "control": "back",
+                  "enabled": true
+                }
+              ],
+              "hitRegions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "waves-keys-reach-the-last-link",
+      "title": "Waves scrolls to the last link with the arrow keys and follows it",
+      "target": "waves-browser",
+      "setup": { "runMode": "local" },
+      "workItems": ["F2-04"],
+      "specItems": ["WBP-08"],
+      "initial": {
+        "state": { "activeCardId": "home", "focusedLinkIndex": 0 }
+      },
+      "steps": [
+        {
+          "action": {
+            "type": "sequence",
+            "actions": [
+              { "type": "keyboard", "key": "ArrowDown" },
+              { "type": "keyboard", "key": "ArrowDown" },
+              { "type": "keyboard", "key": "ArrowDown" },
+              { "type": "keyboard", "key": "ArrowDown" }
+            ]
+          },
+          "expect": {
+            "state": { "activeCardId": "home", "focusedLinkIndex": 1 },
+            "render": {
+              "textIncludes": ["Last link"]
+            }
+          }
+        },
+        {
+          "action": { "type": "keyboard", "key": "Enter" },
+          "expect": {
+            "state": { "activeCardId": "last", "focusedLinkIndex": 0 },
+            "render": {
+              "textAtRows": [{ "row": 0, "text": "Last link followed" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

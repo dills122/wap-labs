@@ -54,7 +54,8 @@ fn wml_303_retains_do_identity_metadata_and_orders_active_actions() {
         } if name == "template-help" && do_type == "help" && label == "Help" && language == "en"
     ));
     assert_eq!(
-        deck.active_do_action_by_name(0, "template-help"),
+        deck.active_do_binding_by_name(0, "template-help")
+            .map(|binding| &binding.action),
         Some(&CardTaskAction::Go {
             href: "#help".to_string(),
             request: crate::runtime::card::CardGoRequest::default(),

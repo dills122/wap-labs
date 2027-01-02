@@ -348,6 +348,65 @@ Archive:
   legacy key-command calls, direct committed-frame publication, and existing failure/cancellation
   behavior. The `F2-03` Waves executable story covers button and keyboard sources.
 
+### F2-04 Scroll the display with Up and Down
+
+1. `Status`: `done`
+2. `Depends On`: `F2-02`, `F2-03`
+3. `Files`:
+
+- `engine-wasm/engine/src/nav/mod.rs`
+- `engine-wasm/engine/src/nav/scroll.rs`
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/viewport.rs`
+- `engine-wasm/engine/src/engine_tests/mod.rs`
+- `engine-wasm/engine/src/engine_tests/f2_04_key_scroll.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `engine-wasm/contracts/README.md`
+- `engine-wasm/examples/source/f2-04-key-scroll.wml`
+- `engine-wasm/examples/source/f2-04-key-scroll.flow.json`
+
+4. `Build`:
+
+- Up and Down move focus to the next link or field when it is on the display or one row beyond it.
+  Otherwise they scroll one row, and they wrap only after the whole card has been read.
+- OK on an item that is not on the display scrolls to it and does nothing else. A second OK acts.
+- Opening, typing into, or refusing a field shows it. A select that is not shown does not open.
+- Keys and the presentation frame read one row window, so they cannot disagree.
+
+5. `Tests`:
+
+- a seeded sweep of the scroll rule over random layouts and display heights
+- engine tests for keys, OK, fields, selects, and a card that cannot be laid out
+- native/WASM frame parity over one key sequence
+- the `F2-04` executable story in the host sample and in Waves
+
+6. `Accept`:
+
+- Every row and every focusable item of a card can be reached with Up and Down alone.
+- No key acts on an item that is not on the display, unless the card cannot be laid out.
+- A card that fits on the display behaves as it did before.
+
+8. `Notes`:
+
+- Additive delta over `F2-02`, which covers wheel scrolling only. Plan:
+  `docs/waves/BENCH_ENGINE_DISPLAY_PLAN.md`, Part A.
+- No change to the frame contract version, the generated contracts, or the size of the display.
+- Evidence: `cargo test nav::scroll` and `cargo test f2_04` in `engine-wasm/engine`,
+  `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, and `pnpm test:story F2-04`.
+- A refused field is shown whichever control, click, or timer tried to commit it. Rolling back a
+  task also restores the scroll offset, so the shared task path shows the field again afterwards. A
+  task that fails for another reason leaves the display where it was.
+- A card whose layout panics keeps the old keys, as one that exceeds the layout limits does. A card
+  that is laid out but whose frame exceeds the 2 MiB output limit does not: its keys scroll unseen,
+  and OK on a hidden item takes two presses.
+- Follow-ups in `docs/wml-engine/work-items.md`: `C5-10`, because `commitFocusedSelectEdit`,
+  `commitFocusedInputEdit`, and a click on another item still commit an edit that is not on the
+  display; and `C5-11`, because a click goes on into a card that the select's `onpick` task opened.
+  This ticket changed one case of the second: if the focus it carries lands on a link below that
+  card's first screen, the display now scrolls to the link, where before the link was followed.
+
 ## Phase F3: Engine Internal Boundary Split
 
 ### F3-01 Separate layout and paint phases

@@ -8,7 +8,7 @@ use super::{
 use crate::render::render_list::DrawCmd;
 use crate::runtime::card::Card;
 use crate::runtime::deck::Deck;
-use crate::runtime::node::{InlineNode, Node, ParagraphMode};
+use crate::runtime::node::{InlineNode, Node, ParagraphMode, Table};
 use crate::wavescript::value::ScriptValue;
 use crate::wavescript::vm::VmTrap;
 
@@ -120,6 +120,23 @@ pub(crate) fn engine_with_empty_select() -> WmlEngine {
         Vec::new(),
     ));
     engine
+}
+
+/// Make laying out the first card panic. The parser never nests tables, and
+/// layout treats a nested one as unreachable.
+pub(crate) fn break_layout_of_first_card(engine: &mut WmlEngine) {
+    let table = |legacy| {
+        InlineNode::Table(Table {
+            columns: 1,
+            rows: Vec::new(),
+            legacy,
+            legacy_cell_spacing: None,
+            column_starts: Vec::new(),
+        })
+    };
+    engine.deck.as_mut().expect("deck").cards[0]
+        .nodes
+        .push(Node::CardContent(vec![table(vec![table(Vec::new())])]));
 }
 
 #[test]
@@ -341,6 +358,7 @@ pub(crate) mod card_title;
 mod debug_recorder;
 mod f2_01_click;
 mod f2_02_scroll;
+pub(crate) mod f2_04_key_scroll;
 mod navigation_metadata;
 mod panic_containment;
 mod render_limits;

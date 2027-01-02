@@ -86,7 +86,8 @@ cargo test
   The sample viewport consumes `renderFrame()` rows and segments directly; it does not use the
   legacy `RenderList` compatibility path. Pointer activation sends only the current `frameId` and
   logical column/row coordinates back through `handleInput()`; wheel input sends a signed row
-  delta. Target lookup, viewport offset, and scroll clamping stay in the engine.
+  delta, and the Up and Down keys scroll too when no link or field is in reach. Target lookup,
+  viewport offset, and scroll clamping stay in the engine.
 
 ### 8) Quick local harness (no Electron)
 

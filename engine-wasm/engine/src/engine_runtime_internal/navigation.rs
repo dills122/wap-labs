@@ -1,3 +1,4 @@
+use crate::nav::scroll::Travel;
 use crate::runtime::card::{CardGoRequest, CardPostField, CardSetVar};
 use crate::runtime::variable::{checked_apply_assignments, is_valid_name};
 use crate::*;
@@ -9,6 +10,12 @@ use super::{evaluate_href, evaluate_vdata, node_lookup};
 enum CardTaskExecutionOutcome {
     Completed,
     BackNavigation(bool),
+}
+
+/// Accept activation by the user. `name` is the effective name of the activated
+/// `do`. Enter selects its action by type, so it has no name to report.
+struct AcceptActivation<'a> {
+    name: Option<&'a str>,
 }
 
 impl WmlEngine {
@@ -54,7 +61,7 @@ impl WmlEngine {
         };
 
         self.push_trace("ACTION_BACK_OVERRIDE", String::new());
-        match self.execute_card_task_action_with_outcome(&action, false) {
+        match self.execute_card_task_action_with_outcome(&action, None) {
             Ok(CardTaskExecutionOutcome::BackNavigation(handled)) => handled,
             Ok(CardTaskExecutionOutcome::Completed) => true,
             Err(error) => {
@@ -300,23 +307,47 @@ impl WmlEngine {
         &mut self,
         action: &CardTaskAction,
     ) -> Result<(), String> {
-        self.execute_card_task_action_with_outcome(action, false)
+        self.execute_card_task_action_with_outcome(action, None)
             .map(|_| ())
     }
 
-    pub(super) fn execute_key_accept(&mut self, action: &CardTaskAction) -> Result<(), String> {
-        self.execute_card_task_action_with_outcome(action, true)
+    /// Run an accept task for either OK or a softkey, after checking the focused
+    /// input. The field is opened outside the task rollback boundary so that a
+    /// refused value stays open for correction.
+    pub(crate) fn execute_accept(
+        &mut self,
+        action: &CardTaskAction,
+        name: Option<&str>,
+    ) -> Result<(), String> {
+        self.open_invalid_focused_input()?;
+        self.execute_card_task_action_with_outcome(action, Some(AcceptActivation { name }))
             .map(|_| ())
     }
 
+    /// Authored tasks run through here, whichever control or timer starts them.
     fn execute_card_task_action_with_outcome(
         &mut self,
         action: &CardTaskAction,
-        key_accept: bool,
+        accept: Option<AcceptActivation<'_>>,
+    ) -> Result<CardTaskExecutionOutcome, String> {
+        let result = self.run_card_task_action_with_rollback(action, accept);
+        // A task commits the open draft before anything else, so a draft that
+        // fails the check is what refused it. Show the field, because the
+        // rollback also put the display back. Other failures move nothing.
+        if result.is_err() && self.open_draft_is_refused() {
+            self.show_focused_item(Travel::Up);
+        }
+        result
+    }
+
+    fn run_card_task_action_with_rollback(
+        &mut self,
+        action: &CardTaskAction,
+        accept: Option<AcceptActivation<'_>>,
     ) -> Result<CardTaskExecutionOutcome, String> {
         self.last_runtime_failure = None;
         let task = TaskRollbackGuard::new(self);
-        if key_accept {
+        if let Some(AcceptActivation { name }) = accept {
             // Validate before announcing Accept, but keep the draft commit
             // inside the same rollback boundary as the task it triggers.
             task.engine.commit_focused_input_edit_internal()?;
@@ -324,7 +355,7 @@ impl WmlEngine {
             task.engine
                 .debug_emit_lazy(|| EngineDebugEventPayload::ActionAccept {
                     action_type: "accept".to_string(),
-                    name: None,
+                    name: name.map(str::to_string),
                 });
         }
         let result = task.execute(action);

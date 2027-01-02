@@ -53,6 +53,15 @@ export const handsetChecks = {
     for (const method of ['mouse', 'touch', 'keyboard']) {
       await loadExample(page, 'wrapStress');
       if (method === 'keyboard') {
+        // The link starts below the first screen, so the first OK only shows it.
+        await lcd.press('Enter');
+        await expect(lcd).toContainText(/Con\s+tin\s+ue$/);
+        assert.equal(
+          await page.evaluate(
+            () => window.__WAVENAV_STORY_EVIDENCE__.collect().snapshot.activeCardId
+          ),
+          'home'
+        );
         await lcd.press('Enter');
       } else {
         // The first painted segment of Continue is at absolute row 24. Scroll

@@ -53,6 +53,12 @@ to `0..contentRows-rows`, and visible frame rows and hit regions are viewport-re
 event expansion, renderer cutover, and physical softkey placement remain later frame-migration
 work.
 
+Up and Down scroll that window too. They focus the next link or field when it is on the display or
+one row beyond it, and otherwise scroll one row, so every row of a card can be read with the keys.
+OK on an item that is not on the display scrolls to it, and a second OK acts on it; a select that is
+not on the display does not open. One press can change `offsetRow` without changing
+`focusedLinkIndex`. Hosts must not add key scrolling of their own.
+
 `ENGINE_RENDER_LIMITS` is generated from the Rust-owned render contract: 4,096 layout rows,
 segments, and legacy draw commands, plus 2 MiB for the combined legacy/presentation JSON
 projection. Native and WASM builds return the generated `EngineRenderError` resource-limit

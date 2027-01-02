@@ -205,16 +205,36 @@ export interface WmlEngineCommon {
   // Fatal script actions can throw after recording an outcome. Frame hosts may
   // publish a matching missing-unit failure, which occurs before VM execution;
   // other thrown script failures remain errors at this boundary.
-  // Enter on a focused input validates its draft or current value before Accept.
+  // Enter on a focused input, and activating an accept action while that input
+  // has focus, validate its draft or current value before Accept.
   // A rejected value stays editable and produces no navigation intent.
   // If a task fails after committing an active edit, both the draft and the
   // previous control value survive. Cancel discards the draft, retry uses it.
+  // Up and Down focus the next link or field when it is on the display or one
+  // row beyond it. Otherwise they scroll one row and leave focus where it is, so
+  // a press can move the frame's offsetRow and not focusedLinkIndex. Focus wraps
+  // once the card has been read to its end; a card without items stops there.
+  // Enter on an item that is not on the display scrolls to it and does nothing
+  // else. On a card that cannot be laid out, Up and Down only move focus and
+  // Enter acts at once, so the user can leave it. A card that is laid out but
+  // whose frame exceeds the output size limit scrolls unseen, and there Enter on
+  // an item outside the window still takes two presses.
+  // Opening or typing into a field, and changing the choice of an open select,
+  // also bring it onto the display. So does refusing a field's value, whatever
+  // tried to commit it: a key, a click, an action, Back, a timer, or
+  // commitFocusedInputEdit(). A task that fails for any other reason leaves the
+  // display where it was, even while a draft is open.
   handleKey(key: EngineKey): void;
   // Primary typed input boundary for keys, frame-bound logical clicks/actions,
   // and signed row scrolling. Hosts normalize physical wheel input without
   // inspecting WML; editor events remain a later expansion.
   // WML a/anchor targets use link focus and opaque frame action IDs. The engine
   // dispatches the bound task for both key and frame-bound activation.
+  // An accept action refuses an invalid focused input with the same error as
+  // Enter. Other action types skip that check for an untouched input; an open
+  // draft is still committed before any task.
+  // Keys scroll as described for handleKey(), and so do the focus:* actions: one
+  // whose item is not on the display shows it and does not activate it.
   handleInput(event: EngineInputEvent): void;
   advanceTimeMs(deltaMs: number): void;
   // Delay until the active native WML timer expires; absent when no timer is running.
@@ -254,9 +274,12 @@ export interface WmlEngineCommon {
   cancelFocusedInputEdit(): boolean;
   focusedInputEditName(): string | undefined;
   focusedInputEditValue(): string | undefined;
+  // Returns false and changes nothing when no select has focus, or when the
+  // focused select is not on the display. Enter then scrolls to it.
   beginFocusedSelectEdit(): boolean;
   /** Move by a signed 32-bit option count, wrapping in either direction. */
   moveFocusedSelectEdit(delta: number): boolean;
+  // Commits even when the select is not on the display, until work item C5-10.
   commitFocusedSelectEdit(): boolean;
   cancelFocusedSelectEdit(): boolean;
   /** Card-local control ID of the select being edited, or undefined outside an edit. */
