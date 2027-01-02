@@ -404,6 +404,8 @@ Archive:
 - Follow-ups in `docs/wml-engine/work-items.md`: `C5-10`, because `commitFocusedSelectEdit`,
   `commitFocusedInputEdit`, and a click on another item still commit an edit that is not on the
   display; and `C5-11`, because a click goes on into a card that the select's `onpick` task opened.
+  This ticket changed one case of the second: if the focus it carries lands on a link below that
+  card's first screen, the display now scrolls to the link, where before the link was followed.
 
 ## Phase F3: Engine Internal Boundary Split
 

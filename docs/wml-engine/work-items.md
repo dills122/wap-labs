@@ -532,14 +532,14 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - When a click commits an open select and the option's `onpick` task enters another card, end the click there. Do not apply the clicked item's focus index to the new card, and do not activate anything on it.
 - State this in the contract comment of `handleInput`.
 6. `Tests`:
-- On native and WASM, the steps in the notes, with the select on and off the display, and with a new card that has no link, one link, two links, and a second link below its first screen.
+- On native and WASM, the steps in the notes, with the select on and off the display, and with a new card that has no link, no link but a `do type="accept"`, one link, two links, and a second link below its first screen.
 7. `Accept`:
 - On native and WASM, after such a click the card that `onpick` opened is active, with its first item focused and the display at its top.
 - A click that commits a select without an `onpick` task, or one whose task stays on the card, still acts on the clicked item.
 8. `Notes`:
 - Steps: on a card with a select at focus index 0 and a link at index 1, open the select, choose an option with `onpick="#picked"`, and click the link.
 - Today on native and WASM alike, the select is committed and `onpick` opens `picked`. The click then carries index 1 into `picked` and presses OK there, so the user follows a link on a card that was never shown. The link that was clicked is not followed.
-- If `picked` has two links, its second is followed. If it has one, that one is followed. If it has none, `picked` stays open. If its second link is below the first screen, `F2-04` scrolls to that link and does not follow it, so `picked` opens away from its top; before `F2-04` the link was followed.
+- If `picked` has two links, its second is followed. If it has one, that one is followed. If it has none, `picked` stays open, unless it has a `do type="accept"`: the click then runs that task, so an action fires on a card the user never saw and can leave it. If its second link is below the first screen, `F2-04` scrolls to that link and does not follow it, so `picked` opens away from its top; before `F2-04` the link was followed.
 - This happens whether or not the select is on the display, and it was so before `F2-04`. `C5-10` does not fix it.
 - Waves sends every click on the display through `handleInput`, so it behaves the same there.
 
