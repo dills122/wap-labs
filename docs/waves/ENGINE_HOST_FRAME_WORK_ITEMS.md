@@ -348,6 +348,47 @@ Archive:
   legacy key-command calls, direct committed-frame publication, and existing failure/cancellation
   behavior. The `F2-03` Waves executable story covers button and keyboard sources.
 
+### F2-04 Scroll the display with Up and Down
+
+1. `Status`: `in-progress`
+2. `Depends On`: `F2-02`, `F2-03`
+3. `Files`:
+
+- `engine-wasm/engine/src/nav/mod.rs`
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_tests/mod.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `engine-wasm/contracts/README.md`
+
+4. `Build`:
+
+- Up and Down move focus to the next link or field when it is on the display or one row beyond it.
+  Otherwise they scroll one row, and they wrap only after the whole card has been read.
+- OK on an item that is not on the display scrolls to it and does nothing else. A second OK acts.
+- Opening, typing into, or refusing a field shows it. A select that is not shown does not open.
+- Keys and the presentation frame read one row window, so they cannot disagree.
+
+5. `Tests`:
+
+- a seeded sweep of the scroll rule over random layouts and display heights
+- engine tests for keys, OK, fields, selects, and a card that cannot be laid out
+- native/WASM frame parity over one key sequence
+- the `F2-04` executable story in the host sample and in Waves
+
+6. `Accept`:
+
+- Every row and every focusable item of a card can be reached with Up and Down alone.
+- No key acts on an item that is not on the display, unless the card cannot be laid out.
+- A card that fits on the display behaves as it did before.
+
+8. `Notes`:
+
+- Additive delta over `F2-02`, which covers wheel scrolling only. Plan:
+  `docs/waves/BENCH_ENGINE_DISPLAY_PLAN.md`, Part A.
+- No change to the frame contract version, the generated contracts, or the size of the display.
+
 ## Phase F3: Engine Internal Boundary Split
 
 ### F3-01 Separate layout and paint phases
