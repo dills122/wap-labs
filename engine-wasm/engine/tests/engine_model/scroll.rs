@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use wavenav_engine::{
     EngineFrameSegment, EngineInputEvent, EngineInputKey, EnginePresentationFrame, WmlEngine,
+    ENGINE_MAX_LAYOUT_ROWS,
 };
 
 use crate::driver::dispatch;
@@ -82,6 +83,11 @@ pub fn map(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<Map, Str
         items: BTreeMap::new(),
         drawn: BTreeMap::new(),
     };
+    // This and the sweep go through every row, and would not end on an endless card.
+    let limit = ENGINE_MAX_LAYOUT_ROWS as u32;
+    ensure(map.content <= limit, || {
+        format!("a card of {} rows, and the limit is {limit}", map.content)
+    })?;
     if map.end() == 0 {
         map.add(now)?;
         return Ok(map);
@@ -90,10 +96,15 @@ pub fn map(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<Map, Str
     let mut frame = wheel(&mut copy, now, i32::MIN)?;
     loop {
         map.add(&frame)?;
-        if frame.viewport.offset_row >= map.end() {
+        let offset = frame.viewport.offset_row;
+        if offset >= map.end() {
             return Ok(map);
         }
         frame = wheel(&mut copy, &frame, map.rows as i32)?;
+        // Otherwise this would never end.
+        ensure(frame.viewport.offset_row > offset, || {
+            format!("the wheel stops at row {offset} of {}", map.content)
+        })?;
     }
 }
 

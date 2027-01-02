@@ -492,7 +492,11 @@ fn plain_request() -> ScriptNavigationRequestPolicyLiteral {
 /// more. A `prev` softkey does something else, so this ends at a card with one.
 pub fn check_history(model: &Model, engine: &WmlEngine) -> Result<(), String> {
     let (mut model, mut engine) = (model.clone(), engine.clone());
-    while !has_prev_softkey(&model) {
+    // The last press finds nothing to go back to.
+    for _ in 0..=model.history.len() {
+        if has_prev_softkey(&model) {
+            break;
+        }
         let handled = model.back();
         same("whether Back did anything", engine.navigate_back(), handled)?;
         same(
@@ -500,9 +504,6 @@ pub fn check_history(model: &Model, engine: &WmlEngine) -> Result<(), String> {
             engine.active_card_id(),
             Ok(card_id(model.card)),
         )?;
-        if !handled {
-            break;
-        }
     }
     Ok(())
 }
