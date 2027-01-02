@@ -5,8 +5,17 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { createReach } from './bombadil-reach.mjs';
 import { sandboxArgs } from './bombadil-sandbox.mjs';
 import { startWavesPreview } from './waves-preview.mjs';
+
+// What a run has to reach for its suite to mean something. In the log of a passing run, a count near zero
+// shows that the suite has stopped reaching it.
+const reached = {
+  waves: ({ scrolls, firstOks, secondOks }) =>
+    `${scrolls} scrolls, ${firstOks} first OKs on a link off the display, ${secondOks} second OKs`,
+  refusals: ({ refusals }) => `${refusals} refused fields`
+};
 
 // The CLI can hit its time limit during startup and still exit successfully.
 // Read completed actions from the trace, not the progress log of attempted ones.
@@ -18,10 +27,13 @@ async function summarize(trace, suite) {
   let actions = 0;
   const views = new Set();
   const cards = new Set();
+  const reach = createReach();
   for await (const line of createInterface({ input: reader.stdout })) {
     const { metadata } = JSON.parse(line);
-    const shell = metadata?.snapshots?.find((snapshot) => snapshot.name === 'shell')?.value;
+    const find = (name) => metadata?.snapshots?.find((snapshot) => snapshot.name === name)?.value;
+    const shell = find('shell');
     if (!shell?.ready) continue;
+    reach.add(shell, find('strip'));
     views.add(shell.view);
     cards.add(shell.card);
     const action = metadata.action;
@@ -34,6 +46,7 @@ async function summarize(trace, suite) {
   console.log(
     `${suite} completed ${actions} interactions across ${views.size} views and ${cards.size} card IDs.`
   );
+  if (reached[suite]) console.log(`${suite} reached ${reached[suite](reach.counts)}.`);
 }
 
 const { values } = parseArgs({

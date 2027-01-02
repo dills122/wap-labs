@@ -10,7 +10,7 @@ import {
   strip,
   whenReady
 } from './common.ts';
-import { FIELD_REFUSED } from './error-texts.ts';
+import { EMPTY_REFUSED, FIELD_REFUSED } from './error-texts.ts';
 export * from './properties.ts';
 
 // Decks that refuse things. Username validation: the username must not be empty or hold an accent, and
@@ -30,8 +30,10 @@ export const aFieldIsRefused = eventually(() => FIELD_REFUSED.test(strip.current
 // A refused press goes nowhere: the card, the field and what was typed stay, and the field stays open. So
 // the next press is refused as well, whichever it is. From a closed field an arrow would move on.
 //
-// That second part also covers a field that OK refuses before anyone opened it. The engine opens it, but
-// sends no frame, so the evidence still calls it closed. See "known gap" in ../web/status-strip.test.mjs.
+// An empty field that OK refuses before anyone opened it is open too, but the host does not know: the engine
+// answers an empty refusal with an error and no frame. That waits for engine lane item 5, ticket `C5-13`: a
+// failure code for an empty refusal. Once the engine returns a frame there, `stillOpen` becomes
+// `after.editing`. "known gap" in ../web/status-strip.test.mjs fails first when that happens.
 export const refusedFieldStaysOpen = always(() => {
   const before = strip.current;
   return next(() => {
@@ -42,7 +44,7 @@ export const refusedFieldStaysOpen = always(() => {
     const after = strip.current;
     if (!FIELD_REFUSED.test(after.text)) return !FIELD_REFUSED.test(before.text);
     const sameField = after.card === before.card && after.item === before.item;
-    const stillOpen = after.editing || !before.editing;
+    const stillOpen = after.editing || (!before.editing && EMPTY_REFUSED.test(after.text));
     return sameField && after.draft === before.draft && stillOpen;
   });
 });

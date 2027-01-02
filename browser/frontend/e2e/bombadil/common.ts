@@ -1,5 +1,6 @@
 import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
+import { deckIds } from './deck-press.ts';
 
 // The only file here that says how the suites find the Waves host controls. The suites cannot import
 // the Playwright driver, so these ids repeat the ones in ../web/waves-page.mjs, under the same names
@@ -32,11 +33,8 @@ export const ids = {
   startTour: 'btn-start-tour',
   tryExamples: 'btn-try-local-examples',
   connectNetwork: 'btn-connect-network',
-  deck: 'viewport',
+  ...deckIds,
   deckInput: 'viewport-text-input',
-  up: 'btn-up',
-  ok: 'btn-enter',
-  down: 'btn-down',
   recovery: 'navigation-recovery',
   retry: 'btn-navigation-retry',
   editAddress: 'btn-navigation-change-route',
@@ -93,7 +91,8 @@ export const shell = extract(({ document, window, lastAction }) => {
     preferences: ids.preferencesView
   };
   const action = typeof lastAction === 'object' ? lastAction : null;
-  const link = evidence?.render?.draw.find((command) => command.type === 'link' && command.focused);
+  const links = evidence?.render?.draw.filter((command) => command.type === 'link') ?? [];
+  const link = links.find((command) => command.focused);
   const canvas = document.querySelector<HTMLCanvasElement>(selectors.deckCanvas);
   const lcd = document.querySelector(selectors.deckText)?.textContent;
   const display = evidence?.display ?? null;
@@ -121,12 +120,13 @@ export const shell = extract(({ document, window, lastAction }) => {
     // Each deck that is loaded afresh gets the next number.
     epoch: evidence?.snapshot?.browserContextEpoch ?? null,
     index: evidence?.snapshot?.focusedLinkIndex ?? null,
-    fragment: link?.type === 'link' && link.href.startsWith('#') ? link.href.slice(1) : null,
+    // The links that Up and Down move between. A link that wraps is drawn in pieces with one target, and no
+    // card in these decks has two links to the same one.
+    links: new Set(links.map(({ href }) => href)).size,
+    fragment: link?.href.startsWith('#') ? link.href.slice(1) : null,
     hasCanvas: !!canvas?.checkVisibility() && canvas.width > 0 && canvas.height > 0,
     fallbackIncludesLink: !!link && !!lcd?.includes(link.text),
-    fallbackIncludesAnyLink: !!evidence?.render?.draw.some(
-      (command) => command.type === 'link' && lcd?.includes(command.text)
-    ),
+    fallbackIncludesAnyLink: links.some(({ text }) => lcd?.includes(text)),
     offset: display?.offsetRow ?? null,
     // The offset at the card's end: 0 on a card that fits the display.
     lastOffset: display ? Math.max(0, display.contentRows - display.rows) : null,

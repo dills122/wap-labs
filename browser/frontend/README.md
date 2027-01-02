@@ -229,7 +229,9 @@ and stops on the first violation. The suites use synthetic input and in-memory n
 fixtures. Form selection and address entry are staged through DOM events. The subsequent
 clicks, keys and typing use Chromium. Native Tauri, live transport and pixel comparisons
 have separate tests. A run with no completed click, key press or typing fails. A passing
-run summarizes interactions, views and card IDs.
+run summarizes interactions, views and card IDs. For `waves` it also counts scrolls and the two
+steps of OK on a link that is off the display, and for `refusals` the refused fields. `waves` fails if it
+does not reach the first step in 25 seconds, and `refusals` if no field is refused in 20.
 
 Each run prints a new trace path under the ignored `browser/frontend/test-results/bombadil/`
 directory. Replay with the suite named in the filename. The wrapper starts a fresh

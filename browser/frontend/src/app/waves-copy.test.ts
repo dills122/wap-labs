@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
-import { FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
+import { EMPTY_REFUSED, FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
 import { RETIRED } from '../../e2e/bombadil/retired-names';
 import { isFieldRejection } from './strip/strip-state';
@@ -53,6 +53,7 @@ describe('Waves copy', () => {
     ]) {
       expect(shown(refusal)).toMatch(FIELD_REFUSED);
       expect(shown(refusal)).not.toMatch(RUNTIME_FAILED);
+      expect(EMPTY_REFUSED.test(shown(refusal))).toBe(refusal === empty);
     }
     for (const code of ['WML_TASK_FAILED', 'WML_CONTEXT_RESET']) {
       expect(shown(runtimeFailureCopy(code))).toMatch(RUNTIME_FAILED);

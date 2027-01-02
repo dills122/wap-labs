@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createReach } from '../scripts/bombadil-reach.mjs';
+
+// States of a run, each given as what changed since the one before. The display is on a long card.
+const reach = (...changes) => {
+  const counter = createReach();
+  let shell = {
+    view: 'viewport',
+    focus: 'viewport',
+    epoch: 1,
+    card: 'home',
+    offset: 0,
+    offDisplay: false
+  };
+  let text = '';
+  for (const { says = text, ...change } of [{}, ...changes]) {
+    shell = { ...shell, click: null, key: null, ...change };
+    text = says;
+    counter.add(shell, { text });
+  }
+  return counter.counts;
+};
+const down = { click: 'btn-down' };
+const ok = { click: 'btn-enter' };
+const none = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0 };
+
+test('a scroll is a press that moves the display by one row', () => {
+  const counts = reach(
+    { ...down, offset: 1, offDisplay: true },
+    { key: 38, offset: 0, offDisplay: false },
+    { click: 'btn-up', offset: 5 }, // The wrap to the card's end.
+    { ...down, offset: 0 },
+    { offset: 1, offDisplay: true }, // No press.
+    { focus: 'another-button' },
+    { key: 40, offset: 2 } // The deck did not have the focus.
+  );
+  assert.deepEqual(counts, { ...none, scrolls: 2 });
+});
+test('the second OK is the next press after the first, whatever else happens between them', () => {
+  const hide = { ...down, offset: 1, offDisplay: true };
+  const show = { offset: 0, offDisplay: false };
+  const counted = (...rest) => {
+    const { firstOks, secondOks } = reach(hide, { ...ok, ...show }, ...rest);
+    return [firstOks, secondOks];
+  };
+  assert.deepEqual(counted(), [1, 0]);
+  assert.deepEqual(counted({ key: 13, card: 'first' }), [1, 1]);
+  assert.deepEqual(counted({ click: 'another-button' }, { ...ok, card: 'first' }), [1, 1]);
+  assert.deepEqual(counted(hide, { ...ok, ...show }), [2, 0]);
+  assert.deepEqual(counted({ click: 'another-button', epoch: 2 }, ok), [1, 0]);
+});
+test('a refusal counts once while the strip shows it', () => {
+  const refused = { ...ok, says: "Error: Input 'username' rejected: empty value is not allowed" };
+  const { refusals } = reach(refused, ok, { ...ok, says: '' }, refused);
+  assert.equal(refusals, 2);
+});

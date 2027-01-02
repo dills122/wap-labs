@@ -215,6 +215,7 @@ test('only the driver, or common.ts for Bombadil, names a control that later sli
 // Tests and gate scripts read the story evidence with waves.evidence(), and the Bombadil suites in common.ts,
 // so that a change to the evidence is made in one place. Posting a message through the global is not a read.
 const READS_EVIDENCE = /__WAVENAV_STORY_EVIDENCE__(?!\??\.postStatus\()/;
+const EVIDENCE_FILES = [...FILES, ...globSync('../../docs/**/*.mjs', { cwd: frontendRoot })];
 // Add a file here only if it cannot use those readers, and say why. Take it out when it stops reading.
 const EVIDENCE_READERS = [
   // Extractors. Bombadil bundles them into the page, where they read what only their own suite needs.
@@ -223,6 +224,9 @@ const EVIDENCE_READERS = [
   'e2e/bombadil/properties.ts',
   // Waits inside the page, in the visual container, which has no @playwright/test to poll with.
   'scripts/soundings/capture.mjs',
+  // Takes the screenshots of the UI inventory from the frontend that it is given, which may be older than the
+  // driver. No gate runs it.
+  '../../docs/waves/ui-inventory/capture.mjs',
   // Waits and measures inside the page, so that the time Playwright takes is not counted.
   '../../engine-wasm/host-sample/scripts/measure-waves-baseline.mjs',
   // Runs the stories on two pages. The host sample has its own evidence and actions under the same name.
@@ -247,7 +251,7 @@ test('the guard sees a direct read of the story evidence, but not the driver or 
 });
 test('only the files listed above read the story evidence themselves', () => {
   assert.deepEqual(
-    FILES.filter((file) =>
+    EVIDENCE_FILES.filter((file) =>
       READS_EVIDENCE.test(readFileSync(join(frontendRoot, file), 'utf8'))
     ).sort(),
     [...EVIDENCE_READERS].sort()

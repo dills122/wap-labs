@@ -279,7 +279,9 @@ test('OK on a form that is already waiting reports it again, and opening its fie
 const notYet = (step, waitsFor) =>
   assert.rejects(step, undefined, `this works now, so the gap is closed: ${waitsFor}`);
 const soon = (strip, view) => expect.poll(strip, { timeout: 500 }).toMatchObject(view);
-const EMPTY_REFUSAL = 'engine lane item 5, failure code for an empty refusal';
+// The Bombadil suites allow for this gap too. Once the engine returns a frame for an empty refusal,
+// `stillOpen` in refusedFieldStaysOpen (../bombadil/refusals.ts) becomes `after.editing`.
+const EMPTY_REFUSAL = 'engine lane item 5, ticket C5-13: a failure code for an empty refusal';
 // What the engine did, whatever the host makes of it.
 const traced = (waves, kind) => async () =>
   (await waves.evidence()).traceEntries.filter((entry) => entry.kind === kind).length;
