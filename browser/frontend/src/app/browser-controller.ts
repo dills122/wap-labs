@@ -54,11 +54,19 @@ export interface BrowserControllerOptions {
 
 const WAP_ACCEPT_HEADER = 'text/vnd.wap.wml, application/vnd.wap.wmlc, application/vnd.wap.wml+xml';
 
-// The handset's OK, Enter and a click on the deck are one command to the user, so a success by any of
-// them clears an error that another left.
-const ACTIVATE_ACTIONS = new Set(['handle-key-enter', 'keyboard-enter', 'viewport-click']);
-const actionSource = (actionName: string): string =>
-  ACTIVATE_ACTIONS.has(actionName) ? 'activate' : actionName;
+// Actions that are one command to the user, whichever key or button runs them. An error that one of them
+// left goes when any of them runs again.
+const COMMANDS: Record<string, string> = {
+  'handle-key-enter': 'activate',
+  'keyboard-enter': 'activate',
+  'viewport-click': 'activate',
+  'handle-key-up': 'up',
+  'keyboard-up': 'up',
+  'handle-key-down': 'down',
+  'keyboard-down': 'down',
+  'navigate-back': 'back',
+  'keyboard-backspace': 'back'
+};
 
 class NavigationActionFailure extends Error {
   constructor(error: unknown) {
@@ -1096,7 +1104,7 @@ export class BrowserController {
   private withAction =
     (actionName: string, action: (event?: Event) => Promise<void>) =>
     async (event?: Event): Promise<void> => {
-      const source = actionSource(actionName);
+      const source = COMMANDS[actionName] ?? actionName;
       this.presenter.clearStatus(source);
       if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
       try {
@@ -1125,7 +1133,8 @@ export class BrowserController {
     const input: EngineInputEvent = { type: 'key', key };
     await this.applyEngineMutation(
       () => this.hostClient.engineHandleInputFrame({ event: input }),
-      () => this.navigation.applyEngineInput(input)
+      () => this.navigation.applyEngineInput(input),
+      key === 'enter'
     );
   }
 
@@ -1139,15 +1148,21 @@ export class BrowserController {
     ) {
       return;
     }
+    const onItem = this.committedFrame.presentation.hitRegions.some(
+      ({ x, y, width, height }) =>
+        input.x >= x && input.x < x + width && input.y >= y && input.y < y + height
+    );
     await this.applyEngineMutation(
       () => this.hostClient.engineHandleInputFrame({ event: input }),
-      () => this.navigation.applyEngineInput(input)
+      () => this.navigation.applyEngineInput(input),
+      onItem
     );
   }
 
   private async applyEngineMutation(
     mutateLocal: () => Promise<EngineFrame>,
-    mutateNetwork: () => Promise<EngineRuntimeSnapshot | null>
+    mutateNetwork: () => Promise<EngineRuntimeSnapshot | null>,
+    activates = false
   ): Promise<void> {
     if (this.navigation.isNavigationInFlight()) {
       return;
@@ -1155,6 +1170,7 @@ export class BrowserController {
     const startingRunMode = this.runMode;
     const startingGeneration = this.navigation.captureNavigationGeneration();
     const previousSnapshot = this.presenter.getSnapshot();
+    const previousFrame = this.committedFrame;
     let localFrame: EngineFrame | null;
     let snapshot: EngineRuntimeSnapshot | null;
     try {
@@ -1203,6 +1219,10 @@ export class BrowserController {
       );
     }
     if (snapshot.externalNavigationIntent) {
+      // The user ran the waiting link again, so answer again.
+      if (activates && !runtimeFailureMessage && leadsOut(previousFrame, localFrame)) {
+        this.reportedExternalIntent = undefined;
+      }
       await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
     }
   }
@@ -1464,6 +1484,27 @@ export class BrowserController {
     void this.options.onSafeSessionCommitted?.({ kind: 'network-get', url });
   }
 }
+
+// Whether OK ran a link out of the deck, or a task that can be one, going by the frames before and after
+// it. The engine reports a waiting link in every frame, and does not say that it was run again.
+const leadsOut = (before: EngineFrame | undefined, after: EngineFrame | null): boolean => {
+  if (!before || !after) return false;
+  const { snapshot, presentation, render } = after;
+  if (snapshot.activeCardId !== before.snapshot.activeCardId) return false;
+  // OK on an item that is off the display only brings it into view.
+  if (presentation.viewport.offsetRow !== before.presentation.viewport.offsetRow) return false;
+  const kind = presentation.focus?.targetKind;
+  if (kind === 'link') {
+    const link = render.draw.find((command) => command.type === 'link' && command.focused);
+    return link?.type === 'link' && !/^(?:#|script:|anchor:)/.test(link.href);
+  }
+  // On a field, and on a card with nothing to focus, OK runs the card's accept task, if it has one.
+  return (
+    kind !== 'select' &&
+    !snapshot.focusedInputEditName &&
+    presentation.affordances.some(({ doType }) => doType?.toLowerCase() === 'accept')
+  );
+};
 
 const SENSITIVE_RECOVERY_HEADER_NAMES = new Set([
   'authorization',

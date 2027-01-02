@@ -14,6 +14,7 @@ import {
   SessionRecoveryController
 } from './session-recovery-controller';
 import { sessionRecoveryTemplate } from './shell/session-recovery-template';
+import { clearStripMessage, postStripMessage, type StripMessage } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 const deferred = <T>() => {
@@ -52,7 +53,8 @@ describe('safe session and crash recovery', () => {
       now: () => 25,
       restoreSession: vi.fn(),
       notify: vi.fn(),
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
 
     const preparation = controller.prepare();
@@ -84,7 +86,8 @@ describe('safe session and crash recovery', () => {
       now: () => 100 + RECOVERY_OFFER_DEADLINE_MS - 1,
       restoreSession,
       notify,
-      announce
+      announce,
+      clearStatus: vi.fn()
     });
 
     await controller.prepare();
@@ -119,7 +122,8 @@ describe('safe session and crash recovery', () => {
       now: () => 50,
       restoreSession,
       notify: vi.fn(),
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
 
     await controller.prepare();
@@ -144,7 +148,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       restoreSession: vi.fn(),
       notify: vi.fn(),
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
 
     await controller.prepare();
@@ -176,7 +181,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       restoreSession: vi.fn(),
       notify,
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
     await controller.prepare();
     expect(notify).toHaveBeenCalledExactlyOnceWith(message, 'notice');
@@ -192,13 +198,49 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       restoreSession: vi.fn().mockRejectedValue(new Error('offline')),
       notify,
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
     await controller.prepare();
     document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')?.click();
     await vi.waitFor(() =>
-      expect(notify).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.recovery.failed, 'error')
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        WAVES_COPY.recovery.failed,
+        'error',
+        'recovery'
+      )
     );
+  });
+
+  it.each([
+    ['restore', WAVES_COPY.recovery.restored],
+    ['dismiss', WAVES_COPY.recovery.dismissed]
+  ])('%s after a failed recovery replaces the failure', async (button, answer) => {
+    setup();
+    let shown: StripMessage | null = null;
+    const controller = new SessionRecoveryController({
+      store: new MemoryApplicationStateStore({
+        initialState: crashedState({ kind: 'network-get', url: 'https://example.test/old.wml' })
+      }),
+      shellAppearedAt: 0,
+      restoreSession: vi.fn().mockRejectedValueOnce(new Error('offline')),
+      notify: (text, level = 'routine', source) => {
+        shown = postStripMessage(shown, { text, level, source });
+      },
+      announce: vi.fn(),
+      clearStatus: (source) => {
+        shown = clearStripMessage(shown, source);
+      }
+    });
+    await controller.prepare();
+    const click = (name: string) =>
+      document.querySelector<HTMLButtonElement>(`#btn-session-recovery-${name}`)?.click();
+    click('restore');
+    await vi.waitFor(() =>
+      expect(shown).toMatchObject({ text: WAVES_COPY.recovery.failed, level: 'error' })
+    );
+    click(button);
+    await vi.waitFor(() => expect(shown).toMatchObject({ text: answer, level: 'routine' }));
   });
 
   it('classifies POST context and credential headers as non-replayable', () => {
@@ -236,7 +278,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       restoreSession: vi.fn(),
       notify: vi.fn(),
-      announce: vi.fn()
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
 
     await controller.prepare();

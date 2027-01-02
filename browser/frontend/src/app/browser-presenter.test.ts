@@ -1110,6 +1110,18 @@ describe('BrowserPresenter status strip', () => {
     on('b', true);
     expect(presenter.getStrip().text).toBe('');
   });
+  // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
+  // tell an alert shown again from an old one. This waits for "engine: script execution sequence number".
+  // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
+  it.fails('shows an alert again when its script runs again on a card that was left', () => {
+    const lastScriptDialogRequests = [{ type: 'alert' as const, message: 'Hi' }];
+    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    presenter.setSnapshot(snapshot({ activeCardId: 'b', lastScriptDialogRequests }));
+    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    expect(presenter.getStrip().text).toBe('');
+    presenter.setSnapshot(snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.scriptDialogAlert('Hi'));
+  });
   it('clears any message when a load starts, and when a page is fetched again for Back', () => {
     const phase = (name: 'preparing' | 'connecting' | 'gateway') =>
       presenter.showNavigationPhase({

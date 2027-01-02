@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
 import type { FetchResponse, HostSessionState } from '../../../contracts/transport';
 import type { BrowserShellRefs } from './browser-shell-template';
 import { mountBrowserShell } from './browser-shell-template';
@@ -8,6 +9,7 @@ import { BrowserPresenter } from './browser-presenter';
 import { createDeterministicFixtureFetch } from '../test-support/deterministic-fixture-fetch';
 import { defaultLocalDeckExample } from './local-examples';
 import { fetchOk, frame, renderStub, snapshot } from './navigation-state.test-helpers';
+import { createGuardedTauriInvoke } from './tauri-invoke-guard';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
 import * as timelineFileSave from './timeline-file-save';
@@ -2548,13 +2550,39 @@ describe('status strip', () => {
     expect(presenter.getStrip().word).toBe('loaded');
   });
 
-  it('OK, Enter and a click on the deck are one command to the user', async () => {
+  it.each([
+    ['#btn-enter', 'Enter'],
+    ['Enter', '#btn-enter'],
+    ['#btn-down', 'ArrowDown'],
+    ['ArrowDown', '#btn-down'],
+    ['#btn-up', 'ArrowUp'],
+    ['ArrowUp', '#btn-up'],
+    ['#btn-back', 'Backspace'],
+    ['Backspace', '#btn-back']
+  ])('an error left by %s goes when %s runs the same command', async (first, second) => {
     const { presenter, host, click, press } = await bundled();
+    const use = (control: string) => (control.startsWith('#') ? click(control) : press(control));
+    for (const call of [host.engineHandleInputFrame, host.engineNavigateBackFrame]) {
+      call.mockRejectedValueOnce(new Error('Card id not found'));
+      call.mockResolvedValueOnce(onDeck());
+    }
+    await use(first);
+    const failed = WAVES_COPY.status.error('Card id not found');
+    expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    await use(second);
+    expect(presenter.getStrip().level).toBe('routine');
+  });
+
+  it('a click on the deck clears an error that OK left, and Down does not', async () => {
+    const { refs, presenter, host, click } = await bundled();
+    vi.spyOn(presenter, 'viewportPointerToEngineCoordinates').mockReturnValue({ x: 1, y: 0 });
     host.engineHandleInputFrame.mockRejectedValueOnce(new Error('Card id not found'));
     await click('#btn-enter');
-    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error('Card id not found'));
-    host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
-    await press('Enter');
+    host.engineHandleInputFrame.mockResolvedValue(onDeck());
+    await click('#btn-down');
+    expect(presenter.getStrip().level).toBe('error');
+    refs.viewportEl.querySelector('canvas')!.click();
+    await flushAsyncWork();
     expect(presenter.getStrip().text).toBe('');
   });
 
@@ -2581,7 +2609,7 @@ describe('status strip', () => {
 
   it('moving off a refused field clears its error, and scrolling past it does not', async () => {
     const { refs, presenter, host, click, press } = await bundled();
-    // The native host leaves an untouched field closed when it refuses it, so Down can leave it.
+    // The refusal opens the field, but sends no frame: the last one still shows it closed.
     host.engineHandleInputFrame.mockRejectedValueOnce(emptyRefusal);
     await click('#btn-enter');
     host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
@@ -2628,6 +2656,33 @@ describe('status strip', () => {
     refs.loadLocalBtnEl.click();
     await flushAsyncWork();
     expect(presenter.getStrip().level).toBe('routine');
+  });
+
+  // Known gap. The native host turns every engine error into "Engine command failed.", so an empty field
+  // is not recognised there: its error outlives the correction, and the strip reads "Failed". This waits
+  // for engine lane item 5, "failure code for an empty refusal", in docs/waves/BENCH_DELIVERY_PLAN.md.
+  // The engine then sends a frame instead, this test passes, and `fails` has to go.
+  it.fails('in the native host, a corrected empty field stops being an error', async () => {
+    const { presenter, host, click, openField, type } = await bundled();
+    await openField();
+    const hasCode = !/InputRejection::Empty => "/.test(engineSource);
+    if (hasCode) host.engineHandleInputFrame.mockResolvedValueOnce(onDeck());
+    else {
+      const native = {
+        code: 'ENGINE_FAILURE',
+        message: 'Engine command failed.',
+        recoverable: true
+      };
+      const invoke = createGuardedTauriInvoke(() => Promise.reject(native));
+      host.engineHandleInputFrame.mockImplementationOnce(() => invoke('engine_handle_input_frame'));
+    }
+    await click('#btn-down');
+    const { word } = presenter.getStrip();
+    await type('b');
+    expect([word, presenter.getStrip()]).toEqual([
+      'loaded',
+      { word: 'loaded', text: '', level: 'routine' }
+    ]);
   });
 
   it('a refused character stops being an error once the field is typed in', async () => {

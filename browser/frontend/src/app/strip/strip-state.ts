@@ -48,14 +48,17 @@ export const nextStripNavigation = (
   return next === 'error' ? 'failed' : 'loaded';
 };
 
-export const stripView = ({ bootPhase, navigation, message }: StripState): StripView => {
+const stripWord = (bootPhase: BootPhase, navigation: StripNavigation): StripWord => {
   const engineReady = bootPhase === 'engine-ready' || bootPhase === 'deck-ready';
-  return {
-    word: !engineReady ? 'starting' : navigation === 'none' ? 'ready' : navigation,
-    text: message?.text ?? '',
-    level: message?.level ?? 'routine'
-  };
+  // Nothing can load before the engine is ready, so a failure by then is start-up's own.
+  if (!engineReady) return navigation === 'failed' ? 'failed' : 'starting';
+  return navigation === 'none' ? 'ready' : navigation;
 };
+export const stripView = ({ bootPhase, navigation, message }: StripState): StripView => ({
+  word: stripWord(bootPhase, navigation),
+  text: message?.text ?? '',
+  level: message?.level ?? 'routine'
+});
 
 // The source of every message about a refused field, whichever key, click, or softkey was refused.
 export const FIELD_REJECTION = 'field-rejection';

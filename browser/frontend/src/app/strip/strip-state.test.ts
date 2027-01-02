@@ -61,7 +61,10 @@ describe('strip rules', () => {
     ['shell-ready', 'none', 'starting'],
     ['engine-ready', 'none', 'ready'],
     ['engine-ready', 'loading', 'loading'],
-    ['deck-ready', 'stopped', 'stopped']
+    ['deck-ready', 'stopped', 'stopped'],
+    ['shell-ready', 'loading', 'starting'],
+    ['booting', 'failed', 'failed'],
+    ['shell-ready', 'failed', 'failed']
   ] as const)('boot %s with navigation %s reads %s', (bootPhase, navigation, word) => {
     expect(stripView({ bootPhase, navigation, message: null })).toEqual({
       word,
@@ -222,7 +225,7 @@ describe('strip state machine', () => {
     const shown = before.state.message;
     const { message, navigation, bootPhase } = after.state;
     const view = stripView(after.state);
-    const starting = bootPhase === 'booting' || bootPhase === 'shell-ready';
+    const booting = bootPhase === 'booting' || bootPhase === 'shell-ready';
     if (message && !after.live.some((posted) => posted.text === message.text)) {
       return 'the shown message was posted and not cleared';
     }
@@ -233,12 +236,15 @@ describe('strip state machine', () => {
     if (view.text !== (message?.text ?? '') || view.level !== (message?.level ?? 'routine')) {
       return 'the view says what the message says';
     }
-    if (starting !== (view.word === 'starting')) {
-      return 'the word is Starting until the engine is ready';
+    if (booting && view.word !== (navigation === 'failed' ? 'failed' : 'starting')) {
+      return 'the word is Starting until the engine is ready, or Failed if start-up failed';
     }
+    if (!booting && view.word === 'starting')
+      return 'the word is not Starting once the engine is ready';
     if (after.stopped && navigation !== 'stopped') {
       return 'a stopped load reads as stopped until another load starts';
     }
+    if (navigation === 'stopped' && !after.stopped) return 'Stopped needs a stop';
     if ((after.status === 'loading') !== (navigation === 'loading')) {
       return 'the strip is loading exactly while a load is in flight';
     }

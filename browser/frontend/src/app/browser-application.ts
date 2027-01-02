@@ -22,6 +22,7 @@ import {
 } from '../components/engine-debug-inspector';
 import { LibraryPreferencesController } from './library-preferences-controller';
 import { SessionRecoveryController } from './session-recovery-controller';
+import type { StripLevel } from './strip/strip-state';
 import { WindowStateController, type WindowStateAdapter } from './window-state-controller';
 
 const SAMPLE_WML = `<?xml version="1.0"?>
@@ -141,14 +142,19 @@ export const composeBrowserApplication = (
       unsubscribe
     };
   }
+  const messages = {
+    notify: (message: string, level?: StripLevel, source?: string) =>
+      presenter.setStatus(message, level, source),
+    announce: (message: string) => presenter.announce(message),
+    clearStatus: (source: string) => presenter.clearStatus(source)
+  };
   const sessionRecovery: SessionRecoveryController = new SessionRecoveryController({
     shellAppearedAt,
     ...(options.now ? { now: options.now } : {}),
     restoreSession: async (session): Promise<void> => {
       await controller.restoreSafeSession(session);
     },
-    notify: (message, level) => presenter.setStatus(message, level),
-    announce: (message) => presenter.announce(message)
+    ...messages
   });
   const controller: BrowserController = new BrowserController(hostClient, presenter, refs, {
     onSafeSessionCommitted: (session): void => {
@@ -166,9 +172,7 @@ export const composeBrowserApplication = (
     onAccessibilityChange: (settings) => presenter.setHostAccessibility(settings),
     openTarget: (target) => controller.openFavoriteTarget(target),
     currentTarget: () => controller.currentFavoriteTarget(),
-    notify: (message, level, source) => presenter.setStatus(message, level, source),
-    announce: (message) => presenter.announce(message),
-    clearStatus: (source) => presenter.clearStatus(source)
+    ...messages
   });
   const commandBridge = new ApplicationCommandBridge({
     isWmlEditing: () => {

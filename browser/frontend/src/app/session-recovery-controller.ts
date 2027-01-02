@@ -23,10 +23,13 @@ export interface SessionRecoveryControllerOptions {
   shellAppearedAt: number;
   now?: () => number;
   restoreSession: (session: SafeSessionV1) => Promise<void>;
-  notify: (message: string, level?: StripLevel) => void;
+  notify: (message: string, level?: StripLevel, source?: string) => void;
   // For messages that are already on screen: tells screen readers only.
   announce: (message: string) => void;
+  clearStatus: (source: string) => void;
 }
+
+const MESSAGE_SOURCE = 'recovery';
 
 const required = <T extends Element>(document: Document, selector: string): T => {
   const element = document.querySelector<T>(selector);
@@ -158,6 +161,7 @@ export class SessionRecoveryController {
   private async restoreCandidate(automaticLocal: boolean): Promise<void> {
     const candidate = this.candidate;
     if (!candidate || this.disposed) return;
+    this.options.clearStatus(MESSAGE_SOURCE);
     this.panel.dataset.recoveryState = 'restoring';
     this.restoreButton.disabled = true;
     this.dismissButton.disabled = true;
@@ -179,12 +183,13 @@ export class SessionRecoveryController {
         this.restoreButton.disabled = false;
         this.dismissButton.disabled = false;
       }
-      this.options.notify(WAVES_COPY.recovery.failed, 'error');
+      this.options.notify(WAVES_COPY.recovery.failed, 'error', MESSAGE_SOURCE);
     }
   }
 
   private async dismissCandidate(): Promise<void> {
     if (!this.candidate || this.disposed) return;
+    this.options.clearStatus(MESSAGE_SOURCE);
     this.candidate = undefined;
     await this.persistLatest();
     this.hide();
