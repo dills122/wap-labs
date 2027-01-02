@@ -163,10 +163,11 @@ jobs:
 
       - name: Waves Bombadil suites
         env:
-          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
-        run: |
-          ls -l "$CHROME_DEVEL_SANDBOX" || true
-          pnpm --dir browser/frontend run test:bombadil --suite all
+          # GitHub's runners block Chromium's user-namespace sandbox and ship the setuid helper
+          # without the setuid bit, so Chromium cannot start sandboxed there. The suites load only a
+          # page served from the runner itself.
+          WAVES_BOMBADIL_NO_SANDBOX: '1'
+        run: pnpm --dir browser/frontend run test:bombadil --suite all
 
       - name: Rendered accessibility gate
         env:

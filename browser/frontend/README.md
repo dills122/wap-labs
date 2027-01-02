@@ -251,10 +251,11 @@ pnpm --dir browser/frontend test:bombadil --suite forms \
 Give `--reproduce` an absolute path. Replay is best effort. It stops with an error if the page
 behaves differently from the trace, and that does not show that the failure is fixed.
 
-Chromium's sandbox is on, locally and in CI. The CI step points Chromium at the runner's setuid
-sandbox helper through `CHROME_DEVEL_SANDBOX`, which is not yet observed to work on GitHub's
-runners. The fallback is `WAVES_BOMBADIL_NO_SANDBOX=1`, which passes `--no-sandbox`. Nothing sets
-it.
+Local runs keep Chromium's sandbox on. The CI workflow sets `WAVES_BOMBADIL_NO_SANDBOX=1`, which
+passes `--no-sandbox`: GitHub's runners block Chromium's user-namespace sandbox and ship the setuid
+helper without the setuid bit, so Chromium cannot start sandboxed there. The suites load only a page
+served from the runner itself. When Chromium cannot start, Bombadil prints only a
+`DevTools listening` timeout. Run with `RUST_LOG=debug` to see Chromium's own error.
 
 For a confirmed failure, reduce the trace to a short Playwright test in `e2e/web/`, verify
 that it fails before the fix, then rerun that test and the trace. Keep the regression in
