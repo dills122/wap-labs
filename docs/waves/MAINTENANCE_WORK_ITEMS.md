@@ -483,13 +483,19 @@ Completed maintenance tickets are archived in:
   - Host calls: loading a second deck, `navigateToCard`, `navigateBackToCard`, `setVar`, changing the width of a
     loaded deck, and the debug recorder.
   - What the host reads: where lines wrap and how text is indented, the legacy `render()` list, `contractVersion`,
-    `profileId`, the languages of the deck and the card, `privateInput` when it is true, and the wording of
-    `lastRuntimeFailureMessage`.
+    `profileId`, the languages of the deck and the card, `privateInput` when it is true, the wording of
+    `lastRuntimeFailureMessage`, the spaces between words, `browserContextEpoch` on ordinary decks, and
+    `focusedLinkIndex`. Older tests catch a break in the last three.
+  - The generator itself: nothing notices if it stops making `newcontext` or entry tasks. Every other kind of record
+    has a minimum count in `engine_follows_the_model`.
 - Known engine defects that the tests follow or keep away from, each with an ignored test in
   `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, `C5-12`, `C5-15`, and `C5-16`. A
-  refused empty value has no failure code until `C5-13`, and the model follows that.
-- To be decided in `B5-04`: `<br/>` leaves an empty row in wrapped text and not in `nowrap` text. The model
+  refused empty value has no failure code until `C5-13`, which `docs/waves/BENCH_ENGINE_FOLLOWUPS_PLAN.md`
+  reserves, and the model follows that.
+- Awaiting a ruling in `B5-04`: `<br/>` leaves an empty row in wrapped text and not in `nowrap` text. The model
   expects what wrapped text does today.
+- `imitated_behaviour_is_unchanged` in `engine-wasm/engine/tests/engine_model/main.rs` fails when the engine changes
+  for any ticket in the last two points. Its message names the ticket and what to change in the tests.
 - `C5-16` was found by these tests, and `C5-12` by the plan's trial. `C5-15` was found by reading the engine's
   code while these tests were written. They did not find it: no generated scenario had reached it.
 
