@@ -2226,6 +2226,71 @@ it('projects committed local decks and raw debug loads into distinct persistence
   expect(onUnsafeSessionCommitted).toHaveBeenCalledTimes(2);
 });
 
+// The address that loaded before is not where these decks are from. To restore it with their card would fail.
+it.each(['pasted WML', 'pasted WML over a failed address', 'a bundled deck'])(
+  'saves no session for the keys of %s on the Network route',
+  async (deck) => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const saved: (string | null)[] = [];
+    const controller = new BrowserController(host as never, presenter, refs, {
+      onSafeSessionCommitted: (session) =>
+        void saved.push(session.kind === 'network-get' ? session.url : session.exampleId),
+      onUnsafeSessionCommitted: () => void saved.push(null)
+    });
+    await controller.init('<wml><card id="seed"/></wml>');
+    controllerPrivates(controller).timerRuntime.stop();
+    const choose = async (mode: string) => {
+      refs.runModeSelectEl.value = mode;
+      refs.runModeSelectEl.dispatchEvent(new Event('change'));
+      await flushAsyncWork();
+    };
+    const click = async (element?: HTMLElement | null) => {
+      element!.click();
+      await flushAsyncWork();
+    };
+    const button = (id: string) => document.querySelector<HTMLButtonElement>(id);
+    const visit = async (url: string) => {
+      refs.fetchUrlInput.value = url;
+      await click(button('#btn-fetch-url'));
+    };
+    const key = async (activeCardId: string, baseUrl: string) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(frame({ activeCardId, baseUrl }));
+      await click(button('#btn-down'));
+    };
+    await choose('network');
+    await visit('http://example.test/a.wml');
+    expect(saved.at(-1)).toBe('http://example.test/a.wml#loaded-home');
+    saved.length = 0;
+
+    if (deck === 'a bundled deck') {
+      await choose('local');
+      await click(refs.loadLocalBtnEl);
+      await choose('network');
+    } else {
+      if (deck.endsWith('a failed address')) {
+        host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+        await visit('http://example.test/b.wml');
+      }
+      refs.baseUrlInput.value = 'http://raw.test/';
+      await click(button('#btn-load-context'));
+    }
+    for (const card of ['two', 'three']) {
+      await key(card, 'http://raw.test/');
+      expect(presenter.getSnapshot()?.activeCardId).toBe(card);
+    }
+    // Not even for a moment.
+    expect(saved).toEqual([deck === 'a bundled deck' ? defaultLocalDeckExample().key : null]);
+
+    // The next address is one to restore again.
+    await visit('http://example.test/c.wml');
+    expect(saved.at(-1)).toBe('http://example.test/c.wml#loaded-home');
+    await key('four', 'http://example.test/c.wml');
+    expect(saved.at(-1)).toBe('http://example.test/c.wml#four');
+  }
+);
+
 it('loading raw WML cancels a slow navigation without waiting for its host response', async () => {
   const refs = createRefs();
   const presenter = new BrowserPresenter(refs, initialSession, 20);

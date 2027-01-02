@@ -539,6 +539,8 @@ export class BrowserController {
     // stack regardless of which mode is active (see U3).
     this.localBackAvailable = false;
     this.updateBackButtonAvailability();
+    // Before the session says that this deck is loaded, because that is when a session is saved.
+    this.committedDeck = undefined;
     if (this.runMode === 'network') {
       this.lastFailedNavigation = undefined;
       this.navigation.noteDirectLoad();
@@ -555,7 +557,6 @@ export class BrowserController {
       externalNavigationIntent: snapshot.externalNavigationIntent,
       lastError: undefined
     });
-    this.committedDeck = undefined;
     void this.options.onUnsafeSessionCommitted?.();
     this.presenter.setToolsResult(by, WAVES_COPY.status.rawWmlLoaded);
   };
@@ -1582,6 +1583,8 @@ export class BrowserController {
   }
 
   private noteCommittedNetworkSession(session: HostSessionState): void {
+    // The session keeps its last address while a pasted or a bundled deck is open. That deck is not from there.
+    if (this.committedDeck?.kind !== 'network') return;
     if (
       session.runMode !== 'network' ||
       session.navigationStatus !== 'loaded' ||
