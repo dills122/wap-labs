@@ -158,7 +158,7 @@ describe('engine debug session controller lifecycle', () => {
     expect(scheduler.callbacks.size).toBe(0);
   });
 
-  it('pauses scheduled polling when every Inspector surface is hidden', async () => {
+  it('pauses scheduled polling when every Events surface is hidden', async () => {
     const client = createClient();
     const scheduler = new TestScheduler();
     const controller = createEngineDebugSessionController({

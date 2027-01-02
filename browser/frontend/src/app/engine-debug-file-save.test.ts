@@ -4,7 +4,7 @@ import { saveTimelineFile } from './timeline-file-save';
 
 vi.mock('./timeline-file-save', () => ({ saveTimelineFile: vi.fn() }));
 
-describe('native Inspector capture export', () => {
+describe('native Events capture export', () => {
   it('reports success only after the selected capture is written', async () => {
     vi.mocked(saveTimelineFile).mockResolvedValueOnce(true);
     const report = vi.fn();

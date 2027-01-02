@@ -460,7 +460,7 @@ describe('BrowserController behavior coverage', () => {
     controller.dispose();
   });
 
-  it('initializes local mode by loading the default local example and populating notes', async () => {
+  it('initializes the Bundled route by loading the default example and populating notes', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1325,7 +1325,7 @@ describe('BrowserController behavior coverage', () => {
     controller.dispose();
   });
 
-  it('uses the local back flow when back is triggered in local mode', async () => {
+  it('uses the local back flow when back is triggered on the Bundled route', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();
@@ -1363,7 +1363,7 @@ describe('BrowserController behavior coverage', () => {
     });
   });
 
-  it('does not re-render when a local-mode back press is a no-op for the engine', async () => {
+  it('does not re-render when a back press on the Bundled route is a no-op for the engine', async () => {
     const refs = createRefs();
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const hostClient = createHostClient();

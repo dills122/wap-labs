@@ -146,7 +146,7 @@ describe('host view and context header', () => {
     });
   });
 
-  it('Developer Tools from Library/Preferences reveals the main stage, not a stale surface', async () => {
+  it('Tools from Library/Preferences reveals the main stage, not a stale surface', async () => {
     await mount();
     q('#btn-preferences').click();
     q('#btn-inspector').click();

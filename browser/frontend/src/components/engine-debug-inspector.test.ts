@@ -5,17 +5,17 @@ import { buildEngineDebugInspectorViewModel } from '../app/engine-debug-view-mod
 import { bindDeveloperToolsWorkspace } from '../app/developer-tools-workspace';
 import { bindEngineDebugInspector } from './engine-debug-inspector';
 
-describe('engine debug Inspector component', () => {
+describe('Events component', () => {
   let root: HTMLElement;
 
   beforeEach(() => {
     document.body.innerHTML = `<main>${developerDrawerTemplate('window')}</main>`;
     const workspace = document.querySelector<HTMLElement>('#developer-tools-workspace');
-    if (!workspace) throw new Error('missing Developer Tools workspace');
+    if (!workspace) throw new Error('missing Tools workspace');
     root = workspace;
   });
 
-  it('uses semantic controls and exposes the Inspector through roving keyboard tabs', async () => {
+  it('uses semantic controls and exposes the Events tab through roving keyboard tabs', async () => {
     const dispatch = vi.fn();
     const disposeWorkspace = bindDeveloperToolsWorkspace(root);
     const binding = bindEngineDebugInspector(root, { dispatch });

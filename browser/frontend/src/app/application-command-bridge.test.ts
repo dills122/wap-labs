@@ -14,8 +14,8 @@ const mountCommandControls = (): void => {
     <select id="run-mode"><option value="local">Local</option><option value="network" selected>Network</option></select>
     <select id="local-example"><option>Example</option></select>
     <button id="btn-reload">Reload</button>
-    <button id="btn-inspector">Developer Tools</button>
-    <button id="devtools-tab-inspector" role="tab">Inspector</button>
+    <button id="btn-inspector">Tools</button>
+    <button id="devtools-tab-inspector" role="tab">Events</button>
     <button id="btn-welcome-toggle">Help</button>
   `;
 };

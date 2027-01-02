@@ -60,7 +60,7 @@ const state: DeveloperToolsState = {
   }
 };
 
-describe('Developer Tools workspace', () => {
+describe('Tools workspace', () => {
   let root: HTMLElement;
 
   beforeEach(() => {

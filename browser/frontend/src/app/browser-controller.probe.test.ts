@@ -128,7 +128,7 @@ describe('BrowserController startup probe behavior', () => {
     expect(presenter.getSessionState().navigationStatus).not.toBe('error');
   });
 
-  it('ignores stale probe results after switching back to local mode', async () => {
+  it('ignores stale probe results after switching back to Bundled', async () => {
     const refs = createRefs();
     refs.fetchUrlInput.value = 'wap://gateway.test/';
     const presenter = new BrowserPresenter(refs, initialSession, 20);

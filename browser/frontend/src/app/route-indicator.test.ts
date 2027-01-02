@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
 
 describe('deriveRouteLabel', () => {
-  it('labels local mode as bundled decks regardless of url', () => {
+  it('labels the Bundled route as bundled decks regardless of url', () => {
     expect(deriveRouteLabel('local', 'http://example.test/start.wml')).toBe('Bundled decks');
     expect(deriveRouteLabel('local', '')).toBe('Bundled decks');
   });

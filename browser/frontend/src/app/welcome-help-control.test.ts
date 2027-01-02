@@ -167,7 +167,7 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Take the Tour switches to local mode, selects the tutorial deck, and clicks load', () => {
+  it('Take the Tour switches to Bundled, selects the tutorial deck, and clicks load', () => {
     const refs = setup();
     const modeChangeSpy = vi.fn();
     refs.runModeSelectEl.addEventListener('change', modeChangeSpy);
@@ -184,7 +184,7 @@ describe('bindWelcomeHelpControls', () => {
     expect(refs.welcomePanelEl.hidden).toBe(true);
   });
 
-  it('Try Local Examples switches to local mode and focuses the example picker without loading anything', () => {
+  it('Try Bundled Examples switches to Bundled and focuses the example picker without loading anything', () => {
     const refs = setup();
     const loadClickSpy = vi.fn();
     refs.loadLocalBtnEl.addEventListener('click', loadClickSpy);

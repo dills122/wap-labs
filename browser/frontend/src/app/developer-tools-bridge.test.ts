@@ -45,7 +45,7 @@ const state: DeveloperToolsState = {
   document: { coverage: '', description: '', goal: '', testingAcceptance: [] }
 };
 
-describe('Developer Tools browser bridge', () => {
+describe('Tools browser bridge', () => {
   beforeEach(() => {
     TestBroadcastChannel.channels = [];
     vi.stubGlobal('BroadcastChannel', TestBroadcastChannel);
@@ -76,7 +76,7 @@ describe('Developer Tools browser bridge', () => {
     second.dispose();
   });
 
-  it('retires a capturing Inspector when its parent leaves on reload', async () => {
+  it('retires an Events capture when its parent leaves on reload', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({ focus: vi.fn() } as unknown as Window);
     const host = openHost();
     vi.stubGlobal('name', open.mock.calls[0][1]);
@@ -132,7 +132,7 @@ describe('Developer Tools browser bridge', () => {
     detached.close();
   });
 
-  it('publishes projected Inspector state and relays validated read-only actions', () => {
+  it('publishes projected Events state and relays validated read-only actions', () => {
     const root = document.querySelector<HTMLElement>('#developer-tools-workspace');
     if (!root) throw new Error('missing workspace in test fixture');
     const onInspectorAction = vi.fn();
