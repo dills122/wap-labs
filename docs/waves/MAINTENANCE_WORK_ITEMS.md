@@ -465,6 +465,29 @@ Completed maintenance tickets are archived in:
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` ("Duplication Policy"). Deferred from the Bench slice 1 change that added `story-page.mjs`, to keep that change small.
 
+### M1-31 Reduced motion shows one frame of old layout when the failure bar opens (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/src/styles.css` (the two reduced-motion rules)
+- `browser/frontend/src/styles/soundings-toolbar-feedback.css` (the stage rows while the failure bar shows)
+- `browser/frontend/e2e/web/waves-page.mjs` (`forceFailure`)
+4. `Finding`:
+- Under reduced motion, every element gets `transition-duration: 0.01ms`. Elements without a `transition` of their own still have the default `transition-property: all`, so this turns every property change into a transition, layout included.
+- Measured at 880 × 640, right after a forced failure: the LCD's top is at 74.6 px for one frame, above the bottom of the deck heading at 91 px, and then settles at 113 px. The transition is `grid-template-rows` on `.handset-stage`.
+- So a user who asked for less motion sees a jump that others do not. It predates Bench slice 1 Task 13, which found it. The rendered gate no longer sees it, because `forceFailure` now waits for transitions to finish.
+5. `Build`:
+- Use `transition: none` in both rules, or limit them to elements that declare a transition. Check first whether anything waits for a `transitionend` event.
+- Remove the wait in `forceFailure` if nothing else needs it.
+6. `Tests`:
+- A web test at 880 × 640 with reduced motion, which reads the LCD's top in the first frame after the failure bar opens.
+- `pnpm --dir browser/frontend run test:web` and `pnpm --dir browser/frontend run test:accessibility:rendered`
+7. `Accept`:
+- With reduced motion, opening and closing the failure bar starts no transition on a layout property, and the first frame has the settled layout.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Deferred from Bench slice 1 Task 13, which does not restyle the handset.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`

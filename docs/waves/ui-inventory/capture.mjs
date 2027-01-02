@@ -60,8 +60,7 @@ async function shot(page, name, note = '') {
       mode: document.querySelector('.browser-shell')?.getAttribute('data-run-mode'),
       heading: document.querySelector('#active-deck-title')?.textContent?.trim(),
       status: document.querySelector('#status')?.shadowRoot?.textContent?.replace(/\s+/g, ' ').trim() ??
-        document.querySelector('#status')?.textContent?.replace(/\s+/g, ' ').trim(),
-      toast: document.querySelector('#toast')?.textContent?.trim()
+        document.querySelector('#status')?.textContent?.replace(/\s+/g, ' ').trim()
     }))
     .catch(() => ({}));
   log.push({ name, note, ...status });

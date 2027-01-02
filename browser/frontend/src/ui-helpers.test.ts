@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WAVES_COPY } from './app/waves-copy';
-import { inferStatusTone, statusClassName, uiEvents } from './ui-helpers';
+import { inferStatusTone, uiEvents } from './ui-helpers';
 
 describe('ui-helpers', () => {
   it('infers status tones from deterministic message prefixes', () => {
@@ -25,13 +25,6 @@ describe('ui-helpers', () => {
     expect(
       inferStatusTone(WAVES_COPY.status.scriptExecutionFailed('integrity', 'bad opcode'))
     ).toBe('error');
-  });
-
-  it('builds stable status classes', () => {
-    expect(statusClassName('idle')).toBe('status status-idle');
-    expect(statusClassName('loading')).toBe('status status-loading');
-    expect(statusClassName('ok')).toBe('status status-ok');
-    expect(statusClassName('error')).toBe('status status-error');
   });
 
   it('emits typed UI events', () => {

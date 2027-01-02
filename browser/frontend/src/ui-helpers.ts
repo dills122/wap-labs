@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { createNanoEvents } from 'nanoevents';
 import { WAVES_COPY } from './app/waves-copy';
 
@@ -44,5 +43,3 @@ export const inferStatusTone = (message: string): StatusTone => {
   }
   return 'idle';
 };
-
-export const statusClassName = (tone: StatusTone): string => clsx('status', `status-${tone}`);
