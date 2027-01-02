@@ -213,12 +213,32 @@ describe('messages from outside the controller', () => {
     const button = document.querySelector<HTMLButtonElement>('#btn-open-devtools-window');
     button?.click();
     expect(presenter.getStrip().level).toBe('error');
-    expect(presenter.getStatus()).toContain('window was blocked');
+    expect(presenter.getStatus()).toMatch(
+      /^The Tools window could not open\. .*window was blocked/
+    );
     // It answers the button.
     expect(report).toHaveBeenCalledExactlyOnceWith(1, expect.any(String));
     open.mockReturnValue({ focus: vi.fn() } as unknown as Window);
     button?.click();
     expect(presenter.getStrip().text).toBe('');
+  });
+
+  // The window is open, so the message does not say that it could not open.
+  it.each([
+    [STATE_EVENT, 'Session data could not be sent to the Tools window.'],
+    [
+      'waves://developer-tools/inspector-state',
+      'Events data could not be sent to the Tools window.'
+    ]
+  ])('says what did not reach an open Tools window: %s', async (failing, text) => {
+    const desktop = stubDesktopEvents(async (event) => {
+      if (event === failing) throw new Error('window gone');
+    });
+    const presenter = compose();
+    const ready = 'waves://developer-tools/ready';
+    await vi.waitFor(() => expect(desktop.listening(ready)).toBe(true));
+    desktop.send(ready);
+    await vi.waitFor(() => expect(presenter.getStrip()).toMatchObject({ text, level: 'error' }));
   });
 
   it.each([
@@ -247,7 +267,7 @@ describe('messages from outside the controller', () => {
     desktop.send(ready);
     await settle();
     expect(updates).toBe(1);
-    const failure = WAVES_COPY.status.developerToolsWindowFailed('Error: window gone');
+    const failure = 'Session data could not be sent to the Tools window.';
     const reports = () => announce.mock.calls.filter(([message]) => message === failure).length;
     expect(reports()).toBe(1);
     expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });

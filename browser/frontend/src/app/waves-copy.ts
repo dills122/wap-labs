@@ -304,6 +304,8 @@ const locale = {
     clearedTimeline: 'Timeline cleared.',
     developerToolsWindowFailed: (message: string) => `The Tools window could not open. ${message}`,
     developerToolsSessionEnded: 'This Tools session ended. Open Tools again from the Waves window.',
+    // The window is open, and an update did not reach it.
+    developerToolsStateFailed: 'Session data could not be sent to the Tools window.',
     developerToolsInspectorStateFailed: 'Events data could not be sent to the Tools window.',
     keyboard: (key: string) => `Keyboard: ${key}`,
     privateInputEdit: 'Editing private input.',

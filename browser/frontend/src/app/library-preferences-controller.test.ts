@@ -52,7 +52,6 @@ describe('integrated Library and Preferences', () => {
         }
       }),
       notify,
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION),
       now: () => new Date('2026-08-02T12:00:00.000Z'),
@@ -102,7 +101,6 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify,
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION),
       download
@@ -156,7 +154,6 @@ describe('integrated Library and Preferences', () => {
         openTarget: async () => undefined,
         currentTarget: () => undefined,
         notify: vi.fn(),
-        announce: vi.fn(),
         startAction: () => ACTION,
         runCommand: (_source, run) => run(ACTION)
       });
@@ -180,13 +177,11 @@ describe('integrated Library and Preferences', () => {
     mount();
     const store = new MemoryApplicationStateStore();
     const notify = vi.fn();
-    const announce = vi.fn();
     const controller = new LibraryPreferencesController({
       store,
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify,
-      announce,
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
@@ -211,9 +206,7 @@ describe('integrated Library and Preferences', () => {
       })
     );
     expect(document.documentElement.dataset.highContrast).toBe('true');
-    // The words beside the Save button already say it on screen.
-    expect(announce).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.status.preferencesSaved);
-    expect(notify.mock.calls.flat()).not.toContain(WAVES_COPY.status.preferencesSaved);
+    expect(notify).toHaveBeenLastCalledWith(ACTION, WAVES_COPY.status.preferencesSaved);
 
     document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.click();
     expect(document.querySelector<HTMLElement>('#reset-all-confirmation')?.hidden).toBe(false);
@@ -240,7 +233,6 @@ describe('integrated Library and Preferences', () => {
         const state = { message: shown, lastAnswered: 0 };
         shown = postStripMessage(state, { text, level, source, cause }).message;
       },
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (source, run) => {
         shown = clearStripMessage(shown, source);
@@ -292,7 +284,6 @@ describe('integrated Library and Preferences', () => {
         target: { kind: 'local-example', exampleId: 'basic' as never }
       }),
       notify,
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
@@ -326,7 +317,6 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify: vi.fn(),
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION),
       onAccessibilityChange
@@ -355,7 +345,6 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify: vi.fn(),
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
@@ -376,32 +365,6 @@ describe('integrated Library and Preferences', () => {
     await flush();
   });
 
-  it('shows visible Save confirmation in Preferences and clears it on the next edit', async () => {
-    mount();
-    const controller = new LibraryPreferencesController({
-      store: new MemoryApplicationStateStore(),
-      openTarget: async () => undefined,
-      currentTarget: () => undefined,
-      notify: vi.fn(),
-      announce: vi.fn(),
-      startAction: () => ACTION,
-      runCommand: (_source, run) => run(ACTION)
-    });
-    await controller.init();
-    document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
-    const status = document.querySelector<HTMLElement>('#preferences-save-status');
-    expect(status?.textContent).toBe('');
-
-    document.querySelector<HTMLButtonElement>('#btn-save-preferences')?.click();
-    await vi.waitFor(() => expect(status?.textContent).toBe('Preferences saved.'));
-
-    const retention = document.querySelector<HTMLInputElement>('#preference-retention');
-    retention?.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(status?.textContent).toBe('');
-    controller.dispose();
-    await flush();
-  });
-
   it('disables all mutation paths when native state loading is read-only', async () => {
     mount();
     const controller = new LibraryPreferencesController({
@@ -409,7 +372,6 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify: vi.fn(),
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
@@ -448,7 +410,6 @@ describe('integrated Library and Preferences', () => {
           target: { kind: 'local-example', exampleId: `example-${title}` as never }
         }),
         notify: vi.fn(),
-        announce: vi.fn(),
         startAction: () => ACTION,
         runCommand: (_source, run) => run(ACTION)
       });
@@ -500,7 +461,6 @@ describe('integrated Library and Preferences', () => {
       },
       currentTarget: () => undefined,
       notify: vi.fn(),
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
@@ -534,7 +494,6 @@ describe('integrated Library and Preferences', () => {
         openTarget: vi.fn(),
         currentTarget: () => undefined,
         notify,
-        announce: vi.fn(),
         startAction: () => ACTION,
         runCommand: (_source, run) => run(ACTION)
       });
@@ -563,9 +522,7 @@ describe('integrated Library and Preferences', () => {
       expect(disabled()).toEqual([]);
       button('#btn-save-preferences').click();
       await vi.waitFor(() =>
-        expect(document.querySelector('#preferences-save-status')?.textContent).toBe(
-          WAVES_COPY.status.preferencesSaved
-        )
+        expect(notify).toHaveBeenLastCalledWith(ACTION, WAVES_COPY.status.preferencesSaved)
       );
       controller.dispose();
     }
@@ -581,7 +538,6 @@ describe('integrated Library and Preferences', () => {
       openTarget: vi.fn(),
       currentTarget: () => undefined,
       notify,
-      announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });

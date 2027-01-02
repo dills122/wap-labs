@@ -592,7 +592,7 @@ The [delivery plan](BENCH_DELIVERY_PLAN.md) raised six questions about slice 1. 
 | #   | Question                                                                                      | Answer                                                                                                                                                                                                                                                 |
 | --- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | D1  | Until slice 2b a failed load would show in the failure bar and the strip.                     | While the bar shows the message, the strip says only "Failed". The rule goes when the bar goes.                                                                                                                                                        |
-| D2  | The docked tools status line, the recovery banner, and "Preferences saved." repeat the strip. | Drop the docked line; keep it in the separate Tools window. The banner and the Preferences message stay where they are and are announced without going to the strip.                                                                                   |
+| D2  | The docked tools status line, the recovery banner, and "Preferences saved." repeat the strip. | Drop the docked line; keep it in the separate Tools window. The banner stays where it is and is announced without going to the strip. "Preferences saved." goes to the strip and nowhere else (amended 2027-01-02, below).                                                                                   |
 | D3  | The strip can keep an error that is no longer true.                                           | Running a command again clears the error it left. A rejected character's error clears when the field is next edited.                                                                                                                                   |
 | D4  | Removing toasts loses the advice to check that Kannel is running.                             | The advice joins the failure message. The design lead words it with the rest of the status copy.                                                                                                                                                       |
 | D5  | Slice 1 breaks the native test driver.                                                        | Update it in slice 1 and run the native lane once before slice 1 closes. The owner starts that run.                                                                                                                                                    |
@@ -645,6 +645,11 @@ after the review of that change. When one action produces two answers, the more 
 stands. And a result is late only when a later action of the user's has already posted something, not
 when one has merely begun, so an answer is shown if no later action has been answered yet. The rule for the
 keyboard focus in [Accessibility](#accessibility) dates from the same day and the same QA pass.
+
+Amended 2027-01-02 by the design lead after the whole-branch review of slice 1: "Preferences saved." goes to the
+strip, as the answer to Reset Preferences does, and the line beside the Save button is gone. D2 had kept it there.
+Reason: after Enter in a Preferences field the line was below the fold at 1024×768 and 880×640, and it still stood
+there when a later save had failed.
 
 ## Corrections to the deck
 

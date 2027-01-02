@@ -69,7 +69,6 @@
   --color-transparent: transparent;
 
   --color-loading-signal: var(--waves-signal);
-  --color-success-ink: var(--waves-signal);
   --color-warning: var(--waves-warning);
   --color-warning-bg: var(--waves-surface);
   --color-danger: var(--waves-failure);
@@ -121,7 +120,6 @@
   --panel-heading-bg: var(--color-surface);
   --panel-heading-text: var(--color-ink);
   --status-loading-indicator: var(--color-loading-signal);
-  --status-ok-text: var(--color-success-ink);
   --status-error-indicator: var(--color-danger);
   --handset-housing-bg: var(--color-device);
   --handset-housing-highlight: var(--color-device-raised);

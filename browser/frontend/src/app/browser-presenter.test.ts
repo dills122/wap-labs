@@ -748,6 +748,16 @@ describe('BrowserPresenter', () => {
       presenter.setSnapshot('event', { ...baseSnapshot });
 
       expect(presenter.getStrip().text).toBe('');
+
+      // A deck that was opened again has run no script, so the same trap is news after that. So it is after a
+      // script that worked.
+      for (const lastScriptExecutionOk of [undefined, true]) {
+        presenter.setSnapshot('event', { ...baseSnapshot, lastScriptExecutionOk });
+        expect(presenter.getStrip().text).toBe('');
+        presenter.setSnapshot('event', { ...baseSnapshot });
+        expect(presenter.getStrip().text).toContain('vm: type error (expected number)');
+        presenter.clearStatus();
+      }
     } finally {
       vi.useRealTimers();
     }

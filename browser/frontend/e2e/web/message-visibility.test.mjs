@@ -141,6 +141,12 @@ const ANSWERS = [
     'Nothing to go back to.'
   ],
   [
+    'Save Preferences',
+    ({ waves }) => waves.openPreferences(),
+    ({ waves }) => waves.control('preferencesSave').click(),
+    STATUS_TEXT.preferencesSaved
+  ],
+  [
     'Reset Preferences',
     ({ waves }) => waves.openPreferences(),
     ({ waves }) => waves.control('preferencesReset').click(),
@@ -188,6 +194,30 @@ for (const [title, prepare, run, text] of ANSWERS) {
       await expect.poll(async () => (await waves.evidence()).status).toContain(text);
       await shownOnce(page, text);
     }
+  });
+}
+
+// In these windows the Save button is below the fold, so nothing beside it can be read.
+for (const [width, height] of [
+  [1024, 768],
+  [880, 640]
+]) {
+  test(`Preferences saved with Enter, and then a save that fails, at ${width}×${height}`, async (t) => {
+    const { page, waves } = await openStory(t, '', { viewport: { width, height } });
+    await waves.openPreferences();
+    const save = async (answer) => {
+      await page.locator('#preference-retention').press('Enter');
+      await expect(waves.control('statusMessage')).toHaveText(answer);
+      await expect(waves.control('statusMessage')).toBeInViewport({ ratio: 1 });
+      await shownOnce(page, answer);
+    };
+    await save(STATUS_TEXT.preferencesSaved);
+    await page.evaluate(async () => {
+      const { getApplicationStateStore } = await import('/src/app/application-state-store.ts');
+      getApplicationStateStore().update = () => Promise.reject(new Error('disk full'));
+    });
+    await save('Saved data was not changed: disk full');
+    assert.equal(await timesShown(page, STATUS_TEXT.preferencesSaved), 0);
   });
 }
 
@@ -316,20 +346,30 @@ for (const [route, start] of ROUTES) {
   }
 }
 
-// The host remembers the last script failure for as long as it runs. A new deck does not make it forget.
-test('a script that fails again after its deck was opened again: known gap', async (t) => {
+test('a script error is shown again after its deck was opened again', async (t) => {
+  const { page, waves } = await openStory(t);
+  for (let time = 0; time < 2; time++) {
+    await waves.openExample('scriptLinkExecution');
+    await waves.control('ok').click();
+    await shownOnce(page, 'Script error (');
+  }
+});
+// On the same card the engine reports the second failure as it reported the first, so the host cannot tell them apart.
+test('a script that fails again after the Library was opened and closed: known gap', async (t) => {
   const { page, waves } = await openStory(t);
   const text = 'Script error (';
+  const runs = async () =>
+    (await waves.evidence()).traceEntries.filter(({ kind }) => kind === 'ACTION_SCRIPT').length;
   await waves.openExample('scriptLinkExecution');
   await waves.control('ok').click();
   await shownOnce(page, text);
-  await waves.openExample('scriptLinkExecution');
+  await waves.openLibrary();
+  await waves.closeLibrary();
   await waves.control('ok').click();
-  await expect
-    .poll(async () => (await waves.evidence()).traceEntries.map(({ kind }) => kind))
-    .toContain('ACTION_SCRIPT');
+  await expect.poll(runs).toBe(2);
   await idle(page);
-  await notShownYet(page, text, 'ticket C5-14: script execution sequence number');
+  await notShownYet(page, text, 'ticket M1-37, after C5-14: script execution sequence number');
+  await shownOnce(page, 'Library opened.');
 });
 test('an alert is shown again after its deck was opened again', async (t) => {
   const { page, waves } = await openStory(t);

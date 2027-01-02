@@ -24,6 +24,7 @@ export const STATUS_TEXT = Object.freeze({
   health: 'Health:',
   rendered: 'Rendered the current card.',
   rawLoaded: 'Opened the pasted WML.',
+  preferencesSaved: 'Preferences saved.',
   error: 'Error:'
 });
 
@@ -204,7 +205,7 @@ export function createWavesPage(page) {
       await set(page.locator(selector), value);
     }
     await control('preferencesSave').click();
-    await page.locator('#preferences-save-status:not(:empty)').waitFor();
+    await control('statusMessage').filter({ hasText: STATUS_TEXT.preferencesSaved }).waitFor();
     await closePreferences();
   };
 

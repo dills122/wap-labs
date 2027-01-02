@@ -87,7 +87,7 @@ describe('Waves copy', () => {
   });
   it('words each message as the review table does', () => {
     const rows = parseReviewTable(table);
-    expect(rows).toHaveLength(98);
+    expect(rows).toHaveLength(99);
     for (const { key, final } of rows) expect(copyAt(key), key).toBe(final);
   });
   it('has none of the messages that the review table deletes', () => {

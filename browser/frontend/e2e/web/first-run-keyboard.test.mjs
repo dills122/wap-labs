@@ -80,13 +80,3 @@ test('Escape dismisses only the Reset All confirmation, then Preferences', async
   await page.keyboard.press('Escape');
   await expect(waves.control('preferencesView')).toBeHidden();
 });
-
-test('Saving Preferences shows visible confirmation until the next edit', async () => {
-  await waves.control('preferences').press('Enter');
-  const status = page.locator('#preferences-save-status');
-  await waves.control('preferencesSave').click();
-  await expect(status).toBeVisible();
-  await expect(status).toHaveText('Preferences saved.');
-  await page.locator('#preference-reduced-motion').click();
-  await expect(status).toBeHidden();
-});

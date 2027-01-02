@@ -65,6 +65,7 @@ interface BindDeveloperToolsHostOptions {
   // The user asked for the window, so a failure to open it before is out of date. Returns what to report a
   // failure to open it with. A later update that does not get through is nobody's request.
   onOpen?: () => StripCause;
+  // Gets the whole message: the window did not open, or it is open and an update did not reach it.
   onError: (cause: StripCause, message: string) => void;
   onInspectorAction?: (action: EngineDebugInspectorAction) => void;
 }
@@ -150,26 +151,29 @@ export const bindDeveloperToolsHost = ({
   // a window that has gone would otherwise be reported for every key. It is news again after an update has
   // got through, and after the user has opened the window or the window has said that it is ready.
   const reportedFailures = new Set<string>();
-  const send = async (
-    event: string,
-    payload: unknown,
-    describe: (error: unknown) => string
-  ): Promise<void> => {
+  const send = async (event: string, payload: unknown, failure: string): Promise<void> => {
     try {
       const { emitTo } = await import('@tauri-apps/api/event');
       await emitTo(DEVTOOLS_WINDOW_LABEL, event, payload);
       reportedFailures.delete(event);
-    } catch (error) {
+    } catch {
       if (reportedFailures.has(event)) return;
       reportedFailures.add(event);
-      onError('event', describe(error));
+      onError('event', failure);
     }
   };
+  const reportNotOpened = (cause: StripCause, error: unknown): void =>
+    onError(
+      cause,
+      WAVES_COPY.status.developerToolsWindowFailed(
+        error instanceof Error ? error.message : String(error)
+      )
+    );
 
   const publish = (state: DeveloperToolsState): void => {
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void send(DEVTOOLS_STATE_EVENT, state, String);
+      void send(DEVTOOLS_STATE_EVENT, state, WAVES_COPY.status.developerToolsStateFailed);
       return;
     }
     channel?.postMessage({ type: 'state', state } satisfies ChannelMessage);
@@ -182,7 +186,7 @@ export const bindDeveloperToolsHost = ({
       void send(
         DEVTOOLS_INSPECTOR_STATE_EVENT,
         state,
-        () => WAVES_COPY.status.developerToolsInspectorStateFailed
+        WAVES_COPY.status.developerToolsInspectorStateFailed
       );
       return;
     }
@@ -250,9 +254,7 @@ export const bindDeveloperToolsHost = ({
           }
           unlisteners.push(stopReady, stopClosed, stopAction, stopInspectorAction);
         })
-        .catch((error: unknown) => {
-          onError('event', String(error));
-        })
+        .catch((error: unknown) => reportNotOpened('event', error))
     : Promise.resolve();
 
   const openWindow = async (cause: StripCause): Promise<void> => {
@@ -281,7 +283,7 @@ export const bindDeveloperToolsHost = ({
           center: true,
           resizable: true
         });
-        child.once('tauri://error', (event) => onError(cause, String(event.payload)));
+        child.once('tauri://error', (event) => reportNotOpened(cause, event.payload));
         child.once('tauri://destroyed', markClosed);
         return;
       }
@@ -294,7 +296,7 @@ export const bindDeveloperToolsHost = ({
       if (!popup) throw new Error('The Tools window was blocked. Allow pop-ups and try again.');
       popup.focus();
     } catch (error) {
-      onError(cause, error instanceof Error ? error.message : String(error));
+      reportNotOpened(cause, error);
     } finally {
       openButton.removeAttribute('aria-busy');
     }

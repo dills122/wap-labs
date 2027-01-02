@@ -339,8 +339,7 @@ export class BrowserPresenter {
   }
 
   // The Tools window shows the status too. Sending it this message would fail again, and report again.
-  reportToolsWindowFailure(cause: StripCause, error: string): void {
-    const message = WAVES_COPY.status.developerToolsWindowFailed(error);
+  reportToolsWindowFailure(cause: StripCause, message: string): void {
     this.postStatus(cause, message, 'error', 'tools-window');
     this.keepToolsResult(message);
   }
@@ -870,6 +869,8 @@ export class BrowserPresenter {
   // dedup shape as announceScriptDialogRequests above.
   private announceScriptExecutionFailure(cause: StripCause, snapshot: EngineRuntimeSnapshot): void {
     if (snapshot.lastScriptExecutionOk !== false) {
+      // Another script worked, or a new deck has run none yet. The same failure is news after that.
+      this.announcedScriptFailure = null;
       return;
     }
     const current = {

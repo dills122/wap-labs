@@ -29,8 +29,6 @@ export interface LibraryPreferencesControllerOptions {
   openTarget: (by: UserAction, target: FavoriteTarget) => Promise<void>;
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
   notify: (cause: StripCause, message: string, level?: StripLevel, source?: string) => void;
-  // For messages that are already on screen: tells screen readers only.
-  announce: (message: string) => void;
   // For a command that takes back no failure, such as opening a view.
   startAction: () => UserAction;
   // Takes back the last failure, and draws that when the command ends.
@@ -203,11 +201,6 @@ export class LibraryPreferencesController {
         void this.run(this.savePreferences);
       }
     );
-    for (const type of ['input', 'change']) {
-      required<HTMLFormElement>(this.document, '#preferences-form').addEventListener(type, () =>
-        this.setSaveStatus('')
-      );
-    }
     required<HTMLButtonElement>(this.document, '#btn-reset-preferences').addEventListener(
       'click',
       () => void this.run(this.resetPreferences)
@@ -321,7 +314,6 @@ export class LibraryPreferencesController {
       'false'
     );
     this.hideResetConfirmation();
-    this.setSaveStatus('');
     if (!restoreFocus) return;
     this.opener?.focus();
     // The opener can have gone, and there is none if nothing had the focus.
@@ -620,14 +612,13 @@ export class LibraryPreferencesController {
     };
   }
 
-  private readonly savePreferences = async (): Promise<void> => {
+  private readonly savePreferences = async (by: UserAction): Promise<void> => {
     if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     const settings = this.readPreferences();
     this.state = await this.store.update((current) => ({ ...current, settings }));
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.announce(WAVES_COPY.status.preferencesSaved);
-    this.setSaveStatus(WAVES_COPY.status.preferencesSaved);
+    this.options.notify(by, WAVES_COPY.status.preferencesSaved);
   };
 
   private readonly resetPreferences = async (by: UserAction): Promise<void> => {
@@ -637,11 +628,6 @@ export class LibraryPreferencesController {
     this.applyPresentationPreferences();
     this.options.notify(by, WAVES_COPY.status.preferencesReset);
   };
-
-  // Visible confirmation next to Save. The strip does not repeat it.
-  private setSaveStatus(message: string): void {
-    required<HTMLElement>(this.document, '#preferences-save-status').textContent = message;
-  }
 
   private showResetConfirmation(): void {
     const confirmation = required<HTMLElement>(this.document, '#reset-all-confirmation');

@@ -652,6 +652,33 @@ Completed maintenance tickets are archived in:
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). Ruling of the design lead on Bench slice 1, 2027-01-02.
 
+### M1-37 A script's error or alert that comes again on the same card is not shown (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`
+3. `Depends On`: `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+4. `Files`:
+- `browser/frontend/src/app/browser-presenter.ts` (`announceScriptExecutionFailure`, `announceScriptDialogRequests`)
+- `browser/frontend/src/app/browser-presenter.test.ts`
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+- `browser/frontend/e2e/web/status-strip.test.mjs`
+5. `Finding`:
+- The engine repeats the last script's outcome in every frame until another script runs. The host shows a failure or an alert only when it differs from the last one, or it would come back with every key.
+- So a script that runs again on the same card and ends in the same way is taken for a repeat. Users meet this today, because Waves fetches no scripts and every script link fails.
+- Measured on the real page: open "Script Link Execution" and press OK, which shows `Script error (…)`. Open and close the Library. Press OK again: the script runs a second time, and the strip still says "Library opened.". OK looks dead.
+- The same happens when the card was left and entered again, with an error and with an alert.
+- Opening the deck again is no longer part of this. The host forgets the last failure when the engine reports none.
+6. `Build`:
+- Show a script's failure and its alerts once for each script execution, by the number that `C5-14` adds to the snapshot, and drop the comparison with the last ones.
+7. `Tests`:
+- "a script that fails again after the Library was opened and closed: known gap" and "an alert that is raised again after its card was left: known gap" in `browser/frontend/e2e/web/message-visibility.test.mjs`, and "a script that fails again after the card was left: known gap" in `browser/frontend/e2e/web/status-strip.test.mjs`. Make their marked steps plain assertions.
+- `pnpm --dir browser/frontend run test:web`
+8. `Accept`:
+- Each run of a script that fails or raises an alert is answered on the strip, whatever the run before it came to.
+- A frame that follows a script without running one shows nothing again.
+9. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). Finding 3 of the whole-branch review of Bench slice 1. `M1-33` and `M1-35` wait for the same number.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`

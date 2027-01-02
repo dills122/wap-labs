@@ -28,7 +28,6 @@ const mount = async () => {
     openTarget: async () => undefined,
     currentTarget: () => undefined,
     notify: vi.fn(),
-    announce: vi.fn(),
     startAction: () => 1,
     runCommand: (_source, run) => run(1)
   });

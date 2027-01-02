@@ -126,7 +126,7 @@ export const composeBrowserApplication = (
         presenter.clearStatus('tools-window');
         return presenter.startAction();
       },
-      onError: (cause, error) => presenter.reportToolsWindowFailure(cause, error),
+      onError: (cause, message) => presenter.reportToolsWindowFailure(cause, message),
       onInspectorAction: (action) => debugInspectorController.dispatch(action)
     });
     presenter.attachDeveloperToolsBridge(developerToolsBridge);
