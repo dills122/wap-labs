@@ -4,6 +4,7 @@ import type {
   SafeSessionV1
 } from '../../../contracts/application-state';
 import { getApplicationStateStore, type ApplicationStateStore } from './application-state-store';
+import type { StripLevel } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 export const RECOVERY_OFFER_DEADLINE_MS = 2_000;
@@ -22,7 +23,9 @@ export interface SessionRecoveryControllerOptions {
   shellAppearedAt: number;
   now?: () => number;
   restoreSession: (session: SafeSessionV1) => Promise<void>;
-  notify: (message: string) => void;
+  notify: (message: string, level?: StripLevel) => void;
+  // For messages that are already on screen: tells screen readers only.
+  announce: (message: string) => void;
 }
 
 const required = <T extends Element>(document: Document, selector: string): T => {
@@ -80,9 +83,9 @@ export class SessionRecoveryController {
     }
 
     if (loadStatusNeedsNotice(loaded.status)) {
-      this.options.notify(WAVES_COPY.recovery.stateReset);
+      this.options.notify(WAVES_COPY.recovery.stateReset, 'notice');
     } else if (loaded.status === 'defaulted-future-version') {
-      this.options.notify(WAVES_COPY.recovery.futureState);
+      this.options.notify(WAVES_COPY.recovery.futureState, 'notice');
     }
 
     const reason: RecoveryReason | undefined = loaded.state.safeSession.recoveryPending
@@ -141,7 +144,7 @@ export class SessionRecoveryController {
         : local
           ? WAVES_COPY.recovery.launchLocal
           : WAVES_COPY.recovery.launchNetwork;
-    this.options.notify(this.message.textContent);
+    this.options.announce(this.message.textContent);
   }
 
   private readonly handleRestore = (): void => {
@@ -176,7 +179,7 @@ export class SessionRecoveryController {
         this.restoreButton.disabled = false;
         this.dismissButton.disabled = false;
       }
-      this.options.notify(WAVES_COPY.recovery.failed);
+      this.options.notify(WAVES_COPY.recovery.failed, 'error');
     }
   }
 

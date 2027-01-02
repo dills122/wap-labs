@@ -3,6 +3,8 @@ import type { HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, type RenderList } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
 import { BrowserPresenter, TOAST_NOTIFICATION_CAPACITY } from './browser-presenter';
+import { snapshot } from './navigation-state.test-helpers';
+import { FIELD_REJECTION } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
 const createRefs = (): BrowserShellRefs => {
@@ -977,5 +979,144 @@ describe('BrowserPresenter', () => {
     }
     expect(presenter.getDeveloperToolsState()).not.toHaveProperty('source');
     expect(exportState).toContain('"redactionPolicy": "allowlist-v1"');
+  });
+});
+
+describe('BrowserPresenter status strip', () => {
+  let refs: BrowserShellRefs;
+  let presenter: BrowserPresenter;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    refs = createRefs();
+    presenter = new BrowserPresenter(refs, initialSession, 20);
+  });
+  afterEach(() => {
+    presenter.dispose();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it('keeps an error on the strip but still announces the routine message', () => {
+    presenter.setStatus('Error: boom');
+    presenter.setStatus('Snapshot refreshed.');
+    expect(presenter.getStrip()).toMatchObject({ text: 'Error: boom', level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe('Snapshot refreshed.');
+    expect(presenter.getStatus()).toBe('Snapshot refreshed.');
+  });
+  it('keeps a saved-state warning through the first deck', () => {
+    // Review Focus 1
+    presenter.setStatus(WAVES_COPY.recovery.stateReset, 'notice');
+    presenter.setSnapshot(snapshot({ activeCardId: 'home' }));
+    presenter.setStatus(WAVES_COPY.status.loadedLocalDeck('Basic Navigation'));
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.recovery.stateReset);
+  });
+  it('clears on a different card, then posts that card’s script messages as one', () => {
+    presenter.setSnapshot(snapshot({ activeCardId: 'a' }));
+    presenter.setStatus('Error: old');
+    presenter.setSnapshot(
+      snapshot({
+        activeCardId: 'b',
+        lastScriptDialogRequests: [
+          { type: 'alert', message: 'One' },
+          { type: 'alert', message: 'Two' }
+        ]
+      })
+    );
+    const { scriptDialogAlert } = WAVES_COPY.status;
+    expect(presenter.getStrip()).toMatchObject({
+      text: `${scriptDialogAlert('One')} ${scriptDialogAlert('Two')}`,
+      level: 'notice'
+    });
+  });
+  it('clears on the same card of a different deck', () => {
+    presenter.setSnapshot(snapshot({ activeCardId: 'home', baseUrl: 'http://a.test/' }));
+    presenter.setStatus('Error: old');
+    presenter.setSnapshot(snapshot({ activeCardId: 'home', baseUrl: 'http://b.test/' }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('drops a field error once the engine stops reporting it', () => {
+    // Review Focus 2
+    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED' }));
+    expect(presenter.getStrip().level).toBe('error');
+    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: undefined }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('drops an empty-field refusal when the field is edited or left, and not before', () => {
+    const refused = { focusedInputEditName: 'username', focusedInputEditValue: '' };
+    const refuse = () => {
+      presenter.setSnapshot(snapshot(refused));
+      presenter.setStatus('Error: refused', 'error', FIELD_REJECTION);
+    };
+    refuse();
+    presenter.setSnapshot(snapshot(refused));
+    expect(presenter.getStrip().text).toBe('Error: refused');
+    presenter.setSnapshot(snapshot({ ...refused, focusedInputEditValue: 'b' }));
+    expect(presenter.getStrip().text).toBe('');
+    refuse();
+    presenter.setSnapshot(snapshot({ focusedLinkIndex: 1 }));
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('keeps a refused character after the engine has dropped its code, until the field changes', () => {
+    const open = { focusedInputEditName: 'username', focusedInputEditValue: 'é' };
+    presenter.setSnapshot(
+      snapshot({ ...open, lastRuntimeFailureCode: 'WML_INPUT_FORMAT_REJECTED' })
+    );
+    const refused = presenter.getStrip();
+    expect(refused.level).toBe('error');
+    presenter.setSnapshot(snapshot(open));
+    expect(presenter.getStrip()).toEqual(refused);
+    presenter.setSnapshot(snapshot());
+    expect(presenter.getStrip().text).toBe('');
+  });
+  it('keeps an unrelated error while a field is edited', () => {
+    const editing = { focusedInputEditName: 'username', focusedInputEditValue: '' };
+    presenter.setSnapshot(snapshot(editing));
+    presenter.setStatus('Error: Unable to save timeline.', 'error', 'export-timeline');
+    presenter.setSnapshot(snapshot({ ...editing, focusedInputEditValue: 'b' }));
+    expect(presenter.getStrip().text).toBe('Error: Unable to save timeline.');
+  });
+  it('reports runtime and script failures as errors, announced once each', () => {
+    presenter.setSnapshot(snapshot({ lastRuntimeFailureCode: 'WML_TASK_FAILED' }));
+    const failed = WAVES_COPY.status.error(WAVES_COPY.errors.runtimeTaskFailed);
+    expect(presenter.getStrip()).toMatchObject({ text: failed, level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe(failed);
+    presenter.setSnapshot(
+      snapshot({ lastScriptExecutionOk: false, lastScriptExecutionTrap: 'vm: test trap' })
+    );
+    const trap = WAVES_COPY.status.scriptExecutionFailed('script error', 'vm: test trap');
+    expect(presenter.getStrip()).toMatchObject({ text: trap, level: 'error' });
+    expect(refs.liveAnnouncerEl.textContent).toBe(trap);
+  });
+  it('clears any message when a load starts, and when a page is fetched again for Back', () => {
+    const phase = (name: 'preparing' | 'connecting' | 'gateway') =>
+      presenter.showNavigationPhase({
+        phase: name,
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/start.wml'
+      });
+    for (const first of ['preparing', 'connecting'] as const) {
+      presenter.setStatus('Error: old');
+      phase('gateway');
+      expect(presenter.getStrip().text).toBe('Error: old');
+      phase(first);
+      expect(presenter.getStrip().text).toBe('');
+    }
+  });
+  it('reads Starting until the engine is ready, then follows navigation', () => {
+    const word = () => presenter.getStrip().word;
+    expect(word()).toBe('starting');
+    presenter.patchSessionState({ navigationStatus: 'loading' });
+    expect(word()).toBe('starting');
+    presenter.setBootPhase('engine-ready');
+    expect(word()).toBe('loading');
+    presenter.patchSessionState({ navigationStatus: 'idle' });
+    presenter.patchSessionState({ navigationStatus: 'loaded' });
+    expect(word()).toBe('stopped');
+    // A bundled deck loads in one step, so its session never says that it is loading.
+    presenter.noteLoadStarted();
+    presenter.patchSessionState({ navigationStatus: 'loaded' });
+    expect(word()).toBe('loaded');
+    presenter.patchSessionState({ navigationStatus: 'error' });
+    expect(word()).toBe('failed');
   });
 });

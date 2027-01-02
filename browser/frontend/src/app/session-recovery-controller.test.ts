@@ -14,6 +14,7 @@ import {
   SessionRecoveryController
 } from './session-recovery-controller';
 import { sessionRecoveryTemplate } from './shell/session-recovery-template';
+import { WAVES_COPY } from './waves-copy';
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -50,7 +51,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       now: () => 25,
       restoreSession: vi.fn(),
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn()
     });
 
     const preparation = controller.prepare();
@@ -73,13 +75,16 @@ describe('safe session and crash recovery', () => {
       url: 'https://example.test/deck.wml#card'
     };
     const restoreSession = vi.fn(async () => undefined);
+    const notify = vi.fn();
+    const announce = vi.fn();
     const store = new MemoryApplicationStateStore({ initialState: crashedState(session) });
     const controller = new SessionRecoveryController({
       store,
       shellAppearedAt: 100,
       now: () => 100 + RECOVERY_OFFER_DEADLINE_MS - 1,
       restoreSession,
-      notify: vi.fn()
+      notify,
+      announce
     });
 
     await controller.prepare();
@@ -89,6 +94,9 @@ describe('safe session and crash recovery', () => {
     expect(panel?.dataset.offerWithinDeadline).toBe('true');
     expect(panel?.dataset.recoveryReason).toBe('crash');
     expect(restoreSession).not.toHaveBeenCalled();
+    // The banner shows the offer, so it is not a status message as well.
+    expect(announce).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.recovery.crashNetwork);
+    expect(notify).not.toHaveBeenCalled();
 
     document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')?.click();
     await vi.waitFor(() => expect(restoreSession).toHaveBeenCalledWith(session));
@@ -110,7 +118,8 @@ describe('safe session and crash recovery', () => {
       shellAppearedAt: 0,
       now: () => 50,
       restoreSession,
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn()
     });
 
     await controller.prepare();
@@ -134,7 +143,8 @@ describe('safe session and crash recovery', () => {
       store,
       shellAppearedAt: 0,
       restoreSession: vi.fn(),
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn()
     });
 
     await controller.prepare();
@@ -145,6 +155,50 @@ describe('safe session and crash recovery', () => {
     );
 
     expect(store.snapshot()?.safeSession.session).toBeUndefined();
+  });
+
+  it.each([
+    ['defaulted-corrupt', WAVES_COPY.recovery.stateReset],
+    ['defaulted-read-failed', WAVES_COPY.recovery.stateReset],
+    ['defaulted-future-version', WAVES_COPY.recovery.futureState]
+  ] as const)('warns when the saved state was %s', async (status, message) => {
+    setup();
+    const store = new MemoryApplicationStateStore();
+    vi.spyOn(store, 'load').mockResolvedValue({
+      state: defaultApplicationStateV1(),
+      status,
+      writeAllowed: false,
+      removedMonitorWindowState: false
+    });
+    const notify = vi.fn();
+    const controller = new SessionRecoveryController({
+      store,
+      shellAppearedAt: 0,
+      restoreSession: vi.fn(),
+      notify,
+      announce: vi.fn()
+    });
+    await controller.prepare();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(message, 'notice');
+  });
+
+  it('reports a recovery that failed as an error', async () => {
+    setup();
+    const notify = vi.fn();
+    const controller = new SessionRecoveryController({
+      store: new MemoryApplicationStateStore({
+        initialState: crashedState({ kind: 'network-get', url: 'https://example.test/old.wml' })
+      }),
+      shellAppearedAt: 0,
+      restoreSession: vi.fn().mockRejectedValue(new Error('offline')),
+      notify,
+      announce: vi.fn()
+    });
+    await controller.prepare();
+    document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')?.click();
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.recovery.failed, 'error')
+    );
   });
 
   it('classifies POST context and credential headers as non-replayable', () => {
@@ -181,7 +235,8 @@ describe('safe session and crash recovery', () => {
       store,
       shellAppearedAt: 0,
       restoreSession: vi.fn(),
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn()
     });
 
     await controller.prepare();

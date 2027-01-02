@@ -41,8 +41,21 @@ import {
 } from './diagnostic-projection';
 import type { NavigationFailureContext, NavigationPhaseContext } from './navigation-state';
 import { syncContextHeader } from './host-view';
+import {
+  clearStripMessage,
+  FIELD_REJECTION,
+  fieldEditedOrLeft,
+  nextStripNavigation,
+  postStripMessage,
+  runtimeFailureSource,
+  stripView,
+  type BootPhase,
+  type StripLevel,
+  type StripState,
+  type StripView
+} from './strip/strip-state';
 
-export type BootPhase = 'booting' | 'shell-ready' | 'engine-ready' | 'deck-ready';
+export type { BootPhase } from './strip/strip-state';
 
 const REPEAT_NAV_HINT_CLASS = 'viewport-navigation-hint';
 // One visible toast plus three pending notifications bounds the existing
@@ -114,6 +127,7 @@ export class BrowserPresenter {
   private snapshotText = '';
   private transportResponseText = '';
   private statusText = '';
+  private strip: StripState = { bootPhase: 'booting', navigation: 'none', message: null };
   private latestRenderList: RenderList | null = null;
   private sessionStateDirty = true;
   private timelineDirty = true;
@@ -210,6 +224,14 @@ export class BrowserPresenter {
   }
 
   setSessionState(next: HostSessionState): void {
+    this.strip = {
+      ...this.strip,
+      navigation: nextStripNavigation(
+        this.strip.navigation,
+        this.hostSessionState.navigationStatus,
+        next.navigationStatus
+      )
+    };
     this.hostSessionState = next;
     this.sessionStateDirty = true;
     this.scheduleDeveloperPanelFlush();
@@ -258,8 +280,17 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
-  setStatus(message: string): void {
+  // Every message is announced. The strip shows it unless it holds a more important one.
+  setStatus(
+    message: string,
+    level: StripLevel = inferStatusTone(message) === 'error' ? 'error' : 'routine',
+    source?: string
+  ): void {
     this.statusText = message;
+    this.strip = {
+      ...this.strip,
+      message: postStripMessage(this.strip.message, { text: message, level, source })
+    };
     const repeatsRecovery = this.matchesRecovery(message);
     this.refs.navigationPhaseBarEl?.toggleAttribute('data-repeats-status', repeatsRecovery);
     if (repeatsRecovery) {
@@ -275,11 +306,29 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
+  // The last message posted, whether or not the strip shows it.
   getStatus(): string {
     return this.statusText;
   }
 
+  // Takes the message off the strip if it came from this source. Without a source, takes any message.
+  clearStatus(source?: string): void {
+    this.strip = { ...this.strip, message: clearStripMessage(this.strip.message, source) };
+  }
+
+  getStrip(): StripView {
+    return stripView(this.strip);
+  }
+
+  // Bundled and raw decks load in one step, and the session never says that they are loading. Without
+  // this, a strip that reads "Stopped" would keep doing so after the deck has loaded.
+  noteLoadStarted(): void {
+    this.strip = { ...this.strip, navigation: 'loading' };
+  }
+
   showNavigationPhase(context: NavigationPhaseContext): void {
+    // A page that Back fetches again starts at `connecting`.
+    if (context.phase === 'preparing' || context.phase === 'connecting') this.clearStatus();
     const bar = this.refs.navigationPhaseBarEl;
     if (!bar) {
       return;
@@ -373,6 +422,7 @@ export class BrowserPresenter {
 
   setBootPhase(phase: BootPhase): void {
     document.body.setAttribute('data-boot-phase', phase);
+    this.strip = { ...this.strip, bootPhase: phase };
     this.recordTimeline('boot-phase', 'state', { phase });
   }
 
@@ -602,6 +652,7 @@ export class BrowserPresenter {
   }
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
+    this.clearOutdatedStatus(this.latestSnapshot, snapshot);
     if (this.refs.activeDeckTitleEl && snapshot.baseUrl !== this.latestSnapshot?.baseUrl) {
       const title = activeDeckTitle(snapshot.baseUrl);
       this.refs.activeDeckTitleEl.dataset.deckTitle = title;
@@ -613,6 +664,19 @@ export class BrowserPresenter {
     this.announceRuntimeFailure(snapshot);
     this.announceScriptDialogRequests(snapshot.lastScriptDialogRequests);
     this.announceScriptExecutionFailure(snapshot);
+  }
+
+  private clearOutdatedStatus(
+    previous: EngineRuntimeSnapshot | null,
+    next: EngineRuntimeSnapshot
+  ): void {
+    if (!next.lastRuntimeFailureCode) this.clearStatus('runtime-failure');
+    if (!previous) return;
+    if (previous.activeCardId !== next.activeCardId || previous.baseUrl !== next.baseUrl) {
+      this.clearStatus();
+    } else if (fieldEditedOrLeft(previous, next)) {
+      this.clearStatus(FIELD_REJECTION);
+    }
   }
 
   private announceRuntimeFailure(snapshot: EngineRuntimeSnapshot): void {
@@ -627,7 +691,8 @@ export class BrowserPresenter {
     this.announcedRuntimeFailureCode = code;
     const message = runtimeFailureCopy(code, snapshot.focusedInputEditName);
     if (message) {
-      this.showToast(message, 'error');
+      this.setStatus(WAVES_COPY.status.error(message), 'error', runtimeFailureSource(snapshot));
+      this.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
     }
   }
 
@@ -775,7 +840,7 @@ export class BrowserPresenter {
   // rather than blocking for real interactive input - there is no modal to show.
   // The frontend previously only used `lastScriptDialogRequests` for
   // change-detection and never surfaced it, so a script-triggered dialog was
-  // invisible. Announce it via toast instead of building an interactive
+  // invisible. Report it as a message instead of building an interactive
   // dialog subsystem, which would be scope creep beyond this deterministic MVP.
   private announceScriptDialogRequests(requests: readonly ScriptDialogRequestSnapshot[]): void {
     if (requests.length === 0) {
@@ -786,8 +851,10 @@ export class BrowserPresenter {
       return;
     }
     this.announcedDialogRequests = requests;
-    for (const request of requests) {
-      this.showToast(describeScriptDialogRequest(request), 'ok');
+    const messages = requests.map(describeScriptDialogRequest);
+    this.setStatus(messages.join(' '), 'notice', 'script');
+    for (const message of messages) {
+      this.showToast(message, 'ok', WAVES_CONFIG.toastTtlMs, false);
     }
   }
 
@@ -821,7 +888,9 @@ export class BrowserPresenter {
     this.announcedScriptFailure = current;
     const categoryLabel = describeScriptErrorCategory(current.errorCategory);
     const message = current.trap ?? WAVES_COPY.errors.unknownTransportFailure;
-    this.showToast(WAVES_COPY.status.scriptExecutionFailed(categoryLabel, message), 'error');
+    const status = WAVES_COPY.status.scriptExecutionFailed(categoryLabel, message);
+    this.setStatus(status, 'error', 'script');
+    this.showToast(status, 'error', WAVES_CONFIG.toastTtlMs, false);
   }
 
   private writeTextIfChanged<T extends HTMLElement>(

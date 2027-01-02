@@ -38,6 +38,7 @@ import {
 } from './local-examples';
 import { WAVES_CONFIG } from './waves-config';
 import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
+import { FIELD_REJECTION, isFieldRejection, runtimeFailureSource } from './strip/strip-state';
 import {
   parseLocalExampleFavoriteTarget,
   parseNetworkFavoriteTarget,
@@ -52,6 +53,12 @@ export interface BrowserControllerOptions {
 }
 
 const WAP_ACCEPT_HEADER = 'text/vnd.wap.wml, application/vnd.wap.wmlc, application/vnd.wap.wml+xml';
+
+// The handset's OK, Enter and a click on the deck are one command to the user, so a success by any of
+// them clears an error that another left.
+const ACTIVATE_ACTIONS = new Set(['handle-key-enter', 'keyboard-enter', 'viewport-click']);
+const actionSource = (actionName: string): string =>
+  ACTIVATE_ACTIONS.has(actionName) ? 'activate' : actionName;
 
 class NavigationActionFailure extends Error {
   constructor(error: unknown) {
@@ -100,6 +107,8 @@ export class BrowserController {
   private pendingLocalTimerFrame: { generation: number; frame: EngineFrame } | undefined;
   private committedFrame: EngineFrame | undefined;
   private committedDeckGeneration = 0;
+  // The waiting link that Bundled mode has reported. Every frame repeats the link until it is cleared.
+  private reportedExternalIntent: string | undefined;
   private networkNavigationCancellable = false;
   private lastFailedNavigation:
     | {
@@ -195,8 +204,7 @@ export class BrowserController {
         this.lastNetworkUrl = url;
       },
       recordTimeline: (action, details) => this.presenter.recordTimeline(action, 'state', details),
-      setStatus: (message) => this.presenter.setStatus(message),
-      patchSessionState: (patch) => this.presenter.patchSessionState(patch),
+      setStatus: (message, level) => this.presenter.setStatus(message, level, 'gateway-check'),
       showToast: (message, tone) =>
         this.presenter.showToast(message, tone, WAVES_CONFIG.toastTtlMs, false),
       createHeaders: () => this.defaultNavigationHeaders(),
@@ -474,6 +482,7 @@ export class BrowserController {
   };
 
   private readonly handleLoadRawWmlClick = async (): Promise<void> => {
+    this.presenter.clearStatus();
     await this.setViewportCols();
     const frame = await this.hostClient.engineLoadDeckContextFrame({
       wmlXml: this.refs.wmlInput.value,
@@ -489,6 +498,7 @@ export class BrowserController {
     // stack regardless of which mode is active (see U3).
     this.localBackAvailable = false;
     this.updateBackButtonAvailability();
+    this.presenter.noteLoadStarted();
     this.presenter.patchSessionState({
       navigationStatus: 'loaded',
       requestedUrl: this.refs.baseUrlInput.value,
@@ -657,6 +667,7 @@ export class BrowserController {
       this.refs.fetchUrlInput.value = committedUrl;
     }
     this.presenter.clearNavigationPresentation();
+    this.presenter.clearStatus();
     this.presenter.setStatus(WAVES_COPY.navigation.returnedToDeck);
     this.refs.viewportEl.focus();
   };
@@ -890,6 +901,7 @@ export class BrowserController {
   }
 
   private async setRunMode(mode: RunMode, options: { loadLocalOnEnter: boolean }): Promise<void> {
+    this.presenter.clearStatus();
     this.startupProbe.cancel();
     const cancellation = this.navigation.cancelPendingNavigation();
     if (cancellation) {
@@ -956,6 +968,7 @@ export class BrowserController {
   }
 
   private async loadLocalDeck(example: LocalDeckExample): Promise<void> {
+    this.presenter.clearStatus();
     await this.setViewportCols();
     const endNavigationProgress = this.presenter.beginNavigationProgress();
 
@@ -975,6 +988,7 @@ export class BrowserController {
       }
       this.presenter.setTransportResponse(null);
       this.refs.fetchUrlInput.value = example.baseUrl;
+      this.presenter.noteLoadStarted();
       this.presenter.patchSessionState({
         runMode: this.runMode,
         navigationStatus: 'loaded',
@@ -1001,6 +1015,8 @@ export class BrowserController {
   private async handleExternalIntentInLocalMode(intentUrl: string): Promise<void> {
     this.refs.fetchUrlInput.value = intentUrl;
     this.presenter.patchSessionState({ externalNavigationIntent: intentUrl });
+    if (intentUrl === this.reportedExternalIntent) return;
+    this.reportedExternalIntent = intentUrl;
     this.presenter.setStatus(WAVES_COPY.status.localExternalIntentCaptured(intentUrl));
   }
 
@@ -1080,19 +1096,27 @@ export class BrowserController {
   private withAction =
     (actionName: string, action: (event?: Event) => Promise<void>) =>
     async (event?: Event): Promise<void> => {
+      const source = actionSource(actionName);
+      this.presenter.clearStatus(source);
       if (actionName !== 'export-timeline') this.presenter.recordTimeline(actionName, 'start');
       try {
         await action(event);
         this.presenter.recordTimeline(actionName, 'ok');
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof NavigationActionFailure) {
+        const fieldRejected = isFieldRejection(message);
+        // A refused field leaves the deck loaded.
+        if (error instanceof NavigationActionFailure && !fieldRejected) {
           this.presenter.patchSessionState({
             navigationStatus: 'error',
             lastError: message
           });
         }
-        this.presenter.setStatus(WAVES_COPY.status.error(message));
+        this.presenter.setStatus(
+          WAVES_COPY.status.error(message),
+          'error',
+          fieldRejected ? FIELD_REJECTION : source
+        );
         this.presenter.recordTimeline(actionName, 'error', { message });
       }
     };
@@ -1172,7 +1196,11 @@ export class BrowserController {
       snapshot.focusedInputEditName
     );
     if (runtimeFailureMessage) {
-      this.presenter.setStatus(WAVES_COPY.status.error(runtimeFailureMessage));
+      this.presenter.setStatus(
+        WAVES_COPY.status.error(runtimeFailureMessage),
+        'error',
+        runtimeFailureSource(snapshot)
+      );
     }
     if (snapshot.externalNavigationIntent) {
       await this.followExternalIntent(snapshot.externalNavigationIntent, snapshot);
@@ -1233,7 +1261,7 @@ export class BrowserController {
       }
       const state = this.navigation.getSessionState();
       if (mode === 'failed') {
-        this.presenter.setStatus(this.navigationFailureStatus(state));
+        this.presenter.setStatus(this.navigationFailureStatus(state), 'error', 'navigation');
         return mode;
       }
       if (mode === 'engine') {
@@ -1338,7 +1366,7 @@ export class BrowserController {
               : requestPolicy,
           headers
         };
-        this.presenter.setStatus(this.navigationFailureStatus(state));
+        this.presenter.setStatus(this.navigationFailureStatus(state), 'error', 'navigation');
       } else if (state.navigationStatus === 'loaded' && state.finalUrl) {
         this.lastFailedNavigation = undefined;
         this.presenter.clearNavigationPresentation();
@@ -1391,6 +1419,9 @@ export class BrowserController {
     if (replacedDeck) {
       this.committedDeckGeneration += 1;
       this.pendingNetworkDeckReset = false;
+    }
+    if (replacedDeck || !frame.snapshot.externalNavigationIntent) {
+      this.reportedExternalIntent = undefined;
     }
     this.committedFrame = frame;
     this.presenter.setSnapshot(frame.snapshot);

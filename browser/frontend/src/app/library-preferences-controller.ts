@@ -21,19 +21,25 @@ import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-contr
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
 import { SHOW_VIEWPORT_EVENT } from './host-view';
+import type { StripLevel } from './strip/strip-state';
 
 export interface LibraryPreferencesControllerOptions {
   store?: ApplicationStateStore;
   document?: Document;
   openTarget: (target: FavoriteTarget) => Promise<void>;
   currentTarget: () => { title: string; target: FavoriteTarget } | undefined;
-  notify: (message: string) => void;
+  notify: (message: string, level?: StripLevel, source?: string) => void;
+  // For messages that are already on screen: tells screen readers only.
+  announce: (message: string) => void;
+  clearStatus: (source: string) => void;
   onTimelineRetentionChange?: (retention: number) => void;
   onAccessibilityChange?: (settings: HostAccessibility) => void;
   download?: (filename: string, contents: string) => void;
   now?: () => Date;
   idFactory?: () => string;
 }
+
+const MESSAGE_SOURCE = 'application-data';
 
 const required = <T extends Element>(document: Document, selector: string): T => {
   const element = document.querySelector<T>(selector);
@@ -222,13 +228,16 @@ export class LibraryPreferencesController {
   }
 
   private readonly run = async (action: () => Promise<void>): Promise<void> => {
+    this.options.clearStatus(MESSAGE_SOURCE);
     try {
       await action();
     } catch (error) {
       this.options.notify(
         WAVES_COPY.status.applicationDataFailed(
           error instanceof Error ? error.message : String(error)
-        )
+        ),
+        'error',
+        MESSAGE_SOURCE
       );
     }
   };
@@ -444,6 +453,7 @@ export class LibraryPreferencesController {
   }
 
   private requestImport(): void {
+    this.options.clearStatus(MESSAGE_SOURCE);
     if (!this.writeAllowed) {
       this.options.notify(WAVES_COPY.status.importReadOnly);
       return;
@@ -517,6 +527,7 @@ export class LibraryPreferencesController {
   }
 
   private exportFavorites(): void {
+    this.options.clearStatus(MESSAGE_SOURCE);
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
     this.options.notify(WAVES_COPY.status.favoritesExported(this.favorites.length));
   }
@@ -578,7 +589,7 @@ export class LibraryPreferencesController {
     this.state = await this.store.update((current) => ({ ...current, settings }));
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify(WAVES_COPY.status.preferencesSaved);
+    this.options.announce(WAVES_COPY.status.preferencesSaved);
     this.setSaveStatus(WAVES_COPY.status.preferencesSaved);
   };
 

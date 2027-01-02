@@ -3,6 +3,7 @@ import { isProbeReachable } from './network';
 import { defaultRequestPolicyForSource } from './navigation-state';
 import { WAVES_CONFIG } from './waves-config';
 import { WAVES_COPY } from './waves-copy';
+import type { StripLevel } from './strip/strip-state';
 
 export interface StartupNetworkProbeDependencies {
   fetchDeck(request: FetchRequest): Promise<FetchResponse>;
@@ -10,8 +11,7 @@ export interface StartupNetworkProbeDependencies {
   getRunMode(): 'local' | 'network';
   setLastNetworkUrl(url: string): void;
   recordTimeline(action: string, details?: Record<string, unknown>): void;
-  setStatus(message: string): void;
-  patchSessionState(patch: { navigationStatus: 'error'; lastError: string }): void;
+  setStatus(message: string, level?: StripLevel): void;
   showToast(message: string, tone: 'error' | 'ok'): void;
   createHeaders(): Record<string, string>;
   wait(ms: number): Promise<void>;
@@ -78,12 +78,9 @@ export class StartupNetworkProbeController {
     if (!this.isCurrent(probeGeneration)) {
       return;
     }
+    // A warning, not a failed load: the last deck is still loaded, so the session keeps its status.
     const message = WAVES_COPY.status.gatewayCheckFailed(targetUrl, lastFailure);
-    this.deps.patchSessionState({
-      navigationStatus: 'error',
-      lastError: message
-    });
-    this.deps.setStatus(message);
+    this.deps.setStatus(message, 'notice');
     this.deps.showToast(message, 'error');
   }
 

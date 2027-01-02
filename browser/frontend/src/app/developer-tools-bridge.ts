@@ -60,6 +60,8 @@ export interface DeveloperToolsHostBridge {
 interface BindDeveloperToolsHostOptions {
   root: HTMLElement;
   getState: () => DeveloperToolsState;
+  // The user asked for the window, so a failure to open it before is out of date.
+  onOpen?: () => void;
   onError: (message: string) => void;
   onInspectorAction?: (action: EngineDebugInspectorAction) => void;
 }
@@ -127,6 +129,7 @@ const dispatchDeveloperToolsAction = (action: DeveloperToolsAction): void => {
 export const bindDeveloperToolsHost = ({
   root,
   getState,
+  onOpen,
   onError,
   onInspectorAction
 }: BindDeveloperToolsHostOptions): DeveloperToolsHostBridge => {
@@ -274,6 +277,7 @@ export const bindDeveloperToolsHost = ({
   };
 
   const handleOpenClick = (): void => {
+    onOpen?.();
     void openWindow();
   };
   openButton?.addEventListener('click', handleOpenClick);

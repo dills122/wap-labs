@@ -19,7 +19,9 @@ const mount = async () => {
     store: new MemoryApplicationStateStore(),
     openTarget: async () => undefined,
     currentTarget: () => undefined,
-    notify: vi.fn()
+    notify: vi.fn(),
+    announce: vi.fn(),
+    clearStatus: vi.fn()
   });
   await controller.init();
   return { refs, controller };

@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { expect } from '@playwright/test';
+import { openStory } from './story-page.mjs';
+import { STATUS_TEXT } from './waves-page.mjs';
+
+// The strip's rules, on real decks and the real engine. Nothing is drawn yet, so the strip is read from
+// the story evidence.
+const openStrip = async (t) => {
+  const { page, waves } = await openStory(t);
+  const strip = async () => (await waves.evidence()).strip;
+  const shows = (view) => expect.poll(strip).toMatchObject(view);
+  return { page, waves, strip, shows };
+};
+const clear = { word: 'loaded', text: '', level: 'routine' };
+
+// Opens the username field and leaves it empty, which the deck does not allow.
+const emptyUsername = async ({ page, waves }) => {
+  await waves.openExample('formsUsernameValidation');
+  await waves.control('deck').focus();
+  await page.keyboard.type('a');
+  await page.keyboard.press('Backspace');
+  await expect
+    .poll(async () => (await waves.evidence()).snapshot)
+    .toMatchObject({
+      focusedInputEditName: 'username',
+      focusedInputEditValue: ''
+    });
+};
+const focusIndex = async (waves) => (await waves.evidence()).snapshot.focusedLinkIndex;
+
+test('a corrected empty field stops being an error, whichever key corrects it', async (t) => {
+  // Review Focus 2
+  const story = await openStrip(t);
+  const { page, waves, shows } = story;
+  const refusal = "Error: Input 'username' rejected: empty value is not allowed";
+  for (const refuse of [
+    () => waves.control('down').click(),
+    () => page.keyboard.press('ArrowDown'),
+    () => waves.control('ok').click()
+  ]) {
+    await emptyUsername(story);
+    await refuse();
+    await shows({ word: 'loaded', text: refusal, level: 'error' });
+    assert.equal(await focusIndex(waves), 0);
+    await page.keyboard.type('bob');
+    await shows(clear);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focusIndex(waves)).toBe(1);
+    await shows(clear);
+  }
+});
+
+test('a corrected character stops being an error', async (t) => {
+  const { page, waves, shows } = await openStrip(t);
+  await waves.openExample('formsUsernameValidation');
+  await waves.control('deck').focus();
+  await page.keyboard.type('bobé');
+  await waves.control('down').click();
+  await shows({
+    word: 'loaded',
+    text: 'Error: username: Characters not allowed in this field.',
+    level: 'error'
+  });
+  await page.keyboard.press('Backspace');
+  await shows(clear);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => focusIndex(waves)).toBe(1);
+  await shows(clear);
+});
+
+test('a refused field stays an error while the deck is only scrolled or clicked beside it', async (t) => {
+  const story = await openStrip(t);
+  const { page, waves, strip, shows } = story;
+  const traced = async () => (await waves.evidence()).traceEntries.length;
+  for (const typed of ['', 'é']) {
+    await emptyUsername(story);
+    if (typed) await page.keyboard.type(typed);
+    await waves.control('down').click();
+    await shows({ level: 'error' });
+    const refused = await strip();
+    const before = await traced();
+    await waves.control('deckCanvas').hover();
+    await page.mouse.wheel(0, 40);
+    const { height } = await waves.control('deckCanvas').boundingBox();
+    await waves.control('deckCanvas').click({ position: { x: 8, y: height - 8 } });
+    await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+    assert.equal(await traced(), before, 'nothing was activated');
+    assert.deepEqual(await strip(), refused);
+  }
+});
+
+test('correcting a field leaves an unrelated error alone', async (t) => {
+  const story = await openStrip(t);
+  const { page, waves, shows } = story;
+  await emptyUsername(story);
+  await page.evaluate(() => {
+    URL.createObjectURL = () => {
+      throw new Error('Unable to save timeline.');
+    };
+  });
+  await waves.openTools('timeline');
+  await page.locator('#btn-export-timeline').click();
+  const failed = { text: 'Error: Unable to save timeline.', level: 'error' };
+  await shows(failed);
+  await waves.control('deck').focus();
+  await page.keyboard.type('bob');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => focusIndex(waves)).toBe(1);
+  await shows(failed);
+});
+
+test('a link out of a bundled deck is reported once, and later keys speak for themselves', async (t) => {
+  const { page, waves, strip, shows } = await openStrip(t);
+  await waves.openExample('basic');
+  await waves.control('down').click();
+  await waves.control('ok').click();
+  await shows({ text: expect.stringContaining('captured external intent'), level: 'routine' });
+  const report = (await strip()).text;
+  await expect(waves.control('announcer')).toHaveText(report);
+
+  await waves.control('up').click();
+  await expect(waves.control('announcer')).toHaveText('Handled key: up');
+  await page.keyboard.press('ArrowDown');
+  await expect(waves.control('announcer')).toHaveText('Keyboard: down');
+  await shows({ text: report, level: 'routine' });
+});
+
+test('the word follows a failed load, Dismiss, and the next bundled deck', async (t) => {
+  const { waves, shows } = await openStrip(t);
+  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+  await shows({ word: 'failed', level: 'error' });
+  await waves.control('dismiss').click();
+  // No network deck was loaded, so there is none to go back to.
+  await shows({ word: 'ready', text: 'Returned to the last committed deck.', level: 'routine' });
+  await waves.openExample('basic');
+  await shows({ word: 'loaded', text: expect.stringContaining(STATUS_TEXT.loadedBundled) });
+});
+
+test('a more important message is not replaced, and the next deck clears it', async (t) => {
+  const { page, waves, shows } = await openStrip(t);
+  const post = (...message) =>
+    page.evaluate((args) => window.__WAVENAV_STORY_EVIDENCE__.postStatus(...args), message);
+  await post('Snapshot refreshed.');
+  await shows({ text: 'Snapshot refreshed.', level: 'routine' });
+  await post('Script alert("Hi") shown.', 'notice');
+  await post('Snapshot refreshed.');
+  await shows({ text: 'Script alert("Hi") shown.', level: 'notice' });
+  await post('Error: x');
+  await post('Script alert("Hi") shown.', 'notice');
+  await shows({ text: 'Error: x', level: 'error' });
+  await waves.openExample('basic');
+  await shows({ word: 'loaded', level: 'routine' });
+});

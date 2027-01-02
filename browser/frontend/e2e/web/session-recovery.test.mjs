@@ -46,6 +46,9 @@ test('crash recovery banner offers the GET and Restore GET loads it', async () =
   const banner = page.locator('#session-recovery');
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('network request');
+  // The banner says it, so the strip does not repeat it.
+  const offer = await page.locator('#session-recovery-message').textContent();
+  expect((await waves.evidence()).strip.text).not.toContain(offer);
   await page.locator('#btn-session-recovery-restore').click();
   await expect(banner).toBeHidden();
   await expect.poll(finalUrl).toContain('yourFirstDeck.wml');

@@ -60,6 +60,22 @@ export interface BrowserApplicationOptions {
   now?: () => number;
 }
 
+// A capture that is saved or cancelled takes back the failure of the one before.
+export const reportCaptureOutcome = (
+  presenter: BrowserPresenter,
+  outcome: 'saved' | 'cancelled' | 'failed'
+): void => {
+  const message = {
+    saved: WAVES_COPY.status.captureSaved,
+    cancelled: WAVES_COPY.status.captureCancelled,
+    failed: WAVES_COPY.status.captureFailed
+  }[outcome];
+  presenter.clearStatus('capture');
+  presenter.setStatus(message, outcome === 'failed' ? 'error' : 'routine', 'capture');
+  if (outcome === 'failed') presenter.showToast(message, 'error');
+  else if (outcome === 'saved') presenter.showToast(message, 'ok');
+};
+
 // Tauri serializes an inactive editor as null. Story snapshots can omit it.
 export const isWmlCommandEditingContext = (
   snapshot: { focusedInputEditName?: string | null; focusedSelectEditName?: string | null } | null
@@ -97,16 +113,9 @@ export const composeBrowserApplication = (
       ...(isTauri()
         ? {
             onCapture: (capture) => {
-              void saveEngineDebugCapture(capture.json, (outcome) => {
-                const message = {
-                  saved: WAVES_COPY.status.captureSaved,
-                  cancelled: WAVES_COPY.status.captureCancelled,
-                  failed: WAVES_COPY.status.captureFailed
-                }[outcome];
-                presenter.setStatus(message);
-                if (outcome === 'failed') presenter.showToast(message, 'error');
-                else if (outcome === 'saved') presenter.showToast(message, 'ok');
-              });
+              void saveEngineDebugCapture(capture.json, (outcome) =>
+                reportCaptureOutcome(presenter, outcome)
+              );
             }
           }
         : {})
@@ -114,8 +123,12 @@ export const composeBrowserApplication = (
     const developerToolsBridge = bindDeveloperToolsHost({
       root: refs.developerToolsRootEl,
       getState: () => presenter.getDeveloperToolsState(),
-      onError: (message) =>
-        presenter.showToast(WAVES_COPY.status.developerToolsWindowFailed(message), 'error'),
+      onOpen: () => presenter.clearStatus('tools-window'),
+      onError: (error) => {
+        const message = WAVES_COPY.status.developerToolsWindowFailed(error);
+        presenter.setStatus(message, 'error', 'tools-window');
+        presenter.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
+      },
       onInspectorAction: (action) => debugInspectorController.dispatch(action)
     });
     presenter.attachDeveloperToolsBridge(developerToolsBridge);
@@ -138,7 +151,8 @@ export const composeBrowserApplication = (
     restoreSession: async (session): Promise<void> => {
       await controller.restoreSafeSession(session);
     },
-    notify: (message) => presenter.setStatus(message)
+    notify: (message, level) => presenter.setStatus(message, level),
+    announce: (message) => presenter.announce(message)
   });
   const controller: BrowserController = new BrowserController(hostClient, presenter, refs, {
     onSafeSessionCommitted: (session): void => {
@@ -156,7 +170,9 @@ export const composeBrowserApplication = (
     onAccessibilityChange: (settings) => presenter.setHostAccessibility(settings),
     openTarget: (target) => controller.openFavoriteTarget(target),
     currentTarget: () => controller.currentFavoriteTarget(),
-    notify: (message) => presenter.setStatus(message)
+    notify: (message, level, source) => presenter.setStatus(message, level, source),
+    announce: (message) => presenter.announce(message),
+    clearStatus: (source) => presenter.clearStatus(source)
   });
   const commandBridge = new ApplicationCommandBridge({
     isWmlEditing: () => {

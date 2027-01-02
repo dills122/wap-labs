@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPLICATION_STATE_V1 } from '../../../contracts/application-state';
 import { MemoryApplicationStateStore } from './application-state-store';
-import { LibraryPreferencesController } from './library-preferences-controller';
+import {
+  LibraryPreferencesController,
+  type LibraryPreferencesControllerOptions
+} from './library-preferences-controller';
 import { applicationSurfacesTemplate } from './shell/application-surfaces-template';
 import { statusBarTemplate } from './shell/status-bar-template';
+import { clearStripMessage, postStripMessage, type StripMessage } from './strip/strip-state';
+import { WAVES_COPY } from './waves-copy';
 
 const mount = (): void => {
   document.body.innerHTML = `
@@ -44,6 +49,8 @@ describe('integrated Library and Preferences', () => {
         }
       }),
       notify,
+      announce: vi.fn(),
+      clearStatus: vi.fn(),
       now: () => new Date('2026-08-02T12:00:00.000Z'),
       idFactory: () => 'favorite-basic'
     });
@@ -91,6 +98,8 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify,
+      announce: vi.fn(),
+      clearStatus: vi.fn(),
       download
     });
     await controller.init();
@@ -140,7 +149,9 @@ describe('integrated Library and Preferences', () => {
         store,
         openTarget: async () => undefined,
         currentTarget: () => undefined,
-        notify: vi.fn()
+        notify: vi.fn(),
+        announce: vi.fn(),
+        clearStatus: vi.fn()
       });
       await controller.init();
       return controller;
@@ -162,11 +173,14 @@ describe('integrated Library and Preferences', () => {
     mount();
     const store = new MemoryApplicationStateStore();
     const notify = vi.fn();
+    const announce = vi.fn();
     const controller = new LibraryPreferencesController({
       store,
       openTarget: async () => undefined,
       currentTarget: () => undefined,
-      notify
+      notify,
+      announce,
+      clearStatus: vi.fn()
     });
     await controller.init();
 
@@ -189,7 +203,9 @@ describe('integrated Library and Preferences', () => {
       })
     );
     expect(document.documentElement.dataset.highContrast).toBe('true');
-    expect(notify).toHaveBeenLastCalledWith('Preferences saved.');
+    // The words beside the Save button already say it on screen.
+    expect(announce).toHaveBeenCalledExactlyOnceWith(WAVES_COPY.status.preferencesSaved);
+    expect(notify).not.toHaveBeenCalledWith(WAVES_COPY.status.preferencesSaved);
 
     document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.click();
     expect(document.querySelector<HTMLElement>('#reset-all-confirmation')?.hidden).toBe(false);
@@ -203,6 +219,44 @@ describe('integrated Library and Preferences', () => {
     controller.dispose();
   });
 
+  it('shows a success after a failure, whichever application-data action succeeds', async () => {
+    mount();
+    let shown: StripMessage | null = null;
+    let target: ReturnType<LibraryPreferencesControllerOptions['currentTarget']> = undefined;
+    const controller = new LibraryPreferencesController({
+      store: new MemoryApplicationStateStore(),
+      openTarget: async () => undefined,
+      currentTarget: () => target,
+      notify: (text, level = 'routine', source) => {
+        shown = postStripMessage(shown, { text, level, source });
+      },
+      announce: vi.fn(),
+      clearStatus: (source) => {
+        shown = clearStripMessage(shown, source);
+      },
+      download: vi.fn()
+    });
+    await controller.init();
+    const { applicationDataFailed, favoriteAdded, favoritesExported } = WAVES_COPY.status;
+    const failure = {
+      text: applicationDataFailed(WAVES_COPY.errors.unsafeFavorite),
+      level: 'error'
+    };
+    const add = () => controller.commandHandlers()['app.add-favorite']?.();
+
+    add();
+    await vi.waitFor(() => expect(shown).toMatchObject(failure));
+    controller.commandHandlers()['app.export-favorites']?.();
+    expect(shown).toMatchObject({ text: favoritesExported(0), level: 'routine' });
+
+    add();
+    await vi.waitFor(() => expect(shown).toMatchObject(failure));
+    target = { title: 'Basic', target: { kind: 'local-example', exampleId: 'basic' as never } };
+    add();
+    await vi.waitFor(() => expect(shown).toMatchObject({ text: favoriteAdded('Basic') }));
+    controller.dispose();
+  });
+
   it('saves the chosen theme and applies it at once', async () => {
     mount();
     const store = new MemoryApplicationStateStore();
@@ -212,6 +266,8 @@ describe('integrated Library and Preferences', () => {
       openTarget: async () => undefined,
       currentTarget: () => undefined,
       notify: vi.fn(),
+      announce: vi.fn(),
+      clearStatus: vi.fn(),
       onAccessibilityChange
     });
     await controller.init();
@@ -237,7 +293,9 @@ describe('integrated Library and Preferences', () => {
       store: new MemoryApplicationStateStore(),
       openTarget: async () => undefined,
       currentTarget: () => undefined,
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -262,7 +320,9 @@ describe('integrated Library and Preferences', () => {
       store: new MemoryApplicationStateStore(),
       openTarget: async () => undefined,
       currentTarget: () => undefined,
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
     await controller.init();
     document.querySelector<HTMLButtonElement>('#btn-preferences')?.click();
@@ -285,7 +345,9 @@ describe('integrated Library and Preferences', () => {
       store: new MemoryApplicationStateStore({ failReads: true }),
       openTarget: async () => undefined,
       currentTarget: () => undefined,
-      notify: vi.fn()
+      notify: vi.fn(),
+      announce: vi.fn(),
+      clearStatus: vi.fn()
     });
     await controller.init();
     for (const selector of [
