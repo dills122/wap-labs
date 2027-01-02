@@ -1,12 +1,13 @@
 <!--
 label: Username validation
-work-items: A5-04
-spec-items: WML-R-019
+work-items: A5-04, C5-08
+spec-items: WML-R-019, WML-C-33, WML-CL-INPUT-EMPTY-COMMIT, WML-CL-DO-ACTIVATION
 description: Register and Login require a username in the Basic Latin repertoire.
 goal: Explain a rejected username while the field remains editable.
 testing-ac:
 - Type café and move down or submit. Verify the username stays focused and the rejection is announced.
 - Remove the accent and move down to the PIN.
+- Reload and activate the accept softkey without typing. Verify the same refusal as OK, the card stays open, and nothing is submitted.
 -->
 <?xml version="1.0"?>
 <!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN"
