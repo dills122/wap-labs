@@ -445,6 +445,8 @@ Completed maintenance tickets are archived in:
 - `engine-wasm/engine/tests/engine_model/model.rs`
 - `engine-wasm/engine/tests/engine_model/rules.rs`
 - `engine-wasm/engine/tests/engine_model/scenarios.rs`
+- `engine-wasm/engine/tests/engine_model/scroll.rs`
+- `engine-wasm/engine/src/nav/scroll.rs`
 - `engine-wasm/engine/fuzz/Cargo.toml`
 - `engine-wasm/engine/fuzz/README.md`
 - `engine-wasm/engine/fuzz/fuzz_targets/engine_model_fuzzer.rs`
@@ -476,9 +478,9 @@ Completed maintenance tickets are archived in:
   changes.
 - Known engine defects that the tests work around, each with an ignored test in
   `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, and `C5-12`.
-- Found by the plan's trial: `C5-12`.
-- Open until the tests also cover key scrolling (`F2-04`) and the card title in the frame, which is not in the
-  engine yet.
+- Found by the plan's trial: `C5-12`. Found by these tests, and not filed yet: `refresh` can move the display
+  after a long draft was cancelled. `refresh_leaves_the_display_where_it_is` in the same file records it.
+- Open until the tests also cover the card title in the frame, which is not in the engine yet.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

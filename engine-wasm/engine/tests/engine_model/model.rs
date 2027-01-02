@@ -9,6 +9,7 @@ use crate::deck::{
     link_task, named_softkeys, option_value, select_var, value, var, Card, Deck, Inline, Input,
     SoftkeyKind, Task,
 };
+use crate::scroll::Edge;
 
 /// The engine reports an error, for a reason that the model does not give.
 #[derive(Debug)]
@@ -44,6 +45,11 @@ pub struct Model<'d> {
     pub external: bool,
     pub timer_ms: Option<u32>,
     pub edit: Option<Edit>,
+    /// Whether the last step brought the focused item onto the display, and which end
+    /// of it if it does not fit. Opening a field, typing into it, changing a choice, and
+    /// refusing a value do, whatever the step was. Nothing else may move the display,
+    /// except the wheel, Up, Down, and arriving at a card.
+    pub shows: Option<Edge>,
     pub vars: HashMap<String, String>,
     /// What each input and select holds, by card and item. Two inputs can share a
     /// variable, and only one of them may allow its value.
@@ -69,6 +75,7 @@ impl<'d> Model<'d> {
             external: false,
             timer_ms: None,
             edit: None,
+            shows: None,
             vars: HashMap::new(),
             inputs: HashMap::new(),
             picks: HashMap::new(),
@@ -134,14 +141,19 @@ impl<'d> Model<'d> {
     }
 
     /// Follow a link, or open or close a select. For a field, and on a card without
-    /// items, the accept softkey comes first.
-    pub fn ok(&mut self) -> Outcome {
+    /// items, the accept softkey comes first. An item that is not on the display is only
+    /// shown, from its first row.
+    pub fn ok(&mut self, on_display: bool) -> Outcome {
+        if !on_display {
+            self.shows = Some(Edge::First);
+            return Ok(());
+        }
         match (self.focused(), self.task_of_ok()) {
             (Some(Item::Link(task)), _) => self.run(task),
             (_, Some(task)) => self.accept(task),
             _ if self.edit.is_some() => self.commit(),
             _ => {
-                self.open();
+                self.open(true);
                 Ok(())
             }
         }
@@ -163,7 +175,7 @@ impl<'d> Model<'d> {
     pub fn accept(&mut self, task: Task) -> Outcome {
         if let (None, Some(Item::Input(input))) = (&self.edit, self.focused()) {
             if !input.allows(&self.text()) {
-                self.open();
+                self.open(true);
             }
         }
         self.run(task)
@@ -177,12 +189,15 @@ impl<'d> Model<'d> {
         }
     }
 
-    pub fn click(&mut self, item: usize) -> Outcome {
+    /// Close the open field if it is another item's, and then do what OK does. The item
+    /// was on the display when it was clicked. `still_on_display` says whether it is once
+    /// that field is closed, because this can move the rows below.
+    pub fn click(&mut self, item: usize, still_on_display: bool) -> Outcome {
         if item != self.focus {
             self.commit()?;
             self.focus = item;
         }
-        self.ok()
+        self.ok(still_on_display)
     }
 
     /// Whether there was anything to do. A `prev` softkey counts even if its task
@@ -207,15 +222,22 @@ impl<'d> Model<'d> {
         }
     }
 
-    /// Edit the focused field or select, from the value it holds.
-    pub fn open(&mut self) -> bool {
-        let edit = match self.focused() {
-            Some(Item::Input(_)) => Edit::Input(self.text()),
-            Some(Item::Select { .. }) => Edit::Select(self.picks[&self.at()]),
-            _ => return false,
-        };
-        self.edit = Some(edit);
-        true
+    /// Edit the focused field or select, from the value it holds. A select that is not
+    /// on the display does not open.
+    pub fn open(&mut self, on_display: bool) -> bool {
+        match self.focused() {
+            Some(Item::Input(_)) => {
+                self.edit = Some(Edit::Input(self.text()));
+                self.shows = Some(Edge::Last);
+                true
+            }
+            // One visible row is enough, so this does not move the display.
+            Some(Item::Select { .. }) if on_display => {
+                self.edit = Some(Edit::Select(self.picks[&self.at()]));
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn type_text(&mut self, text: &str) -> bool {
@@ -223,6 +245,7 @@ impl<'d> Model<'d> {
             return false;
         };
         self.edit = Some(Edit::Input(input.clip(text)));
+        self.shows = Some(Edge::Last);
         true
     }
 
@@ -234,6 +257,7 @@ impl<'d> Model<'d> {
         };
         let option = wrap((*option).into(), delta, options.into());
         self.edit = Some(Edit::Select(option as u8));
+        self.shows = Some(Edge::Last);
         true
     }
 
@@ -242,6 +266,7 @@ impl<'d> Model<'d> {
         match (self.edit.clone(), self.focused()) {
             (Some(Edit::Input(draft)), Some(Item::Input(input))) => {
                 if !input.allows(&draft) {
+                    self.shows = Some(Edge::Last);
                     return Err(Refused);
                 }
                 self.inputs.insert(self.at(), draft.clone());
@@ -268,7 +293,8 @@ impl<'d> Model<'d> {
     }
 
     /// Commit the open field and do a task. If either fails, nothing has happened, and
-    /// the field is still open.
+    /// the field is still open. A refused field is shown, but a task that fails for
+    /// another reason moves nothing.
     fn run(&mut self, task: Task) -> Outcome {
         let before = self.clone();
         let outcome = self.commit().and_then(|()| {
@@ -276,7 +302,8 @@ impl<'d> Model<'d> {
             self.act(task)
         });
         if outcome.is_err() {
-            *self = before;
+            let shows = self.shows;
+            *self = Self { shows, ..before };
         }
         outcome
     }

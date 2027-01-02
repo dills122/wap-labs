@@ -4,7 +4,7 @@
 use wavenav_engine::{EngineInputEvent, EngineInputKey, WmlEngine};
 
 use crate::deck::{self, Card, Deck, Inline, Input, Mask, SoftkeyKind, Task, PROLOGUE};
-use crate::driver::{dispatch, load_wml, Scenario, Step};
+use crate::driver::{dispatch, load_wml, run, Scenario, Seen, Step};
 
 pub fn all() -> Vec<(&'static str, Scenario)> {
     vec![
@@ -23,6 +23,26 @@ pub fn all() -> Vec<(&'static str, Scenario)> {
         (
             "timer_fires_with_a_refused_field_open",
             timer_fires_with_a_refused_field_open(),
+        ),
+        (
+            "an_item_taller_than_the_display",
+            an_item_taller_than_the_display(),
+        ),
+        (
+            "a_refused_field_is_shown_on_every_route",
+            a_refused_field_is_shown_on_every_route(),
+        ),
+        (
+            "any_other_failure_leaves_the_display_alone",
+            any_other_failure_leaves_the_display_alone(),
+        ),
+        (
+            "a_commit_pushes_its_own_field_off_the_display",
+            a_commit_pushes_its_own_field_off_the_display(),
+        ),
+        (
+            "a_commit_pushes_the_clicked_link_off_the_display",
+            a_commit_pushes_the_clicked_link_off_the_display(),
         ),
     ]
 }
@@ -76,15 +96,18 @@ fn content_shrinks_under_a_scrolled_display() -> Scenario {
     )
 }
 
+fn softkey(kind: SoftkeyKind, task: Task) -> deck::Softkey {
+    deck::Softkey {
+        kind,
+        named: false,
+        task,
+    }
+}
+
 fn refused_accept_keeps_the_field_open() -> Scenario {
     use Step::{Ok, Softkey, Type};
-    let accept = deck::Softkey {
-        kind: SoftkeyKind::Accept,
-        named: false,
-        task: Task::Card(1),
-    };
     let form = Card {
-        dos: vec![accept],
+        dos: vec![softkey(SoftkeyKind::Accept, Task::Card(1))],
         ..card([field(Mask::Pin)])
     };
     scenario(
@@ -114,6 +137,116 @@ fn timer_fires_with_a_refused_field_open() -> Scenario {
         20,
         [timed, Card::default()],
         [Open, Type(LETTERS), Tick(499), Tick(1), Type(PIN), Close],
+    )
+}
+
+/// The long link has more rows than the display. `sweep` also reads it both ways.
+fn an_item_taller_than_the_display() -> Scenario {
+    use Step::{Down, Ok, Up, Wheel};
+    let tall = Inline::Link {
+        words: 130,
+        task: Task::Card(0),
+    };
+    let short = || link(Task::Card(0));
+    scenario(
+        20,
+        [card([short(), tall, short()])],
+        [
+            Down,
+            Down,
+            Wheel(12),
+            Down,
+            Wheel(100),
+            Down,
+            Up,
+            Up,
+            Wheel(-100),
+            Ok,
+        ],
+    )
+}
+
+/// A four-digit field above more text than fits, a link below that, and every kind of
+/// task that can find the field open. The softkeys are numbered in this order.
+fn form_above_text(task: Task) -> Card {
+    Card {
+        dos: vec![
+            softkey(SoftkeyKind::Accept, task),
+            softkey(SoftkeyKind::Help, task),
+            softkey(SoftkeyKind::Prev, task),
+        ],
+        timer: Some((50, task)),
+        ..card([field(Mask::Pin), Inline::Lines(12), link(task)])
+    }
+}
+
+/// The first route finds the field closed, and opens it. OK only shows it at first, and
+/// refuses it when it is pressed again.
+fn a_refused_field_is_shown_on_every_route() -> Scenario {
+    use Step::{Back, Click, Close, Down, Ok, Softkey, Tick, Type, Up, Wheel};
+    let routes = [
+        Softkey(0),
+        Type(LETTERS),
+        Softkey(0),
+        Softkey(1),
+        Softkey(2),
+        Back,
+        Up,
+        Down,
+        Click(0),
+        Close,
+        Tick(5_000),
+        Ok,
+    ];
+    let hide = Wheel(100);
+    let mut steps: Vec<_> = routes.into_iter().flat_map(|route| [hide, route]).collect();
+    steps.push(Ok);
+    scenario(20, [form_above_text(Task::Card(1)), Card::default()], steps)
+}
+
+fn any_other_failure_leaves_the_display_alone() -> Scenario {
+    use Step::{Back, Open, Softkey, Tick, Type, Wheel};
+    scenario(
+        20,
+        [form_above_text(Task::Missing)],
+        [
+            Open,
+            Type(PIN),
+            Wheel(3),
+            Softkey(0),
+            Softkey(1),
+            Softkey(2),
+            Back,
+            Tick(5_000),
+        ],
+    )
+}
+
+/// The text above the field shows its variable. The click finds the field on the display
+/// and closes it, which is all that OK would do.
+fn a_commit_pushes_its_own_field_off_the_display() -> Scenario {
+    use Step::{Click, Ok, Type, Up};
+    scenario(
+        10,
+        [card([Inline::Lines(12), Inline::Var(0), field(Mask::Any)])],
+        [Up, Ok, Type(PIN), Click(0), Ok],
+    )
+}
+
+/// The same, with a link. It is not on the display any more when its turn comes, so the
+/// click only shows it, and a second one follows it.
+fn a_commit_pushes_the_clicked_link_off_the_display() -> Scenario {
+    use Step::{Click, Open, Type, Wheel};
+    let form = card([
+        field(Mask::Any),
+        Inline::Var(0),
+        Inline::Lines(9),
+        link(Task::Card(1)),
+    ]);
+    scenario(
+        8,
+        [form, Card::default()],
+        [Open, Type(LONG), Wheel(100), Click(1), Click(0)],
     )
 }
 
@@ -209,4 +342,30 @@ fn failed_link_changes_no_variable() {
         after,
         before.map(|value| (value, Some("WML_TASK_FAILED".to_string())))
     );
+}
+
+/// Cancelling a long draft can leave the display past the end of a card that is shorter
+/// without it. The frame hides that, until `refresh` makes the card longer again. Then
+/// the display jumps, though nothing scrolled it. Here the second field takes the value
+/// that the first one left in their variable.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[ignore = "found by these tests, and not filed yet"]
+fn refresh_leaves_the_display_where_it_is() {
+    use Step::{Cancel, Down, Open, Softkey, Type, Wheel};
+    let form = Card {
+        dos: vec![softkey(SoftkeyKind::Help, Task::Refresh)],
+        ..card([field(Mask::Any), field(Mask::Any), Inline::Lines(9)])
+    };
+    let long_draft = [Open, Type(LONG)];
+    let steps = [
+        &long_draft[..],
+        &[Down],
+        &long_draft,
+        &[Wheel(100), Cancel, Softkey(0)],
+    ]
+    .concat();
+    if let Err(error) = run(&scenario(8, [form], steps), &mut Seen::new()) {
+        panic!("{error}");
+    }
 }

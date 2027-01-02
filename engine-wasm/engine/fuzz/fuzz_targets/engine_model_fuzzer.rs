@@ -9,12 +9,17 @@ use libfuzzer_sys::fuzz_target;
 mod deck;
 #[path = "../../tests/engine_model/decode.rs"]
 mod decode;
+// `cargo test` also holds Up and Down, which would take too long here.
+#[allow(dead_code)]
 #[path = "../../tests/engine_model/driver.rs"]
 mod driver;
 #[path = "../../tests/engine_model/model.rs"]
 mod model;
 #[path = "../../tests/engine_model/rules.rs"]
 mod rules;
+#[allow(dead_code)]
+#[path = "../../tests/engine_model/scroll.rs"]
+mod scroll;
 
 fuzz_target!(|data: &[u8]| {
     let scenario = decode::from_bytes(data);

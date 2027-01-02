@@ -13,14 +13,16 @@ mod driver;
 mod model;
 mod rules;
 mod scenarios;
+mod scroll;
 
-use driver::{run, Seen};
+use driver::{run, sweep, Seen};
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 fn named_scenarios_follow_the_model() {
     for (name, scenario) in scenarios::all() {
-        if let Err(error) = run(&scenario, &mut Seen::new()) {
+        let result = run(&scenario, &mut Seen::new()).and_then(|()| sweep(&scenario));
+        if let Err(error) = result {
             panic!("{name}: {error}");
         }
     }
@@ -58,11 +60,11 @@ mod generated {
     use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
 
     use crate::decode::{decode, Record};
-    use crate::driver::{load, run, Scenario, Seen};
+    use crate::driver::{load, run, sweep, Scenario, Seen};
     use crate::rules::same;
 
     /// What the tests must come across to be worth running.
-    const SITUATIONS: [&str; 10] = [
+    const SITUATIONS: [&str; 15] = [
         "OK accept done",
         "OK accept refused",
         "softkey accept done",
@@ -73,6 +75,11 @@ mod generated {
         "timer fired",
         "Back",
         "Back with no history",
+        "OK on a hidden item",
+        "item shown",
+        "key moved focus",
+        "key scrolled",
+        "key wrapped",
     ];
 
     /// `PROPTEST_RNG_SEED` and `PROPTEST_CASES`, when set, win. There is no file of
@@ -121,6 +128,11 @@ mod generated {
     #[test]
     fn engine_keeps_the_frame_rules() {
         check(true, 128, run);
+    }
+
+    #[test]
+    fn keys_read_the_whole_card() {
+        check(false, 64, |scenario, _| sweep(scenario));
     }
 
     #[test]

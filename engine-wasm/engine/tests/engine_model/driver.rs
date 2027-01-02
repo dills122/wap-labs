@@ -12,9 +12,10 @@ use crate::deck::{value, Deck};
 use crate::model::{Edit, Model, Refused};
 use crate::rules::{
     check_accept_matches_ok, check_arrival, check_frame, check_history, check_model, check_stale,
-    check_step, ensure, focus_index, has_prev_softkey, hidden, max_offset, observe, same_lines,
-    trace,
+    check_step, ensure, focus_index, has_prev_softkey, hidden, item_of, max_offset, observe, same,
+    same_lines, trace,
 };
+use crate::scroll::{check_press, check_shown, check_sweep, map, position, Press};
 
 const URL: &str = "https://example.test/deck.wml";
 /// Where `Task::External` leads from there.
@@ -83,23 +84,53 @@ pub fn run(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
     run_twice(scenario, seen).map_err(|error| format!("{error}\n{}", scenario.deck.to_wml()))
 }
 
+/// Hold Up and Down on arrival, and again after a few steps.
+pub fn sweep(scenario: &Scenario) -> Result<(), String> {
+    let mut engine = load(scenario)?;
+    let sweep = |engine: &WmlEngine, fresh: bool| {
+        check_sweep(engine, false, fresh)?;
+        check_sweep(engine, true, false)
+    };
+    let mut check = || {
+        sweep(&engine, true)?;
+        for step in scenario.steps.iter().take(6) {
+            let frame = check_frame(&engine)?;
+            send(*step, &mut engine, &frame, None)?;
+        }
+        // Keys do something else in an open field.
+        engine.cancel_focused_input_edit();
+        engine.cancel_focused_select_edit();
+        sweep(&engine, false)
+    };
+    check().map_err(|error: String| format!("{error}\n{}", scenario.deck.to_wml()))
+}
+
+/// What every run of a scenario must repeat: the frame before each step and the trace of
+/// the step.
+#[derive(Debug, Default, PartialEq)]
+struct Log(Vec<(String, Vec<String>)>);
+
+impl Log {
+    fn add(&mut self, before: EnginePresentationFrame, engine: &WmlEngine) {
+        self.0.push((before.frame_id, trace(engine)));
+    }
+}
+
 fn run_twice(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
-    let (engine, frame_ids) = run_checked(scenario, seen)?;
+    let (engine, log) = run_checked(scenario, seen)?;
 
     let mut replay = load(scenario)?;
-    let mut replayed_ids = Vec::new();
+    let mut replay_log = Log::default();
     for step in &scenario.steps {
         let frame = replay.render_frame().map_err(|error| error.to_string())?;
         send(*step, &mut replay, &frame, None)?;
-        replayed_ids.push(frame.frame_id);
+        replay_log.add(frame, &replay);
     }
-    same_lines("frames of a second run", replayed_ids, frame_ids)?;
-    same_lines("end of a second run", observe(&replay)?, observe(&engine)?)?;
-    same_lines("trace of a second run", trace(&replay), trace(&engine))
+    same_lines("second run", replay_log, log)?;
+    same_lines("end of a second run", observe(&replay)?, observe(&engine)?)
 }
 
-/// The engine after the last step, and the frame that each step started from.
-fn run_checked(scenario: &Scenario, seen: &mut Seen) -> Result<(WmlEngine, Vec<String>), String> {
+fn run_checked(scenario: &Scenario, seen: &mut Seen) -> Result<(WmlEngine, Log), String> {
     let mut engine = load(scenario)?;
     let mut frame = check_frame(&engine)?;
     check_arrival(&frame)?;
@@ -108,18 +139,18 @@ fn run_checked(scenario: &Scenario, seen: &mut Seen) -> Result<(WmlEngine, Vec<S
         check_model(model, &engine, &frame)?;
     }
 
-    let mut frame_ids = Vec::new();
+    let mut log = Log::default();
     for (index, step) in scenario.steps.iter().enumerate() {
         let now = check_one(*step, &mut engine, &frame, model.as_mut(), seen)
             .map_err(|error| format!("step {index}, {step:?}: {error}"))?;
-        frame_ids.push(frame.frame_id);
+        log.add(frame, &engine);
         frame = now;
     }
     check_stale(&engine, &frame)?;
     if let Some(model) = &model {
         check_history(model, &engine)?;
     }
-    Ok((engine, frame_ids))
+    Ok((engine, log))
 }
 
 /// Send one step, and return the frame after it.
@@ -141,18 +172,58 @@ fn check_one(
     check_step(step, &engine_before, was, engine, &now)?;
 
     if let (Some(model), Some(before)) = (model, model_before) {
-        let moved_focus = matches!(step, Step::Up | Step::Down)
-            && error.is_none()
-            && !matches!(before.edit, Some(Edit::Select(_)));
-        if moved_focus && max_offset(&now.viewport) > 0 {
-            model.focus = focus_index(&now).unwrap_or(0);
-        }
+        let press = check_display(step, error.as_deref(), &before, was, model, engine, &now)?;
         check_model(model, engine, &now)?;
-        if let Some(situation) = situation(step, &before, was, error.as_deref()) {
-            *seen.entry(situation).or_default() += 1;
+        let situation = situation(step, &before, was, error.as_deref());
+        for name in press.into_iter().chain(situation) {
+            *seen.entry(name).or_default() += 1;
         }
     }
     Ok(now)
+}
+
+/// Whether the display is where the model and the scrolling rules put it. The model
+/// does not know where the rows of a card are, so on a card that scrolls it learns from
+/// the engine where Up and Down went, once the press has been checked.
+fn check_display(
+    step: Step,
+    error: Option<&str>,
+    before: &Model,
+    was: &EnginePresentationFrame,
+    model: &mut Model,
+    engine: &WmlEngine,
+    now: &EnginePresentationFrame,
+) -> Result<Option<&'static str>, String> {
+    if model.pushes != before.pushes || model.history.len() != before.history.len() {
+        check_arrival(now)?;
+        return Ok(None);
+    }
+    let end = max_offset(&now.viewport);
+    if end == 0 || matches!(step, Step::Wheel(_)) {
+        return Ok(None);
+    }
+    // A commit or a shorter draft can leave less of the card to scroll.
+    let from = (focus_index(was), was.viewport.offset_row.min(end));
+    let to = position(now);
+    let in_select = matches!(before.edit, Some(Edit::Select(_)));
+    if matches!(step, Step::Up | Step::Down) && error.is_none() && !in_select {
+        let press = check_press(step == Step::Up, &map(engine)?, from, to)?;
+        model.focus = to.0.unwrap_or(0);
+        return Ok(match press {
+            Press::Focus => Some("key moved focus"),
+            Press::Scroll => Some("key scrolled"),
+            Press::Wrap => Some("key wrapped"),
+            Press::Stop => None,
+        });
+    }
+    if let (Some(item), Some(edge)) = (to.0, model.shows) {
+        let map = map(engine)?;
+        if check_shown(&map, item, edge, from.1).is_err() {
+            check_shown(&map, item, edge, to.1)?;
+            return Ok(Some("item shown"));
+        }
+    }
+    same("offset", to.1, from.1).map(|()| None)
 }
 
 /// What a step was an example of, if anything in particular. `engine_follows_the_model`
@@ -166,11 +237,12 @@ fn situation(
     let refused = error.is_some_and(|error| error.contains("rejected"));
     let done = error.is_none();
     let accept = match step {
-        Step::Ok => !hidden(was) && before.task_of_ok().is_some(),
+        Step::Ok => before.task_of_ok().is_some(),
         Step::Softkey(nth) => softkey(was, nth)?.do_type.as_deref() == Some("accept"),
         _ => false,
     };
     Some(match step {
+        Step::Ok if hidden(was) => "OK on a hidden item",
         Step::Ok if accept && done => "OK accept done",
         Step::Ok if accept && refused => "OK accept refused",
         Step::Softkey(_) if accept && done => "softkey accept done",
@@ -194,17 +266,20 @@ fn send(
     step: Step,
     engine: &mut WmlEngine,
     frame: &EnginePresentationFrame,
-    mut model: Option<&mut Model>,
+    model: Option<&mut Model>,
 ) -> Result<Option<String>, String> {
-    // The host has taken the last request. What is there afterwards is new.
+    // The host has taken the last request and read the trace. What is there afterwards
+    // is new.
     engine.clear_external_navigation_intent();
-    if let Some(model) = &mut model {
-        model.external = false;
-    }
-    // Task 8 removes this. Key scrolling changes what these do.
-    if matches!(step, Step::Ok | Step::Open) && hidden(frame) {
-        return Ok(None);
-    }
+    engine.clear_trace_entries();
+    let expected = match model {
+        Some(model) => {
+            model.external = false;
+            model.shows = None;
+            Some(predict(step, model, engine, frame)?)
+        }
+        None => None,
+    };
     let result = call(step, engine, frame);
     // The engine catches its own panics, and reports them in one of these two ways.
     let panicked = matches!(&result, Err(error) if error.contains("panic"))
@@ -213,8 +288,7 @@ fn send(
             .iter()
             .any(|entry| entry.kind == "ENGINE_PANIC_CONTAINED");
     ensure(!panicked, || "the engine panicked".to_string())?;
-    if let Some(model) = model {
-        let expected = predict(step, model, frame);
+    if let Some(expected) = expected {
         ensure(result.as_ref().ok() == expected.as_ref().ok(), || {
             format!("the engine said {result:?}, and the model {expected:?}")
         })?;
@@ -274,23 +348,25 @@ fn call(
     dispatch(engine, event).map(|()| true)
 }
 
-/// What [`call`] should answer.
+/// What [`call`] should answer. The engine is only asked where things are.
 fn predict(
     step: Step,
     model: &mut Model,
+    engine: &WmlEngine,
     frame: &EnginePresentationFrame,
-) -> Result<bool, Refused> {
+) -> Result<Result<bool, Refused>, String> {
+    let on_display = !hidden(frame);
     let outcome = match step {
         Step::Up => model.up_or_down(-1),
         Step::Down => model.up_or_down(1),
-        Step::Ok => model.ok(),
+        Step::Ok => model.ok(on_display),
         Step::Softkey(nth) => match softkey(frame, nth) {
             Some(action) => match &action.do_name {
                 Some(name) => {
                     let mut softkeys = model.softkeys().into_iter();
                     let (_, kind, task) = softkeys
                         .find(|(offered, ..)| offered == name)
-                        .expect("check_model compares them");
+                        .ok_or("the model does not have this softkey")?;
                     model.softkey(kind, task)
                 }
                 // The only action without a name is the engine's own Back.
@@ -299,32 +375,45 @@ fn predict(
                     Ok(())
                 }
             },
-            None => return Ok(false),
+            None => return Ok(Ok(false)),
         },
         Step::Click(nth) => match region(frame, nth) {
             Some(region) => {
-                let item = region.action_id.strip_prefix("focus:");
-                let item = item.and_then(|item| item.parse().ok());
-                model.click(item.expect("a region belongs to an item"))
+                let item = item_of(region)?;
+                // A click on the focused item closes nothing first.
+                let on_display = item == model.focus || item_is_shown_after_commit(engine, item)?;
+                model.click(item, on_display)
             }
-            None => return Ok(false),
+            None => return Ok(Ok(false)),
         },
-        Step::Back => return Ok(model.back()),
+        Step::Back => return Ok(Ok(model.back())),
         Step::Tick(ms) => model.tick(ms.into()),
         Step::Wheel(_) => Ok(()),
-        Step::Open => return Ok(model.open()),
-        Step::Type(index) => return Ok(model.type_text(value(index))),
+        Step::Open => return Ok(Ok(model.open(on_display))),
+        Step::Type(index) => return Ok(Ok(model.type_text(value(index)))),
         // `C5-10`: this commits a select or field that is off the display, and so does a
         // click on another item. `a_hidden_edit_is_shown_before_it_is_committed` records
         // that.
         Step::Close => {
             let open = model.edit.is_some();
-            return model.commit().map(|()| open);
+            return Ok(model.commit().map(|()| open));
         }
-        Step::Cancel => return Ok(model.edit.take().is_some()),
-        Step::Pick(delta) => return Ok(model.pick(delta.into())),
+        Step::Cancel => return Ok(Ok(model.edit.take().is_some())),
+        Step::Pick(delta) => return Ok(Ok(model.pick(delta.into()))),
     };
-    outcome.map(|()| true)
+    Ok(outcome.map(|()| true))
+}
+
+/// Closing the open field can change the text above an item, and push it off the
+/// display.
+fn item_is_shown_after_commit(engine: &WmlEngine, item: usize) -> Result<bool, String> {
+    let mut copy = engine.clone();
+    // Whether it works is for the model to say.
+    let _ = copy.commit_focused_input_edit();
+    let _ = copy.commit_focused_select_edit();
+    let frame = copy.render_frame().map_err(|error| error.to_string())?;
+    let items: Result<Vec<_>, _> = frame.hit_regions.iter().map(item_of).collect();
+    Ok(items?.contains(&item))
 }
 
 fn softkey(frame: &EnginePresentationFrame, nth: u8) -> Option<&EngineAffordance> {

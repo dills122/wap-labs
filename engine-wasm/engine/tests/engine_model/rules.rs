@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 
 use wavenav_engine::{
-    EngineFrameSegment, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
+    EngineFrameSegment, EngineHitRegion, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
     EngineSelectionState, EngineViewport, WmlEngine,
 };
 
@@ -94,6 +94,13 @@ pub fn hidden(frame: &EnginePresentationFrame) -> bool {
 
 pub fn focus_index(frame: &EnginePresentationFrame) -> Option<usize> {
     frame.focus.as_ref().map(|focus| focus.index as usize)
+}
+
+/// The item that a click on this region would reach.
+pub fn item_of(region: &EngineHitRegion) -> Result<usize, String> {
+    let item = region.action_id.strip_prefix("focus:");
+    item.and_then(|item| item.parse().ok())
+        .ok_or_else(|| format!("{region:?} belongs to no item"))
 }
 
 /// How far the card can be scrolled. Zero if it fits.
