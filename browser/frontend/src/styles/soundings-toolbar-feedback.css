@@ -94,6 +94,10 @@
     background: ButtonFace;
     color: ButtonText;
   }
+  .nav-toolbar .btn.chrome-btn.primary {
+    --waves-signal: ButtonFace;
+    --waves-on-signal: ButtonText;
+  }
   .nav-toolbar .btn.chrome-btn:disabled,
   .nav-toolbar .mode-segment:disabled {
     border-color: GrayText;
