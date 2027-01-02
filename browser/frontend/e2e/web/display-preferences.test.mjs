@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { notYet } from './known-gap.mjs';
 import { openToolsWindow } from './story-page.mjs';
 import { createWavesPage } from './waves-page.mjs';
 
@@ -86,4 +87,105 @@ test('a chosen theme beats the system in both windows, and follows later changes
   }
   expect(shown.light).not.toBe(shown.dark);
   expect(shown.system).toBe(shown.dark);
+});
+
+// What a person sees of the theme: the page's ground and the scheme that the browser draws its controls in.
+const look = (surface) =>
+  surface.evaluate(() => ({
+    theme: document.documentElement.dataset.hostTheme ?? null,
+    scheme: getComputedStyle(document.documentElement).colorScheme,
+    ground: getComputedStyle(document.body).backgroundColor
+  }));
+
+test('Reset Preferences takes back a saved theme in both windows, and in the form', async (t) => {
+  const { page, waves } = await openHost(t, { colorScheme: 'dark' });
+  const night = await look(page);
+  await waves.savePreferences({ theme: 'light' });
+  const child = await openToolsWindow(page, waves);
+  for (const surface of [page, child])
+    await expect.poll(() => look(surface)).toMatchObject({ theme: 'light', scheme: 'light' });
+  await waves.openPreferences();
+  await expect(page.locator('#preference-theme')).toHaveValue('light');
+  await waves.control('preferencesReset').click();
+  await expect(page.locator('#preference-theme')).toHaveValue('system');
+  for (const surface of [page, child])
+    await expect.poll(() => look(surface)).toEqual({ ...night, theme: 'system' });
+});
+
+test('a Tools window that opens or reloads after a theme was saved has that theme', async (t) => {
+  const { page, waves } = await openHost(t, { colorScheme: 'dark' });
+  await waves.savePreferences({ theme: 'light', highContrast: true });
+  const saved = await look(page);
+  expect(saved).toMatchObject({ theme: 'light', scheme: 'light' });
+  const child = await openToolsWindow(page, waves);
+  await expect.poll(() => look(child)).toEqual(saved);
+  await expect(child.locator('html')).toHaveAttribute('data-high-contrast', 'true');
+  await child.reload();
+  await expect.poll(() => look(child)).toEqual(saved);
+});
+
+test('both windows follow the system while it changes, and only under Match the system', async (t) => {
+  const { page, waves } = await openHost(t, { colorScheme: 'light' });
+  const child = await openToolsWindow(page, waves);
+  const schemes = async (theme) => {
+    await waves.savePreferences({ theme });
+    const seen = [];
+    for (const colorScheme of ['dark', 'light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await child.emulateMedia({ colorScheme });
+      const host = await look(page);
+      await expect.poll(() => look(child)).toEqual(host);
+      seen.push(host.scheme);
+    }
+    return seen;
+  };
+  expect(await schemes('system')).toEqual(['dark', 'light', 'dark']);
+  expect(await schemes('light')).toEqual(['light', 'light', 'light']);
+  expect(await schemes('dark')).toEqual(['dark', 'dark', 'dark']);
+});
+
+// The desktop app's own page, with a stand-in for the desktop that answers only for the saved state, and only
+// after a moment. The app draws its shell before it has asked, so Day on a dark system starts as Night.
+test('the first picture of the app has the saved theme: known gap', async (t) => {
+  const page = await browser.newPage({ colorScheme: 'dark' });
+  t.after(() => page.close());
+  const contract = new URL(
+    '../../../contracts/generated/application-state-host.ts',
+    import.meta.url
+  );
+  const { DEFAULT_APPLICATION_STATE_V1: defaults } = await server.ssrLoadModule(
+    fileURLToPath(contract)
+  );
+  const state = { ...defaults, settings: { ...defaults.settings, theme: 'light' } };
+  await page.addInitScript((state) => {
+    const saved = { state, status: 'loaded', writeAllowed: true, removedMonitorWindowState: false };
+    const label = 'main';
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label }, currentWebview: { label, windowLabel: label } },
+      transformCallback: () => 1,
+      invoke: (command) =>
+        new Promise((resolve, reject) =>
+          setTimeout(
+            () => (command === 'application_state_load' ? resolve(saved) : reject('no desktop')),
+            300
+          )
+        )
+    };
+    window.schemes = [];
+    const watch = () => {
+      if (document.querySelector('.browser-shell'))
+        window.schemes.push(getComputedStyle(document.documentElement).colorScheme);
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  }, state);
+  await page.goto(server.resolvedUrls.local[0]);
+  await expect(page.locator('html')).toHaveAttribute('data-host-theme', 'light');
+  await expect.poll(() => page.evaluate(() => window.schemes.at(-1))).toBe('light');
+  const first = await page.evaluate(() => window.schemes[0]);
+  await notYet(
+    async () => expect(first).toBe('light'),
+    'the saved theme is known before the shell is drawn'
+  );
+  expect(first).toBe('dark');
 });

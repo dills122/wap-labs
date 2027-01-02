@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
-import { measureRendered } from './rendered-contrast.mjs';
+import { measureRendered, measureSlider } from './rendered-contrast.mjs';
 import { createWavesPage } from './waves-page.mjs';
 
 const css = readFileSync(
@@ -169,12 +169,27 @@ describe('buttons in forced colours', () => {
         assert.deepEqual(faults, []);
       });
 
-      it(`keeps the handset's pan control legible: ${title}`, async (t) => {
+      it(`keeps the handset's pan control legible, and its track and thumb visible: ${title}`, async (t) => {
         const { page, waves } = await openForced(t, palette);
         if (highContrast) await waves.savePreferences({ highContrast });
         await waves.openExample('wml201NowrapPanning');
         const { label } = await measureRendered(page, waves.control('pan'));
         assert.ok(label >= 4.5, `label ${label.toFixed(2)}`);
+        const slider = waves.control('pan').locator('input');
+        for (const [state, enter] of [
+          ['at rest', () => page.mouse.move(0, 0)],
+          ['focused', () => slider.focus()],
+          ['hovered', () => slider.hover()]
+        ]) {
+          await slider.evaluate((el) => {
+            el.value = el.max / 2;
+          });
+          await enter();
+          const parts = Object.entries(await measureSlider(page, slider));
+          assert.equal(parts.length, 3);
+          for (const [part, ratio] of parts)
+            assert.ok(ratio >= 3, `${state}: ${part} ${ratio.toFixed(2)}`);
+        }
       });
     }
 

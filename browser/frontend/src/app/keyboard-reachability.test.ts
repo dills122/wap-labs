@@ -64,6 +64,7 @@ describe('keyboard reachability of host-chrome actions', () => {
       '#preference-default-mode',
       '#preference-start-behavior',
       '#preference-display-scale',
+      '#preference-theme',
       '#preference-high-contrast',
       '#preference-reduced-motion',
       '#preference-safe-restore',

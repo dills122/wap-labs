@@ -1,5 +1,53 @@
 import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
 
+// Takes a picture of an area and returns a reader of its pixels, counted from its top left corner.
+async function readPixels(page, clip) {
+  const png = await page.screenshot({ clip });
+  const pixels = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, image.width, image.height).data];
+  }, png.toString('base64'));
+  return (x, y) => pixels.slice((y * clip.width + x) * 4, (y * clip.width + x) * 4 + 3);
+}
+
+// The contrast of a horizontal slider's thumb, and of its track on each side of the thumb, with the ground
+// they are drawn on. The browser draws both, so only a picture shows them. The slider has to stand at its
+// middle. A track that is only outlined counts by its outline, and the weakest part of each side counts.
+export async function measureSlider(page, slider) {
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  const clip = {
+    x: Math.round(box.x),
+    y: Math.round(box.y),
+    width: Math.round(box.width),
+    height: Math.round(box.height)
+  };
+  const at = await readPixels(page, clip);
+  const rows = Array.from({ length: clip.height }, (_, y) => y);
+  // The track is thinner than the thumb, so the slider's own corner shows the ground.
+  const ground = at(0, 0);
+  const column = (x, used = rows) => Math.max(...used.map((y) => contrastRatio(at(x, y), ground)));
+  const side = (from, to) => {
+    const ratios = [];
+    for (let x = Math.round(clip.width * from); x < clip.width * to; x++) ratios.push(column(x));
+    return Math.min(...ratios);
+  };
+  // Above the track there is only the thumb.
+  const aboveTrack = rows.slice(Math.floor(clip.height / 2) - 6, Math.floor(clip.height / 2) - 4);
+  return {
+    thumb: column(Math.floor(clip.width / 2), aboveTrack),
+    before: side(0.1, 0.4),
+    after: side(0.6, 0.9)
+  };
+}
+
 // Takes a picture of a control and reports, from its pixels, the contrast of its label and of each of
 // its four edges.
 export async function measureRendered(page, control) {
@@ -45,22 +93,8 @@ export async function measureRendered(page, control) {
     width: Math.ceil(frame.right) + 2 - origin.x,
     height: Math.ceil(frame.bottom) + 2 - origin.y
   };
-  const png = await page.screenshot({ clip });
-  const pixels = await page.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = 'data:image/png;base64,' + base64;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0);
-    return [...context.getImageData(0, 0, image.width, image.height).data];
-  }, png.toString('base64'));
-  const at = (x, y) => {
-    const offset = ((y - origin.y) * clip.width + (x - origin.x)) * 4;
-    return pixels.slice(offset, offset + 3);
-  };
+  const read = await readPixels(page, clip);
+  const at = (x, y) => read(x - origin.x, y - origin.y);
   const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
   // The commonest colour behind the text is what the letters are read against. Taking it from the text
