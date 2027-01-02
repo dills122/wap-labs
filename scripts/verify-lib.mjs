@@ -306,7 +306,15 @@ export const LANES = Object.freeze([
         'run',
         'test:accessibility:rendered'
       ]),
-      command('web tests', 'pnpm', ['--dir', 'browser/frontend', 'run', 'test:web'])
+      command('web tests', 'pnpm', ['--dir', 'browser/frontend', 'run', 'test:web']),
+      command('bombadil', 'pnpm', [
+        '--dir',
+        'browser/frontend',
+        'run',
+        'test:bombadil',
+        '--suite',
+        'all'
+      ])
     ]
   },
   {

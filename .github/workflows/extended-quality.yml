@@ -161,6 +161,9 @@ jobs:
       - name: Waves web tests
         run: pnpm --dir browser/frontend run test:web
 
+      - name: Waves Bombadil suites
+        run: pnpm --dir browser/frontend run test:bombadil --suite all
+
       - name: Rendered accessibility gate
         env:
           WAVES_ACCESSIBILITY_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -175,6 +178,7 @@ jobs:
           path: |
             browser/frontend/test-results/wbp-05a
             browser/frontend/test-results/flow-timers
+            browser/frontend/test-results/bombadil
           if-no-files-found: ignore
           retention-days: 14
 

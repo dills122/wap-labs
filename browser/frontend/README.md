@@ -235,6 +235,21 @@ pnpm --dir browser/frontend exec bombadil browser inspect "$trace"
 pnpm --dir browser/frontend test:bombadil --suite forms --reproduce "$trace"
 ```
 
+CI runs all four suites for every browser change, in the "Waves Bombadil suites" step of the
+Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take about two
+minutes. Bombadil has no seed option. Each run explores a new sequence, and its trace is the only
+way to repeat it. The step prints each trace path, and a failed property also prints the replay
+command. To replay a CI failure, check out the commit that failed and download the job's evidence:
+
+```bash
+gh run download <run-id> --name rendered-accessibility-failure-evidence --dir /tmp/waves-evidence
+pnpm --dir browser/frontend test:bombadil --suite forms \
+  --reproduce /tmp/waves-evidence/bombadil/forms-123.bin
+```
+
+Give `--reproduce` an absolute path. Replay is best effort. It stops with an error if the page
+behaves differently from the trace, and that does not show that the failure is fixed.
+
 For a confirmed failure, reduce the trace to a short Playwright test in `e2e/web/`, verify
 that it fails before the fix, then rerun that test and the trace. Keep the regression in
 the relevant deterministic suite so future checks do not depend on a random sequence.

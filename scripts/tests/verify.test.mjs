@@ -86,6 +86,19 @@ test('browser changes run every Waves web test', () => {
   assert.deepEqual(web?.args, ['--dir', 'browser/frontend', 'run', 'test:web']);
 });
 
+test('browser changes run the Waves Bombadil suites', () => {
+  const plan = buildPlan('change', ['browser/frontend/src/app/browser-controller.ts']);
+  const bombadil = byId(plan, 'browser').commands.find((command) => command.label === 'bombadil');
+  assert.deepEqual(bombadil?.args, [
+    '--dir',
+    'browser/frontend',
+    'run',
+    'test:bombadil',
+    '--suite',
+    'all'
+  ]);
+});
+
 test('change selects Go origin checks for WML server changes', () => {
   const lane = byId(buildPlan('change', ['wml-server/internal/origin/app.go']), 'wml-server');
   assert.equal(lane.selected, true);

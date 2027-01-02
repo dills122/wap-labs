@@ -9,6 +9,7 @@ src-tauri/target/
 
 # Runtime artifacts
 *.log
+.reload-test-*/
 
 # Local env
 .env
