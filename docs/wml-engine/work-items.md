@@ -30,7 +30,7 @@ With WML-2 and its WML-205 residual error-handling gate complete, current
 aligned engine priorities are:
 
 1. Preserve the generated `WML-201` evidence projection. Machine-derived fact:
-   WML-201 has 179 direct clauses: 176 selected WML clauses plus 3 WAE composition clauses.
+   WML-201 has 180 direct clauses: 177 selected WML clauses plus 3 WAE composition clauses.
 2. Preserve completed `WML-202` 30/30, `WML-203` 68/68, `WML-204` 23/23,
    and `WML-205` 3/3 direct-clause evidence without reopening their history.
 3. Preserve completed `WML-302` variable/setvar evidence (20/20 directly
@@ -426,6 +426,44 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - Spec anchor refs: WAP-191 section `11.6`.
 - WML-204 grouped-control evidence validates fieldset/optgroup attributes and content, rejects empty grouping leaves, preserves transparent child processing across native/WASM parsing, and exercises the fallback through both canonical stories. Optional grouping presentation and capability declaration remain unassessed follow-up scope.
 - Select/option initialization, serialization, empty-value defaults, exact vdata evaluation, HREF conversion for onpick, and duplicate-name control identity now have deterministic native/WASM evidence. Optional tabindex and optgroup capability declaration remain separate optional scope.
+
+### C5-07 Card title presentation metadata
+
+1. `Requirement IDs`: `WML-R-002`, `WML-R-015`, `WML-R-016`
+2. `Status`: `done`
+3. `Depends On`: `C5-03`
+4. `Files`:
+- `docs/waves/BENCH_ENGINE_CARD_TITLE_PLAN.md`
+- `engine-wasm/engine/src/parser/wml_parser/*`
+- `engine-wasm/engine/src/runtime/card.rs`
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/render/frame.rs`
+- `engine-wasm/engine/src/engine_tests/card_title.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `engine-wasm/contracts/generated/runtime-dtos.ts`
+- `engine-wasm/examples/source/card-title.wml`
+- `engine-wasm/examples/source/card-title.flow.json`
+- `engine-wasm/host-sample/scripts/generate-example-manifest.mjs`
+- `engine-wasm/host-sample/scripts/story-runner-lib.mjs`
+- `browser/contracts/generated/engine-host.ts`
+- `browser/contracts/generated/tauri-host-client.ts`
+- `browser/src-tauri/src/tests/tauri_commands.rs`
+5. `Build`:
+- Retain the authored card `title` without evaluating it, and add no parser validation.
+- Resolve its variables for every presentation frame and report the result as the optional `card.title`.
+- Omit the title when it is missing, blank, or cannot be evaluated. A title that cannot be evaluated does not stop the card from rendering. A reported title still counts toward the 2 MiB render output limit, as card text does.
+6. `Tests`:
+- Parser retention, per-frame evaluation across `refresh`, committed input and Back, blank, undefined, escaped and invalid references, and the substitution limit.
+- Native/WASM frame parity, the Tauri response shape, and an executable story.
+7. `Accept`:
+- A host reads the active card's evaluated title from the frame it is already drawing, with no WML or variable logic of its own.
+8. `Notes`:
+- Spec anchor refs: WAP-191 sections `11.5.2`, `8.3`, `10.3`. Ledger clause: `WML-CL-CARD-TITLE-PRESENTATION` under `WML-C-25`, mapped to `WML-201`.
+- Additive to `C5-03`, which retained the other card attributes but not `title`. Form-control titles stay with `WML-308`.
+- The frame contract version stays at 3 because the field is optional.
+- Evidence: `cargo test --manifest-path engine-wasm/engine/Cargo.toml wml_fx_card_title_presentation`, `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, `cargo test --manifest-path browser/src-tauri/Cargo.toml card_title`, and `pnpm test:story C5-07`. Example: `engine-wasm/examples/source/card-title.wml`.
 
 ### C5-08 Accept softkey input check
 

@@ -624,6 +624,7 @@ impl WmlEngine {
             card: EngineCardDisplayMetadata {
                 id: runtime_card.id,
                 language: deck.card_language(self.active_card_idx).map(str::to_string),
+                title: self.active_card_title(),
             },
             rows,
             hit_regions,

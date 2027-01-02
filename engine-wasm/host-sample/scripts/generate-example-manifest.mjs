@@ -405,7 +405,15 @@ function parseFrameExpectation(value, filename, location) {
   const frame = requireRecord(value, filename, location);
   validateKeys(
     frame,
-    new Set(['contractVersion', 'profileId', 'cardId', 'viewport', 'hitRegions', 'affordances']),
+    new Set([
+      'contractVersion',
+      'profileId',
+      'cardId',
+      'cardTitle',
+      'viewport',
+      'hitRegions',
+      'affordances'
+    ]),
     filename,
     location
   );
@@ -414,6 +422,10 @@ function parseFrameExpectation(value, filename, location) {
   }
   const profileId = requireString(frame.profileId, filename, `${location}.profileId`);
   const cardId = requireString(frame.cardId, filename, `${location}.cardId`);
+  // null asserts that the engine reports no title; an omitted key asserts nothing.
+  if (frame.cardTitle !== undefined && frame.cardTitle !== null) {
+    requireString(frame.cardTitle, filename, `${location}.cardTitle`);
+  }
   let viewport;
   if (frame.viewport !== undefined) {
     viewport = requireRecord(frame.viewport, filename, `${location}.viewport`);
@@ -510,6 +522,7 @@ function parseFrameExpectation(value, filename, location) {
     contractVersion: frame.contractVersion,
     profileId,
     cardId,
+    cardTitle: frame.cardTitle,
     viewport,
     hitRegions,
     affordances
@@ -941,6 +954,7 @@ export interface StoryExpectation {
     contractVersion: number;
     profileId: string;
     cardId: string;
+    cardTitle?: string | null;
     viewport?: { cols: number; rows: number; offsetRow: number; contentRows: number };
     affordances: Array<{
       actionId: string;

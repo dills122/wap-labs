@@ -1587,6 +1587,22 @@ fn wml_202_retains_root_and_card_language_context_metadata_with_defaults() {
 }
 
 #[test]
+fn wml_fx_card_title_is_retained_unevaluated() {
+    let deck = parse_wml(
+        r##"<wml>
+          <card id="titled" title="Inbox ($(who)) &amp; $$5"><p>Mail</p></card>
+          <card id="untitled"><p>Mail</p></card>
+          <card id="empty" title=""><p>Mail</p></card>
+        </wml>"##,
+    )
+    .expect("card title deck should parse");
+
+    assert_eq!(deck.cards[0].title.as_deref(), Some("Inbox ($(who)) & $$5"));
+    assert_eq!(deck.cards[1].title, None);
+    assert_eq!(deck.cards[2].title.as_deref(), Some(""));
+}
+
+#[test]
 fn wml_202_rejects_invalid_root_and_card_context_attributes() {
     let cases = [
         (

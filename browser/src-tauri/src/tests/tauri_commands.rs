@@ -129,6 +129,45 @@ fn tauri_frame_command_wrappers_return_snapshot_and_render_together() {
 }
 
 #[test]
+fn tauri_frame_serializes_the_evaluated_card_title_and_null_when_absent() {
+    let state = AppState::default();
+
+    let titled = super::super::engine_load_deck_context_frame(
+        borrowed_state(&state),
+        LoadDeckContextRequest {
+            wml_xml: canonical_text_wml(
+                r##"<wml><card id="inbox" title="Inbox ($(who))"><p><a href="#untitled">Read mail</a></p></card><card id="untitled"><p>No mail</p></card></wml>"##,
+            ),
+            base_url: "http://local.test/card-title.wml".to_string(),
+            content_type: "text/vnd.wap.wml".to_string(),
+            raw_bytes_base64: None,
+            referring_url: None,
+            navigation_url: None,
+            navigation_kind: None,
+        },
+    )
+    .expect("titled deck should load");
+    assert_eq!(
+        serde_json::to_value(&titled).expect("frame response should serialize")["presentation"]
+            ["card"],
+        serde_json::json!({ "id": "inbox", "language": null, "title": "Inbox ()" })
+    );
+
+    let untitled = super::super::engine_handle_key_frame(
+        borrowed_state(&state),
+        HandleKeyRequest {
+            key: EngineKey::Enter,
+        },
+    )
+    .expect("link should open the untitled card");
+    assert_eq!(
+        serde_json::to_value(&untitled).expect("frame response should serialize")["presentation"]
+            ["card"],
+        serde_json::json!({ "id": "untitled", "language": null, "title": null })
+    );
+}
+
+#[test]
 fn tauri_command_wrappers_cover_viewport_and_direct_navigation_paths() {
     let state = AppState::default();
 

@@ -13,12 +13,12 @@
 
 ## Graph summary
 
-- Nodes: 412
-- Edges: 1093
+- Nodes: 414
+- Edges: 1098
 - Selected work items: 9
 - Direct SCR rows: 13
 - Direct normative clauses: 150
-- Aggregate regression/delegate context clauses: 7
+- Aggregate regression/delegate context clauses: 8
 - Work items without direct clause mappings: 0
 - Work items with unmapped declared normative families: 1
 
@@ -48,7 +48,7 @@ Exit gates:
 - Direct SCR rows: 0
 - Selected SCR parents: 7 (`WML-C-07`, `WML-C-10`, `WML-C-13`, `WML-C-18`, `WML-C-25`, `WML-C-29`, `WML-C-46`)
 - Direct normative clauses: 13
-- Aggregate regression/delegate context: 7 (4 additional parents: `WAESpec-C-015`, `WAESpec-C-016`, `WAESpec-C-017`, `WML-C-11`)
+- Aggregate regression/delegate context: 8 (4 additional parents: `WAESpec-C-015`, `WAESpec-C-016`, `WAESpec-C-017`, `WML-C-11`)
 - Requirements: `RQ-RMK-001`, `RQ-RMK-002`, `RQ-RMK-003`, `RQ-WAE-016`
 - Spec references: `WAP-191_104-WML sections 9.2, 10.1, 10.4, 11.5.2, 12.5, and 12.5.1`
 - Follow-up work items: None
@@ -1435,6 +1435,12 @@ Evidence commands:
   - Parents: `WML-C-25`
   - Requirements: `RQ-RMK-001`
   - Fixture: `WML-FX-CARD-STRUCTURE` (`parser`, `implemented`)
+- **WML-CL-CARD-TITLE-PRESENTATION** — Allow presentation to use the advisory card title, with runtime substitution for its vdata content.
+  - Family: `wml`; force: `explicit-may`; level: `permitted`
+  - Source: `WAP-191_104-WML` §11.5.2 (11.5.2 The Card Element)
+  - Parents: `WML-C-25`
+  - Requirements: `RQ-RMK-001`
+  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `implemented`)
 
 ## Explicit mapping gaps
 

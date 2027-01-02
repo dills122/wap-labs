@@ -143,6 +143,13 @@ export function assertStoryExpectation(evidence, expectation, label) {
       `${label}: frame.profileId`
     );
     assert.equal(evidence.frame.card.id, expectation.frame.cardId, `${label}: frame.card.id`);
+    if (expectation.frame.cardTitle !== undefined) {
+      assert.equal(
+        evidence.frame.card.title ?? null,
+        expectation.frame.cardTitle,
+        `${label}: frame.card.title`
+      );
+    }
     if (expectation.frame.viewport) {
       assert.deepEqual(
         evidence.frame.viewport,

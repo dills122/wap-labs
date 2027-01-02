@@ -13,7 +13,7 @@
     "generator": "spec-processing/scripts/generate-wap-knowledge-graph.mjs",
     "inputs": {
       "docs/waves/wap-1.2.1-compliance-program.json": {
-        "sha256": "8d5807d090a6b69a026dfb9dc570c4557fcdd75e3e3c55cecacab6163e66778b"
+        "sha256": "aa61db748f43a175487e73b84681676603781f9db699f303d9829e86b29367cf"
       },
       "spec-processing/source-manifests/wap-1.2.1-class-conformance.json": {
         "sha256": "b76605b2144b32965a857b848b2e9e522baada6fae9fe51012b9eaa664e85d86"
@@ -25,10 +25,10 @@
         "sha256": "654284270a068b427ab05166247cb8e0644a99cf6af511f9b9c477d18ea36faa"
       },
       "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json": {
-        "sha256": "5d39374d7aa5cf52c9cf337b1052d2c148428b8e98d4137740dbf6311c454e90"
+        "sha256": "3c8ede41fe182643db6259b2e8f517817857ddad094c17dcb15bcbc4ef9e6bf0"
       },
       "spec-processing/source-manifests/wap-1.2.1-successor-delta.json": {
-        "sha256": "e48119ef604194dec808b6c7193c392b6d31a3e80760f07be93e7e083eb7c209"
+        "sha256": "f928d30ad77956a2e26c383e7d46093eb4b313e978709889bc5ff045f2422273"
       },
       "spec-processing/source-manifests/wap-1.2.1-wml-scr.json": {
         "sha256": "fdcbf7fb38fee54b656a6059fd65346e861252add4fc0277ea0b847f3a8cb1c1"
@@ -37,11 +37,11 @@
     "policy": "Canonical manifests remain authoritative; this graph and its Obsidian/context projections are generated views."
   },
   "summary": {
-    "nodeCount": 593,
-    "edgeCount": 1735,
+    "nodeCount": 595,
+    "edgeCount": 1740,
     "nodesByType": {
-      "clause": 226,
-      "fixture": 226,
+      "clause": 227,
+      "fixture": 227,
       "legacy-ticket": 9,
       "owner-layer": 4,
       "profile": 1,
@@ -60,19 +60,19 @@
       "covers-family": 7,
       "depends-on": 3,
       "effective-document": 12,
-      "maps-to": 372,
+      "maps-to": 373,
       "owned-by": 13,
-      "planned-by": 389,
-      "refines": 293,
+      "planned-by": 390,
+      "refines": 294,
       "relates-to": 10,
       "requires-family": 3,
       "selected-from": 1,
-      "sourced-from": 302,
+      "sourced-from": 303,
       "targets-profile": 1,
-      "verified-by": 226
+      "verified-by": 227
     },
     "directClauseCountsByWorkItem": {
-      "WML-201": 179,
+      "WML-201": 180,
       "WML-202": 30,
       "WML-203": 68,
       "WML-204": 24,
@@ -2909,6 +2909,52 @@
         ],
         "ownerLayers": [
           "browser",
+          "engine-wasm"
+        ],
+        "requirementIds": [
+          "RQ-RMK-001"
+        ],
+        "implementationStatus": "implemented",
+        "evidenceGate": "A source-derived direct fixture and reviewed code/test evidence are required before this clause may be marked implemented.",
+        "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      }
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "key": "WML-CL-CARD-TITLE-PRESENTATION",
+      "type": "clause",
+      "title": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+      "properties": {
+        "family": "wml",
+        "parentRows": [
+          "WML-C-25"
+        ],
+        "sourceAnchor": {
+          "documentId": "WAP-191_104-WML",
+          "section": "11.5.2",
+          "heading": "11.5.2 The Card Element",
+          "normalizedTextSha256": "f36c9181109d42ff77b92fd520fb3bcffc5b909d10f9eb4e1fd9cf43e7ffeca5"
+        },
+        "normativeForce": "explicit-may",
+        "obligationLevel": "permitted",
+        "obligationSynopsis": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+        "workItems": [
+          "C5-03",
+          "R0-01",
+          "R0-04",
+          "WML-201",
+          "WML-301"
+        ],
+        "directWorkItems": [
+          "C5-03",
+          "R0-01",
+          "R0-04",
+          "WML-201"
+        ],
+        "aggregateContextWorkItems": [
+          "WML-301"
+        ],
+        "ownerLayers": [
           "engine-wasm"
         ],
         "requirementIds": [
@@ -9726,6 +9772,18 @@
         "kind": "rendering",
         "status": "implemented",
         "assertion": "Insert table boundary line breaks unless the table is respectively the first or last significant card content.",
+        "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      }
+    },
+    {
+      "id": "fixture:WML-FX-CARD-TITLE-PRESENTATION",
+      "key": "WML-FX-CARD-TITLE-PRESENTATION",
+      "type": "fixture",
+      "title": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+      "properties": {
+        "kind": "rendering",
+        "status": "implemented",
+        "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
         "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
       }
     },
@@ -16998,7 +17056,7 @@
         "acceptance": [
           "The exact WML-C-01..59, WML-S-60..69, and WML-C-70..76 sequence retains source identity, actor, M/O status, profile applicability, and evidence mapping.",
           "All 76 rows are directly planned by WML-201 in the graph: 30 retain validated code/test links, 17 retain additive gap work items, and 29 optional rows remain explicitly not assessed.",
-          "All 176 selected WML clauses are directly mapped to WML-201; the three WAE composition clauses remain additive, and the declared WML-family gap is closed without inferring implementation."
+          "All 177 selected WML clauses are directly mapped to WML-201; the three WAE composition clauses remain additive, and the declared WML-family gap is closed without inferring implementation."
         ],
         "evidence": [
           "cargo test --manifest-path engine-wasm/engine/Cargo.toml",
@@ -21146,6 +21204,51 @@
       "from": "clause:WML-CL-CARD-TABLE-BOUNDARIES",
       "relation": "verified-by",
       "to": "fixture:WML-FX-CARD-TABLE-BOUNDARIES",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|maps-to|requirement:RQ-RMK-001",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "maps-to",
+      "to": "requirement:RQ-RMK-001",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|planned-by|work-item:WML-201",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "planned-by",
+      "to": "work-item:WML-201",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|refines|scr-row:WML-C-25",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "refines",
+      "to": "scr-row:WML-C-25",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|sourced-from|source-document:WAP-191_104-WML",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "sourced-from",
+      "to": "source-document:WAP-191_104-WML",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|verified-by|fixture:WML-FX-CARD-TITLE-PRESENTATION",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "verified-by",
+      "to": "fixture:WML-FX-CARD-TITLE-PRESENTATION",
       "sourceRefs": [
         "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
       ]

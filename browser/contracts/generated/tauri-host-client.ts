@@ -1496,6 +1496,9 @@ const RUNTIME_SCHEMAS: Record<string, RuntimeSchema> = {
       },
       "language": {
         "kind": "string"
+      },
+      "title": {
+        "kind": "string"
       }
     }
   },
