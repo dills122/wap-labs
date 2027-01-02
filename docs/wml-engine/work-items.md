@@ -300,6 +300,30 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 8. `Notes`:
 - Spec anchor refs: WAP-191 section `11.8.3` (paragraph wrap/alignment + white-space break rules).
 
+### B5-04 Rows that `<br/>` takes in wrapped and `nowrap` text
+
+1. `Requirement IDs`: `WML-R-022`, `WML-R-023`
+2. `Status`: `todo`
+3. `Depends On`: `M1-07`
+4. `Files`:
+- `engine-wasm/engine/src/layout/flow_layout.rs`
+- `engine-wasm/engine/tests/engine_model/model.rs`
+5. `Build`:
+- Decide from the specification how many rows `<br/>` takes after text, and whether `mode` may change that. Record the decision and the sentence that it rests on here.
+- Make wrapped and `nowrap` text follow the decision.
+6. `Tests`:
+- Native/WASM fixtures for both decks in the notes, for `<br/>` at the start and end of a paragraph, and for two in a row.
+- If the decision changes wrapped text, update `inline_break_forces_a_hard_line_break_between_segments` and `Model::page` in the files above.
+7. `Accept`:
+- On native and WASM, `<br/>` takes the decided number of rows in each mode, and a test names the clause for it.
+8. `Notes`:
+- The two modes disagree today, on native and WASM alike. This ticket does not say which is right.
+  - `<p mode="wrap">one<br/>two</p>` draws `one` on row 0 and `two` on row 2. Row 1 is empty. A paragraph without `mode` does the same.
+  - `<p mode="nowrap">one<br/>two</p>` draws `one` on row 0 and `two` on row 1.
+- The wrapped case is pinned by the older test `inline_break_forces_a_hard_line_break_between_segments` in `engine-wasm/engine/src/layout/flow_layout.rs`, which expects rows 0 and 2.
+- Evidence to start from: clause `WML-CL-BR-LINE-BREAK` in the `WML-201` context pack, WAP-191_104 section `11.8.4`. The pack sums it up as "End the current rendered line at br and continue on the following line", which does not say whether a row may stay empty. Its parent row `WML-C-24` lists the older test as evidence.
+- Related: `B5-02` also covers `<br/>`, but not the number of rows. Until this is decided, the model in `engine-wasm/engine/tests/engine_model` expects what wrapped text does today. It does not generate `nowrap` text.
+
 ### C5-01 Table element rendering semantics follow-up
 
 1. `Requirement IDs`: `WML-R-024`
@@ -634,6 +658,30 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - Cause: the engine remembers an offset that the shorter card does not have. The frame limits what it shows, not what is remembered. Cancelling a long draft does the same, and then one `refresh` is enough.
 - Native and WASM behave alike. The tests follow this behaviour until it is fixed, so they do not fail on it.
 - `C5-13` and `C5-14` are not used here. An approved follow-ups plan reserves them for two other engine items.
+
+### C5-16 Editing or cancelling an open select clears the failure code
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `A5-05`
+4. `Files`:
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/engine/tests/engine_model/driver.rs`
+- `engine-wasm/engine/tests/engine_model/scenarios.rs`
+5. `Build`:
+- Clear the last runtime failure in `moveFocusedSelectEdit` and `cancelFocusedSelectEdit`, as `setFocusedInputEditDraft` and `cancelFocusedInputEdit` already do.
+6. `Tests`:
+- Enable `editing_a_select_clears_the_failure` in `engine-wasm/engine/tests/engine_model/scenarios.rs`.
+- In `engine-wasm/engine/tests/engine_model/driver.rs`, remove the exception for these two calls, so that the model checks them on native and WASM.
+7. `Accept`:
+- On native and WASM, after either call on an open select, `lastRuntimeFailureCode` and `lastRuntimeFailureMessage` return nothing.
+- A call without an open select changes nothing, as today.
+8. `Notes`:
+- It breaks this sentence about `lastRuntimeFailureCode` in `engine-wasm/contracts/wml-engine.ts`: "Editing or cancelling clears the failure."
+- Smallest scenario: a card with a select and a `do type="accept"` that goes to a card that does not exist. Open the select and press the softkey. The task fails with `WML_TASK_FAILED`, and the select stays open. Then change the choice with `moveFocusedSelectEdit`, or cancel with `cancelFocusedSelectEdit`.
+- Today, on native and WASM alike, both calls leave `WML_TASK_FAILED` in place. Up and Down in the open select clear it, because every input through `handleInput` does.
+- Found by the generated tests of `M1-31` in `docs/waves/MAINTENANCE_WORK_ITEMS.md`. They follow today's behaviour for these two calls until it is fixed.
 
 ## Suggested First Sprint (7 tickets)
 

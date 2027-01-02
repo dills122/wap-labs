@@ -439,7 +439,7 @@ fn failed_link_changes_no_variable() {
 /// do clear it.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
-#[ignore = "no ticket yet"]
+#[ignore = "C5-16"]
 fn editing_a_select_clears_the_failure() {
     let mut engine = engine_on(
         r##"<do type="accept"><go href="#missing"/></do>

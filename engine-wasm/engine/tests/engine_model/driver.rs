@@ -382,9 +382,9 @@ fn send(
                 Step::Softkey(_) | Step::Click(_) | Step::Type(_) | Step::Pick(_)
             );
             let finds_nothing = needs_something && answer == Ok(false);
-            // The contract says that editing or cancelling clears it too. In a select that is
-            // not so today. `editing_a_select_clears_the_failure` in `scenarios.rs` records
-            // that. There is no ticket yet.
+            // `C5-16`: the contract says that editing or cancelling clears it too. In a
+            // select that is not so today. `editing_a_select_clears_the_failure` in
+            // `scenarios.rs` records that.
             let edits_select = in_select && matches!(step, Step::Pick(_) | Step::Cancel);
             if finds_nothing || edits_select {
                 model.failure = failure;

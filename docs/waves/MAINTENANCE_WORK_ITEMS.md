@@ -486,13 +486,12 @@ Completed maintenance tickets are archived in:
     `profileId`, the languages of the deck and the card, `privateInput` when it is true, and the wording of
     `lastRuntimeFailureMessage`.
 - Known engine defects that the tests follow or keep away from, each with an ignored test in
-  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, `C5-12`, and `C5-15`. A refused empty
-  value has no failure code until `C5-13`, and the model follows that.
-- `C5-12` was found by the plan's trial. `C5-15` was found by reading the engine's code while these tests were
-  written. They did not find it: no generated scenario had reached it.
-- Found by these tests, and without a ticket: changing the choice of an open select, or cancelling it, leaves the
-  failure code of the last task. The contract says that editing or cancelling clears it.
-  `editing_a_select_clears_the_failure` in the same file records it.
+  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, `C5-12`, `C5-15`, and `C5-16`. A
+  refused empty value has no failure code until `C5-13`, and the model follows that.
+- To be decided in `B5-04`: `<br/>` leaves an empty row in wrapped text and not in `nowrap` text. The model
+  expects what wrapped text does today.
+- `C5-16` was found by these tests, and `C5-12` by the plan's trial. `C5-15` was found by reading the engine's
+  code while these tests were written. They did not find it: no generated scenario had reached it.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

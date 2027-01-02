@@ -152,9 +152,10 @@ impl<'d> Model<'d> {
     pub fn page(&self) -> Page {
         let mut page = Page::default();
         let mut items = self.items().into_iter().enumerate();
-        // `<br/>` ends a line, and then leaves a row empty, as the older test
+        // `B5-04`: today `<br/>` ends a line, and then leaves a row empty, as the older test
         // `inline_break_forces_a_hard_line_break_between_segments` in
-        // `src/layout/flow_layout.rs` demands. In `nowrap` text it does not.
+        // `src/layout/flow_layout.rs` demands. In `nowrap` text it does not. The ticket
+        // asks what the rule is.
         let mut breaks = 0;
         for inline in self.card().paras.iter().flatten() {
             let parts = match inline {
