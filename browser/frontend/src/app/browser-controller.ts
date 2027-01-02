@@ -311,6 +311,7 @@ export class BrowserController {
       },
       waitForEngineTimerIdle: () => this.timerRuntime.whenIdle(),
       setStatus: (message) => this.presenter.setStatus(message),
+      announce: (message) => this.presenter.announce(message),
       onActionInFlightChange: (inFlight) => {
         document.body.dataset.engineActionState = inFlight ? 'busy' : 'idle';
       }

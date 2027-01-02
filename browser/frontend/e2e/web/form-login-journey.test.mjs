@@ -109,11 +109,11 @@ async function privatePin(page, waves, pin) {
           return (
             (mirror.match(/\*+/) ?? [''])[0].length === i + 1 &&
             !mirror.includes(pin[i]) &&
-            (await waves.readStatus()).includes('Editing private input.') &&
+            !(await waves.readStatus()).includes('Editing private input.') &&
             (await waves.readAnnouncement()) === 'Editing private input.'
           );
         },
-        { message: 'Masked draft and neutral status' }
+        { message: 'Masked draft and neutral announcement' }
       )
       .toBe(true);
   }

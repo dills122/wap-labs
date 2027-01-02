@@ -55,6 +55,8 @@ export const selectors = {
   shell: '.browser-shell',
   deckCanvas: '#viewport .viewport-canvas',
   deckText: '[data-canvas-text-fallback]',
+  // Inside the shadow root of the status element.
+  statusMessage: '#status-root',
   navigationStatus: '[data-devtools-value="navigation-status"]',
   selectedTab: '[role="tab"][aria-selected="true"]',
   tabStop: '[role="tab"][tabindex="0"]',

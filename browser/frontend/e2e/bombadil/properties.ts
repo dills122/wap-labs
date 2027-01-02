@@ -1,4 +1,4 @@
-import { always, eventually } from '@antithesishq/bombadil';
+import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
 import { ids, selectors, shell } from './common.ts';
 import { RETIRED } from './retired-names.ts';
@@ -84,3 +84,33 @@ const retiredNames = extract(({ document }) => {
 export const noRetiredNameShown = always(
   () => !shell.current.ready || retiredNames.current.length === 0
 );
+
+const messages = extract(({ document, window }) => ({
+  status:
+    document
+      .getElementById(ids.status)
+      ?.shadowRoot?.querySelector(selectors.statusMessage)
+      ?.textContent?.trim() ?? '',
+  announcement: document.getElementById(ids.announcer)?.textContent ?? '',
+  linkWaiting: !!window.__WAVENAV_STORY_EVIDENCE__?.collect().snapshot?.externalNavigationIntent
+}));
+// Bombadil cannot load the copy catalog, which imports another module without a file extension. These
+// repeat WAVES_COPY.status: handledKey, keyboard and privateInputEdit. What the keyboard's Back did is
+// an outcome, though keyboardBackEngine, keyboardBackBrowser and keyboardBackNone start like an echo.
+const handledKey = (key: string) => `Handled key: ${key}`;
+const keyEcho =
+  /^Handled key: |^Editing private input\.$|^Keyboard: (?!back \((?:engine|browser) history\)$|no back history$)/;
+// Key echoes are for screen readers. The status message is for outcomes.
+export const statusNeverHoldsKeyEcho = always(() => !keyEcho.test(messages.current.status));
+// An outcome that follows a key replaces its echo. Up and Down have one only when they fail, which
+// changes the status, or while a link out of a bundled deck waits: every key reports that link again.
+export const handsetKeyIsAnnounced = always(() => {
+  const before = messages.current.status;
+  return next(() => {
+    const { click } = shell.current;
+    if (click !== ids.up && click !== ids.down) return true;
+    const { status, announcement, linkWaiting } = messages.current;
+    if (status !== before || linkWaiting) return true;
+    return announcement === handledKey(click === ids.up ? 'up' : 'down');
+  });
+});

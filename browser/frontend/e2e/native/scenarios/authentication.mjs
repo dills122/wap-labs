@@ -31,7 +31,7 @@ async function prepareForm(context, kind) {
   await context.waves.pressKeyboardKey('Backspace');
   await context.waves.waitForDeckText(username);
   await context.waves.pressKeyboardKey('ArrowDown');
-  await context.waves.waitForStatus('Keyboard: down');
+  await context.waves.waitForAnnouncement('Keyboard: down');
   context.observe({ phase: 'form-ready', address: await context.waves.readSanitizedAddress() });
   return { actionID, username, pin };
 }

@@ -42,6 +42,10 @@ function fixture() {
       calls.push(['status', value]);
       return { text: value, tone: 'neutral', displayed: true };
     },
+    async waitForAnnouncement(value) {
+      calls.push(['echo', value]);
+      return value;
+    },
     async pressSoftkey(value) {
       calls.push(['softkey', value]);
     },
@@ -132,13 +136,13 @@ test('deterministic registration submits the final PIN digit and Enter in one ta
     calls.some((entry) => entry[0] === 'burst' && entry[1] === '7' && entry[2] === 'enter')
   );
   assert.ok(
-    calls.some((entry) => entry[0] === 'status' && entry[1] === 'Keyboard: down')
+    calls.some((entry) => entry[0] === 'echo' && entry[1] === 'Keyboard: down')
   );
   const focusMove = calls.findIndex(
     (entry) => entry[0] === 'key' && entry[1] === 'ArrowDown'
   );
   const focusSettled = calls.findIndex(
-    (entry) => entry[0] === 'status' && entry[1] === 'Keyboard: down'
+    (entry) => entry[0] === 'echo' && entry[1] === 'Keyboard: down'
   );
   const pinPrefix = calls.findIndex((entry) => entry[0] === 'type' && entry[1] === '492');
   assert.ok(focusMove < focusSettled && focusSettled < pinPrefix);

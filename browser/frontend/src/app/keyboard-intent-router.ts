@@ -32,7 +32,9 @@ export interface KeyboardIntentRouterDependencies {
   navigateBackWithFallback(): Promise<BackNavigationMode>;
   interruptNavigationForBack?(): void;
   waitForEngineTimerIdle(): Promise<void>;
+  // Outcomes only. Key echoes go to screen readers through announce().
   setStatus(message: string): void;
+  announce(message: string): void;
   onActionInFlightChange?(inFlight: boolean): void;
 }
 
@@ -62,7 +64,7 @@ export class KeyboardIntentRouter {
 
   readonly handleButtonKey = (key: EngineKey): Promise<void> =>
     this.enqueueAction(async () => {
-      this.deps.setStatus(WAVES_COPY.status.handledKey(key));
+      this.deps.announce(WAVES_COPY.status.handledKey(key));
       await this.deps.applyEngineKey(key);
     });
 
@@ -84,7 +86,7 @@ export class KeyboardIntentRouter {
           await this.deps.runAction('keyboard-control-edit', async () => {
             const handled = await this.deps.applyFocusedControlEditKey(event.key);
             if (handled !== 'unhandled') {
-              this.setEditStatus(handled, event.key);
+              this.announceEdit(handled, event.key);
             }
           })();
         });
@@ -107,15 +109,15 @@ export class KeyboardIntentRouter {
           if (this.shouldRouteKeyToControlEdit(event)) {
             const disposition = await this.deps.applyFocusedControlEditKey(event.key);
             if (disposition === 'handled-stop') {
-              this.deps.setStatus(WAVES_COPY.status.keyboard(intent.key));
+              this.deps.announce(WAVES_COPY.status.keyboard(intent.key));
               return;
             }
             if (disposition === 'handled' && intent.key !== 'enter') {
-              this.deps.setStatus(WAVES_COPY.status.keyboard(intent.key));
+              this.deps.announce(WAVES_COPY.status.keyboard(intent.key));
               return;
             }
           }
-          this.deps.setStatus(WAVES_COPY.status.keyboard(intent.key));
+          this.deps.announce(WAVES_COPY.status.keyboard(intent.key));
           await this.deps.applyEngineKey(intent.key);
         })();
       });
@@ -129,7 +131,7 @@ export class KeyboardIntentRouter {
           if (this.shouldRouteKeyToControlEdit(event)) {
             const handled = await this.deps.applyFocusedControlEditKey(event.key);
             if (handled !== 'unhandled') {
-              this.setEditStatus(handled, event.key);
+              this.announceEdit(handled, event.key);
               return;
             }
           }
@@ -150,12 +152,12 @@ export class KeyboardIntentRouter {
     this.enqueueAction(
       this.deps.runAction('keyboard-control-edit', async () => {
         const disposition = await this.deps.insertFocusedText(text);
-        if (disposition !== 'unhandled') this.setEditStatus(disposition, text);
+        if (disposition !== 'unhandled') this.announceEdit(disposition, text);
       })
     );
 
-  private setEditStatus(disposition: ControlEditDisposition, key: string): void {
-    this.deps.setStatus(
+  private announceEdit(disposition: ControlEditDisposition, key: string): void {
+    this.deps.announce(
       disposition === 'handled-private'
         ? WAVES_COPY.status.privateInputEdit
         : WAVES_COPY.status.keyboard(key)

@@ -12,6 +12,7 @@ const SELECTORS = Object.freeze({
   viewport: '#viewport',
   toast: '#toast',
   status: '#status',
+  announcer: '#live-announcer',
   softkeys: Object.freeze({ up: '#btn-up', select: '#btn-enter', down: '#btn-down' })
 });
 
@@ -112,16 +113,18 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
     if (navigationAction !== 'go') return false;
     return (await body.getAttribute('data-engine-action-state')) === 'idle';
   };
-  const waitForStatusText = async (expected) => {
-    const status = await find(SELECTORS.status);
+  const waitForMessage = async (name, read, expected, description) => {
+    const source = await find(name);
     const navigationButton = await find(SELECTORS.go);
     const body = await find(SELECTORS.body);
     return waitUntil(async () => {
-      const text = await readStatusText(status);
+      const text = await read(source);
       if (!text.includes(expected)) return false;
       return (await isBrowserInteractionIdle(navigationButton, body)) ? text : false;
-    }, { description: `status text ${JSON.stringify(expected)}` });
+    }, { description: `${description} ${JSON.stringify(expected)}` });
   };
+  const waitForStatusText = (expected) =>
+    waitForMessage(SELECTORS.status, readStatusText, expected, 'status text');
   const waitForNavigationAction = async (expected) => {
     if (expected !== 'go' && expected !== 'stop') {
       throw new Error('navigation action must be go or stop');
@@ -387,6 +390,10 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
         'return document.querySelector("#live-announcer")?.textContent === arguments[0];',
         expected
       );
+    },
+
+    async waitForAnnouncement(expected) {
+      return waitForMessage(SELECTORS.announcer, readText, expected, 'announcement');
     },
 
     async waitForStatus(expected) {

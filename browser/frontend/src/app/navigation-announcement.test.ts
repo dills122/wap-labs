@@ -40,16 +40,36 @@ describe('navigation accessibility announcements', () => {
     expect(refs.toastEl.hasAttribute('role')).toBe(false);
   });
 
-  it('presents the private editing status on both the live and visual surfaces', async () => {
+  it('announces a private edit without touching status', () => {
     document.body.innerHTML = '<div id="app"></div>';
     registerBrowserComponents();
     const refs = mountBrowserShell('http://example.test/start.wml', 'network');
     const presenter = new BrowserPresenter(refs, initialSession, 20);
-    presenter.setStatus(WAVES_COPY.status.privateInputEdit);
-    await refs.statusEl.updateComplete;
-    expect(refs.liveAnnouncerEl.textContent === 'Editing private input.').toBe(true);
-    const visible = refs.statusEl.shadowRoot?.querySelector('#status-root');
-    expect(visible?.textContent?.trim() === 'Editing private input.').toBe(true);
+    presenter.announce(WAVES_COPY.status.privateInputEdit);
+    expect(refs.liveAnnouncerEl.textContent).toBe('Editing private input.');
+    expect(presenter.getStatus()).toBe('');
+    presenter.dispose();
+  });
+
+  it('announces a repeated key each time, but a repeated status once', async () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    registerBrowserComponents();
+    const refs = mountBrowserShell('http://example.test/start.wml', 'network');
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const announcements = observeAnnouncements(refs.liveAnnouncerEl);
+    const echo = WAVES_COPY.status.handledKey('down');
+
+    presenter.announce(echo);
+    presenter.announce(echo);
+    await Promise.resolve();
+    expect(announcements.records).toHaveLength(2);
+    expect(refs.liveAnnouncerEl.textContent).toBe(echo);
+
+    presenter.setStatus(WAVES_COPY.status.exportedTimeline);
+    presenter.setStatus(WAVES_COPY.status.exportedTimeline);
+    await Promise.resolve();
+    expect(announcements.records).toHaveLength(3);
+    announcements.observer.disconnect();
     presenter.dispose();
   });
 

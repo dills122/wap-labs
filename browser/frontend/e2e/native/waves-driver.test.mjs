@@ -93,6 +93,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
     ['#btn-up', element({ click: async () => calls.push(['click', 'up']) })],
     ['#btn-enter', element({ click: async () => calls.push(['click', 'select']) })],
     ['#btn-down', element({ click: async () => calls.push(['click', 'down']) })],
+    ['#live-announcer', element({ text: 'Keyboard: down' })],
     ['#status', element({ isDisplayed: async () => !recoveryMessages, getAttribute: async () => recoveryMessages ? 'error' : 'idle' })]
   ]);
   const driver = {
@@ -320,6 +321,21 @@ test('semantic status waits do not accept an in-flight navigation', async () => 
       index > clickIndex && kind === 'getAttribute' && attribute === 'data-navigation-action'
   );
   assert.ok(navigationReadsAfterClick.length >= 2);
+});
+
+test('announcement waits read the live region, not the status, once a key has settled', async () => {
+  const { calls, page, waits } = fixture();
+
+  await page.goBack();
+  assert.equal(await page.waitForAnnouncement('Keyboard: down'), 'Keyboard: down');
+  await assert.rejects(page.waitForAnnouncement('Ready. WAP gateway responded at '), /did not pass/);
+
+  assert.equal(waits[0], 'announcement "Keyboard: down"');
+  const engineStateReads = calls.filter(
+    ([kind, target, attribute]) =>
+      kind === 'getAttribute' && target === 'body' && attribute === 'data-engine-action-state'
+  );
+  assert.ok(engineStateReads.length >= 2);
 });
 
 test('semantic deck waits do not accept content while a queued engine action is busy', async () => {

@@ -3,6 +3,7 @@ import {
   KeyboardIntentRouter,
   type KeyboardIntentRouterDependencies
 } from './keyboard-intent-router';
+import { WAVES_COPY } from './waves-copy';
 
 const flushAsyncWork = async (turns = 4): Promise<void> => {
   for (let index = 0; index < turns; index += 1) {
@@ -18,6 +19,7 @@ const createDeps = (
   applyEngineKey: ReturnType<typeof vi.fn>;
   navigateBackWithFallback: ReturnType<typeof vi.fn>;
   setStatus: ReturnType<typeof vi.fn>;
+  announce: ReturnType<typeof vi.fn>;
   onActionInFlightChange: ReturnType<typeof vi.fn>;
 } => {
   const toggleDeveloperTools = vi.fn(overrides.toggleDeveloperTools ?? (() => true));
@@ -29,6 +31,7 @@ const createDeps = (
     overrides.navigateBackWithFallback ?? (async () => 'engine' as const)
   );
   const setStatus = vi.fn(overrides.setStatus ?? (() => undefined));
+  const announce = vi.fn(overrides.announce ?? (() => undefined));
   const onActionInFlightChange = vi.fn(overrides.onActionInFlightChange ?? (() => undefined));
 
   const base: KeyboardIntentRouterDependencies = {
@@ -42,6 +45,7 @@ const createDeps = (
     navigateBackWithFallback,
     waitForEngineTimerIdle: async () => undefined,
     setStatus,
+    announce,
     onActionInFlightChange
   };
 
@@ -51,6 +55,7 @@ const createDeps = (
     applyEngineKey,
     navigateBackWithFallback,
     setStatus,
+    announce,
     onActionInFlightChange
   });
 };
@@ -59,21 +64,34 @@ describe('KeyboardIntentRouter', () => {
   it('announces a private composition commit without its contents', async () => {
     const deps = createDeps({ insertFocusedText: async () => 'handled-private' });
     await new KeyboardIntentRouter(deps).insertText('é😀');
-    expect(deps.setStatus.mock.calls).toEqual([['Editing private input.']]);
+    expect(deps.announce.mock.calls).toEqual([['Editing private input.']]);
+    expect(deps.setStatus).not.toHaveBeenCalled();
   });
 
-  it('reports the same neutral status for each private edit, including Backspace', async () => {
+  it('announces the same neutral message for each private edit, including Backspace', async () => {
     const deps = createDeps({ applyFocusedControlEditKey: async () => 'handled-private' });
     const router = new KeyboardIntentRouter(deps);
     const keys = ['8', '😀', 'Backspace'];
     for (const key of keys) router.handleWindowKeydown(new KeyboardEvent('keydown', { key }));
     await router.whenIdle();
 
-    expect(deps.setStatus.mock.calls.length === keys.length).toBe(true);
-    expect(deps.setStatus.mock.calls.every(([value]) => value === 'Editing private input.')).toBe(
+    expect(deps.announce.mock.calls.length === keys.length).toBe(true);
+    expect(deps.announce.mock.calls.every(([value]) => value === 'Editing private input.')).toBe(
       true
     );
+    expect(deps.setStatus).not.toHaveBeenCalled();
     expect(deps.navigateBackWithFallback).not.toHaveBeenCalled();
+  });
+
+  it('announces key echoes and posts only outcomes as status', async () => {
+    const deps = createDeps({ navigateBackWithFallback: async () => 'none' as const });
+    const router = new KeyboardIntentRouter(deps);
+    await router.handleButtonKey('down');
+    router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true }));
+    await router.whenIdle();
+    expect(deps.announce.mock.calls).toEqual([['Handled key: down'], ['Keyboard: up']]);
+    expect(deps.setStatus.mock.calls).toEqual([[WAVES_COPY.status.keyboardBackNone]]);
   });
 
   it('publishes busy and idle around the complete serialized action queue', async () => {
@@ -173,7 +191,7 @@ describe('KeyboardIntentRouter', () => {
     expect(deps.applyFocusedControlEditKey).toHaveBeenCalledWith('z');
   });
 
-  it('routes an engine-key intent through applyEngineKey and reports status', async () => {
+  it('routes an engine-key intent through applyEngineKey and announces it', async () => {
     const deps = createDeps();
     const router = new KeyboardIntentRouter(deps);
 
@@ -188,8 +206,8 @@ describe('KeyboardIntentRouter', () => {
     await router.whenIdle();
 
     expect(deps.applyEngineKey).toHaveBeenCalledWith('up');
-    expect(deps.setStatus).toHaveBeenCalledTimes(1);
-    expect(deps.setStatus.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(deps.announce).toHaveBeenCalledTimes(1);
+    expect(deps.announce.mock.invocationCallOrder[0]).toBeLessThan(
       deps.applyEngineKey.mock.invocationCallOrder[0]
     );
     expect(router.isActionInFlight()).toBe(false);

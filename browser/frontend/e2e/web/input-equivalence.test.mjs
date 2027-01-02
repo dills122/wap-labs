@@ -35,13 +35,13 @@ async function startOrigin(t) {
   return url;
 }
 
-async function checkpoint(page, waves, card, focus, text, status) {
+async function checkpoint(page, waves, card, focus, text, announcement) {
   const state = async () => {
     const { activeCardId, focusedLinkIndex } = (await waves.evidence()).snapshot;
     return [activeCardId, focusedLinkIndex];
   };
   await expect.poll(state).toEqual([card, focus]);
-  await expect(waves.control('statusMessage')).toHaveText(status);
+  await expect(waves.control('announcer')).toHaveText(announcement);
   await expect(page.locator('[data-canvas-text-fallback]')).toContainText(text);
   const canvas = waves.control('deckCanvas');
   await expect(canvas).toBeInViewport();
@@ -76,13 +76,13 @@ async function runRoute(page, base, input) {
   const loaded = STATUS_TEXT.loadedNetwork + ' deck from ' + url;
   const home = await checkpoint(page, waves, 'home', 0, 'Open Menu', loaded);
   const viewport = waves.control('deck');
-  let activationStatus = loaded;
+  let activation = loaded;
   if (input === 'keyboard') {
     await viewport.press('Enter');
-    activationStatus = 'Keyboard: enter';
+    activation = 'Keyboard: enter';
   } else if (input === 'handset') {
     await waves.control('ok').click();
-    activationStatus = 'Handled key: enter';
+    activation = 'Handled key: enter';
   } else {
     // The origin's first paragraph precedes its link. Locate its painted row
     // in the render list so line wrapping at handset width is accounted for.
@@ -93,7 +93,7 @@ async function runRoute(page, base, input) {
     const lineHeight = await viewport.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     await waves.control('deckCanvas').click({ position: { x: 8, y: (link.y + 0.5) * lineHeight } });
   }
-  const menu = await checkpoint(page, waves, 'menu', 0, '1. Login', activationStatus);
+  const menu = await checkpoint(page, waves, 'menu', 0, '1. Login', activation);
   assert.notEqual(menu, home, 'opening the menu must repaint the LCD');
 
   const keyboard = input === 'keyboard';

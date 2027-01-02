@@ -270,7 +270,7 @@ export class BrowserPresenter {
       this.supersedeFailureToasts();
     }
     this.refs.statusEl.setStatus(message, tone);
-    this.announce(message);
+    this.announceOnce(message);
     uiEvents.emit('status', { message, tone });
     this.scheduleDeveloperPanelFlush();
   }
@@ -535,7 +535,7 @@ export class BrowserPresenter {
     this.refs.toastEl.textContent = notification.message;
     this.refs.toastEl.className = `toast toast-${notification.tone}`;
     if (notification.announce) {
-      this.announce(notification.message);
+      this.announceOnce(notification.message);
     }
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
@@ -588,11 +588,17 @@ export class BrowserPresenter {
     }
   }
 
-  private announce(message: string): void {
-    if (this.refs.liveAnnouncerEl.textContent === message) {
-      return;
+  // Tells screen readers and changes nothing on screen. The same key pressed twice is announced
+  // twice: a new text node is a change even when the words match.
+  announce(message: string): void {
+    this.refs.liveAnnouncerEl.replaceChildren(message);
+  }
+
+  // A repeated failure, or a message that is both status and toast, is announced once.
+  private announceOnce(message: string): void {
+    if (this.refs.liveAnnouncerEl.textContent !== message) {
+      this.announce(message);
     }
-    this.refs.liveAnnouncerEl.textContent = message;
   }
 
   setSnapshot(snapshot: EngineRuntimeSnapshot): void {
