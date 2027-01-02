@@ -29,6 +29,10 @@ url = "2"
 js-sys = "0.3"
 wasm-bindgen-test = "0.3"
 
+# Native only: getrandom, which proptest needs, does not compile for the browser target.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 [[bin]]
 name = "generate_contracts"
 path = "src/bin/generate_contracts.rs"

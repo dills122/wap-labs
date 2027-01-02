@@ -240,80 +240,127 @@ mod tests {
         assert_eq!(card.offset_showing(3, Down), 2);
         assert_eq!(card.offset_showing(3, Up), 6);
     }
+}
 
-    /// Small, fixed, and local, so that a failing layout can be replayed by its number.
-    struct Sequence(u64);
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod properties {
+    use proptest::collection::vec;
+    use proptest::prelude::{prop_assert, prop_assert_eq, ProptestConfig, Strategy, TestCaseError};
+    use proptest::test_runner::RngSeed;
+    use proptest::{prop_oneof, proptest};
 
-    impl Sequence {
-        fn below(&mut self, limit: u32) -> u32 {
-            self.0 = self
-                .0
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
-            u32::try_from((self.0 >> 33) % u64::from(limit)).expect("below a u32 limit")
+    use super::{RowSpan, RowWindow, Travel};
+
+    /// A card seen on a display of 1 to 8 rows, scrolled anywhere, with any item
+    /// focused. Each item starts on the last row of the one before it, or later.
+    fn window_and_focus() -> impl Strategy<Value = (RowWindow, usize)> {
+        let gap = prop_oneof![0..3_u32, 0..12_u32];
+        let extra_rows = prop_oneof![0..1_u32, 0..3_u32, 0..12_u32];
+        let sizes = (1..=8_u32, 0..12_u32, 0..u32::MAX, 0..usize::MAX);
+        (vec((gap, extra_rows), 0..7), sizes).prop_map(
+            |(spans, (rows, rows_after, offset, focused))| {
+                let mut end = 0;
+                let items: Vec<_> = spans
+                    .into_iter()
+                    .map(|(gap, extra)| {
+                        let first = end + gap;
+                        end = first + extra;
+                        RowSpan { first, last: end }
+                    })
+                    .collect();
+                let content_rows = items.last().map_or(0, |span| span.last + 1) + rows_after;
+                let window = RowWindow {
+                    offset: offset % (content_rows.saturating_sub(rows) + 1),
+                    rows,
+                    content_rows,
+                    items,
+                };
+                let focused = focused.checked_rem(window.items.len()).unwrap_or(0);
+                (window, focused)
+            },
+        )
+    }
+
+    /// Where reading a card in this direction begins, and where a key goes once it has
+    /// read the card to its end.
+    fn beginning(card: &RowWindow, travel: Travel) -> (usize, u32) {
+        match travel {
+            Travel::Down => (0, 0),
+            Travel::Up => (card.items.len().saturating_sub(1), last_screen(card)),
         }
     }
 
-    fn random_card(sequence: &mut Sequence) -> RowWindow {
-        let mut items = Vec::new();
-        let mut row = sequence.below(12);
-        for _ in 0..sequence.below(7) {
-            let last = row + [0, 0, 0, 1, 2, 11][sequence.below(6) as usize];
-            items.push((row, last));
-            // Zero starts the next item on the last row of this one.
-            row = last + [0, 1, 1, 2, 9][sequence.below(5) as usize];
-        }
-        let end = items.last().map_or(0, |&(_, last)| last + 1);
-        window(0, 1 + sequence.below(8), end + sequence.below(12), &items)
+    fn last_screen(card: &RowWindow) -> u32 {
+        card.content_rows.saturating_sub(card.rows)
     }
 
-    /// Press one key until the card has been read once. Every row must be shown,
-    /// and every item must be focused while it is on the display.
-    fn assert_reads_whole_card(mut card: RowWindow, mut focused: usize, travel: Travel) {
-        let start = (focused, card.offset);
-        let layout = card.clone();
+    /// Hold a key until the card has been read to its end, and say which rows were shown
+    /// and which items had focus while they were on the display.
+    fn hold(
+        mut card: RowWindow,
+        mut focused: usize,
+        travel: Travel,
+    ) -> Result<(Vec<bool>, Vec<bool>), TestCaseError> {
+        let beginning = beginning(&card, travel);
+        let end = match travel {
+            Travel::Down => last_screen(&card),
+            Travel::Up => 0,
+        };
         let mut shown = vec![false; card.content_rows as usize];
         let mut reached = vec![false; card.items.len()];
-        let most_presses = card.content_rows as usize + card.items.len() + 1;
-        for _ in 0..=most_presses {
-            for row in card.offset..(card.offset + card.rows).min(card.content_rows) {
+        for _ in 0..card.items.len() + card.content_rows as usize + 1 {
+            for row in card.offset..card.end().min(card.content_rows) {
                 shown[row as usize] = true;
             }
             if let Some(reached) = reached.get_mut(focused) {
                 *reached |= card.shows(focused);
             }
+            let before = (focused, card.offset);
             let next = card.step(focused, travel);
-            let stopped = next == (focused, card.offset);
-            (focused, card.offset) = next;
-            if stopped || next == start {
-                assert!(shown.iter().all(|row| *row), "{travel:?} {layout:?}");
-                assert!(reached.iter().all(|item| *item), "{travel:?} {layout:?}");
-                return;
+            if before.1 == end && (next == beginning || next == before) {
+                return Ok((shown, reached));
             }
+            (focused, card.offset) = next;
         }
-        panic!("{travel:?} never finishes {layout:?}");
+        Err(TestCaseError::fail(format!("{travel:?} never ends")))
     }
 
-    #[test]
-    fn repeated_keys_show_every_row_and_focus_every_item() {
-        let mut sequence = Sequence(0xF2_04);
-        for _ in 0..4_000 {
-            let card = random_card(&mut sequence);
-            assert_reads_whole_card(card.clone(), 0, Down);
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: 2_048,
+            failure_persistence: None,
+            rng_seed: RngSeed::Fixed(1),
+            ..ProptestConfig::default()
+        })]
 
-            let (last, end) = if card.items.is_empty() {
-                (0, card.content_rows.saturating_sub(card.rows))
-            } else {
-                card.step(0, Up)
-            };
-            assert_reads_whole_card(
-                RowWindow {
-                    offset: end,
-                    ..card
-                },
-                last,
-                Up,
-            );
+        #[test]
+        fn showing_an_item_is_the_smallest_move((card, _) in window_and_focus()) {
+            let last_screen = card.content_rows.saturating_sub(card.rows);
+            for (item, span) in card.items.iter().enumerate() {
+                let nearest = (0..=last_screen)
+                    .filter(|offset| *offset <= span.first && span.last < offset + card.rows)
+                    .min_by_key(|offset| offset.abs_diff(card.offset));
+                // None shows all of an item that is taller than the display.
+                let (up, down) = match nearest {
+                    Some(offset) => (offset, offset),
+                    None => (span.last + 1 - card.rows, span.first),
+                };
+                prop_assert_eq!(card.offset_showing(item, Travel::Up), up);
+                prop_assert_eq!(card.offset_showing(item, Travel::Down), down);
+            }
+        }
+
+        #[test]
+        fn holding_a_key_reaches_the_end((card, focused) in window_and_focus()) {
+            for travel in [Travel::Down, Travel::Up] {
+                hold(card.clone(), focused, travel)?;
+
+                let (focused, offset) = beginning(&card, travel);
+                let whole = RowWindow { offset, ..card.clone() };
+                let (shown, reached) = hold(whole, focused, travel)?;
+                prop_assert!(shown.iter().all(|row| *row), "{travel:?} skips a row");
+                prop_assert!(reached.iter().all(|item| *item), "{travel:?} skips an item");
+            }
         }
     }
 }

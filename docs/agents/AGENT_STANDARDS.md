@@ -77,6 +77,8 @@ Target-specific glue is allowed only at serialization/binding boundaries.
 - Validate executable stories by work-item/spec ID with
   `pnpm test:story <work-item-or-spec-id>` (or `all`). Prose `testing-ac` alone remains manual
   evidence and must not be reported as executable coverage.
+- Engine behaviour changes also extend the property, state-machine, and fuzz tests, as
+  `docs/agents/RUST_ENGINE_STEERING.md` section 9 requires.
 
 ## Security and Robustness Notes
 

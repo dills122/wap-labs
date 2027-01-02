@@ -1,6 +1,10 @@
 name: Engine Fuzzing
 
 on:
+  pull_request:
+    paths:
+      - 'engine-wasm/engine/**'
+      - '.github/workflows/engine-fuzz.yml'
   schedule:
     - cron: "0 3 * * 1"
   workflow_dispatch:
@@ -27,10 +31,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A newer push to a pull request replaces its run. Other runs never cancel each other.
+  group: engine-fuzz-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   engine_wasm_fuzz:
     name: Engine WASM fuzz target
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -62,13 +72,46 @@ jobs:
         # threading a matching `-C target-feature=-crt-static` override
         # through; it needs no extra toolchain target install and is the
         # standard fix for this well-known cargo-fuzz/musl interaction.
-        run: cargo +nightly fuzz run engine_wml_fuzzer --target x86_64-unknown-linux-gnu -- -runs=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.runs || '20000' }} -max_len=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.max_len || '600000' }} -timeout=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.timeout || '20' }}
+        run: >-
+          cargo +nightly fuzz run engine_wml_fuzzer --target x86_64-unknown-linux-gnu --
+          ${{ github.event_name == 'pull_request'
+          && '-runs=2000 -max_len=4096 -seed=1'
+          || format('-runs={0} -max_len={1} -timeout={2}',
+          github.event.inputs.runs || '20000',
+          github.event.inputs.max_len || '600000',
+          github.event.inputs.timeout || '20') }}
+
+      - name: Run engine model fuzz target
+        working-directory: engine-wasm/engine
+        # 481 bytes are one settings byte and 120 records, which is all that it reads. The
+        # sanitizer's own bookkeeping reached 1.6 GB in 20 minutes, close to the default
+        # limit of 2 GB, and stopping there would look like a finding.
+        run: >-
+          cargo +nightly fuzz run engine_model_fuzzer --target x86_64-unknown-linux-gnu --
+          ${{ github.event_name == 'pull_request'
+          && '-runs=1000 -max_len=481 -seed=1'
+          || '-max_total_time=1200 -max_len=481 -rss_limit_mb=4096' }}
 
       - name: Upload fuzz artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: engine-wml-fuzz-artifacts
-          path: engine-wasm/engine/fuzz/artifacts/engine_wml_fuzzer
+          name: engine-fuzz-artifacts
+          path: engine-wasm/engine/fuzz/artifacts
           if-no-files-found: ignore
           retention-days: 14
+
+  engine-properties-deep:
+    name: Engine property tests (deep)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+
+      - name: Run many property cases from a fresh seed
+        run: make test-rust-engine-deep
