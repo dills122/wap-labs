@@ -201,10 +201,11 @@ pnpm --dir browser/frontend test:bombadil
 ```
 
 The default run explores the `waves` suite for 30 seconds. Pick a focused suite or run
-all four in sequence. The time limit applies to each suite.
+all five in sequence. The time limit applies to each suite.
 
 ```bash
 pnpm --dir browser/frontend test:bombadil --suite forms --time-limit 2m
+pnpm --dir browser/frontend test:bombadil --suite refusals
 pnpm --dir browser/frontend test:bombadil --suite navigation
 pnpm --dir browser/frontend test:bombadil --suite devtools
 pnpm --dir browser/frontend test:bombadil --suite all
@@ -214,11 +215,14 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | --- | --- |
 | [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. The main window's theme changes only on Save or Reset, and Preferences opens on the theme in use. Also turns high contrast on and off. |
 | [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
+| [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters. Mix refusals, corrections and submissions. Check that a refusal stays on the strip until the field is corrected, and no longer. |
 | [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
 | [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
 
-All four suites also check that every host surface on screen takes its background from the theme in
-use, and that the page's `color-scheme` matches that theme.
+All the suites also check that every host surface on screen takes its background from the theme in
+use, and that the page's `color-scheme` matches that theme. They read the status strip from the story
+evidence: its word agrees with the session and the failure bar, and an error outlives routine messages
+while its reason stands. Each press of a handset arrow is announced.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network
@@ -237,8 +241,8 @@ pnpm --dir browser/frontend exec bombadil browser inspect "$trace"
 pnpm --dir browser/frontend test:bombadil --suite forms --reproduce "$trace"
 ```
 
-CI runs all four suites for every browser change, in the "Waves Bombadil suites" step of the
-Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take about two
+CI runs all the suites for every browser change, in the "Waves Bombadil suites" step of the
+Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take under three
 minutes. Bombadil has no seed option. Each run explores a new sequence, and its trace is the only
 way to repeat it. The step prints each trace path, and a failed property also prints the replay
 command. To replay a CI failure, check out the commit that failed and download the job's evidence:

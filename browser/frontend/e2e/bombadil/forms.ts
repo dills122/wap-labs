@@ -1,16 +1,8 @@
 import { always, next } from '@antithesishq/bombadil';
-import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
-import { buttonClicks, ids, pressKeys, selectors, shell, whenReady } from './common.ts';
+import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
+import { buttonClicks, ids, pick, pressKeys, selectors, shell, whenReady } from './common.ts';
 export * from './properties.ts';
 
-// Select an existing example through the same change event as the story runner.
-// Subsequent typing and softkeys use the browser's actual focus.
-const pick = registerCustomAction('pickForm', async (document, _window, key: string) => {
-  const picker = document.getElementById(ids.example) as HTMLSelectElement;
-  picker.value = key;
-  picker.dispatchEvent(new Event('change', { bubbles: true }));
-  document.getElementById(ids.deck)!.focus();
-});
 const examples = ['formsSelectLocal', 'formsTextSubmitLocal'];
 const choose = actions(() => examples.map((key) => pick(key)));
 const form = extract(({ document, window, lastAction }) => {

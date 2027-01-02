@@ -43,9 +43,9 @@ const { values } = parseArgs({
     suite: { type: 'string', default: 'waves' }
   }
 });
-const suites = ['waves', 'forms', 'navigation', 'devtools'];
+const suites = ['waves', 'forms', 'refusals', 'navigation', 'devtools'];
 if (!suites.includes(values.suite) && values.suite !== 'all') {
-  throw new Error('Choose --suite waves, forms, navigation, devtools or all');
+  throw new Error('Choose --suite waves, forms, refusals, navigation, devtools or all');
 }
 if (values.reproduce && values.suite === 'all') {
   throw new Error('Replay a trace with the individual suite that recorded it');

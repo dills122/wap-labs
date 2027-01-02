@@ -1,4 +1,4 @@
-import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
+import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
 
 // The only file here that says how the suites find the Waves host controls. The suites cannot import
@@ -58,6 +58,7 @@ export const selectors = {
   // Inside the shadow root of the status element.
   statusMessage: '#status-root',
   navigationStatus: '[data-devtools-value="navigation-status"]',
+  failureRequest: '#navigation-correlation-id',
   selectedTab: '[role="tab"][aria-selected="true"]',
   tabStop: '[role="tab"][tabindex="0"]',
   tabPanel: '[role="tabpanel"]',
@@ -132,6 +133,15 @@ export const buttonClicks = (...wanted: string[]) =>
       'Click' in action &&
       wanted.includes(action.Click.fingerprint.id ?? '')
   );
+
+// Select an existing example through the same change event as the story runner.
+// Subsequent typing and softkeys use the browser's actual focus.
+export const pick = registerCustomAction('pickForm', async (document, _window, key: string) => {
+  const picker = document.getElementById(ids.example) as HTMLSelectElement;
+  picker.value = key;
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  document.getElementById(ids.deck)!.focus();
+});
 
 export const pressKeys = (...codes: number[]) =>
   actions(() => codes.map((code) => ({ PressKey: { code } })));
