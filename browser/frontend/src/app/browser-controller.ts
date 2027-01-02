@@ -71,6 +71,17 @@ const COMMANDS: Record<string, string> = {
 // The keys that are the same command in an open list as outside it. Any other key edits.
 const EDIT_KEYS: Record<string, string> = { Enter: 'activate', ArrowUp: 'up', ArrowDown: 'down' };
 
+// The commands of the Tools panel, apart from the events capture and Open in Window.
+const TOOLS_ACTIONS = new Set([
+  'health',
+  'render',
+  'snapshot',
+  'clear-external-intent',
+  'export-timeline',
+  'clear-timeline',
+  'load-raw-wml'
+]);
+
 class NavigationActionFailure extends Error {
   constructor(error: unknown) {
     super(error instanceof Error ? error.message : String(error));
@@ -481,11 +492,11 @@ export class BrowserController {
 
   private readonly handleHealthClick = async (): Promise<void> => {
     const message = await this.hostClient.health();
-    this.presenter.setStatus(WAVES_COPY.status.health(message));
+    this.presenter.setToolsResult(WAVES_COPY.status.health(message));
   };
 
   private readonly handleLoadRawWmlClick = async (): Promise<void> => {
-    this.presenter.clearStatus();
+    this.presenter.clearForLoad();
     await this.setViewportCols();
     const frame = await this.hostClient.engineLoadDeckContextFrame({
       wmlXml: this.refs.wmlInput.value,
@@ -514,7 +525,7 @@ export class BrowserController {
     });
     this.committedDeck = undefined;
     void this.options.onUnsafeSessionCommitted?.();
-    this.presenter.setStatus(WAVES_COPY.status.rawWmlLoaded);
+    this.presenter.setToolsResult(WAVES_COPY.status.rawWmlLoaded);
   };
 
   private readonly handleFetchUrlClick = async (): Promise<void> => {
@@ -694,7 +705,7 @@ export class BrowserController {
 
   private readonly handleRenderClick = async (): Promise<void> => {
     await this.renderAndSnapshot();
-    this.presenter.setStatus(WAVES_COPY.status.renderedCurrentCard);
+    this.presenter.setToolsResult(WAVES_COPY.status.renderedCurrentCard);
   };
 
   private readonly handleNavigateBackClick = async (): Promise<void> => {
@@ -710,7 +721,7 @@ export class BrowserController {
 
   private readonly handleSnapshotClick = async (): Promise<void> => {
     await this.renderAndSnapshot();
-    this.presenter.setStatus(WAVES_COPY.status.snapshotRefreshed);
+    this.presenter.setToolsResult(WAVES_COPY.status.snapshotRefreshed);
   };
 
   private readonly handleClearExternalIntentClick = async (): Promise<void> => {
@@ -727,7 +738,7 @@ export class BrowserController {
     this.presenter.patchSessionState({
       externalNavigationIntent: snapshot.externalNavigationIntent
     });
-    this.presenter.setStatus(WAVES_COPY.status.clearedExternalIntent);
+    this.presenter.setToolsResult(WAVES_COPY.status.clearedExternalIntent);
   };
 
   private readonly handleExportTimelineClick = async (): Promise<void> => {
@@ -739,18 +750,18 @@ export class BrowserController {
     this.presenter.recordTimeline('export-timeline', 'start');
     if (isTauri()) {
       if (!(await saveTimelineFile(contents))) {
-        this.presenter.setStatus(WAVES_COPY.status.timelineExportCancelled);
+        this.presenter.setToolsResult(WAVES_COPY.status.timelineExportCancelled);
         return;
       }
     } else {
       this.presenter.exportTimeline(contents);
     }
-    this.presenter.setStatus(WAVES_COPY.status.exportedTimeline);
+    this.presenter.setToolsResult(WAVES_COPY.status.exportedTimeline);
   };
 
   private readonly handleClearTimelineClick = async (): Promise<void> => {
     this.presenter.clearTimeline();
-    this.presenter.setStatus(WAVES_COPY.status.clearedTimeline);
+    this.presenter.setToolsResult(WAVES_COPY.status.clearedTimeline);
   };
 
   private readonly handleKeyButtonPress = async (key: EngineKey): Promise<void> => {
@@ -996,7 +1007,7 @@ export class BrowserController {
   }
 
   private async loadLocalDeck(example: LocalDeckExample): Promise<void> {
-    this.presenter.clearStatus();
+    this.presenter.clearForLoad();
     await this.setViewportCols();
     const endNavigationProgress = this.presenter.beginNavigationProgress();
 
@@ -1157,11 +1168,10 @@ export class BrowserController {
               lastError: message
             });
           }
-          this.presenter.setStatus(
-            WAVES_COPY.status.error(message),
-            'error',
-            fieldRejected ? FIELD_REJECTION : source
-          );
+          const report = WAVES_COPY.status.error(message);
+          const from = fieldRejected ? FIELD_REJECTION : source;
+          if (TOOLS_ACTIONS.has(actionName)) this.presenter.setToolsResult(report, 'error', from);
+          else this.presenter.setStatus(report, 'error', from);
           this.presenter.recordTimeline(actionName, 'error', { message });
         }
       });

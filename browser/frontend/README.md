@@ -224,7 +224,9 @@ All the suites also check that every host surface on screen takes its background
 use, and that the page's `color-scheme` matches that theme. The status strip on the page
 always has a state word, and shows what the strip's rules say in the story evidence, except that the
 failure bar takes over a message that both hold. Its word agrees with the session and the failure bar,
-and an error outlives routine messages while its reason stands. No toast ever appears. Each press of a handset arrow is announced.
+and an error outlives routine messages while its reason stands. What Health, Render and Snapshot come to can be read on the strip or, while it holds
+something more important, in the docked Tools panel, and never in both. No toast ever appears. Each
+press of a handset arrow is announced.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network
@@ -232,7 +234,8 @@ fixtures. Form selection and address entry are staged through DOM events. The su
 clicks, keys and typing use Chromium. Native Tauri, live transport and pixel comparisons
 have separate tests. A run with no completed click, key press or typing fails. A passing
 run summarizes interactions, views and card IDs. For `waves` it also counts scrolls and the two
-steps of OK on a link that is off the display, and for `refusals` the refused fields. `waves` fails if it
+steps of OK on a link that is off the display, for `refusals` the refused fields,
+and for `navigation` the results that the docked Tools panel showed. `waves` fails if it
 does not reach the first step in 25 seconds, and `refusals` if no field is refused in 20.
 
 Each run prints a new trace path under the ignored `browser/frontend/test-results/bombadil/`

@@ -26,6 +26,8 @@ export const ids = {
   highContrast: 'preference-high-contrast',
   tools: 'btn-inspector',
   toolsView: 'developer-tools-workspace',
+  toolsResult: 'developer-tools-result',
+  health: 'btn-health',
   snapshot: 'btn-snapshot',
   render: 'btn-render',
   help: 'btn-welcome-toggle',
@@ -49,6 +51,7 @@ export const tabIds = ['overview', 'transport', 'runtime', 'inspector', 'timelin
 );
 // Parts that have no id.
 export const selectors = {
+  toolsResultText: '#developer-tools-result samp',
   shell: '.browser-shell',
   deckCanvas: '#viewport .viewport-canvas',
   deckText: '[data-canvas-text-fallback]',
@@ -187,7 +190,14 @@ export const drawnStrip = extract(({ document, window }) => {
       : null,
     // The same facts by the rules.
     rules: evidence ? { ...evidence.strip } : null,
-    commandRunning: evidence?.commandRunning ?? false,
+    // A command that waits in the queue has not started, so the queue counts too.
+    commandRunning:
+      (evidence?.commandRunning ?? false) || document.body?.dataset.engineActionState === 'busy',
+    // The last message posted, and the line in the docked Tools panel. The line is null while it is hidden.
+    posted: evidence?.status ?? '',
+    toolsResult: seen(document.getElementById(ids.toolsResult))
+      ? (document.querySelector(selectors.toolsResultText)?.textContent ?? '')
+      : null,
     // What the failure bar says, while it is on screen.
     bar: seen(document.getElementById(ids.recovery))
       ? (document.querySelector(selectors.failureMessage)?.textContent ?? '')

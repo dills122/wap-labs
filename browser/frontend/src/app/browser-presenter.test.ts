@@ -43,6 +43,9 @@ const createRefs = (): BrowserShellRefs => {
     </div>
   `;
   const statusEl = document.createElement('div');
+  const toolsResultEl = document.createElement('p');
+  toolsResultEl.hidden = true;
+  toolsResultEl.innerHTML = '<span>Status</span><samp></samp>';
 
   return {
     wmlInput,
@@ -51,6 +54,7 @@ const createRefs = (): BrowserShellRefs => {
     viewportEl,
     snapshotEl,
     statusEl,
+    toolsResultEl,
     fetchUrlInput,
     transportResponseEl,
     sessionStateEl,
@@ -1078,6 +1082,62 @@ describe('BrowserPresenter status strip', () => {
           (settled && repeats !== bar().hasAttribute('data-repeats-status'))
         ) {
           faults.add(sequence.slice(0, index + 1).join(', '));
+        }
+      }
+    }
+    expect([...faults]).toEqual([]);
+  });
+
+  // Every sequence of four, from messages, Tools results and loads. The model remembers a result from when it
+  // was outranked until the strip has shown it, another result has come, or a load has started.
+  it('shows a Tools result in the panel exactly while the strip has not been able to', () => {
+    const load = (requestId: string) =>
+      presenter.showNavigationPhase({
+        phase: 'preparing',
+        requestId,
+        requestedUrl: 'wap://example.test/start.wml'
+      });
+    const posts = [
+      ['result', 'Health: ok', 'routine'],
+      ['result', 'Snapshot refreshed.', 'routine'],
+      ['result', 'Error: no host', 'error'],
+      ['status', 'Health: ok', 'routine'],
+      ['status', 'Library opened.', 'routine'],
+      ['status', 'Warning', 'notice'],
+      ['status', 'Error: boom', 'error']
+    ] as const;
+    type Step = (typeof posts)[number] | readonly ['load' | 'clear' | 'card'];
+    const steps: Step[] = [...posts, ['load'], ['clear'], ['card']];
+    const sequences = steps
+      .flatMap((a) => steps.flatMap((b) => steps.map((c) => [a, b, c])))
+      .flatMap((start) => steps.map((d) => [...start, d]));
+    const line = refs.toolsResultEl!;
+    const faults = new Set<string>();
+    let cards = 0;
+    for (const sequence of sequences) {
+      load('reset');
+      let waiting: string | null = null;
+      for (const [index, [kind, text, level]] of sequence.entries()) {
+        if (kind === 'result') {
+          presenter.setToolsResult(text!, level);
+          waiting = text!;
+        } else if (kind === 'status') presenter.setStatus(text!, level);
+        else if (kind === 'clear') presenter.clearStatus();
+        else if (kind === 'card') {
+          presenter.setSnapshot(snapshot({ activeCardId: `card-${(cards += 1)}` }));
+        } else {
+          load('load');
+          waiting = null;
+        }
+        if (presenter.getStrip().text === waiting) waiting = null;
+        const shown = line.hidden ? null : line.querySelector('samp')?.textContent;
+        if (shown !== waiting) {
+          faults.add(
+            sequence
+              .slice(0, index + 1)
+              .map((step) => step.slice(0, 2).join(' '))
+              .join(', ')
+          );
         }
       }
     }

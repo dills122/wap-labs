@@ -54,6 +54,7 @@ import {
   stripView,
   type BootPhase,
   type StripLevel,
+  type StripMessage,
   type StripState,
   type StripView
 } from './strip/strip-state';
@@ -115,6 +116,9 @@ export class BrowserPresenter {
   private statusText = '';
   private strip: StripState = { bootPhase: 'booting', navigation: 'none', message: null };
   private commandsRunning = 0;
+  // The last result of a Tools command that the strip has not been able to show, and the message that it
+  // found there. The docked panel and the separate window both read this.
+  private waitingResult: { text: string; behind: StripMessage | null } | null = null;
   private latestRenderList: RenderList | null = null;
   private sessionStateDirty = true;
   private timelineDirty = true;
@@ -181,11 +185,7 @@ export class BrowserPresenter {
   getDeveloperToolsState(): DeveloperToolsState {
     return {
       accessibility: this.accessibility,
-      hostStatus: projectHostStatus(
-        this.statusText,
-        this.hostSessionState.navigationStatus,
-        this.getStrip().text
-      ),
+      hostStatus: this.projectWindowStatus(),
       sessionState: projectSessionState(this.hostSessionState),
       transportResponse: projectTransportResponse(this.latestTransportResponse),
       runtimeSnapshot: projectRuntimeSnapshot(this.latestSnapshot),
@@ -272,9 +272,48 @@ export class BrowserPresenter {
     this.scheduleDeveloperPanelFlush();
   }
 
+  // What a command in the Tools panel came to. If the strip holds something more important, the docked panel
+  // shows it until the strip does, another result comes, or a load starts.
+  setToolsResult(message: string, level?: StripLevel, source?: string): void {
+    this.setStatus(message, level, source);
+    this.keepToolsResult(message);
+  }
+
+  private keepToolsResult(text: string): void {
+    this.waitingResult = { text, behind: this.strip.message };
+    this.drawWaitingResult();
+  }
+
+  private drawWaitingResult(): void {
+    if (this.waitingResult?.text === this.strip.message?.text) this.waitingResult = null;
+    const line = this.refs.toolsResultEl;
+    const text = line?.querySelector('samp');
+    if (!line || !text) return;
+    line.hidden = !this.waitingResult;
+    text.textContent = this.waitingResult?.text ?? '';
+  }
+
+  // The separate window has one line for everything, so a result gives way there once the strip has changed.
+  private projectWindowStatus(): string {
+    const { navigationStatus } = this.hostSessionState;
+    const waiting = this.waitingResult;
+    return waiting && waiting.behind === this.strip.message
+      ? projectHostStatus(waiting.text, navigationStatus)
+      : projectHostStatus(this.statusText, navigationStatus, this.getStrip().text);
+  }
+
+  // A load takes every message with it. The strip shows that at once, or when the command has ended.
+  clearForLoad(draw: 'now' | 'when-settled' = 'when-settled'): void {
+    this.changeStrip({ message: null }, draw);
+    this.waitingResult = null;
+    this.drawWaitingResult();
+  }
+
   // The Tools window shows the status too. Sending it this message would fail again, and report again.
   reportToolsWindowFailure(error: string): void {
-    this.postStatus(WAVES_COPY.status.developerToolsWindowFailed(error), 'error', 'tools-window');
+    const message = WAVES_COPY.status.developerToolsWindowFailed(error);
+    this.postStatus(message, 'error', 'tools-window');
+    this.keepToolsResult(message);
   }
 
   private postStatus(
@@ -330,6 +369,7 @@ export class BrowserPresenter {
     ) {
       return;
     }
+    this.drawWaitingResult();
     if (draw === 'now') this.drawStrip();
     else this.drawStripWhenSettled();
   }
@@ -359,7 +399,7 @@ export class BrowserPresenter {
   }
 
   showNavigationPhase(context: NavigationPhaseContext): void {
-    if (startsLoad(context.phase)) this.changeStrip({ message: null });
+    if (startsLoad(context.phase)) this.clearForLoad('now');
     const bar = this.refs.navigationPhaseBarEl;
     if (!bar) {
       return;

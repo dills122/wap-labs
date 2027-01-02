@@ -71,7 +71,7 @@ export const reportCaptureOutcome = (
     failed: WAVES_COPY.status.captureFailed
   }[outcome];
   presenter.clearStatus('capture');
-  presenter.setStatus(message, outcome === 'failed' ? 'error' : 'routine', 'capture');
+  presenter.setToolsResult(message, outcome === 'failed' ? 'error' : 'routine', 'capture');
 };
 
 // Tauri serializes an inactive editor as null. Story snapshots can omit it.

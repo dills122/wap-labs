@@ -100,6 +100,9 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
   stopRecordingStatus?.();
   stopRecordingStatus = uiEvents.on('status', ({ message }) => statusMessages.push(message));
   const statusEl = document.createElement('div');
+  const toolsResultEl = document.createElement('p');
+  toolsResultEl.hidden = true;
+  toolsResultEl.innerHTML = '<span>Status</span><samp></samp>';
 
   return {
     wmlInput,
@@ -108,6 +111,7 @@ const createRefs = (): BrowserShellRefs & { statusMessages: string[] } => {
     viewportEl,
     snapshotEl,
     statusEl,
+    toolsResultEl,
     fetchUrlInput,
     transportResponseEl,
     sessionStateEl,
@@ -2455,6 +2459,117 @@ describe('status strip', () => {
     return { ...shell, visit };
   }
 
+  // What the docked Tools panel says about the last command pressed there. Null while the line is hidden.
+  const toolsResult = (refs: BrowserShellRefs) =>
+    refs.toolsResultEl!.hidden ? null : refs.toolsResultEl!.querySelector('samp')?.textContent;
+  const healthy = WAVES_COPY.status.health('ok');
+
+  it('shows a Tools result in the panel while a failed load holds the strip', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    host.fetchDeck.mockResolvedValueOnce(gatewayTimeoutResponse());
+    await visit('http://example.test/network.wml');
+    const failure = presenter.getStrip();
+    expect(failure).toMatchObject({ word: 'failed', level: 'error' });
+    host.engineRenderFrame.mockResolvedValue(onDeck());
+    host.engineClearExternalNavigationIntentFrame.mockResolvedValue(onDeck());
+    expect(toolsResult(refs)).toBeNull();
+    vi.spyOn(presenter, 'exportTimeline').mockReturnValue();
+    for (const [button, result] of [
+      ['#btn-health', healthy],
+      ['#btn-render', WAVES_COPY.status.renderedCurrentCard],
+      ['#btn-snapshot', WAVES_COPY.status.snapshotRefreshed],
+      ['#btn-clear-intent', WAVES_COPY.status.clearedExternalIntent],
+      ['#btn-export-timeline', WAVES_COPY.status.exportedTimeline],
+      ['#btn-clear-timeline', WAVES_COPY.status.clearedTimeline]
+    ] as const) {
+      await click(button);
+      expect(toolsResult(refs)).toBe(result);
+      expect(refs.navigationPhaseBarEl?.hasAttribute('data-repeats-status')).toBe(true);
+      // Nothing else that is outranked appears there.
+      presenter.setStatus('Library opened.');
+      expect(toolsResult(refs)).toBe(result);
+      expect(presenter.getStrip()).toEqual(failure);
+    }
+    await visit('http://example.test/other.wml');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('leaves a Tools result to the strip when the strip can show it', async () => {
+    const { refs, presenter, host, click } = await bundled();
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(toolsResult(refs)).toBeNull();
+    // Once it has been on the strip it does not come back in the panel.
+    presenter.setStatus('Error: something else');
+    expect(toolsResult(refs)).toBeNull();
+    // A command that fails is an error, so the strip shows that too, in place of the result before it.
+    await click('#btn-health');
+    expect(toolsResult(refs)).toBe(healthy);
+    host.health.mockRejectedValueOnce(new Error('no host'));
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(WAVES_COPY.status.error('no host'));
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('shows a Tools result in the panel while a gateway warning holds the strip', async () => {
+    const { refs, presenter, click } = await bundled();
+    const warning = WAVES_COPY.status.gatewayCheckFailed('wap://a.test/', 'offline');
+    presenter.setStatus(warning, 'notice', 'gateway-check');
+    for (const [button, result] of [
+      ['#btn-health', healthy],
+      ['#btn-clear-timeline', WAVES_COPY.status.clearedTimeline]
+    ] as const) {
+      await click(button);
+      expect(presenter.getStrip()).toMatchObject({ text: warning, level: 'notice' });
+      expect(toolsResult(refs)).toBe(result);
+    }
+    // A bundled load is a new load too.
+    refs.loadLocalBtnEl.click();
+    await flushAsyncWork();
+    expect(presenter.getStrip().level).toBe('routine');
+    expect(toolsResult(refs)).toBeNull();
+  });
+
+  it('shows a Tools result in the separate window too, in place of the message that stands', async () => {
+    const { refs, presenter, host, click, visit } = await network();
+    host.engineRenderFrame.mockResolvedValue(onDeck());
+    const windowStatus = () => presenter.getDeveloperToolsState().hostStatus;
+    const { gatewayCheckFailed, networkUnavailable, snapshotRefreshed } = WAVES_COPY.status;
+    const warn = () =>
+      presenter.setStatus(gatewayCheckFailed('wap://a.test/', 'secret'), 'notice', 'gateway-check');
+    const warning = gatewayCheckFailed('wap://a.test/', networkUnavailable);
+
+    warn();
+    expect(windowStatus()).toBe(warning);
+    await click('#btn-health');
+    // The window still gets no more than it did: not what the host answered.
+    expect(windowStatus()).toBe('Health: completed.');
+    await click('#btn-snapshot');
+    expect(windowStatus()).toBe(snapshotRefreshed);
+    presenter.setStatus('Library opened.');
+    expect(windowStatus()).toBe(snapshotRefreshed);
+    expect(toolsResult(refs)).toBe(snapshotRefreshed);
+    // An error on the strip is newer than the result, so the window shows that.
+    presenter.setStatus('Error: boom');
+    expect(windowStatus()).toBe('Error: Action failed.');
+    expect(toolsResult(refs)).toBe(snapshotRefreshed);
+
+    await visit('http://example.test/other.wml');
+    expect(windowStatus()).toBe('Navigation: loaded');
+    expect(toolsResult(refs)).toBeNull();
+    await click('#btn-health');
+    expect(presenter.getStrip().text).toBe(healthy);
+    expect(windowStatus()).toBe('Health: completed.');
+
+    warn();
+    expect(windowStatus()).toBe(warning);
+    await click('#btn-render');
+    expect(windowStatus()).toBe(WAVES_COPY.status.renderedCurrentCard);
+    await visit('http://example.test/third.wml');
+    expect(windowStatus()).toBe('Navigation: loaded');
+  });
+
   it('shows a successful export after a failed one', async () => {
     // Review Focus 3
     vi.stubGlobal('isTauri', true);
@@ -2819,7 +2934,7 @@ describe('status strip', () => {
   );
 
   it('Retry does not show the old failure on the strip before the next load starts', async () => {
-    const { refs, host, click, visit } = await network();
+    const { refs, presenter, host, click, visit } = await network();
     host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
     await visit('http://example.test/network.wml');
     const bar = refs.navigationPhaseBarEl!;
@@ -2831,7 +2946,18 @@ describe('status strip', () => {
     await click('#btn-navigation-retry');
     expect(bar.hidden).toBe(true);
     expect(bar.hasAttribute('data-repeats-status')).toBe(true);
+    // The gap ends when the load starts, not when it ends.
+    let answer = (): void => undefined;
+    host.fetchDeck.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve(gatewayTimeoutResponse())))
+    );
     finish();
+    await flushAsyncWork();
+    expect(presenter.getStrip()).toEqual({ word: 'loading', text: '', level: 'routine' });
+    expect(refs.statusEl.dataset.state).toBe('loading');
+    expect(refs.statusEl.querySelector('#status-root')?.textContent).toBe('');
+    expect(bar.hasAttribute('data-repeats-status')).toBe(false);
+    answer();
     await flushAsyncWork();
     expect(bar.hidden).toBe(false);
     expect(bar.hasAttribute('data-repeats-status')).toBe(true);

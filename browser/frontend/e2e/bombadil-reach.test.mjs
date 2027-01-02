@@ -14,16 +14,16 @@ const reach = (...changes) => {
     offDisplay: false
   };
   let text = '';
-  for (const { says = text, ...change } of [{}, ...changes]) {
+  for (const { says = text, toolsResult = null, ...change } of [{}, ...changes]) {
     shell = { ...shell, click: null, key: null, ...change };
     text = says;
-    counter.add(shell, { text });
+    counter.add(shell, { text }, { toolsResult });
   }
   return counter.counts;
 };
 const down = { click: 'btn-down' };
 const ok = { click: 'btn-enter' };
-const none = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0 };
+const none = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0, toolsResults: 0 };
 
 test('a scroll is a press that moves the display by one row', () => {
   const counts = reach(
@@ -54,4 +54,15 @@ test('a refusal counts once while the strip shows it', () => {
   const refused = { ...ok, says: "Error: Input 'username' rejected: empty value is not allowed" };
   const { refusals } = reach(refused, ok, { ...ok, says: '' }, refused);
   assert.equal(refusals, 2);
+});
+test('a Tools result counts once while the panel shows it', () => {
+  const health = { toolsResult: 'Health: ok' };
+  const { toolsResults } = reach(
+    health,
+    health,
+    { toolsResult: 'Snapshot refreshed.' },
+    {},
+    health
+  );
+  assert.equal(toolsResults, 3);
 });

@@ -104,6 +104,6 @@ export const explore = whenReady(
     [8, tabKeys],
     [4, toolsShortcut],
     [2, buttonClicks(ids.help)], // Opens the Welcome view, and closes it again.
-    [2, buttonClicks(ids.up, ids.down, ids.ok, ids.snapshot, ids.render)]
+    [2, buttonClicks(ids.up, ids.down, ids.ok, ids.health, ids.snapshot, ids.render)]
   ])
 );

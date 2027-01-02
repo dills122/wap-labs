@@ -14,7 +14,8 @@ import { startWavesPreview } from './waves-preview.mjs';
 const reached = {
   waves: ({ scrolls, firstOks, secondOks }) =>
     `${scrolls} scrolls, ${firstOks} first OKs on a link off the display, ${secondOks} second OKs`,
-  refusals: ({ refusals }) => `${refusals} refused fields`
+  refusals: ({ refusals }) => `${refusals} refused fields`,
+  navigation: ({ toolsResults }) => `${toolsResults} results in the docked Tools panel`
 };
 
 // The CLI can hit its time limit during startup and still exit successfully.
@@ -33,7 +34,7 @@ async function summarize(trace, suite) {
     const find = (name) => metadata?.snapshots?.find((snapshot) => snapshot.name === name)?.value;
     const shell = find('shell');
     if (!shell?.ready) continue;
-    reach.add(shell, find('strip'));
+    reach.add(shell, find('strip'), find('drawnStrip'));
     views.add(shell.view);
     cards.add(shell.card);
     const action = metadata.action;

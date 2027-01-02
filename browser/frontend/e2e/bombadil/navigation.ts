@@ -80,6 +80,8 @@ export const explore = whenReady(
     [3, buttonClicks(ids.back, ids.reload, ids.ok).when(enterAddress)],
     [7, buttonClicks(ids.dismiss, ids.retry, ids.editAddress, ids.details).when(recovering)],
     [4, buttonClicks(ids.library, ids.preferences, ids.help).when(recovering)],
+    // Details opens the Tools panel. What these come to has to be seen although the failure stands.
+    [3, buttonClicks(ids.health, ids.render, ids.snapshot).when(recovering)],
     [3, pressKeys(27).when(() => recovering() && shell.current.focus === ids.address)]
   ])
 );

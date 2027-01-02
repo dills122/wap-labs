@@ -12,7 +12,16 @@ const actionButton = (id: string, action: string, label: string, primary = false
   >${label}</button>
 `;
 
-// The main window has the status strip. The separate window has only this.
+// The docked panel has the status strip below it. This line is for the result of a command in the panel that
+// the strip cannot show. It is plain text, because the announcer has already said it.
+const dockedResult = (): string => `
+  <p id="developer-tools-result" class="developer-tools-activity" hidden>
+    <span>${WAVES_COPY.shell.status}</span>
+    <samp></samp>
+  </p>
+`;
+
+// The separate window has only this.
 const windowStatus = (): string => `
   <p class="developer-tools-activity">
     <span>${WAVES_COPY.shell.status}</span>
@@ -59,7 +68,7 @@ export const developerDrawerTemplate = (surface: DeveloperToolsSurface = 'docked
                 : ''
             }
           </div>
-          ${surface === 'window' ? windowStatus() : ''}
+          ${surface === 'window' ? windowStatus() : dockedResult()}
         </header>
 
         <div

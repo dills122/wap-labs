@@ -1,15 +1,19 @@
 import { deckPress } from '../e2e/bombadil/deck-press.ts';
 import { FIELD_REFUSED } from '../e2e/bombadil/error-texts.ts';
 
-// Counts how often a Bombadil run reached what its suite is for. Takes the `shell` and `strip` of each state
-// in the trace, in order, and compares it with the one before.
+// Counts how often a Bombadil run reached what its suite is for. Takes the `shell`, `strip` and `drawnStrip`
+// of each state in the trace, in order, and compares it with the one before.
 export function createReach() {
-  const counts = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0 };
+  const counts = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0, toolsResults: 0 };
+  let toolsResult = null;
   let before;
   let refused = false;
   // OK has shown a link that was off the display, and the deck has had no press since.
   let linkShown = false;
-  const add = (shell, strip) => {
+  const add = (shell, strip, drawnStrip) => {
+    const shown = drawnStrip?.toolsResult ?? null;
+    if (shown !== null && shown !== toolsResult) counts.toolsResults++;
+    toolsResult = shown;
     const wasRefused = refused;
     refused = FIELD_REFUSED.test(strip?.text ?? '');
     if (refused && !wasRefused) counts.refusals++;

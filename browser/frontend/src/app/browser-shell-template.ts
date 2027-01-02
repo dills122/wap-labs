@@ -70,6 +70,7 @@ export interface BrowserShellRefs {
   activeUrlLabelEl: HTMLSpanElement;
   devDrawerEl: HTMLDetailsElement;
   developerToolsRootEl?: HTMLElement;
+  toolsResultEl?: HTMLElement;
   utilityRailPanelEl?: HTMLDetailsElement;
   liveAnnouncerEl: HTMLDivElement;
   runModeSelectEl: HTMLSelectElement;
@@ -279,6 +280,8 @@ export const mountBrowserShell = (
     activeUrlLabelEl,
     devDrawerEl,
     developerToolsRootEl,
+    toolsResultEl:
+      developerToolsRootEl.querySelector<HTMLElement>('#developer-tools-result') ?? undefined,
     utilityRailPanelEl: utilityRailPanelEl ?? undefined,
     liveAnnouncerEl,
     runModeSelectEl,

@@ -496,6 +496,39 @@ test('while the failure bar holds the message, the strip says only Failed', asyn
   await expect(message).toHaveText('Back on the last deck that loaded.');
 });
 
+test('a Tools result that the strip cannot show is shown in the docked panel, and nowhere twice', async (t) => {
+  const { page, waves, message } = await openDrawn(t);
+  const line = waves.control('toolsResult');
+  const press = (name) => page.locator(`#btn-${name}`).click();
+  await waves.openTools('timeline');
+  await expect(line).toBeHidden();
+  // Nothing stands on the strip, so it shows the result.
+  await press('health');
+  await expect(message).toContainText(STATUS_TEXT.health);
+  await expect(line).toBeHidden();
+
+  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+  await expect(line).toBeHidden();
+  for (const [name, result] of [
+    ['health', STATUS_TEXT.health],
+    ['render', STATUS_TEXT.rendered],
+    ['export-timeline', 'Timeline exported.']
+  ]) {
+    await press(name);
+    await expect(line).toBeVisible();
+    await expect(line).toContainText(result);
+    await expect(waves.control('announcer')).toContainText(result);
+    await expect(waves.control('statusWord')).toHaveText('Failed');
+    await expect(message).toBeHidden();
+    assert.equal(await line.evaluate((el) => !!el.closest('[aria-live], [role], output')), false);
+    const { width } = await line.boundingBox();
+    assert.ok(width > 300, `the line is as wide as the panel: ${width}`);
+  }
+  await waves.openAddress('http://fixtures.test/examples/basic.wml');
+  await expect(message).toContainText(STATUS_TEXT.loadedNetwork);
+  await expect(line).toBeHidden();
+});
+
 test('the word takes its colour from the state, and the icon and message from the level', async (t) => {
   const { page, waves, word, message } = await openDrawn(t);
   const role = (name) =>

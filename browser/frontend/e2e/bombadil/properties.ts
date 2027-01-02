@@ -122,9 +122,19 @@ export const waitingLinkIsReportedOnce = always(() => {
   });
 });
 
-// The page shows what the rules say. An error that a command takes back is the one exception: it stays on
+// Retry hides the failure bar, and its load has not started. Until it does, the strip keeps the old message
+// hidden, so that it does not show for a moment what the bar no longer does.
+const retryHasNotLoaded = () => {
+  const { drawn, rules, commandRunning, bar } = drawnStrip.current;
+  const { click, key } = shell.current;
+  const retried = click === ids.retry || key === 13;
+  return (
+    retried && commandRunning && bar === null && rules?.word === 'failed' && !drawn?.textIsSeen
+  );
+};
+// The page shows what the rules say. An error that a command takes back is one exception: it stays on
 // the page until no command is running, so that it does not blink if the command fails again. The message
-// is hidden exactly while the failure bar says the same. The icon is there exactly when a notice or an error
+// is hidden exactly while the failure bar says the same, or in the gap after Retry. The icon is there exactly when a notice or an error
 // is there for it to mark.
 export const pageShowsTheStrip = always(() => {
   const { drawn, rules, commandRunning, bar } = drawnStrip.current;
@@ -134,7 +144,19 @@ export const pageShowsTheStrip = always(() => {
   if (drawn.iconIsSeen !== marked) return false;
   if (commandRunning && !rules.text && drawn.text) return true;
   if (drawn.text !== rules.text || drawn.level !== rules.level) return false;
-  return !rules.text || drawn.textIsSeen === (bar !== rules.text);
+  return !rules.text || drawn.textIsSeen === (bar !== rules.text) || retryHasNotLoaded();
+});
+// What a Tools command came to can be read in one place: on the strip, or in the docked panel while the
+// strip holds something more important. The line never says what the strip says.
+export const toolsResultIsShownOnce = always(() => {
+  const { drawn, toolsResult } = drawnStrip.current;
+  return toolsResult === null || (toolsResult !== '' && toolsResult !== drawn?.text);
+});
+export const toolsResultIsNeverInvisible = always(() => {
+  const { click } = shell.current;
+  if (![ids.health, ids.render, ids.snapshot].includes(click ?? '')) return true;
+  const { drawn, posted, commandRunning, toolsResult } = drawnStrip.current;
+  return commandRunning || toolsResult === posted || (!!drawn?.textIsSeen && drawn.text === posted);
 });
 // From the moment that it is on the page, in every view.
 export const stripIsNeverEmpty = always(

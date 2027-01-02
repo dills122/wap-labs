@@ -41,6 +41,8 @@ const CONTROLS = Object.freeze({
   tools: '#btn-inspector',
   toolsWindow: '#btn-open-devtools-window',
   toolsView: '#developer-tools-workspace',
+  // The line for the result of a Tools command that the strip cannot show.
+  toolsResult: '#developer-tools-result',
   toolsTab: '#developer-tools-workspace [role="tab"][aria-selected="true"]',
   help: '#btn-welcome-toggle',
   deck: '#viewport',
@@ -224,7 +226,16 @@ export function createWavesPage(page) {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         // Reduced motion gives every change a 0.01 ms transition, and that can outlast the two frames.
         const transitions = document.getAnimations().filter((it) => it instanceof CSSTransition);
-        await Promise.all(transitions.map(({ finished }) => finished.catch(() => undefined)));
+        const unfinished = () =>
+          transitions
+            .filter(({ playState }) => playState === 'running')
+            .map((it) => `${it.transitionProperty} on ${it.effect.target.className}`);
+        await Promise.race([
+          Promise.all(transitions.map(({ finished }) => finished.catch(() => undefined))),
+          new Promise((resolve) => setTimeout(resolve, 3000))
+        ]);
+        const late = unfinished();
+        if (late.length) throw new Error(`transitions did not finish: ${late.join(', ')}`);
       },
       {
         recovery: CONTROLS.recovery,

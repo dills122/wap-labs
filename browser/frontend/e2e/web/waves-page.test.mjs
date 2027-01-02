@@ -101,6 +101,13 @@ test('forceFailure shows the failure bar without a request, and clearForcedFailu
   await expect(waves.control('recovery')).toBeHidden();
   await expect(waves.control('retry')).toBeHidden();
 });
+test('forceFailure fails, and names the transition, when a transition does not finish', async (t) => {
+  const { page, waves } = await openStory(t);
+  await page.addStyleTag({
+    content: '.handset-stage { transition: grid-template-rows 60s !important; }'
+  });
+  await assert.rejects(waves.forceFailure(), /did not finish: grid-template-rows/);
+});
 test('timeExampleLoad measures until the chosen deck has loaded', async (t) => {
   const { waves } = await openStory(t, '?host-delay=engineLoadDeckContextFrame:300');
   const elapsed = await waves.timeExampleLoad('yourFirstDeck');
