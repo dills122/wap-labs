@@ -15,6 +15,26 @@ import {
 import { createHostClientMock } from './navigation-state.test-helpers';
 import { WAVES_COPY } from './waves-copy';
 
+const STATE_EVENT = 'waves://developer-tools/state';
+// Stands in for the desktop app's event channel, under Tauri's own event module. Returns a way to send
+// the app an event, as the Tools window does.
+const stubDesktopEvents = (emit: (event: string) => Promise<void>) => {
+  const callbacks: ((event: unknown) => void)[] = [];
+  const listeners = new Map<string, number>();
+  vi.stubGlobal('__TAURI_EVENT_PLUGIN_INTERNALS__', { unregisterListener: () => undefined });
+  vi.stubGlobal('__TAURI_INTERNALS__', {
+    transformCallback: (callback: (event: unknown) => void) => callbacks.push(callback) - 1,
+    invoke: async (command: string, args: { event: string; handler: number }) => {
+      if (command === 'plugin:event|listen') listeners.set(args.event, args.handler);
+      if (command === 'plugin:event|emit_to') await emit(args.event);
+    }
+  });
+  return {
+    listening: (event: string) => listeners.has(event),
+    send: (event: string) => callbacks[listeners.get(event) ?? -1]?.({ event, payload: {} })
+  };
+};
+
 const deferred = () => {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
@@ -90,6 +110,7 @@ describe('messages from outside the controller', () => {
   afterEach(() => {
     disposeBrowserApplication(application);
     configureApplicationStateStore(store);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
@@ -132,5 +153,52 @@ describe('messages from outside the controller', () => {
     open.mockReturnValue({ focus: vi.fn() } as unknown as Window);
     button?.click();
     expect(presenter.getStrip().text).toBe('');
+  });
+
+  it.each([
+    ['at once', () => Promise.reject(new Error('window gone'))],
+    [
+      'after a moment',
+      () => new Promise<void>((_, reject) => setTimeout(reject, 1, new Error('window gone')))
+    ]
+  ])('tries each update of the Tools window once when it fails %s', async (_when, fail) => {
+    let updates = 0;
+    let working = false;
+    const desktop = stubDesktopEvents(async (event) => {
+      if (event !== STATE_EVENT) return;
+      updates += 1;
+      // Without this limit, a loop of failures that settle at once would never let the test end.
+      if (updates > 50) await new Promise(() => undefined);
+      if (!working) await fail();
+    });
+    const presenter = compose();
+    const announce = vi.spyOn(presenter, 'announce');
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+    const ready = 'waves://developer-tools/ready';
+    await vi.waitFor(() => expect(desktop.listening(ready)).toBe(true));
+
+    desktop.send(ready);
+    await settle();
+    expect(updates).toBe(1);
+    const failure = WAVES_COPY.status.developerToolsWindowFailed('Error: window gone');
+    const reports = () => announce.mock.calls.filter(([message]) => message === failure).length;
+    expect(reports()).toBe(1);
+    expect(presenter.getStrip()).toMatchObject({ text: failure, level: 'error' });
+
+    presenter.patchSessionState({ navigationStatus: 'loading' });
+    await settle();
+    expect(updates).toBe(2);
+    expect(reports()).toBe(1);
+
+    // Once an update gets through, a later failure is a new one.
+    working = true;
+    presenter.patchSessionState({ navigationStatus: 'loaded' });
+    await settle();
+    working = false;
+    presenter.announce('Handled key: down');
+    presenter.patchSessionState({ navigationStatus: 'loading' });
+    await settle();
+    expect(updates).toBe(4);
+    expect(reports()).toBe(2);
   });
 });

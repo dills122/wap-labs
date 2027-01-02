@@ -280,7 +280,19 @@ export class BrowserPresenter {
   }
 
   // Every message is announced. The strip shows it unless it holds a more important one.
-  setStatus(
+  setStatus(message: string, level?: StripLevel, source?: string): void {
+    this.postStatus(message, level, source);
+    this.scheduleDeveloperPanelFlush();
+  }
+
+  // The Tools window shows the status too. Sending it this message would fail again, and report again.
+  reportToolsWindowFailure(error: string): void {
+    const message = WAVES_COPY.status.developerToolsWindowFailed(error);
+    this.postStatus(message, 'error', 'tools-window');
+    this.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
+  }
+
+  private postStatus(
     message: string,
     level: StripLevel = inferStatusTone(message) === 'error' ? 'error' : 'routine',
     source?: string
@@ -302,7 +314,6 @@ export class BrowserPresenter {
     this.refs.statusEl.setStatus(message, tone);
     this.announceOnce(message);
     uiEvents.emit('status', { message, tone });
-    this.scheduleDeveloperPanelFlush();
   }
 
   // The last message posted, whether or not the strip shows it.

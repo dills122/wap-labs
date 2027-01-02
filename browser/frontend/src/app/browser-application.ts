@@ -124,11 +124,7 @@ export const composeBrowserApplication = (
       root: refs.developerToolsRootEl,
       getState: () => presenter.getDeveloperToolsState(),
       onOpen: () => presenter.clearStatus('tools-window'),
-      onError: (error) => {
-        const message = WAVES_COPY.status.developerToolsWindowFailed(error);
-        presenter.setStatus(message, 'error', 'tools-window');
-        presenter.showToast(message, 'error', WAVES_CONFIG.toastTtlMs, false);
-      },
+      onError: (error) => presenter.reportToolsWindowFailure(error),
       onInspectorAction: (action) => debugInspectorController.dispatch(action)
     });
     presenter.attachDeveloperToolsBridge(developerToolsBridge);

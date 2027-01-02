@@ -143,12 +143,31 @@ export const bindDeveloperToolsHost = ({
   const channel = openWebChannel(webWindowName);
   let inspectorState: EngineDebugInspectorViewModel | undefined;
 
+  // Reports a failure once, and not again until an update has got through: each change in the app sends
+  // another update, and a window that has gone would otherwise be reported for every key.
+  const sender = (event: string, describe: (error: unknown) => string) => {
+    let failing = false;
+    return async (payload: unknown): Promise<void> => {
+      try {
+        const { emitTo } = await import('@tauri-apps/api/event');
+        await emitTo(DEVTOOLS_WINDOW_LABEL, event, payload);
+        failing = false;
+      } catch (error) {
+        if (!failing) onError(describe(error));
+        failing = true;
+      }
+    };
+  };
+  const sendState = sender(DEVTOOLS_STATE_EVENT, String);
+  const sendInspectorState = sender(
+    DEVTOOLS_INSPECTOR_STATE_EVENT,
+    () => WAVES_COPY.status.developerToolsInspectorStateFailed
+  );
+
   const publish = (state: DeveloperToolsState): void => {
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void import('@tauri-apps/api/event')
-        .then(({ emitTo }) => emitTo(DEVTOOLS_WINDOW_LABEL, DEVTOOLS_STATE_EVENT, state))
-        .catch((error: unknown) => onError(String(error)));
+      void sendState(state);
       return;
     }
     channel?.postMessage({ type: 'state', state } satisfies ChannelMessage);
@@ -158,9 +177,7 @@ export const bindDeveloperToolsHost = ({
     inspectorState = state;
     if (!connected || disposed) return;
     if (isTauriRuntime()) {
-      void import('@tauri-apps/api/event')
-        .then(({ emitTo }) => emitTo(DEVTOOLS_WINDOW_LABEL, DEVTOOLS_INSPECTOR_STATE_EVENT, state))
-        .catch(() => onError(WAVES_COPY.status.developerToolsInspectorStateFailed));
+      void sendInspectorState(state);
       return;
     }
     channel?.postMessage({
