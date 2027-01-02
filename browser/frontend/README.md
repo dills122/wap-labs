@@ -90,7 +90,8 @@ Tools drawer:
 - opening Tools from Library or Preferences reveals the last selected tab
 - on narrow screens the drawer replaces the handset. Returning to the deck closes the
   drawer when it would cover the handset.
-- open the Events tab with `Command+Option+I` on macOS or `Ctrl+Shift+I` on Linux.
+- show or hide Tools with `Command+Option+I` on macOS or `Ctrl+Shift+I` on Linux. The selected
+  tab stays selected. Focus moves to the Tools button only if the control that had it is now hidden.
   Escape from a drawer tab closes the drawer and returns focus to Tools.
 
 Session stack helpers:

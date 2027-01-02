@@ -41,6 +41,7 @@ const CONTROLS = Object.freeze({
   tools: '#btn-inspector',
   toolsWindow: '#btn-open-devtools-window',
   toolsView: '#developer-tools-workspace',
+  toolsTab: '#developer-tools-workspace [role="tab"][aria-selected="true"]',
   help: '#btn-welcome-toggle',
   deck: '#viewport',
   deckCanvas: '.viewport-canvas',

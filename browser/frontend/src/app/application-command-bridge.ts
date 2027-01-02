@@ -14,6 +14,7 @@ import {
   type ApplicationCommandHandler,
   type ApplicationCommandSource
 } from './application-command-registry';
+import { isShown } from './host-view';
 
 export { APPLICATION_COMMAND_EVENT as NATIVE_APPLICATION_COMMAND_EVENT };
 
@@ -181,11 +182,22 @@ export class ApplicationCommandBridge {
       if (!control || control.disabled) {
         return { status: 'disabled', commandId };
       }
+      const focused = this.document.activeElement;
       this.pendingControlSource.set(control, source);
       try {
         control.click();
       } finally {
         this.pendingControlSource.delete(control);
+      }
+      // A scripted click does not move the focus. Showing or hiding the Tools panel can hide the
+      // element that has it; then it goes to the Tools button, as it does after Escape.
+      if (
+        commandId === 'app.tools' &&
+        focused &&
+        focused !== this.document.body &&
+        !isShown(focused)
+      ) {
+        control.focus();
       }
       return { status: 'executed', detail: { commandId, source } };
     }
@@ -229,6 +241,10 @@ export class ApplicationCommandBridge {
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    // Holding the keys down must not open and close the panel over and over.
+    if (event.repeat && projected.command.id === 'app.tools') {
+      return;
+    }
     this.request(projected.command.id, 'shortcut');
   };
 }

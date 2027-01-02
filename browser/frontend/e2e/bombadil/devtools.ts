@@ -57,6 +57,16 @@ export const shortcutTogglesTools = always(() => {
     return after.open !== open && !['library', 'preferences'].includes(shell.current.view ?? '');
   });
 });
+// The shortcut never drops the focus: it stays where it was, or moves to the Tools button.
+export const shortcutKeepsFocus = always(() => {
+  const { focus, hasFocus } = shell.current;
+  if (!hasFocus) return true;
+  return next(() => {
+    const after = shell.current;
+    if (after.key !== toolsKey) return true;
+    return after.hasFocus && [focus, ids.tools].includes(after.focus);
+  });
+});
 export const keyboardFocusFollowsTab = always(() => {
   const index = tabIds.indexOf(shell.current.focus ?? '');
   if (index < 0) return true;
@@ -93,6 +103,7 @@ export const explore = whenReady(
     [6, buttonClicks(...tabIds)],
     [8, tabKeys],
     [4, toolsShortcut],
+    [2, buttonClicks(ids.help)], // Opens the Welcome view, and closes it again.
     [2, buttonClicks(ids.up, ids.down, ids.ok, ids.snapshot, ids.render)]
   ])
 );

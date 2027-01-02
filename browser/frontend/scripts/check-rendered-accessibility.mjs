@@ -801,6 +801,29 @@ try {
       await shortcutPage.keyboard.press(shortcut);
       assert.equal(await tools.getAttribute('aria-expanded'), expanded);
     }
+    // The shortcut hides the control that had focus, so focus moves to Tools.
+    for (const [from, open, control, expanded] of [
+      ['Preferences', shortcutWaves.openPreferences, 'preferencesSave', 'true'],
+      ['a tab', () => shortcutWaves.openTools('events'), 'toolsTab', 'false']
+    ]) {
+      await open();
+      await shortcutWaves.control(control).focus();
+      await shortcutPage.keyboard.press(shortcut);
+      // The browser takes focus from a hidden control when it next draws the page.
+      await shortcutPage.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      assert.equal(await tools.getAttribute('aria-expanded'), expanded, from);
+      assert.ok(await tools.evaluate((el) => el === document.activeElement), from);
+    }
+    // Showing the panel does not start recording events.
+    await shortcutWaves.openTools('events');
+    assert.equal(
+      await shortcutPage.locator('[data-engine-debug-value="status"]').innerText(),
+      'Off'
+    );
+    assert.ok(await shortcutPage.locator('#btn-engine-debug-start').isEnabled());
+    assert.ok(await shortcutPage.locator('#btn-engine-debug-stop').isDisabled());
   } finally {
     await shortcutPage.close();
   }

@@ -66,6 +66,61 @@ describe('application command bridge', () => {
     }
   );
 
+  describe('the focus after the Tools command', () => {
+    // jsdom has no layout, so each case says what the browser would report for the focused element.
+    it.each([
+      ['stays on a visible element', true, false, 'devtools-tab-inspector'],
+      ['stays where the browser cannot tell', undefined, false, 'devtools-tab-inspector'],
+      ['moves from a hidden element to Tools', false, false, 'btn-inspector'],
+      ['moves from a removed element to Tools', undefined, true, 'btn-inspector']
+    ])('%s', (_name, visible, removed, expected) => {
+      mountCommandControls();
+      const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
+      if (visible !== undefined) Object.assign(tab, { checkVisibility: () => visible });
+      tab.focus();
+      document.querySelector('#btn-inspector')?.addEventListener('click', () => {
+        if (removed) tab.remove();
+      });
+      new ApplicationCommandBridge({ platform: 'linux' }).request('app.tools', 'native-menu');
+      expect(document.activeElement?.id).toBe(expected);
+    });
+
+    it('is not taken when nothing had it', () => {
+      mountCommandControls();
+      new ApplicationCommandBridge({ platform: 'linux' }).request('app.tools', 'native-menu');
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  it.each([
+    ['app.tools', '#btn-inspector', { key: 'i', ctrlKey: true, shiftKey: true }, 1],
+    ['app.reload', '#btn-reload', { key: 'r', ctrlKey: true }, 3]
+  ] as const)(
+    'consumes every keydown of a held %s shortcut',
+    async (_commandId, selector, shortcut, runs) => {
+      mountCommandControls();
+      const action = vi.fn();
+      document.querySelector(selector)?.addEventListener('click', action);
+      const bridge = new ApplicationCommandBridge({ platform: 'linux' });
+      await bridge.bind();
+      const downstream = vi.fn();
+      window.addEventListener('keydown', downstream);
+
+      try {
+        for (const repeat of [false, true, true]) {
+          const event = new KeyboardEvent('keydown', { ...shortcut, repeat, cancelable: true });
+          window.dispatchEvent(event);
+          expect(event.defaultPrevented).toBe(true);
+        }
+        expect(action).toHaveBeenCalledTimes(runs);
+        expect(downstream).not.toHaveBeenCalled();
+      } finally {
+        bridge.dispose();
+        window.removeEventListener('keydown', downstream);
+      }
+    }
+  );
+
   it('focuses the usable location control for shortcut and native requests', async () => {
     mountCommandControls();
     const bridge = new ApplicationCommandBridge({ platform: 'linux' });

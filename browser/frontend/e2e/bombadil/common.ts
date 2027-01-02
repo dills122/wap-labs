@@ -110,6 +110,8 @@ export const shell = extract(({ document, window, lastAction }) => {
       matchesMode('local', ids.routeBundled, ids.example, ids.loadExample) &&
       matchesMode('network', ids.routeNetwork, ids.address, ids.go),
     focus: document.activeElement?.id ?? null,
+    // An element without an id, and the body, both have an empty focus id.
+    hasFocus: !!document.activeElement && document.activeElement !== document.body,
     example: evidence?.activeExampleKey ?? null,
     card: evidence?.snapshot?.activeCardId ?? null,
     index: evidence?.snapshot?.focusedLinkIndex ?? null,

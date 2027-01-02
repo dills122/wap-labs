@@ -47,6 +47,11 @@ export const inspectorVisible = (doc: Document): boolean => {
   );
 };
 
+// False for an element that was removed, that is in a closed or hidden container, or that CSS hides.
+// An engine without checkVisibility cannot tell, so there an element in the document counts as shown.
+export const isShown = (el: Element): boolean =>
+  el.isConnected && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
+
 const viewLabel = (view: HostView, deckTitle: string): string => {
   switch (view) {
     case 'welcome':
@@ -76,7 +81,8 @@ export const requestViewport = (doc: Document): void => {
   doc.dispatchEvent(new CustomEvent(SHOW_VIEWPORT_EVENT));
   // In a narrow window the drawer replaces the handset instead of sitting beside it.
   const drawer = doc.querySelector<HTMLDetailsElement>('#utility-rail-panel');
-  if (drawer?.open && doc.querySelector('.handset-stage')?.checkVisibility?.() === false) {
+  const handset = doc.querySelector('.handset-stage');
+  if (drawer?.open && handset && !isShown(handset)) {
     drawer.open = false;
   }
 };
