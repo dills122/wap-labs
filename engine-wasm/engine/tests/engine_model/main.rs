@@ -37,7 +37,10 @@ fn imitated_behaviour_is_unchanged() {
         .filter_map(|imitated| {
             let error = run(&imitated.scenario, &mut Seen::new()).err()?;
             let (ticket, then) = (imitated.ticket, imitated.then);
-            Some(format!("{ticket} may be done. If so: {then}\n{error}"))
+            Some(format!(
+                "{ticket} may be done. If other tests fail too, look at those first. \
+                 If it is done: {then}\n{error}"
+            ))
         })
         .collect();
     assert!(changed.is_empty(), "{}", changed.join("\n\n"));
