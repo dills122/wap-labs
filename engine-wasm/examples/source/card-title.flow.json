@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "example": "cardTitle",
+  "flows": [
+    {
+      "id": "host-card-title",
+      "title": "Engine frame reports the evaluated card title through refresh, navigation, and Back",
+      "target": "host-sample",
+      "workItems": ["C5-07"],
+      "specItems": ["WML-C-25", "WML-CL-CARD-TITLE-PRESENTATION"],
+      "initial": {
+        "state": {
+          "activeCardId": "inbox",
+          "focusedLinkIndex": 0
+        },
+        "frame": {
+          "contractVersion": 3,
+          "profileId": "class-c-reference",
+          "cardId": "inbox",
+          "cardTitle": "Inbox ()",
+          "affordances": [
+            {
+              "actionId": "focus:0",
+              "label": "Untitled card",
+              "source": "focused-link",
+              "control": "primary",
+              "enabled": true
+            },
+            {
+              "actionId": "do:sign-in",
+              "label": "Sign in",
+              "source": "card-do",
+              "control": "task",
+              "enabled": true
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "type": "activate-action",
+            "actionId": "do:sign-in"
+          },
+          "expect": {
+            "state": {
+              "activeCardId": "inbox"
+            },
+            "traceKinds": ["ACTION_REFRESH"],
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "inbox",
+              "cardTitle": "Inbox (Ada)",
+              "affordances": [
+                {
+                  "actionId": "focus:0",
+                  "label": "Untitled card",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                },
+                {
+                  "actionId": "do:sign-in",
+                  "label": "Sign in",
+                  "source": "card-do",
+                  "control": "task",
+                  "enabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "key",
+            "key": "enter"
+          },
+          "expect": {
+            "state": {
+              "activeCardId": "untitled"
+            },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "untitled",
+              "cardTitle": null,
+              "affordances": [
+                {
+                  "actionId": "history:back",
+                  "label": "Back",
+                  "source": "history",
+                  "control": "back",
+                  "enabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "action": {
+            "type": "back"
+          },
+          "expect": {
+            "state": {
+              "activeCardId": "inbox"
+            },
+            "frame": {
+              "contractVersion": 3,
+              "profileId": "class-c-reference",
+              "cardId": "inbox",
+              "cardTitle": "Inbox (Ada)",
+              "affordances": [
+                {
+                  "actionId": "focus:0",
+                  "label": "Untitled card",
+                  "source": "focused-link",
+                  "control": "primary",
+                  "enabled": true
+                },
+                {
+                  "actionId": "do:sign-in",
+                  "label": "Sign in",
+                  "source": "card-do",
+                  "control": "task",
+                  "enabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

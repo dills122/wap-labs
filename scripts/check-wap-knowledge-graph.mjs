@@ -251,12 +251,12 @@ if (
       'gap-work-item-mapped': 14,
       'optional-not-assessed': 28
     }) ||
-  graph.summary.directClauseCountsByWorkItem['WML-201'] !== 179 ||
+  graph.summary.directClauseCountsByWorkItem['WML-201'] !== 180 ||
   JSON.stringify(graph.summary.directClauseFamiliesByWorkItem['WML-201']) !==
     JSON.stringify(['wae', 'wml']) ||
   graph.summary.unmappedNormativeFamiliesByWorkItem['WML-201'] ||
   !wml201Pack.includes('- Direct SCR rows: 76') ||
-  !wml201Pack.includes('- Direct normative clauses: 179') ||
+  !wml201Pack.includes('- Direct normative clauses: 180') ||
   !wml201Pack.includes('34 `direct-test-linked`') ||
   !wml201Pack.includes('14 `gap-work-item-mapped`') ||
   !wml201Pack.includes('28 `optional-not-assessed`') ||
@@ -264,7 +264,7 @@ if (
   !wml201Pack.includes('**WML-C-76**')
 ) {
   failures.push(
-    'WML-201 must expose the exact 76-row SCR matrix, all 179 direct WAE/WML clauses, and conservative direct-evidence states without a declared-family gap'
+    'WML-201 must expose the exact 76-row SCR matrix, all 180 direct WAE/WML clauses, and conservative direct-evidence states without a declared-family gap'
   );
 }
 try {
@@ -291,8 +291,8 @@ if (
   !wml301Pack.includes('- Selected work items: 1') ||
   !wml301Pack.includes('- Selected SCR parents: 7') ||
   !wml301Pack.includes('- Direct normative clauses: 13') ||
-  !wml301Pack.includes('- Aggregate regression/delegate context clauses: 7') ||
-  !wml301Pack.includes('- Aggregate regression/delegate context: 7 (4 additional parents:') ||
+  !wml301Pack.includes('- Aggregate regression/delegate context clauses: 8') ||
+  !wml301Pack.includes('- Aggregate regression/delegate context: 8 (4 additional parents:') ||
   !wml301Pack.includes('## Aggregate regression and delegate context') ||
   !wml301Pack.includes('**WML-CL-CARD-TABLE-BOUNDARIES**') ||
   !wml301Pack.includes('`WML-FX-CARD-TABLE-BOUNDARIES` (`rendering`, `implemented`)') ||
@@ -315,7 +315,7 @@ if (
   wml3Graph.summary.unmappedNormativeFamiliesByWorkItem['WML-301']
 ) {
   failures.push(
-    'WML-301 context rendering must separate its 13 direct fixture-backed WML clauses from seven inherited regression/delegate clauses without inflating WAE completion'
+    'WML-301 context rendering must separate its 13 direct fixture-backed WML clauses from eight inherited regression/delegate clauses without inflating WAE completion'
   );
 }
 const wml302Pack = renderContextPack(wml3Graph, 'WML-302');

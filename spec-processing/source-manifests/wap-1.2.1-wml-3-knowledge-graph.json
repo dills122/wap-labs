@@ -13,7 +13,7 @@
     "generator": "spec-processing/scripts/generate-wap-knowledge-graph.mjs",
     "inputs": {
       "docs/waves/wap-1.2.1-compliance-program.json": {
-        "sha256": "8d5807d090a6b69a026dfb9dc570c4557fcdd75e3e3c55cecacab6163e66778b"
+        "sha256": "aa61db748f43a175487e73b84681676603781f9db699f303d9829e86b29367cf"
       },
       "spec-processing/source-manifests/wap-1.2.1-class-conformance.json": {
         "sha256": "b76605b2144b32965a857b848b2e9e522baada6fae9fe51012b9eaa664e85d86"
@@ -25,10 +25,10 @@
         "sha256": "654284270a068b427ab05166247cb8e0644a99cf6af511f9b9c477d18ea36faa"
       },
       "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json": {
-        "sha256": "5d39374d7aa5cf52c9cf337b1052d2c148428b8e98d4137740dbf6311c454e90"
+        "sha256": "3c8ede41fe182643db6259b2e8f517817857ddad094c17dcb15bcbc4ef9e6bf0"
       },
       "spec-processing/source-manifests/wap-1.2.1-successor-delta.json": {
-        "sha256": "e48119ef604194dec808b6c7193c392b6d31a3e80760f07be93e7e083eb7c209"
+        "sha256": "f928d30ad77956a2e26c383e7d46093eb4b313e978709889bc5ff045f2422273"
       },
       "spec-processing/source-manifests/wap-1.2.1-wml-scr.json": {
         "sha256": "fdcbf7fb38fee54b656a6059fd65346e861252add4fc0277ea0b847f3a8cb1c1"
@@ -37,11 +37,11 @@
     "policy": "Canonical manifests remain authoritative; this graph and its Obsidian/context projections are generated views."
   },
   "summary": {
-    "nodeCount": 412,
-    "edgeCount": 1093,
+    "nodeCount": 414,
+    "edgeCount": 1098,
     "nodesByType": {
-      "clause": 154,
-      "fixture": 154,
+      "clause": 155,
+      "fixture": 155,
       "legacy-ticket": 16,
       "owner-layer": 4,
       "profile": 1,
@@ -57,21 +57,21 @@
       "applied-before": 8,
       "belongs-to": 36,
       "contains": 9,
-      "context-for": 7,
+      "context-for": 8,
       "covers-family": 12,
       "depends-on": 5,
       "effective-document": 11,
-      "maps-to": 248,
+      "maps-to": 249,
       "owned-by": 27,
       "planned-by": 168,
-      "refines": 212,
+      "refines": 213,
       "relates-to": 18,
       "requires-family": 3,
       "selected-from": 1,
-      "sourced-from": 164,
+      "sourced-from": 165,
       "targets-profile": 1,
       "uses-context": 1,
-      "verified-by": 154
+      "verified-by": 155
     },
     "directClauseCountsByWorkItem": {
       "WML-301": 13,
@@ -115,7 +115,7 @@
       ]
     },
     "aggregateContextClauseCountsByWorkItem": {
-      "WML-301": 7,
+      "WML-301": 8,
       "WML-302": 0,
       "WML-303": 0,
       "WML-304": 0,
@@ -1326,6 +1326,52 @@
         ],
         "ownerLayers": [
           "browser",
+          "engine-wasm"
+        ],
+        "requirementIds": [
+          "RQ-RMK-001"
+        ],
+        "implementationStatus": "implemented",
+        "evidenceGate": "A source-derived direct fixture and reviewed code/test evidence are required before this clause may be marked implemented.",
+        "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      }
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "key": "WML-CL-CARD-TITLE-PRESENTATION",
+      "type": "clause",
+      "title": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+      "properties": {
+        "family": "wml",
+        "parentRows": [
+          "WML-C-25"
+        ],
+        "sourceAnchor": {
+          "documentId": "WAP-191_104-WML",
+          "section": "11.5.2",
+          "heading": "11.5.2 The Card Element",
+          "normalizedTextSha256": "f36c9181109d42ff77b92fd520fb3bcffc5b909d10f9eb4e1fd9cf43e7ffeca5"
+        },
+        "normativeForce": "explicit-may",
+        "obligationLevel": "permitted",
+        "obligationSynopsis": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+        "workItems": [
+          "C5-03",
+          "R0-01",
+          "R0-04",
+          "WML-201",
+          "WML-301"
+        ],
+        "directWorkItems": [
+          "C5-03",
+          "R0-01",
+          "R0-04",
+          "WML-201"
+        ],
+        "aggregateContextWorkItems": [
+          "WML-301"
+        ],
+        "ownerLayers": [
           "engine-wasm"
         ],
         "requirementIds": [
@@ -6561,6 +6607,18 @@
       }
     },
     {
+      "id": "fixture:WML-FX-CARD-TITLE-PRESENTATION",
+      "key": "WML-FX-CARD-TITLE-PRESENTATION",
+      "type": "fixture",
+      "title": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+      "properties": {
+        "kind": "rendering",
+        "status": "implemented",
+        "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+        "source": "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      }
+    },
+    {
       "id": "fixture:WML-FX-CONTEXT-SINGLE-SCOPE",
       "key": "WML-FX-CONTEXT-SINGLE-SCOPE",
       "type": "fixture",
@@ -10213,10 +10271,10 @@
           "wae"
         ],
         "notes": [
-          "The source-audited WML-301 graph boundary now distinguishes 13 direct fixture-backed WML clauses from seven aggregate regression/delegate clauses. The direct set closes history stack order, duplicate access, request-identity fields without card content, browser-context scope/state, independent-navigation context replacement, card-fragment selection/fallback, destination history push/process ordering, and source-required card/table boundaries.",
+          "The source-audited WML-301 graph boundary now distinguishes 13 direct fixture-backed WML clauses from eight aggregate regression/delegate clauses. The direct set closes history stack order, duplicate access, request-identity fields without card content, browser-context scope/state, independent-navigation context replacement, card-fragment selection/fallback, destination history push/process ordering, and source-required card/table boundaries.",
           "WML-301 consumes WML-302 variable resolution, WML-303 action/BACK ordering, and WML-305 timer ordering as regression evidence without taking over those completed slices. WML-202 newcontext, WML-204 control/vdata commit, and WML-205 atomic failure behavior remain preserved.",
           "WML-304 exclusively owns GET/POST request construction and postfield serialization. Replayable POST history remains an explicit WML-CL-HISTORY-POST-REPLAY baton for Request A2 after A1. WML-301 limits HISTORY-ENTRY-FIELDS evidence to the request identity already handed across the engine/browser boundary. The user agent elects the permitted old-context termination behavior for independent navigation and exposes that choice through a monotonic context epoch.",
-          "CARD-TABLE-BOUNDARIES is directly implemented with parser, native, WASM, invalid-structure, cross-card navigation, and executable-story evidence. The four previously implemented card clauses and three broad WAE delegation clauses remain separately labeled aggregate context; the WAE delegates stay not-assessed under WAE-601, so the aggregate WML-301 work item remains in progress without reopening its completed direct history or card/table evidence."
+          "CARD-TABLE-BOUNDARIES is directly implemented with parser, native, WASM, invalid-structure, cross-card navigation, and executable-story evidence. The four previously implemented card clauses, the advisory card-title clause added under C5-07, and three broad WAE delegation clauses remain separately labeled aggregate context; the WAE delegates stay not-assessed under WAE-601, so the aggregate WML-301 work item remains in progress without reopening its completed direct history or card/table evidence."
         ],
         "specReferences": [
           "WAP-191_104-WML sections 9.2, 10.1, 10.4, 11.5.2, 12.5, and 12.5.1"
@@ -12151,6 +12209,51 @@
       "from": "clause:WML-CL-CARD-TABLE-BOUNDARIES",
       "relation": "verified-by",
       "to": "fixture:WML-FX-CARD-TABLE-BOUNDARIES",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|context-for|work-item:WML-301",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "context-for",
+      "to": "work-item:WML-301",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|maps-to|requirement:RQ-RMK-001",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "maps-to",
+      "to": "requirement:RQ-RMK-001",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|refines|scr-row:WML-C-25",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "refines",
+      "to": "scr-row:WML-C-25",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|sourced-from|source-document:WAP-191_104-WML",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "sourced-from",
+      "to": "source-document:WAP-191_104-WML",
+      "sourceRefs": [
+        "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
+      ]
+    },
+    {
+      "id": "clause:WML-CL-CARD-TITLE-PRESENTATION|verified-by|fixture:WML-FX-CARD-TITLE-PRESENTATION",
+      "from": "clause:WML-CL-CARD-TITLE-PRESENTATION",
+      "relation": "verified-by",
+      "to": "fixture:WML-FX-CARD-TITLE-PRESENTATION",
       "sourceRefs": [
         "spec-processing/source-manifests/wap-1.2.1-selected-normative-clauses.json"
       ]

@@ -258,6 +258,7 @@ mod tests {
                 Card {
                     id: "dup".to_string(),
                     language: None,
+                    title: None,
                     new_context: false,
                     ordered: true,
                     nodes: vec![],
@@ -267,6 +268,7 @@ mod tests {
                 Card {
                     id: "dup".to_string(),
                     language: None,
+                    title: None,
                     new_context: false,
                     ordered: true,
                     nodes: vec![],
@@ -289,6 +291,7 @@ mod tests {
             vec![Card {
                 id: "home".to_string(),
                 language: None,
+                title: None,
                 new_context: false,
                 ordered: true,
                 nodes: vec![],

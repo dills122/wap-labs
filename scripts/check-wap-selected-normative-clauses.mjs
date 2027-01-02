@@ -59,7 +59,7 @@ const familyDefinitions = new Map([
       ledgerFile: 'wap-1.2.1-wml-scr.json',
       selectedDisposition: 'required-by-class-c-client-mcf',
       expectedParents: 39,
-      expectedClauses: 176
+      expectedClauses: 177
     }
   ],
   [
@@ -202,6 +202,7 @@ const aggregateContextClauseIdsByWorkItem = new Map([
       'WML-CL-CARD-CONTENT-ORDER',
       'WML-CL-CARD-CONTEXT-ATTRIBUTE',
       'WML-CL-CARD-STRUCTURE',
+      'WML-CL-CARD-TITLE-PRESENTATION',
       'WAE-CL-WML-LANGUAGE-DELEGATE',
       'WAE-CL-WML-USER-AGENT-COMPOSITION',
       'WAE-CL-WMLSCRIPT-LANGUAGE-DELEGATE'
@@ -740,6 +741,7 @@ const implementedWmlClauseIds = new Set([
   'WML-CL-PARAGRAPH-MODE-INHERITANCE',
   'WML-CL-PARAGRAPH-EMPTY-IGNORED',
   'WML-CL-PARAGRAPH-SOFT-HYPHEN',
+  'WML-CL-CARD-TITLE-PRESENTATION',
   'WML-CL-UNKNOWN-MARKUP-IGNORED',
   'WML-CL-UNKNOWN-CONTENT-PRESERVED',
   'WML-CL-GO-INTERNAL-POSTFIELD-SUPPRESSION',
@@ -1421,7 +1423,7 @@ const expectedSummary = {
 };
 if (
   selectedParentCount !== 198 ||
-  clauseCount !== 763 ||
+  clauseCount !== 764 ||
   JSON.stringify(ledger.summary) !== JSON.stringify(expectedSummary)
 ) {
   failures.push(`summary drift: ${selectedParentCount} parents / ${clauseCount} clauses`);

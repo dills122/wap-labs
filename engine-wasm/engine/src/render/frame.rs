@@ -320,6 +320,8 @@ pub struct EngineCardDisplayMetadata {
     pub id: String,
     #[cfg_attr(feature = "contract-codegen", ts(optional))]
     pub language: Option<String>,
+    #[cfg_attr(feature = "contract-codegen", ts(optional))]
+    pub title: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

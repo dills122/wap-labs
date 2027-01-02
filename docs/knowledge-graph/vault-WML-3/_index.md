@@ -14,11 +14,11 @@ Target: [[sprints/WML-3|WML-3]]
 
 ## Graph summary
 
-- Nodes: 412
-- Edges: 1093
+- Nodes: 414
+- Edges: 1098
 
-- `clause`: 154
-- `fixture`: 154
+- `clause`: 155
+- `fixture`: 155
 - `legacy-ticket`: 16
 - `owner-layer`: 4
 - `profile`: 1

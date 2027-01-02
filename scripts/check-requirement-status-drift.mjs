@@ -25,7 +25,7 @@ const familyDefinitions = [
     selectedDisposition: 'required-by-class-c-client-mcf',
     expectedRows: 76,
     expectedSelected: 39,
-    expectedClauses: 176,
+    expectedClauses: 177,
     expectedStatus: { implemented: 25, partial: 8, missing: 6 },
     activeDoc: 'docs/waves/WAP_1_2_1_WML_SCR_LEDGER.md'
   },
@@ -322,7 +322,7 @@ if (
   selectedClauses.scope?.remainingSelectedParentCount !== 0 ||
   aggregateRows !== 712 ||
   aggregateSelected !== 198 ||
-  aggregateClauses !== 763 ||
+  aggregateClauses !== 764 ||
   JSON.stringify(aggregateStatus) !==
   JSON.stringify({ implemented: 49, partial: 71, missing: 78 })
 ) {
@@ -346,7 +346,7 @@ const requiredDocumentFragments = new Map([
   [
     'docs/waves/SOURCE_MATERIAL_MASTER_AUDIT.md',
     [
-      'all 198 selected rows now expand into 763',
+      'all 198 selected rows now expand into 764',
       `${selectedClauses.summary.assessedClauseCount} WML, WAE, WBXML, WDP, WCMP, WSP, and WMLScript clauses are directly fixture-backed`
     ]
   ],
@@ -354,7 +354,7 @@ const requiredDocumentFragments = new Map([
     'docs/waves/WAP_1_2_1_NORMATIVE_CLAUSE_LEDGER.md',
     [
       'covers all 198 selected Class C parent rows',
-      'The 763 clauses are classified as 722 required'
+      'The 764 clauses are classified as 722 required'
     ]
   ],
   [
@@ -448,7 +448,7 @@ if (failures.length > 0) {
 
 console.log('==> WAP 1.2.1 requirement/status drift');
 console.log(
-  'PASS 712 source rows / 198 selected rows / 763 clauses remain synchronized'
+  'PASS 712 source rows / 198 selected rows / 764 clauses remain synchronized'
 );
 console.log(
   `PASS ${seenRequirementIds.size} requirement IDs, active additive work, evidence states, and strict guards`
