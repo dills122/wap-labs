@@ -286,7 +286,7 @@ impl WmlEngine {
             "enter" => {
                 if target_total == 0 {
                     if let Some(action) = accept_action {
-                        self.execute_key_accept(&action)?;
+                        self.execute_accept(&action, None)?;
                     }
                     return Ok(());
                 }
@@ -294,23 +294,12 @@ impl WmlEngine {
                     .nth(self.focused_link_idx)
                     .ok_or_else(|| "Focused target index out of range".to_string())?;
                 match target {
-                    FocusTarget::Input { control_id, name } => {
+                    FocusTarget::Input { name, .. } => {
                         let name = name.to_owned();
-                        // Leave valid untouched controls and their variables alone. An invalid
-                        // initial value needs the same editable rejection as an invalid draft.
-                        let needs_correction = accept_action.is_some()
-                            && self.active_input_edit.is_none()
-                            && node_lookup::find_input(self.active_card_internal()?, control_id)
-                                .is_some_and(|input| {
-                                    !input_value_is_valid(input.mask, input.empty_ok, input.value)
-                                });
                         self.active_select_edit = None;
                         self.push_trace("ACTION_INPUT", name);
-                        if needs_correction {
-                            self.begin_focused_input_edit_internal()?;
-                        }
                         if let Some(action) = accept_action {
-                            self.execute_key_accept(&action)?;
+                            self.execute_accept(&action, None)?;
                         } else if self.active_input_edit.is_some() {
                             self.commit_focused_input_edit_internal()?;
                         } else {
@@ -355,6 +344,24 @@ impl WmlEngine {
             _ => {}
         }
 
+        Ok(())
+    }
+
+    /// Open the focused field when its current value is not allowed, so that an
+    /// accept task rejects it exactly as it rejects an invalid draft. Valid
+    /// untouched controls and their variables are left alone.
+    fn open_invalid_focused_input(&mut self) -> Result<(), String> {
+        if self.active_input_edit.is_some() {
+            return Ok(());
+        }
+        let Some((control_id, _)) = self.focused_input_internal()? else {
+            return Ok(());
+        };
+        let needs_correction = node_lookup::find_input(self.active_card_internal()?, &control_id)
+            .is_some_and(|input| !input_value_is_valid(input.mask, input.empty_ok, input.value));
+        if needs_correction {
+            self.begin_focused_input_edit_internal()?;
+        }
         Ok(())
     }
 
