@@ -430,7 +430,7 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 ### C5-08 Accept softkey input check
 
 1. `Requirement IDs`: `WML-R-011`, `WML-R-019`
-2. `Status`: `in-progress`
+2. `Status`: `done`
 3. `Depends On`: `A5-04`, `B5-01`
 4. `Files`:
 - `engine-wasm/engine/src/engine_runtime_internal.rs`
@@ -446,17 +446,18 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - `engine-wasm/examples/source/forms-username-validation.flow.json`
 5. `Build`:
 - Run the focused-input check that OK runs when a frame action activates a `do` of type `accept`.
-- Decide by the `do` type, not its name. Other types keep running on an unfinished form.
+- Decide by the `do` type, not its name. Other types do not check an untouched input.
 6. `Tests`:
 - Native/WASM comparison of OK and the softkey for untouched, cleared, masked, optional, and valid inputs.
 - Native host comparison of both controls in the next frame, and an executable refusal story.
 7. `Accept`:
 - On native and WASM, an accept softkey refuses every focused input value that OK refuses, with the same error, failure code, and frame, and no navigation intent.
-- Values that OK accepts still submit, and a `help` action still opens from an invalid form.
+- Values that OK accepts still submit, and a `help` action still opens its card while a required input is untouched.
 8. `Notes`:
 - `A5-04` covers Enter only. Its rules and those of `B5-01` are reused unchanged, and both tickets stay as they are.
 - Spec anchor refs: WAP-191 sections `9.7`, `10.3.4`, and `11.6.3`.
 - Plan: `docs/waves/BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md`.
+- Unchanged: every task still commits an open draft first, so once an invalid draft is open, an action of another type fails with `WML_TASK_FAILED`.
 - Follow-ups that need their own tickets: a failure code for an empty refusal, so that the native host keeps the field open (engine lane item 5 in `docs/waves/BENCH_DELIVERY_PLAN.md`); and a check of required inputs on the card that are not focused, which neither OK nor the softkey makes.
 
 ## Suggested First Sprint (7 tickets)
