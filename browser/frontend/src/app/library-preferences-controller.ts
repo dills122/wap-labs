@@ -290,7 +290,7 @@ export class LibraryPreferencesController {
     }
   }
 
-  // Opening the viewport (or Developer Tools) from Library/Preferences
+  // Opening the viewport (or Tools) from Library/Preferences
   // leaves those surfaces; focus stays with the control that was used.
   private readonly showViewport = (): void => this.closeSurfaces(false);
 

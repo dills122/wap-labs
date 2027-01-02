@@ -45,6 +45,7 @@ const CONTROLS = Object.freeze({
   toolsResult: '#developer-tools-result',
   toolsTab: '#developer-tools-workspace [role="tab"][aria-selected="true"]',
   help: '#btn-welcome-toggle',
+  startTour: '#btn-start-tour',
   deck: '#viewport',
   deckCanvas: '.viewport-canvas',
   deckInput: '#viewport-text-input',
@@ -78,6 +79,10 @@ const CONTROLS = Object.freeze({
   scale: '#handset-scale-select',
   columns: '#viewport-cols'
 });
+
+// The tabs of the Tools panel by the names on screen, in the docked panel or in the Tools window's page.
+const toolTabId = (name) => (name === 'events' ? 'inspector' : name);
+export const toolTab = (surface, name) => surface.locator(`#devtools-tab-${toolTabId(name)}`);
 
 const ROUTES = Object.freeze({ bundled: 'routeBundled', network: 'routeNetwork' });
 
@@ -125,8 +130,9 @@ export function createWavesPage(page) {
   // Choosing another example loads it. Pressing Load as well would start a second load, which
   // lands in the middle of the test's next step.
   //
-  // A failed load keeps the last deck and its "loaded" session status, so only the status message
-  // reports it. That message is never left over: a load that succeeds writes its own.
+  // A failed load keeps the last deck and its "loaded" session status. The status message reports it, and is
+  // never left over: a load that succeeds writes its own. The deck's address shows that the example is the
+  // one on the display, also when nothing reported a failure.
   const openExample = async (key) => {
     await switchRoute('bundled');
     if ((await control('example').inputValue()) === key) await control('loadExample').click();
@@ -207,9 +213,8 @@ export function createWavesPage(page) {
   const openTools = async (tab) => {
     if (!(await toolsAreOpen())) await openView('tools', 'toolsView');
     if (tab === undefined) return;
-    const id = tab === 'events' ? 'inspector' : tab;
-    await page.locator(`#devtools-tab-${id}`).click();
-    await page.locator(`#devtools-panel-${id}`).waitFor();
+    await toolTab(page, tab).click();
+    await page.locator(`#devtools-panel-${toolTabId(tab)}`).waitFor();
   };
   const closeTools = async () => {
     if (await toolsAreOpen()) await closeView('tools', 'toolsView');

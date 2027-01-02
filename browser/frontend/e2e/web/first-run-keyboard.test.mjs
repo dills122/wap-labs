@@ -54,12 +54,12 @@ test('trying local examples from Network moves focus to the example picker', asy
 });
 
 test('Take the Tour leaves focus on the handset viewport', async () => {
-  await page.locator('#btn-start-tour').focus();
+  await waves.control('startTour').focus();
   await page.keyboard.press('Enter');
   await expect(waves.control('deck')).toBeFocused();
 });
 
-test('Escape closes the Developer Tools drawer', async () => {
+test('Escape closes the Tools panel', async () => {
   const toggle = waves.control('tools');
   await toggle.focus();
   await page.keyboard.press('Enter');

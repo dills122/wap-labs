@@ -101,7 +101,7 @@ describe('buttons in forced colours', () => {
       ],
       ['Network selected', (waves) => waves.switchRoute('network'), ['routeNetwork']],
       ['Library open', (waves) => waves.openLibrary(), ['routeBundled', 'library']],
-      ['Developer Tools open', (waves) => waves.openTools(), ['routeBundled', 'tools']]
+      ['Tools open', (waves) => waves.openTools(), ['routeBundled', 'tools']]
     ]) {
       it(`keeps every toolbar label legible and every edge visible: ${palette} palette, ${state}`, async (t) => {
         const { page, waves } = await openForced(t, palette);
@@ -195,7 +195,10 @@ describe('buttons in forced colours', () => {
 
     it(`keeps filled buttons outside the toolbar legible: ${palette} palette`, async (t) => {
       const { page, waves } = await openForced(t, palette);
-      const filled = page.locator(':is(.btn.primary, #btn-start-tour):visible:not(.nav-toolbar *)');
+      const filled = page
+        .locator('.btn.primary')
+        .or(waves.control('startTour'))
+        .and(page.locator(':visible:not(.nav-toolbar *)'));
       for (const [show, hide] of [
         [() => waves.control('help').click(), () => waves.control('help').click()],
         [waves.openLibrary, waves.closeLibrary],

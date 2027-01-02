@@ -12,6 +12,8 @@ describe('ui-helpers', () => {
     expect(inferStatusTone(WAVES_COPY.status.networkModeEnabled(''))).toBe('idle');
     expect(inferStatusTone(WAVES_COPY.status.ready)).toBe('ok');
     expect(inferStatusTone(WAVES_COPY.status.fetchedAndLoadedDeck('http://x'))).toBe('ok');
+    expect(inferStatusTone(WAVES_COPY.status.loadedLocalDeck('x'))).toBe('ok');
+    expect(inferStatusTone(WAVES_COPY.status.rawWmlLoaded)).toBe('ok');
     expect(inferStatusTone(WAVES_COPY.status.readyNetwork('http://x'))).toBe('ok');
     expect(inferStatusTone(WAVES_COPY.status.renderedCurrentCard)).toBe('idle');
     // Its words no longer say that it is an error. Whoever posts it says that it is a notice.

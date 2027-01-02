@@ -1,10 +1,11 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { chooseBrowser } from './bombadil-browser.mjs';
 import { createReach } from './bombadil-reach.mjs';
 import { sandboxArgs } from './bombadil-sandbox.mjs';
 import { startWavesPreview } from './waves-preview.mjs';
@@ -76,6 +77,9 @@ if (values.reproduce && values['time-limit']) {
 const root = path.resolve(import.meta.dirname, '..');
 const results = path.join(root, 'test-results/bombadil');
 await mkdir(results, { recursive: true });
+const browser = chooseBrowser(process.env, chromium.executablePath());
+const version = browser.path && execFileSync(browser.path, ['--version'], { encoding: 'utf8' });
+console.log('Browser:', [version?.trim(), browser.path].filter(Boolean).join(', '), `(${browser.why})`);
 const preview = await startWavesPreview();
 try {
   const mode = values.reproduce
@@ -99,7 +103,7 @@ try {
       ],
       {
         stdio: 'inherit',
-        env: { ...process.env, CHROME: process.env.CHROME || chromium.executablePath() }
+        env: { ...process.env, ...(browser.path ? { CHROME: browser.path } : {}) }
       }
     );
     const [code] = await once(child, 'close');

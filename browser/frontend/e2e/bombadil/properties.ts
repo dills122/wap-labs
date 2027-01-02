@@ -4,7 +4,7 @@ import { drawnStrip, ids, isAnswered, selectors, shell, strip } from './common.t
 import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
 import { EVENT } from './event-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
-import { RETIRED } from './retired-names.ts';
+import { CALLS_A_DECK_AN_EXAMPLE, RETIRED } from './retired-names.ts';
 export * from '@antithesishq/bombadil/browser/defaults/properties';
 
 export const boots = always(eventually(() => shell.current.ready).within(5, 'seconds'));
@@ -105,6 +105,9 @@ const messages = extract(({ document, window }) => {
     linkWaiting: !!evidence?.snapshot?.externalNavigationIntent
   };
 });
+export const statusCallsADeckADeck = always(
+  () => !CALLS_A_DECK_AN_EXAMPLE.test(messages.current.status)
+);
 // Key echoes are for screen readers. The status message is for outcomes.
 export const statusNeverHoldsKeyEcho = always(() => !KEY_ECHO.test(messages.current.status));
 // What a click on the handset's Up or Down announces, before any message that the key leads to.
@@ -146,9 +149,10 @@ const retryHasNotLoaded = () => {
   );
 };
 // The page shows what the rules say. An error that a command takes back is one exception: it stays on
-// the page until no command is running, so that it does not blink if the command fails again. The message
-// is hidden exactly while the failure bar says the same, or in the gap after Retry. The icon is there exactly when a notice or an error
-// is there for it to mark.
+// the page until no command is running, so that it does not blink if the command fails again. A command that
+// waits in the queue counts as running here, although the app takes nothing back before its turn, so the
+// exception is a little wider than the app's rule. The message is hidden exactly while the failure bar says
+// the same, or in the gap after Retry. The icon is there exactly when a notice or an error is there for it to mark.
 export const pageShowsTheStrip = always(() => {
   const { drawn, rules, commandRunning, bar } = drawnStrip.current;
   if (!drawn || !rules) return true;

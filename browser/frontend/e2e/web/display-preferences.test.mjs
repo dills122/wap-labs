@@ -4,7 +4,7 @@ import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
 import { notYet } from './known-gap.mjs';
 import { openToolsWindow } from './story-page.mjs';
-import { createWavesPage } from './waves-page.mjs';
+import { createWavesPage, toolTab } from './waves-page.mjs';
 
 let server;
 let browser;
@@ -44,9 +44,9 @@ test('each saved percentage selects its footer multiplier and resizes the LCD', 
   expect(initial).toBe('1');
 });
 
-test('detached Inspector inherits saved accessibility settings and follows later changes', async (t) => {
+test('the Tools window inherits saved accessibility settings and follows later changes', async (t) => {
   const { page, waves } = await openHost(t);
-  const tab = (surface) => surface.locator('#devtools-tab-inspector');
+  const tab = (surface) => toolTab(surface, 'events');
   const border = (surface) => tab(surface).evaluate((el) => getComputedStyle(el).borderRightColor);
   await waves.openTools('events');
   const normal = await border(page);

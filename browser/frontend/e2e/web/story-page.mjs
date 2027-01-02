@@ -35,7 +35,7 @@ export async function openStory(t, query = '', options = {}) {
   return { page, waves: createWavesPage(page) };
 }
 
-// Opens the Developer Tools in their own window and returns its page.
+// Opens the Tools in their own window and returns its page.
 export async function openToolsWindow(page, waves) {
   await waves.openTools();
   const popup = page.waitForEvent('popup');

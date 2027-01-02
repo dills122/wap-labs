@@ -1,7 +1,7 @@
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { startWavesPreview } from '../../scripts/waves-preview.mjs';
-import { createWavesPage, STATUS_TEXT } from './waves-page.mjs';
+import { createWavesPage, STATUS_TEXT, toolTab } from './waves-page.mjs';
 
 let preview;
 let browser;
@@ -25,7 +25,7 @@ beforeEach(async () => {
 afterEach(async () => page?.close());
 
 const click = (name) => waves.control(name).click();
-const tab = (name) => page.locator('#devtools-tab-' + name);
+const tab = (name) => toolTab(page, name);
 const press = (key) => page.keyboard.press(key);
 const lcd = () => page.locator('[data-canvas-text-fallback]');
 const session = async () => (await waves.evidence()).session;

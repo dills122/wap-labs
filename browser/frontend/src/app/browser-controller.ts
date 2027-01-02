@@ -324,14 +324,6 @@ export class BrowserController {
     this.keyboardIntentRouter = new KeyboardIntentRouter({
       runAction: this.withAction,
       startAction: () => this.presenter.startAction(),
-      toggleDeveloperTools: () => {
-        const open = !(this.refs.utilityRailPanelEl?.open ?? this.refs.devDrawerEl.open);
-        if (this.refs.utilityRailPanelEl) {
-          this.refs.utilityRailPanelEl.open = open;
-        }
-        this.refs.devDrawerEl.open = open;
-        return open;
-      },
       insertFocusedText: (by, text) =>
         this.editFocusedControl(by, () => this.focusedControlEdit.insertText(by, text)),
       applyFocusedControlEditKey: (by, key) =>

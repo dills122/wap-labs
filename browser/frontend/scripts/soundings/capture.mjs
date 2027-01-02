@@ -79,7 +79,16 @@ async function compare(name, buffer, baseline = name) {
   const file = '/baseline/' + baseline + '.png';
   compared.add(baseline + '.png');
   if (update && baseline === name) return fs.writeFile(file, buffer);
-  const expected = PNG.sync.read(await fs.readFile(file));
+  const label = baseline === name ? name : name + ', compared with ' + baseline + '.png';
+  const recorded = await fs.readFile(file).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (!recorded) {
+    await fs.writeFile('/results/' + name + '-actual.png', buffer);
+    failures.push(label + ': there is no baseline');
+    return;
+  }
+  const expected = PNG.sync.read(recorded);
   const actual = PNG.sync.read(buffer);
   if (
     actual.width === expected.width &&
@@ -107,7 +116,7 @@ async function compare(name, buffer, baseline = name) {
   await fs.writeFile('/results/' + name + '-actual.png', buffer);
   await fs.writeFile('/results/' + name + '-diff.png', PNG.sync.write(diff));
   failures.push(
-    name +
+    label +
       ': ' +
       changed +
       ' changed pixels, expected ' +
@@ -157,7 +166,9 @@ async function run({ name, viewport, scheme, highContrast = false, scenes }) {
     content: '*, *::before, *::after { animation: none !important; transition: none !important; }'
   });
 
+  const captured = new Set();
   async function capture(scene, lcd = false) {
+    captured.add(scene);
     if (!scenes.includes(scene)) return;
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -311,17 +322,20 @@ async function run({ name, viewport, scheme, highContrast = false, scenes }) {
     });
     await compare('deck-rows', Buffer.from(rows.split(',')[1], 'base64'));
   }
+  for (const scene of scenes)
+    if (!captured.has(scene)) failures.push(name + ': no step captures the scene "' + scene + '"');
   await page.close();
 }
 try {
   console.log('Chromium ' + browser.version());
   await checkSoundingsContrast(browser, '/palette.css');
   for (const entry of progress ? PROGRESS_RUNS : RUNS) await run(entry);
-  assert.equal(failures.length, 0, failures.join('\n'));
   if (!update && !progress) {
-    const baselines = (await fs.readdir('/baseline')).filter((file) => file.endsWith('.png'));
-    assert.deepEqual(baselines.sort(), [...compared].sort(), 'every baseline is compared');
+    for (const file of await fs.readdir('/baseline'))
+      if (file.endsWith('.png') && !compared.has(file))
+        failures.push(file + ': no run compares this baseline');
   }
+  assert.equal(failures.length, 0, failures.join('\n'));
   console.log(
     'Soundings ' +
       (progress ? 'progress captured' : update ? 'recorded' : 'matched') +

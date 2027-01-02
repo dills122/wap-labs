@@ -31,7 +31,6 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
-    "clsx": "^2.1.1",
     "lit": "catalog:",
     "nanoevents": "^10.0.0"
   },

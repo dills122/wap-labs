@@ -11,7 +11,7 @@ import {
   SCRIPTS,
   wml
 } from './story-page.mjs';
-import { STATUS_TEXT } from './waves-page.mjs';
+import { STATUS_TEXT, toolTab } from './waves-page.mjs';
 
 // The slice's exit condition: no message is invisible or shown twice. Each test posts a message with the
 // command that posts it, while a message of each level stands on the strip, and counts where it can be read.
@@ -435,7 +435,7 @@ test('the separate Tools window shows each result, in front of an older warning 
   await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.health);
   await shownOnce(page, STATUS_TEXT.health);
   // An error is news, and the window shows that there is one.
-  await tools.locator('#devtools-tab-timeline').click();
+  await toolTab(tools, 'timeline').click();
   await press(tools, 'clear-timeline');
   await expect(line).toHaveText('Timeline cleared.');
   await waves.postStatus('Error: Unable to save timeline.');

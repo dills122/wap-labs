@@ -20,7 +20,6 @@ const flushAsyncWork = async (turns = 4): Promise<void> => {
 const createDeps = (
   overrides: Partial<KeyboardIntentRouterDependencies> = {}
 ): KeyboardIntentRouterDependencies & {
-  toggleDeveloperTools: ReturnType<typeof vi.fn>;
   applyFocusedControlEditKey: ReturnType<typeof vi.fn>;
   applyEngineKey: ReturnType<typeof vi.fn>;
   navigateBackWithFallback: ReturnType<typeof vi.fn>;
@@ -28,7 +27,6 @@ const createDeps = (
   announce: ReturnType<typeof vi.fn>;
   onActionInFlightChange: ReturnType<typeof vi.fn>;
 } => {
-  const toggleDeveloperTools = vi.fn(overrides.toggleDeveloperTools ?? (() => true));
   const applyFocusedControlEditKey = vi.fn(
     overrides.applyFocusedControlEditKey ?? (async () => 'unhandled' as const)
   );
@@ -46,7 +44,6 @@ const createDeps = (
     insertFocusedText: async () => 'unhandled',
     runAction: (_actionName, action) => action,
     startAction: () => (actions += 1),
-    toggleDeveloperTools,
     applyFocusedControlEditKey,
     applyEngineKey,
     navigateBackWithFallback,
@@ -57,7 +54,6 @@ const createDeps = (
   };
 
   return Object.assign(base, overrides, {
-    toggleDeveloperTools,
     applyFocusedControlEditKey,
     applyEngineKey,
     navigateBackWithFallback,
@@ -129,7 +125,6 @@ describe('KeyboardIntentRouter', () => {
       new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true })
     );
 
-    expect(deps.toggleDeveloperTools).not.toHaveBeenCalled();
     expect(deps.setStatus).not.toHaveBeenCalled();
     expect(router.isActionInFlight()).toBe(false);
   });
@@ -499,6 +494,5 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new Event('keydown'));
 
     expect(deps.applyEngineKey).not.toHaveBeenCalled();
-    expect(deps.toggleDeveloperTools).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,8 @@ import { clicks } from '@antithesishq/bombadil/browser/defaults/actions';
 import { deckIds, loadRaw } from './deck-press.ts';
 import { EVENT, gatewayAnswered } from './event-texts.ts';
 
-// The only file here that says how the suites find the Waves host controls. The suites cannot import
+// The only file here that says how the suites find the Waves host controls, apart from the five ids in
+// deck-press.ts, which the runner reads too. The suites cannot import
 // the Playwright driver, so these ids repeat the ones in ../web/waves-page.mjs, under the same names
 // where both have the control. Bombadil bundles this file into the page, so extractors can use it.
 export const ids = {
@@ -132,8 +133,9 @@ export const shell = extract(({ document, window, lastAction }) => {
     // Each deck that is loaded afresh gets the next number.
     epoch: evidence?.snapshot?.browserContextEpoch ?? null,
     index: evidence?.snapshot?.focusedLinkIndex ?? null,
-    // The links that Up and Down move between. A link that wraps is drawn in pieces with one target, and no
-    // card in these decks has two links to the same one.
+    // The links that Up and Down move between, counted by target, because a link that wraps is drawn in pieces.
+    // It is the number of stops only on a card without fields and without two links to one target. Every card
+    // of the waves suite is such a card, and only that suite compares it with the presses.
     links: new Set(links.map(({ href }) => href)).size,
     fragment: link?.href.startsWith('#') ? link.href.slice(1) : null,
     hasCanvas: !!canvas?.checkVisibility() && canvas.width > 0 && canvas.height > 0,

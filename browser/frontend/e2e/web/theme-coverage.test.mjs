@@ -7,6 +7,7 @@ import { panelNames } from '../../scripts/keyboard-focus.mjs';
 import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
 import { measureRendered } from './rendered-contrast.mjs';
 import { openStory, openToolsWindow } from './story-page.mjs';
+import { toolTab } from './waves-page.mjs';
 
 // The role that each surface of a view must take its background from.
 const SURFACES = [
@@ -135,7 +136,7 @@ for (const [theme, colorScheme] of THEMES) {
         .waitFor();
       await assertScheme(tools, scheme);
       for (const tab of panelNames) {
-        await tools.locator(`#devtools-tab-${tab}`).click();
+        await toolTab(tools, tab).click();
         await tools.locator(`#devtools-panel-${tab}`).waitFor();
         await assertRoles(tools, TOOLS_WINDOW);
         await assertReadable(tools);

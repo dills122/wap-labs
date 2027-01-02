@@ -8,7 +8,7 @@ import { WAVES_COPY } from './waves-copy';
 
 // M1-08 residual: extracted from BrowserController's window keydown handler.
 // Owns keyboard-intent resolution/routing (engine keys, back navigation,
-// dev-tools toggle, focused-control-edit interception) and the serialized
+// focused-control-edit interception) and the serialized
 // action queue that keeps overlapping user-driven engine mutations from
 // interleaving with each other or with a concurrent engine timer tick.
 // BrowserController still owns
@@ -27,8 +27,6 @@ export interface KeyboardIntentRouterDependencies {
     action: (by: UserAction) => Promise<void>
   ) => (by: UserAction) => Promise<void>;
   startAction(): UserAction;
-  // Toggles the dev drawer open/closed and returns the resulting open state.
-  toggleDeveloperTools(): boolean;
   applyFocusedControlEditKey(by: UserAction, key: string): Promise<ControlEditDisposition>;
   insertFocusedText(by: UserAction, text: string): Promise<ControlEditDisposition>;
   applyEngineKey(by: UserAction, key: EngineKey): Promise<void>;
@@ -95,15 +93,6 @@ export class KeyboardIntentRouter {
       return;
     }
     event.preventDefault();
-
-    if (intent.type === 'toggle-dev-tools') {
-      const open = this.deps.toggleDeveloperTools();
-      this.deps.setStatus(
-        this.deps.startAction(),
-        open ? WAVES_COPY.status.developerToolsOpened : WAVES_COPY.status.developerToolsHidden
-      );
-      return;
-    }
 
     if (intent.type === 'engine-key') {
       void this.enqueueKey(`keyboard-${intent.key}`, async (by) => {

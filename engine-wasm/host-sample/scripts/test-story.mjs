@@ -95,7 +95,8 @@ async function collectEvidence(page) {
 
 async function applyAction(page, action, target) {
   const waves = createWavesPage(page);
-  const deck = target === 'waves-browser' ? waves.control('deck') : page.locator('body');
+  // What takes the keys: the deck in Waves, and the whole page in the host sample.
+  const keyTarget = target === 'waves-browser' ? waves.control('deck') : page.locator('body');
   if (action.type === 'sequence') {
     for (const nestedAction of action.actions) {
       await applyAction(page, nestedAction, target);
@@ -155,12 +156,12 @@ async function applyAction(page, action, target) {
     return;
   }
   if (action.type === 'keyboard') {
-    await deck.focus();
+    await keyTarget.focus();
     await page.keyboard.press(action.key);
     return;
   }
   if (action.type === 'compose-text') {
-    await deck.focus();
+    await keyTarget.focus();
     const session = await page.context().newCDPSession(page);
     try {
       await session.send('Input.imeSetComposition', { text: action.text, selectionStart: action.text.length, selectionEnd: action.text.length });
@@ -172,14 +173,14 @@ async function applyAction(page, action, target) {
   }
   if (action.type === 'type-text' || action.type === 'type-at-focus') {
     if (action.type === 'type-text') {
-      await deck.focus();
+      await keyTarget.focus();
     }
     await page.keyboard.type(action.text);
     return;
   }
   if (action.type === 'back') {
     if (target === 'waves-browser') {
-      await deck.focus();
+      await keyTarget.focus();
       await page.keyboard.press('Backspace');
     } else {
       await page.locator('#press-back').click();

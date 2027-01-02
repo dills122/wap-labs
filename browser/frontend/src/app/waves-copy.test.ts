@@ -9,7 +9,7 @@ import {
 } from '../../e2e/bombadil/error-texts';
 import { EVENT, gatewayAnswered } from '../../e2e/bombadil/event-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
-import { RETIRED } from '../../e2e/bombadil/retired-names';
+import { CALLS_A_DECK_AN_EXAMPLE, RETIRED } from '../../e2e/bombadil/retired-names';
 import { inferStatusTone } from '../ui-helpers';
 import { isFieldRejection } from './strip/strip-state';
 import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
@@ -56,6 +56,15 @@ describe('Waves copy', () => {
     const messages = collectCopy({ status, statusPrefix, recovery, errors });
     expect(messages.filter((text) => /\bexamples?\b/i.test(text))).toEqual([]);
   });
+  // What the Bombadil suites look for in a message, which can hold an address.
+  it.each([
+    ['Opened example: x', true],
+    ['Loaded 2 examples.', true],
+    ['Opened http://local.test/examples/basic.wml', false],
+    ['Link to http://example.test/ captured, not fetched.', false]
+  ])('says whether "%s" calls a deck an example', (text, expected) => {
+    expect(CALLS_A_DECK_AN_EXAMPLE.test(text)).toBe(expected);
+  });
   it.each([
     'Unknown local example key: x',
     'Loaded Local example: x',
@@ -78,12 +87,12 @@ describe('Waves copy', () => {
   });
   it('words each message as the review table does', () => {
     const rows = parseReviewTable(table);
-    expect(rows).toHaveLength(100);
+    expect(rows).toHaveLength(98);
     for (const { key, final } of rows) expect(copyAt(key), key).toBe(final);
   });
   it('has none of the messages that the review table deletes', () => {
     const deleted = reviewRows(table).filter(({ final }) => final === 'delete');
-    expect(deleted).toHaveLength(5);
+    expect(deleted).toHaveLength(7);
     for (const { key } of deleted) expect(copyAt(key), key).toBeUndefined();
   });
   it.each(['error', 'fetchFailed', 'deckParseFailed'] as const)(

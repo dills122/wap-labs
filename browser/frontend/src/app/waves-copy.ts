@@ -302,8 +302,6 @@ const locale = {
     timelineExportCancelled: 'Timeline export cancelled.',
     exportedTimeline: 'Timeline exported.',
     clearedTimeline: 'Timeline cleared.',
-    developerToolsOpened: 'Tools opened.',
-    developerToolsHidden: 'Tools closed.',
     developerToolsWindowFailed: (message: string) => `The Tools window could not open. ${message}`,
     developerToolsSessionEnded: 'This Tools session ended. Open Tools again from the Waves window.',
     developerToolsInspectorStateFailed: 'Events data could not be sent to the Tools window.',

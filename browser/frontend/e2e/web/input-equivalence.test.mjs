@@ -134,6 +134,12 @@ async function runRoute(page, base, input) {
     STATUS_TEXT.backEngine
   );
   assert.equal(back, home, 'Back must restore the original home crop');
+  // Both ways back say the same on the strip. The Timeline has the name of the one that ran.
+  await waves.openTools('timeline');
+  const ways = JSON.parse(await page.locator('#timeline').innerText())
+    .filter(({ action, phase }) => phase === 'start' && /^(?:keyboard-backspace|navigate-back)$/.test(action))
+    .map(({ action }) => action);
+  assert.deepEqual(ways, [keyboard ? 'keyboard-backspace' : 'navigate-back']);
   return { home, menu, second, back };
 }
 
