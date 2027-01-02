@@ -62,15 +62,15 @@ describe('application command registry', () => {
   it('resolves deterministic macOS and Linux shortcut mappings', () => {
     const enabled = {
       'app.focus-location': () => undefined,
-      'app.inspector': () => undefined,
+      'app.tools': () => undefined,
       'app.help': () => undefined
     } as const;
     const registry = new ApplicationCommandRegistry(enabled);
 
     const macLocation = new KeyboardEvent('keydown', { key: 'l', metaKey: true });
     const linuxLocation = new KeyboardEvent('keydown', { key: 'l', ctrlKey: true });
-    const macInspector = new KeyboardEvent('keydown', { key: 'i', metaKey: true, altKey: true });
-    const linuxInspector = new KeyboardEvent('keydown', {
+    const macTools = new KeyboardEvent('keydown', { key: 'i', metaKey: true, altKey: true });
+    const linuxTools = new KeyboardEvent('keydown', {
       key: 'i',
       ctrlKey: true,
       shiftKey: true
@@ -84,11 +84,11 @@ describe('application command registry', () => {
       resolveApplicationShortcut(linuxLocation, 'linux', registry.projectedCommands())?.command.id
     ).toBe('app.focus-location');
     expect(
-      resolveApplicationShortcut(macInspector, 'macos', registry.projectedCommands())?.command.id
-    ).toBe('app.inspector');
+      resolveApplicationShortcut(macTools, 'macos', registry.projectedCommands())?.command.id
+    ).toBe('app.tools');
     expect(
-      resolveApplicationShortcut(linuxInspector, 'linux', registry.projectedCommands())?.command.id
-    ).toBe('app.inspector');
+      resolveApplicationShortcut(linuxTools, 'linux', registry.projectedCommands())?.command.id
+    ).toBe('app.tools');
     expect(
       resolveApplicationShortcut(linuxHelp, 'linux', registry.projectedCommands())?.command.id
     ).toBe('app.help');

@@ -76,8 +76,9 @@ Implemented now:
   show a generic failure message to keep parser details private. A rejected load
   keeps the current deck, and a successful load replaces the error with a confirmation.
 - The Tools toolbar button toggles the drawer. The Tools menu command and shortcut
-  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) dismiss an open application surface, open the drawer, and focus the Events tab.
-  Choose **Start** to start recording.
+  (Command+Option+I on macOS, Ctrl+Shift+I on Linux) toggle it the same way: they open a closed
+  drawer, dismissing an open application surface first, close an open one, and leave the selected
+  tab as it is. On the Events tab, choose **Start** to start recording.
 - Native engine harness commands in `src-tauri/src/lib.rs`:
   - `engine_load_deck`
   - `engine_load_deck_context`

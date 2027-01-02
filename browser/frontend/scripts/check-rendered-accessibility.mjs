@@ -11,7 +11,7 @@ import axe from 'axe-core';
 import { checkResponsiveShell } from './responsive-shell.mjs';
 import { checkKeyboard, panelNames, shellOrder, toolsOrder } from './keyboard-focus.mjs';
 import { buildRenderedStory, runSoundingsVisual } from './run-soundings-visual.mjs';
-import { NAMES, STATUS_TEXT, createWavesPage } from '../e2e/web/waves-page.mjs';
+import { STATUS_TEXT, createWavesPage } from '../e2e/web/waves-page.mjs';
 import { preview } from 'vite';
 
 const execFileAsync = promisify(execFile);
@@ -794,25 +794,12 @@ try {
     const shortcut = await shortcutPage.evaluate(() =>
       /Mac/i.test(navigator.platform) ? 'Meta+Alt+i' : 'Control+Shift+i'
     );
-    const tab = shortcutPage.getByRole('tab', { name: NAMES.events, exact: true });
-    for (const from of ['closed drawer', 'Runtime tab']) {
-      if (from === 'Runtime tab') {
-        await shortcutPage.getByRole('tab', { name: 'Runtime' }).click();
-      } else {
-        assert.equal(await shortcutWaves.control('tools').getAttribute('aria-expanded'), 'false');
-      }
+    const tools = shortcutWaves.control('tools');
+    assert.equal(await tools.getAttribute('aria-expanded'), 'false');
+    for (const expanded of ['true', 'false']) {
       await shortcutWaves.control('deck').focus();
       await shortcutPage.keyboard.press(shortcut);
-      assert.equal(await tab.getAttribute('aria-selected'), 'true', from);
-      assert.ok(await tab.evaluate((el) => el === document.activeElement), from);
-      assert.ok(await shortcutPage.getByRole('tabpanel', { name: NAMES.events }).isVisible(), from);
-      assert.equal(
-        await shortcutPage.locator('[data-engine-debug-value="status"]').innerText(),
-        'Off',
-        from
-      );
-      assert.ok(await shortcutPage.locator('#btn-engine-debug-start').isEnabled(), from);
-      assert.ok(await shortcutPage.locator('#btn-engine-debug-stop').isDisabled(), from);
+      assert.equal(await tools.getAttribute('aria-expanded'), expanded);
     }
   } finally {
     await shortcutPage.close();

@@ -1,5 +1,5 @@
 import { always, next } from '@antithesishq/bombadil';
-import { extract, weighted } from '@antithesishq/bombadil/browser';
+import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
 import {
   buttonClicks,
   ids,
@@ -12,7 +12,7 @@ import {
 } from './common.ts';
 export * from './properties.ts';
 
-const tools = extract(({ document }) => {
+const tools = extract(({ document, window }) => {
   const root = document.getElementById(ids.toolsView);
   const selected = root?.querySelectorAll(selectors.selectedTab);
   const stops = root?.querySelectorAll(selectors.tabStop);
@@ -20,6 +20,9 @@ const tools = extract(({ document }) => {
     panel.checkVisibility()
   );
   return {
+    mac: /mac/i.test(window.navigator.platform),
+    // The app leaves its shortcuts to a field that has the focus.
+    editing: !!document.activeElement?.matches('input, select, textarea, [contenteditable="true"]'),
     open: root?.checkVisibility() ?? false,
     expanded: document.getElementById(ids.tools)?.getAttribute('aria-expanded') === 'true',
     tab: selected?.[0]?.id ?? null,
@@ -40,6 +43,19 @@ export const toggleMatchesDrawer = always(() => {
 export const toggleChangesVisibility = always(() => {
   const { open } = tools.current;
   return next(() => shell.current.click !== ids.tools || tools.current.open !== open);
+});
+// The Tools shortcut opens a closed panel and closes an open one, from any view. It leaves the
+// selected tab alone, and leaves Preferences or the Library to show the panel.
+const toolsKey = 73; // I
+export const shortcutTogglesTools = always(() => {
+  const { open, tab, editing } = tools.current;
+  return next(() => {
+    if (shell.current.key !== toolsKey) return true;
+    const after = tools.current;
+    if (after.tab !== tab) return false;
+    if (editing) return after.open === open;
+    return after.open !== open && !['library', 'preferences'].includes(shell.current.view ?? '');
+  });
 });
 export const keyboardFocusFollowsTab = always(() => {
   const index = tabIds.indexOf(shell.current.focus ?? '');
@@ -63,12 +79,20 @@ export const escapeReturnsToToggle = always(
 const tabKeys = pressKeys(35, 36, 37, 39, 27).when(
   () => shell.current.focus?.startsWith(tabIdPrefix) ?? false
 );
+const toolsShortcut = actions(() => [
+  {
+    PressKey: tools.current.mac
+      ? { code: toolsKey, meta: true, alt: true }
+      : { code: toolsKey, ctrl: true, shift: true }
+  }
+]);
 export const explore = whenReady(
   weighted([
     [4, buttonClicks(ids.tools)],
     [2, buttonClicks(ids.preferences, ids.library).when(() => tools.current.open)],
     [6, buttonClicks(...tabIds)],
     [8, tabKeys],
+    [4, toolsShortcut],
     [2, buttonClicks(ids.up, ids.down, ids.ok, ids.snapshot, ids.render)]
   ])
 );

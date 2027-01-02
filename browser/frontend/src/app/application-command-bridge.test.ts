@@ -27,7 +27,7 @@ afterEach(() => {
 describe('application command bridge', () => {
   it.each([
     ['app.reload', '#btn-reload', { key: 'r', ctrlKey: true }],
-    ['app.inspector', '#devtools-tab-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
+    ['app.tools', '#btn-inspector', { key: 'i', ctrlKey: true, shiftKey: true }],
     ['app.help', '#btn-welcome-toggle', { key: 'F1' }]
   ] as const)(
     'routes %s controls, shortcuts, and native menus through one observable path',

@@ -3,6 +3,8 @@ import { expect } from '@playwright/test';
 import { openStory } from './story-page.mjs';
 import { STATUS_TEXT } from './waves-page.mjs';
 
+const onMac = (page) => page.evaluate(() => /mac/i.test(navigator.platform));
+
 test('Details reveals and focuses Overview, including from Preferences', async (t) => {
   const { page, waves } = await openStory(t);
   await waves.openAddress('http://fixtures.test/missing');
@@ -15,13 +17,15 @@ test('Details reveals and focuses Overview, including from Preferences', async (
   }
 });
 
-test('Inspector shortcut reveals and focuses Inspector from Preferences', async (t) => {
+test('the Tools shortcut toggles the panel, and leaves Preferences first', async (t) => {
   const { page, waves } = await openStory(t);
+  const key = (await onMac(page)) ? 'Meta+Alt+i' : 'Control+Shift+i';
   await waves.openPreferences();
-  const mac = await page.evaluate(() => /mac/i.test(navigator.platform));
-  await waves.control('preferencesSave').press(mac ? 'Meta+Alt+i' : 'Control+Shift+i');
-  await expect(page.locator('#devtools-panel-inspector')).toBeVisible();
-  await expect(page.locator('#devtools-tab-inspector')).toBeFocused();
+  await waves.control('preferencesSave').press(key);
+  await expect(waves.control('preferencesView')).toBeHidden();
+  await expect(waves.control('tools')).toHaveAttribute('aria-expanded', 'true');
+  await waves.control('deck').press(key);
+  await expect(waves.control('tools')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('detached Source reports malformed XML, preserves the deck and reports recovery', async (t) => {

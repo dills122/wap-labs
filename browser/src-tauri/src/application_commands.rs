@@ -13,7 +13,7 @@ pub const COMMAND_RELOAD: &str = "app.reload";
 pub const COMMAND_ADD_FAVORITE: &str = "app.add-favorite";
 pub const COMMAND_LIBRARY: &str = "app.library";
 pub const COMMAND_PREFERENCES: &str = "app.preferences";
-pub const COMMAND_INSPECTOR: &str = "app.inspector";
+pub const COMMAND_TOOLS: &str = "app.tools";
 pub const COMMAND_HELP: &str = "app.help";
 pub const COMMAND_IMPORT_FAVORITES: &str = "app.import-favorites";
 pub const COMMAND_EXPORT_FAVORITES: &str = "app.export-favorites";
@@ -182,7 +182,7 @@ pub const APPLICATION_COMMANDS: &[ApplicationCommandDescriptor] = &[
         shortcuts: platform_shortcuts(Some(shortcut(",", META)), Some(shortcut(",", CONTROL))),
     },
     ApplicationCommandDescriptor {
-        id: COMMAND_INSPECTOR,
+        id: COMMAND_TOOLS,
         label: "Tools",
         group: ApplicationCommandGroup::View,
         default_enabled: true,
@@ -309,7 +309,7 @@ mod tests {
             COMMAND_ADD_FAVORITE,
             COMMAND_LIBRARY,
             COMMAND_PREFERENCES,
-            COMMAND_INSPECTOR,
+            COMMAND_TOOLS,
             COMMAND_HELP,
             COMMAND_IMPORT_FAVORITES,
             COMMAND_EXPORT_FAVORITES,
@@ -394,12 +394,11 @@ mod tests {
         assert_eq!(focus.shortcuts.macos, Some(shortcut("l", META)));
         assert_eq!(focus.shortcuts.linux, Some(shortcut("l", CONTROL)));
 
-        let inspector = command_by_id(COMMAND_INSPECTOR).expect("inspector command");
-        assert_eq!(inspector.shortcuts.macos, Some(shortcut("i", META_ALT)));
-        assert_eq!(
-            inspector.shortcuts.linux,
-            Some(shortcut("i", CONTROL_SHIFT))
-        );
+        let tools = command_by_id("app.tools").expect("tools command");
+        assert_eq!(tools.label, "Tools");
+        assert!(command_by_id("app.inspector").is_none());
+        assert_eq!(tools.shortcuts.macos, Some(shortcut("i", META_ALT)));
+        assert_eq!(tools.shortcuts.linux, Some(shortcut("i", CONTROL_SHIFT)));
 
         let help = command_by_id(COMMAND_HELP).expect("help command");
         assert_eq!(help.shortcuts.linux, Some(shortcut("F1", NO_MODIFIERS)));
