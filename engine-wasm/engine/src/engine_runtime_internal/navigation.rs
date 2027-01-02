@@ -1,3 +1,4 @@
+use crate::nav::scroll::Travel;
 use crate::runtime::card::{CardGoRequest, CardPostField, CardSetVar};
 use crate::runtime::variable::{checked_apply_assignments, is_valid_name};
 use crate::*;
@@ -323,7 +324,23 @@ impl WmlEngine {
             .map(|_| ())
     }
 
+    /// Authored tasks run through here, whichever control or timer starts them.
     fn execute_card_task_action_with_outcome(
+        &mut self,
+        action: &CardTaskAction,
+        accept: Option<AcceptActivation<'_>>,
+    ) -> Result<CardTaskExecutionOutcome, String> {
+        let result = self.run_card_task_action_with_rollback(action, accept);
+        // A task commits the open draft before anything else, so a draft that
+        // fails the check is what refused it. Show the field, because the
+        // rollback also put the display back. Other failures move nothing.
+        if result.is_err() && self.open_draft_is_refused() {
+            self.show_focused_item(Travel::Up);
+        }
+        result
+    }
+
+    fn run_card_task_action_with_rollback(
         &mut self,
         action: &CardTaskAction,
         accept: Option<AcceptActivation<'_>>,
