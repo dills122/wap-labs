@@ -4479,6 +4479,7 @@ mod tests {
         Card {
             id: "limits".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {
@@ -4583,6 +4584,7 @@ mod tests {
         let card = Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {
@@ -4747,6 +4749,7 @@ mod tests {
         let card = Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {
@@ -4785,6 +4788,7 @@ mod tests {
         let card = Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {
@@ -4814,6 +4818,7 @@ mod tests {
         let card = Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {
@@ -4848,6 +4853,7 @@ mod tests {
         let card = Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes: vec![Node::Paragraph {

@@ -13,11 +13,11 @@
 
 ## Graph summary
 
-- Nodes: 593
-- Edges: 1735
+- Nodes: 595
+- Edges: 1740
 - Selected work items: 5
 - Direct SCR rows: 76
-- Direct normative clauses: 304
+- Direct normative clauses: 305
 - Aggregate regression/delegate context clauses: 0
 - Work items without direct clause mappings: 0
 - Work items with unmapped declared normative families: 0
@@ -47,7 +47,7 @@ Exit gates:
 - Existing tickets: `R0-01`
 - Direct SCR rows: 76 (34 `direct-test-linked`, 14 `gap-work-item-mapped`, 28 `optional-not-assessed`)
 - Selected SCR parents: 42 (`WAESpec-C-015`, `WAESpec-C-016`, `WAESpec-C-017`, `WML-C-05`, `WML-C-06`, `WML-C-07`, `WML-C-08`, `WML-C-09`, `WML-C-10`, `WML-C-11`, `WML-C-12`, `WML-C-13`, `WML-C-14`, `WML-C-16`, `WML-C-17`, `WML-C-18`, `WML-C-19`, `WML-C-20`, `WML-C-21`, `WML-C-24`, `WML-C-25`, `WML-C-26`, `WML-C-29`, `WML-C-30`, `WML-C-32`, `WML-C-33`, `WML-C-35`, `WML-C-36`, `WML-C-37`, `WML-C-38`, `WML-C-39`, `WML-C-41`, `WML-C-42`, `WML-C-43`, `WML-C-46`, `WML-C-47`, `WML-C-48`, `WML-C-49`, `WML-C-50`, `WML-C-52`, `WML-C-53`, `WML-C-54`)
-- Direct normative clauses: 179
+- Direct normative clauses: 180
 - Aggregate regression/delegate context: 0
 - Requirements: `RQ-RMK-001`, `RQ-RMK-002`, `RQ-RMK-003`, `RQ-RMK-004`, `RQ-RMK-005`, `RQ-RMK-006`, `RQ-RMK-009`, `RQ-RMK-011`, `RQ-RMK-012`, `RQ-WAE-002`, `RQ-WAE-003`, `RQ-WAE-006`, `RQ-WAE-012`, `RQ-WAE-016`, `RQ-WAE-017`, `RQ-WAE-018`, `RQ-WMLS-001`
 - Spec references: None
@@ -63,7 +63,7 @@ Acceptance:
 
 - The exact WML-C-01..59, WML-S-60..69, and WML-C-70..76 sequence retains source identity, actor, M/O status, profile applicability, and evidence mapping.
 - All 76 rows are directly planned by WML-201 in the graph: 30 retain validated code/test links, 17 retain additive gap work items, and 29 optional rows remain explicitly not assessed.
-- All 176 selected WML clauses are directly mapped to WML-201; the three WAE composition clauses remain additive, and the declared WML-family gap is closed without inferring implementation.
+- All 177 selected WML clauses are directly mapped to WML-201; the three WAE composition clauses remain additive, and the declared WML-family gap is closed without inferring implementation.
 
 Evidence commands:
 
@@ -977,6 +977,12 @@ Evidence commands:
   - Parents: `WML-C-25`, `WML-C-46`
   - Requirements: `RQ-RMK-001`
   - Fixture: `WML-FX-CARD-TABLE-BOUNDARIES` (`rendering`, `implemented`)
+- **WML-CL-CARD-TITLE-PRESENTATION** — Allow presentation to use the advisory card title, with runtime substitution for its vdata content.
+  - Family: `wml`; force: `explicit-may`; level: `permitted`
+  - Source: `WAP-191_104-WML` §11.5.2 (11.5.2 The Card Element)
+  - Parents: `WML-C-25`
+  - Requirements: `RQ-RMK-001`
+  - Fixture: `WML-FX-CARD-TITLE-PRESENTATION` (`rendering`, `implemented`)
 - **WML-CL-CONTEXT-SINGLE-SCOPE** — Store WML runtime state in one browser-context scope.
   - Family: `wml`; force: `implicit-must`; level: `required`
   - Source: `WAP-191_104-WML` §10.1 (10.1 The Browser Context)

@@ -156,7 +156,7 @@ Current implementation batch, ordered within each lane:
    verifier foundation. WMLS-504 executes three numeric Lang functions. URL/access calls,
    other standard-library functions and the remaining error cases are open.
 5. **Runtime lane C1 direct tranche (complete):** the additive `WML-301` card-table boundary has
-   direct parser/native/WASM/story fixtures. The graph separates 13 direct clauses from seven
+   direct parser/native/WASM/story fixtures. The graph separates 13 direct clauses from eight
    aggregate card/WAE context clauses; the three broad WAE delegates remain not-assessed under
    `WAE-601`, keeping the aggregate work item in progress.
 6. **Desktop contract lane D1 (complete):** `WML-309` closes the engine-owned

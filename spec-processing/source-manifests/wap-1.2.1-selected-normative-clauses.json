@@ -38,12 +38,12 @@
   },
   "summary": {
     "selectedParentCount": 198,
-    "clauseCount": 763,
+    "clauseCount": 764,
     "requiredClauseCount": 722,
     "recommendedClauseCount": 29,
-    "permittedClauseCount": 12,
-    "plannedFixtureCount": 763,
-    "assessedClauseCount": 391
+    "permittedClauseCount": 13,
+    "plannedFixtureCount": 764,
+    "assessedClauseCount": 392
   },
   "families": [
     {
@@ -68,7 +68,7 @@
         }
       ],
       "selectedParentCount": 39,
-      "clauseCount": 176,
+      "clauseCount": 177,
       "parents": [
         {
           "id": "WML-C-05",
@@ -559,7 +559,8 @@
             "WML-CL-CARD-CONTEXT-ATTRIBUTE",
             "WML-CL-CARD-ID-FRAGMENT",
             "WML-CL-CARD-STRUCTURE",
-            "WML-CL-CARD-TABLE-BOUNDARIES"
+            "WML-CL-CARD-TABLE-BOUNDARIES",
+            "WML-CL-CARD-TITLE-PRESENTATION"
           ]
         },
         {
@@ -7654,6 +7655,59 @@
           },
           "directWorkItems": [
             "WML-201",
+            "WML-301"
+          ]
+        },
+        {
+          "id": "WML-CL-CARD-TITLE-PRESENTATION",
+          "family": "wml",
+          "parentRows": [
+            "WML-C-25"
+          ],
+          "sourceAnchor": {
+            "documentId": "WAP-191_104-WML",
+            "section": "11.5.2",
+            "heading": "11.5.2 The Card Element",
+            "normalizedTextSha256": "f36c9181109d42ff77b92fd520fb3bcffc5b909d10f9eb4e1fd9cf43e7ffeca5"
+          },
+          "normativeForce": "explicit-may",
+          "obligationLevel": "permitted",
+          "obligationSynopsis": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+          "fixturePlan": {
+            "id": "WML-FX-CARD-TITLE-PRESENTATION",
+            "kind": "rendering",
+            "status": "implemented",
+            "assertion": "Allow presentation to use the advisory card title, with runtime substitution for its vdata content.",
+            "evidence": {
+              "path": "engine-wasm/engine/src/engine_tests/card_title.rs",
+              "testPath": "engine-wasm/engine/src/engine_tests/card_title.rs",
+              "command": "cargo test --manifest-path engine-wasm/engine/Cargo.toml wml_fx_card_title_presentation"
+            }
+          },
+          "mapping": {
+            "evidenceGate": "A source-derived direct fixture and reviewed code/test evidence are required before this clause may be marked implemented.",
+            "workItems": [
+              "C5-03",
+              "R0-01",
+              "R0-04",
+              "WML-201",
+              "WML-301"
+            ],
+            "ownerLayers": [
+              "engine-wasm"
+            ],
+            "requirementIds": [
+              "RQ-RMK-001"
+            ],
+            "parentImplementationSnapshot": {
+              "WML-C-25": "implemented"
+            },
+            "clauseImplementationStatus": "implemented"
+          },
+          "directWorkItems": [
+            "WML-201"
+          ],
+          "aggregateContextWorkItems": [
             "WML-301"
           ]
         },

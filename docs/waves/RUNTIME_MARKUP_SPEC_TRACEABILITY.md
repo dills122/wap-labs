@@ -80,6 +80,7 @@ Legend:
     complete line tail, focus above and below the vertical hit window,
     pointer activation after scrolling both axes, navigation reset, and both
     queued-click races. The trailing-break spacing case remains a follow-up.
+  - Evidence: [x] `WML-CL-CARD-TITLE-PRESENTATION` keeps the authored card title and reports it in the presentation frame with its variables resolved, omitting a blank or unusable one, in native Rust, WASM, and the Tauri response; run `cargo test --manifest-path engine-wasm/engine/Cargo.toml wml_fx_card_title_presentation`, `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, and `pnpm test:story C5-07`.
 
 
 ### RQ-RMK-002 Task model support and execution

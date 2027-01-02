@@ -58,6 +58,7 @@ export interface StoryExpectation {
     contractVersion: number;
     profileId: string;
     cardId: string;
+    cardTitle?: string | null;
     viewport?: { cols: number; rows: number; offsetRow: number; contentRows: number };
     affordances: Array<{
       actionId: string;
@@ -1205,6 +1206,164 @@ export const EXAMPLES: HostExample[] = [
       }
     ],
     "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"home\">\n    <p>Start card. <a href=\"#transit\">Enter transit</a></p>\n  </card>\n  <card id=\"transit\">\n    <onevent type=\"onenterforward\">\n      <go href=\"#next\"/>\n    </onevent>\n    <onevent type=\"onenterbackward\">\n      <go href=\"#rewind\"/>\n    </onevent>\n    <p>Transit card should not remain active after either entry event.</p>\n  </card>\n  <card id=\"next\">\n    <p>Reached from onenterforward.</p>\n  </card>\n  <card id=\"rewind\">\n    <p>Reached from onenterbackward. <a href=\"#home\">Return home</a></p>\n  </card>\n</wml>\n"
+  },
+  {
+    "key": "cardTitle",
+    "label": "Card Title",
+    "description": "The engine reports the active card's advisory title, with its variables resolved, in the presentation frame.",
+    "goal": "Verify the reported title follows refresh, navigation to an untitled card, and Back.",
+    "workItems": [
+      "C5-07"
+    ],
+    "specItems": [
+      "WML-C-25",
+      "WML-CL-CARD-TITLE-PRESENTATION"
+    ],
+    "testingAc": [
+      "Read card.title from the engine presentation frame; it is \"Inbox ()\" on load because who is unset.",
+      "Activate Sign in; the card text is unchanged and card.title becomes \"Inbox (Ada)\".",
+      "Follow Untitled card; the frame reports no title.",
+      "Go back; card.title is \"Inbox (Ada)\" again."
+    ],
+    "flows": [
+      {
+        "id": "host-card-title",
+        "title": "Engine frame reports the evaluated card title through refresh, navigation, and Back",
+        "target": "host-sample",
+        "workItems": [
+          "C5-07"
+        ],
+        "specItems": [
+          "WML-C-25",
+          "WML-CL-CARD-TITLE-PRESENTATION"
+        ],
+        "initial": {
+          "state": {
+            "activeCardId": "inbox",
+            "focusedLinkIndex": 0
+          },
+          "frame": {
+            "contractVersion": 3,
+            "profileId": "class-c-reference",
+            "cardId": "inbox",
+            "cardTitle": "Inbox ()",
+            "affordances": [
+              {
+                "actionId": "focus:0",
+                "label": "Untitled card",
+                "source": "focused-link",
+                "control": "primary",
+                "enabled": true
+              },
+              {
+                "actionId": "do:sign-in",
+                "label": "Sign in",
+                "source": "card-do",
+                "control": "task",
+                "enabled": true
+              }
+            ]
+          }
+        },
+        "steps": [
+          {
+            "action": {
+              "type": "activate-action",
+              "actionId": "do:sign-in"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "inbox"
+              },
+              "traceKinds": [
+                "ACTION_REFRESH"
+              ],
+              "frame": {
+                "contractVersion": 3,
+                "profileId": "class-c-reference",
+                "cardId": "inbox",
+                "cardTitle": "Inbox (Ada)",
+                "affordances": [
+                  {
+                    "actionId": "focus:0",
+                    "label": "Untitled card",
+                    "source": "focused-link",
+                    "control": "primary",
+                    "enabled": true
+                  },
+                  {
+                    "actionId": "do:sign-in",
+                    "label": "Sign in",
+                    "source": "card-do",
+                    "control": "task",
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "key",
+              "key": "enter"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "untitled"
+              },
+              "frame": {
+                "contractVersion": 3,
+                "profileId": "class-c-reference",
+                "cardId": "untitled",
+                "cardTitle": null,
+                "affordances": [
+                  {
+                    "actionId": "history:back",
+                    "label": "Back",
+                    "source": "history",
+                    "control": "back",
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "type": "back"
+            },
+            "expect": {
+              "state": {
+                "activeCardId": "inbox"
+              },
+              "frame": {
+                "contractVersion": 3,
+                "profileId": "class-c-reference",
+                "cardId": "inbox",
+                "cardTitle": "Inbox (Ada)",
+                "affordances": [
+                  {
+                    "actionId": "focus:0",
+                    "label": "Untitled card",
+                    "source": "focused-link",
+                    "control": "primary",
+                    "enabled": true
+                  },
+                  {
+                    "actionId": "do:sign-in",
+                    "label": "Sign in",
+                    "source": "card-do",
+                    "control": "task",
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "wml": "<?xml version=\"1.0\"?>\n<!DOCTYPE wml PUBLIC \"-//WAPFORUM//DTD WML 1.3//EN\"\n  \"http://www.wapforum.org/DTD/wml13.dtd\">\n<wml>\n  <card id=\"inbox\" title=\"Inbox ($(who))\">\n    <do name=\"sign-in\" type=\"accept\" label=\"Sign in\">\n      <refresh><setvar name=\"who\" value=\"Ada\"/></refresh>\n    </do>\n    <p><a href=\"#untitled\">Untitled card</a></p>\n  </card>\n  <card id=\"untitled\">\n    <p>This card has no title.</p>\n  </card>\n</wml>\n"
   },
   {
     "key": "externalNavigationIntent",

@@ -328,6 +328,7 @@ mod tests {
         Card {
             id: "card".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: true,
             nodes,

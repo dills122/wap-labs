@@ -272,6 +272,7 @@ fn parse_wml_report_with_source(
         cards.push(Card {
             id,
             language: card.attr("xml:lang").map(str::to_string),
+            title: card.attr("title").map(str::to_string),
             new_context: card.attr("newcontext") == Some("true"),
             ordered: card.attr("ordered") != Some("false"),
             nodes,

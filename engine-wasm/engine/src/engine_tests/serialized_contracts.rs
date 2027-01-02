@@ -36,7 +36,7 @@ fn wml_309_frame_and_input_contracts_keep_stable_serialized_shapes() {
                 "contentType": "text/vnd.wap.wml",
                 "language": null
             },
-            "card": { "id": "home", "language": null },
+            "card": { "id": "home", "language": null, "title": null },
             "rows": [{
                 "index": 0,
                 "segments": [{ "type": "text", "x": 0, "text": "Home" }]

@@ -94,6 +94,7 @@ pub(crate) fn engine_with_empty_select() -> WmlEngine {
         vec![Card {
             id: "home".to_string(),
             language: None,
+            title: None,
             new_context: false,
             ordered: false,
             nodes: vec![Node::Paragraph {
@@ -353,6 +354,7 @@ fn assert_trace_kinds_subsequence(engine: &WmlEngine, expected: &[&str]) {
 }
 
 mod actions_timers;
+pub(crate) mod card_title;
 mod debug_recorder;
 mod f2_01_click;
 mod f2_02_scroll;
