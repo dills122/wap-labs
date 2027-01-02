@@ -146,8 +146,8 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Install pinned Playwright Chromium and WebKit
-        run: pnpm --dir browser/frontend exec playwright install --with-deps chromium webkit
+      - name: Install pinned Playwright Chromium
+        run: pnpm --dir browser/frontend exec playwright install --with-deps chromium
 
       - name: Deterministic accessibility unit tests
         run: pnpm --dir browser/frontend exec vitest run src/app/accessibility-audit.test.ts
@@ -160,12 +160,6 @@ jobs:
 
       - name: Waves web tests
         run: pnpm --dir browser/frontend run test:web
-
-      # Advisory until it has been seen green here. Then take out continue-on-error (M1-36 in
-      # docs/waves/MAINTENANCE_WORK_ITEMS.md), and it is required like the step above.
-      - name: Waves focus tests in WebKit (advisory)
-        continue-on-error: true
-        run: pnpm --dir browser/frontend run test:web:webkit
 
       - name: Waves Bombadil suites
         env:
@@ -180,6 +174,20 @@ jobs:
           WAVES_ACCESSIBILITY_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.sha }}
           WAVES_ACCESSIBILITY_OUTPUT_DIR: browser/frontend/test-results/wbp-05a
         run: pnpm --dir browser/frontend run test:accessibility:rendered
+
+      # WebKit is advisory, so it cannot fail this job. Both steps come after the required ones and have
+      # continue-on-error, and a time limit, because a step that hangs would use up the job's own. On Linux, WebKit
+      # focuses a button that the pointer clicks. On macOS, as in the desktop app, it does not, so a required check
+      # needs a macOS runner (M1-36 in docs/waves/MAINTENANCE_WORK_ITEMS.md).
+      - name: Install pinned Playwright WebKit (advisory)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --dir browser/frontend exec playwright install --with-deps webkit
+
+      - name: Waves focus tests in WebKit (advisory)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --dir browser/frontend run test:web:webkit
 
       - name: Upload rendered accessibility failure evidence
         if: failure()

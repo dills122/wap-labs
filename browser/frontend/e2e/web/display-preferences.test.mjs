@@ -185,7 +185,7 @@ test('the first picture of the app has the saved theme: known gap', async (t) =>
   const first = await page.evaluate(() => window.schemes[0]);
   await notYet(
     async () => expect(first).toBe('light'),
-    'the saved theme is known before the shell is drawn'
+    'ticket M1-34: the saved theme is known before the shell is drawn'
   );
   expect(first).toBe('dark');
 });

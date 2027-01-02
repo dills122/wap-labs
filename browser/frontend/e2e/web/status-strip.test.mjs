@@ -394,7 +394,7 @@ test('a script that fails again after the card was left: known gap', async (t) =
   }
   await waves.control('ok').click();
   await expect.poll(runs).toBe(2);
-  await notYet(soon(strip, failed), 'engine: script execution sequence number');
+  await notYet(soon(strip, failed), 'ticket C5-14, then M1-37: script execution sequence number');
 });
 
 // This host keeps the field that OK's refusal opened, without sending the frame that shows it. The wheel

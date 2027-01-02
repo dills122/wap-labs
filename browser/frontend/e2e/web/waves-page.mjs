@@ -217,8 +217,28 @@ export function createWavesPage(page) {
     await toolTab(page, tab).click();
     await page.locator(`#devtools-panel-${toolTabId(tab)}`).waitFor();
   };
+  // The panel tells the app that it has closed in an event that comes some time after it is hidden. The app looks
+  // after the focus then, so a test that moves the focus before that can find it on the Tools button.
   const closeTools = async () => {
-    if (await toolsAreOpen()) await closeView('tools', 'toolsView');
+    if (!(await toolsAreOpen())) return;
+    await closeView('tools', 'toolsView');
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+  };
+
+  // Whether this browser gives a button the focus when the pointer clicks it. Chromium does, and so does WebKit on
+  // Linux. WebKit on macOS does not, and the desktop app there is a WebKit view. This asks on a page of its own,
+  // because the app looks after the focus on every click.
+  const pointerFocusesButtons = async () => {
+    const probe = await page.context().browser().newPage();
+    try {
+      await probe.setContent('<button>Probe</button>');
+      await probe.locator('button').click();
+      return await probe.evaluate(() => document.activeElement?.tagName === 'BUTTON');
+    } finally {
+      await probe.close();
+    }
   };
 
   // Shows the failure bar as the app would, but without a request, and waits for the new layout.
@@ -283,6 +303,7 @@ export function createWavesPage(page) {
     savePreferences,
     openTools,
     closeTools,
+    pointerFocusesButtons,
     forceFailure,
     clearForcedFailure,
     postStatus,

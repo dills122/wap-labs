@@ -40,7 +40,8 @@ pnpm --dir browser/frontend run test:web
 ```
 
 The keyboard focus tests run in WebKit too, by a command of their own. The desktop app on macOS is a
-WebKit view, and a click of the pointer does not focus a button there:
+WebKit view, and a click of the pointer does not focus a button there. The tests ask the browser whether
+it does, because WebKit on Linux, in CI, focuses the button. Run them on a Mac to check the app's case:
 
 ```bash
 pnpm --dir browser/frontend exec playwright install webkit

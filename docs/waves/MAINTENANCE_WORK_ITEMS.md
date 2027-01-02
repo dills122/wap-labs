@@ -635,20 +635,22 @@ Completed maintenance tickets are archived in:
 ### M1-36 Make the focus tests in WebKit a required check (2027-01-02)
 
 1. `Status`: `todo`
-2. `Priority`: `P2`
+2. `Priority`: `P2`. It needs a macOS runner, and the owner decides about its cost.
 3. `Files`:
 - `.github/workflows/extended-quality.yml`
 - `docs/ci/CI_SETUP.md`
 - `browser/frontend/README.md`
 4. `Finding`:
 - The desktop app on macOS is a WebKit view. A click of the pointer there does not focus a button, so a focus test that passes in Chromium can fail in the app. Two such defects reached a review.
-- `test:web:webkit` runs the focus tests in Playwright's WebKit. In CI the step has `continue-on-error: true`, because it has not run on the Linux runner yet.
+- `test:web:webkit` runs the focus tests in Playwright's WebKit. In CI the two WebKit steps are advisory and run on Linux.
+- WebKit on Linux gives the button the focus. So a green step there does not show that the app's case works, and cannot be what closes this ticket. Each test asserts the rule everywhere, and asserts that the focus goes back to where it was only where the browser leaves a clicked button without it.
 5. `Build`:
-- Take out `continue-on-error: true` and the comment above it once the step has passed on CI. If it fails there and not on macOS, find out why first.
+- Run `test:web:webkit` on a macOS runner, in a job of its own that `Extended Quality Required Gate` needs. Take out the two advisory steps on Linux, and the comment above them.
+- Until the owner has decided on the runner, run the command on a Mac before a change to the focus lands.
 6. `Tests`:
 - `pnpm --dir browser/frontend run test:web:webkit`
 7. `Accept`:
-- A focus test that fails in WebKit fails the rendered accessibility job, and the documents say that it is required.
+- A focus test that fails in WebKit on macOS fails a required job, and the documents say that it is required.
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). Ruling of the design lead on Bench slice 1, 2027-01-02.
 

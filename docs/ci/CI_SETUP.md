@@ -204,9 +204,11 @@ Triggers and classification:
     engine/contract/build inputs. It preserves the deterministic unit accessibility test and adds
     the production-built Chromium/axe rendered check. It also runs the Waves web tests, which need
     Go for the loopback WML origin, and the six Waves Bombadil suites, 30 seconds each, which explore
-    the UI in a random order. A Bombadil violation fails the job. The keyboard focus tests run once
-    more in WebKit, the engine of the desktop app on macOS. That step is advisory until it has been
-    seen green in CI (`M1-36`), so its failure shows in the log and does not fail the job.
+    the UI in a random order. A Bombadil violation fails the job. Last, two advisory steps install WebKit
+    and run the keyboard focus tests in it. Each has a time limit of its own, and its failure shows in the
+    log and does not fail the job. WebKit on Linux gives a button that the pointer clicks the focus, as
+    Chromium does. WebKit on macOS, which the desktop app there uses, does not, so what the tests ask for
+    on macOS is checked on a Mac only. A macOS runner would let the step be required (`M1-36`).
   - `Extended Quality Required Gate` is the stable required aggregate. It succeeds when selected
     jobs pass and permits only intentional path-filter skips.
 - Weekly schedule (`17 7 * * 0`) and `workflow_dispatch`
@@ -220,8 +222,8 @@ Triggers and classification:
 Prerequisites and artifacts:
 
 - Use Node.js from `.nvmrc` (26.13.1), pnpm from the root `package.json` (12.21.0), stable Rust,
-  `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium and WebKit versions. Before running the browser
-  checks, run `wasm-pack build --target web --out-dir ../pkg` from `engine-wasm/engine`.
+  `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium version, with its WebKit for the focus tests. Before
+  running the browser checks, run `wasm-pack build --target web --out-dir ../pkg` from `engine-wasm/engine`.
 - Rendered accessibility failures upload JSON, screenshots, and Playwright traces when a page was
   available. The dedicated failure artifact is retained for 14 days. It also holds the Bombadil
   traces, under `bombadil/`. The [frontend README](../../browser/frontend/README.md#exploring-the-waves-ui-with-bombadil)

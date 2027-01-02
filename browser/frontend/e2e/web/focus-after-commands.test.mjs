@@ -20,13 +20,23 @@ const pressed = async (page, control, key = 'Enter') => {
   await page.keyboard.press(key);
   await settled(page);
 };
-// The browser takes the focus from an element that was hidden when it next draws, so this looks after that.
+// The rule, in every browser: the focus is on something that can be seen, and never on the body. The browser takes
+// the focus from an element that was hidden when it next draws, so this looks after that.
 const keepsFocus = async (page) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
   expect(await focused(page)).not.toBe('BODY');
+  await expect(page.locator(':focus')).toBeVisible();
 };
+
+// What the pointer does differs, so the tests ask the browser, and not for its name. On macOS the strict outcome has
+// to stay in force, and this says so if it does not.
+test('only WebKit on macOS leaves a button that the pointer clicks without the focus', async (t) => {
+  const { waves } = await openStory(t);
+  const leaves = inWebKit && process.platform === 'darwin';
+  assert.equal(await waves.pointerFocusesButtons(), !leaves);
+});
 
 test('commands that close or hide something keep the focus in the page', async (t) => {
   const { page, waves } = await openStory(t);
@@ -250,8 +260,8 @@ test('Load Raw WML in a narrow window, where the handset takes the place of the 
   await expect(waves.control('deck')).toBeFocused();
 });
 
-// In WebKit a click of the pointer takes the focus away from where it was and does not give it to the button. It
-// goes back there, or to the button if the command has hidden the place. Chromium gives it to the button.
+// In WebKit on macOS a click of the pointer takes the focus away from where it was and does not give it to the button.
+// It goes back there, or to the button if the command has hidden the place. Other browsers give it to the button.
 for (const [name, hidesDeck] of [
   ['help', true],
   ['reload', false],
@@ -261,11 +271,12 @@ for (const [name, hidesDeck] of [
 ]) {
   test(`a click on ${name}, with the focus in the deck`, async (t) => {
     const { page, waves } = await openStory(t);
+    const buttonHasIt = hidesDeck || (await waves.pointerFocusesButtons());
     await waves.control('deck').focus();
     await waves.control(name).click();
     await settled(page);
     await keepsFocus(page);
-    await expect(waves.control(inWebKit && !hidesDeck ? 'deck' : name)).toBeFocused();
+    await expect(waves.control(buttonHasIt ? name : 'deck')).toBeFocused();
   });
 }
 test('a click on a tab of the Tools panel, with the focus in the panel that it hides', async (t) => {
@@ -337,11 +348,12 @@ const openFieldStory = async (t) => {
 
 test('a second Go that fails leaves the focus beside the failure, not in the old deck', async (t) => {
   const { page, waves, origin, field } = await openFieldStory(t);
+  const goHasIt = await waves.pointerFocusesButtons();
   for (const path of ['bad', 'worse']) {
     assert.equal(await waves.openAddress(origin + path), 'error');
     await settled(page);
     await keepsFocus(page);
-    await expect(waves.control(inWebKit ? 'retry' : 'go')).toBeFocused();
+    await expect(waves.control(goHasIt ? 'go' : 'retry')).toBeFocused();
   }
   await page.keyboard.type('q2');
   await settled(page);

@@ -1309,7 +1309,8 @@ describe('BrowserPresenter status strip', () => {
   });
 
   // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
-  // tell an alert shown again from an old one. This waits for "engine: script execution sequence number".
+  // tell an alert shown again from an old one. This waits for ticket C5-14, the script execution number, and then
+  // for M1-37.
   // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
   it.fails('shows an alert again when its script runs again on a card that was left', () => {
     const lastScriptDialogRequests = [{ type: 'alert' as const, message: 'Hi' }];

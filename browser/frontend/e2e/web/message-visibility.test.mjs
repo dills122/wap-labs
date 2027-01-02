@@ -31,10 +31,12 @@ const timesShown = (page, text) =>
     }
     return places.size;
   }, text);
-const shownOnce = (page, text) =>
-  expect.poll(() => timesShown(page, text), { message: text, timeout: 1500 }).toBe(1);
+// A message is on screen some milliseconds after its command. Playwright's own limit, 5 seconds, is for a machine that
+// is busy with something else. A known gap waits for a message that does not come, and gives up sooner.
+const shownOnce = (page, text, timeout = 5000) =>
+  expect.poll(() => timesShown(page, text), { message: text, timeout }).toBe(1);
 const notShownYet = async (page, text, waitsFor) => {
-  await notYet(shownOnce(page, text), waitsFor);
+  await notYet(shownOnce(page, text, 1500), waitsFor);
   assert.equal(await timesShown(page, text), 0, `${text} is shown more than once`);
 };
 const idle = (page) =>
@@ -368,7 +370,7 @@ test('a script that fails again after the Library was opened and closed: known g
   await waves.control('ok').click();
   await expect.poll(runs).toBe(2);
   await idle(page);
-  await notShownYet(page, text, 'ticket M1-37, after C5-14: script execution sequence number');
+  await notShownYet(page, text, 'ticket C5-14, then M1-37: script execution sequence number');
   await shownOnce(page, 'Library opened.');
 });
 test('an alert is shown again after its deck was opened again', async (t) => {
@@ -406,7 +408,7 @@ test('an alert that is raised again after its card was left: known gap', async (
   }
   await waves.control('ok').click();
   await expect.poll(alerts).toBe(2);
-  await notShownYet(page, text, 'ticket C5-14: script execution sequence number');
+  await notShownYet(page, text, 'ticket C5-14, then M1-37: script execution sequence number');
 });
 
 // The startup check of the gateway tries three times in about three seconds. Opening another address ends it.
@@ -515,5 +517,5 @@ test('a script timer is scheduled once, however many keys follow: known gap', as
   assert.equal(traceEntries.filter(({ kind }) => kind === 'TIMER_SCHEDULE').length, 1);
   await notYet(async () => {
     assert.equal(await recorded('schedule'), 1);
-  }, 'the host schedules a script timer once for each script that asks for it');
+  }, 'ticket C5-14, then M1-35: the host schedules a script timer once for each script that asks for it');
 });

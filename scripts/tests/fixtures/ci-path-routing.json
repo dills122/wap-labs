@@ -133,6 +133,13 @@
     "securityImages": true
   },
   {
+    "path": "docs/waves/BENCH_STATUS_COPY.md",
+    "ciFilters": ["compliance", "docs_portal", "browser_frontend"],
+    "transportSmoke": false,
+    "nativeE2e": false,
+    "securityImages": false
+  },
+  {
     "path": "docs/waves/MAINTENANCE_WORK_ITEMS.md",
     "ciFilters": ["compliance", "docs_portal"],
     "transportSmoke": false,
