@@ -11,11 +11,11 @@ use wavenav_engine::{
 use crate::deck::{value, Deck};
 use crate::model::{Edit, Model, Refused};
 use crate::rules::{
-    check_accept_matches_ok, check_arrival, check_frame, check_history, check_model, check_stale,
-    check_step, ensure, focus_index, has_prev_softkey, hidden, item_of, max_offset, observe, same,
-    same_lines, trace,
+    check_accept_matches_ok, check_arrival, check_frame, check_history, check_identity,
+    check_model, check_stale, check_step, ensure, focus_index, has_prev_softkey, hidden,
+    hidden_item, item_of, max_offset, observe, same, same_lines, trace,
 };
-use crate::scroll::{check_press, check_shown, check_sweep, map, position, Press};
+use crate::scroll::{check_press, check_sweep, draw, map, position, Map, Page, Press};
 
 const URL: &str = "https://example.test/deck.wml";
 /// Where `Task::External` leads from there.
@@ -65,10 +65,14 @@ pub fn load(scenario: &Scenario) -> Result<WmlEngine, String> {
     load_wml(&scenario.deck.to_wml(), scenario.cols)
 }
 
+fn columns(cols: u8) -> u32 {
+    u32::from(cols % 24) + 8
+}
+
 pub fn load_wml(wml: &str, cols: u8) -> Result<WmlEngine, String> {
     let mut engine = WmlEngine::new();
     engine
-        .set_viewport_cols(u64::from(cols % 24) + 8)
+        .set_viewport_cols(columns(cols).into())
         .map_err(|error| error.to_string())?;
     #[cfg(not(target_arch = "wasm32"))]
     engine.load_deck_context(wml, URL, MEDIA, None)?;
@@ -86,23 +90,28 @@ pub fn run(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
 
 /// Hold Up and Down on arrival, and again after a few steps.
 pub fn sweep(scenario: &Scenario) -> Result<(), String> {
+    sweep_twice(scenario).map_err(|error| format!("{error}\n{}", scenario.deck.to_wml()))
+}
+
+fn sweep_twice(scenario: &Scenario) -> Result<(), String> {
     let mut engine = load(scenario)?;
-    let sweep = |engine: &WmlEngine, fresh: bool| {
-        check_sweep(engine, false, fresh)?;
-        check_sweep(engine, true, false)
-    };
-    let mut check = || {
-        sweep(&engine, true)?;
-        for step in scenario.steps.iter().take(6) {
-            let frame = check_frame(&engine)?;
-            send(*step, &mut engine, &frame, None)?;
-        }
-        // Keys do something else in an open field.
-        engine.cancel_focused_input_edit();
-        engine.cancel_focused_select_edit();
-        sweep(&engine, false)
-    };
-    check().map_err(|error: String| format!("{error}\n{}", scenario.deck.to_wml()))
+    let arrival = map(&engine, &draw(&engine)?)?;
+    if let Some(model) = Model::new(&scenario.deck) {
+        same("what the card says", arrival.page(), model.page())?;
+    }
+    check_sweep(&engine, &arrival, false, true)?;
+    check_sweep(&engine, &arrival, true, false)?;
+
+    for step in scenario.steps.iter().take(6) {
+        let frame = check_frame(&engine)?;
+        send(*step, &mut engine, &frame, None)?;
+    }
+    // Keys do something else in an open field.
+    engine.cancel_focused_input_edit();
+    engine.cancel_focused_select_edit();
+    let later = map(&engine, &draw(&engine)?)?;
+    check_sweep(&engine, &later, false, false)?;
+    check_sweep(&engine, &later, true, false)
 }
 
 /// What every run of a scenario must repeat: the frame before each step and the trace of
@@ -131,133 +140,212 @@ fn run_twice(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
 }
 
 fn run_checked(scenario: &Scenario, seen: &mut Seen) -> Result<(WmlEngine, Log), String> {
-    let mut engine = load(scenario)?;
-    let mut frame = check_frame(&engine)?;
-    check_arrival(&frame)?;
-    let mut model = Model::new(&scenario.deck);
-    if let Some(model) = &model {
-        check_model(model, &engine, &frame)?;
-    }
-
+    let mut run = Run::start(scenario)?;
     let mut log = Log::default();
     for (index, step) in scenario.steps.iter().enumerate() {
-        let now = check_one(*step, &mut engine, &frame, model.as_mut(), seen)
+        let before = run.frame.clone();
+        run.check(*step, seen)
             .map_err(|error| format!("step {index}, {step:?}: {error}"))?;
-        log.add(frame, &engine);
-        frame = now;
+        log.add(before, &run.engine);
     }
-    check_stale(&engine, &frame)?;
+    let Run {
+        engine,
+        frame,
+        model,
+        ..
+    } = run;
+    // The last frame that is different now.
+    let old = log.0.iter().rev().find(|(id, _)| *id != frame.frame_id);
+    if let Some((old_id, _)) = old {
+        check_stale(&engine, &frame, old_id)?;
+    }
     if let Some(model) = &model {
         check_history(model, &engine)?;
     }
     Ok((engine, log))
 }
 
-/// Send one step, and return the frame after it.
-fn check_one(
-    step: Step,
-    engine: &mut WmlEngine,
-    was: &EnginePresentationFrame,
-    mut model: Option<&mut Model>,
-    seen: &mut Seen,
-) -> Result<EnginePresentationFrame, String> {
-    let engine_before = engine.clone();
-    let model_before = model.as_deref().cloned();
-    if let Some(model) = &model_before {
-        check_accept_matches_ok(engine, was, model)?;
-    }
-
-    let error = send(step, engine, was, model.as_deref_mut())?;
-    let now = check_frame(engine)?;
-    check_step(step, &engine_before, was, engine, &now)?;
-
-    if let (Some(model), Some(before)) = (model, model_before) {
-        let press = check_display(step, error.as_deref(), &before, was, model, engine, &now)?;
-        check_model(model, engine, &now)?;
-        let situation = situation(step, &before, was, error.as_deref());
-        for name in press.into_iter().chain(situation) {
-            *seen.entry(name).or_default() += 1;
-        }
-    }
-    Ok(now)
+/// A scenario on its way: both sides, and what is known about the display.
+struct Run<'d> {
+    engine: WmlEngine,
+    frame: EnginePresentationFrame,
+    /// `None` for a wild deck. Only the frame rules are checked then.
+    model: Option<Model<'d>>,
+    /// The rows of the card, and the card and the text that they were read for. They stay
+    /// the same until one of those changes.
+    map: Option<(usize, Page, Map)>,
+    /// How far the engine has scrolled, which can be past the end of a card that has
+    /// become shorter. The frame hides that, until the card is longer again.
+    ///
+    /// `C5-15`: then the display jumps. It should stay where the frame last showed it, and
+    /// `refresh_leaves_the_display_where_it_is` in `scenarios.rs` records that. The fix
+    /// removes this field and uses the offset of the frame.
+    scrolled_to: u32,
 }
 
-/// Whether the display is where the model and the scrolling rules put it. The model
-/// does not know where the rows of a card are, so on a card that scrolls it learns from
-/// the engine where Up and Down went, once the press has been checked.
-fn check_display(
+impl<'d> Run<'d> {
+    fn start(scenario: &'d Scenario) -> Result<Self, String> {
+        let engine = load(scenario)?;
+        let frame = check_frame(&engine)?;
+        check_arrival(&frame)?;
+        same("columns", frame.viewport.cols, columns(scenario.cols))?;
+        let mut run = Self {
+            engine,
+            frame,
+            model: Model::new(&scenario.deck),
+            map: None,
+            scrolled_to: 0,
+        };
+        run.read_card()?;
+        if let Some(model) = &run.model {
+            check_model(model, &run.engine, &run.frame)?;
+        }
+        Ok(run)
+    }
+
+    /// Compare what is drawn with what the card says now. If the card says something new,
+    /// read all of it, and otherwise the part that is on the display.
+    fn read_card(&mut self) -> Result<(), String> {
+        let Some(model) = &self.model else {
+            return Ok(());
+        };
+        let page = model.page();
+        match &self.map {
+            Some((card, known, map)) if *card == model.card && *known == page => {
+                map.check_window(&self.frame)?;
+            }
+            _ => {
+                let map = map(&self.engine, &self.frame)?;
+                same("what the card says", &map.page(), &page)?;
+                map.check_window(&self.frame)?;
+                self.map = Some((model.card, page, map));
+            }
+        }
+        Ok(())
+    }
+
+    /// Send one step and check everything that can be said about it.
+    fn check(&mut self, step: Step, seen: &mut Seen) -> Result<(), String> {
+        let engine_before = self.engine.clone();
+        let model_before = self.model.clone();
+        if let Some(model) = &self.model {
+            check_accept_matches_ok(&self.engine, &self.frame, model)?;
+        }
+
+        let error = send(step, &mut self.engine, &self.frame, self.model.as_mut())?;
+        let now = check_frame(&self.engine)?;
+        let was = std::mem::replace(&mut self.frame, now);
+        check_identity(&was, &self.frame)?;
+        check_step(step, &engine_before, &was, &self.engine, &self.frame)?;
+
+        let Some(before) = model_before else {
+            return Ok(());
+        };
+        self.read_card()?;
+        let press = self.check_display(step, error.as_deref(), &before, &was)?;
+        if let Some(model) = &self.model {
+            check_model(model, &self.engine, &self.frame)?;
+            let situations = situations(step, error.as_deref(), &before, &was);
+            for name in press.into_iter().chain(situations) {
+                *seen.entry(name).or_default() += 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the display is where the model and the scrolling rules put it. The model
+    /// does not know where the rows of a card are, so on a card that scrolls it learns from
+    /// the engine where Up and Down went, once the press has been checked.
+    fn check_display(
+        &mut self,
+        step: Step,
+        error: Option<&str>,
+        before: &Model,
+        was: &EnginePresentationFrame,
+    ) -> Result<Option<&'static str>, String> {
+        let (Some(model), Some((_, _, map))) = (&mut self.model, &self.map) else {
+            return Ok(None);
+        };
+        let now = position(&self.frame);
+        let end = max_offset(&self.frame.viewport);
+        let from = self.scrolled_to.min(end);
+        let in_select = matches!(before.edit, Some(Edit::Select(_)));
+        let arrived = model.pushes != before.pushes || model.history.len() != before.history.len();
+
+        let mut situation = None;
+        if arrived {
+            check_arrival(&self.frame)?;
+        } else if matches!(step, Step::Wheel(_)) {
+            // `check_step` has compared it.
+        } else if matches!(step, Step::Up | Step::Down) && error.is_none() && !in_select {
+            let press = check_press(step == Step::Up, map, (focus_index(was), from), now)?;
+            if end > 0 {
+                model.focus = now.0.unwrap_or(0);
+                situation = match press {
+                    Press::Focus => Some("key moved focus"),
+                    Press::Scroll => Some("key scrolled"),
+                    Press::Wrap => Some("key wrapped"),
+                    Press::Stop => None,
+                };
+            }
+        } else if let (Some(item), Some(edge)) = (now.0, model.shows) {
+            let expected = map.showing(item, edge, from);
+            same("offset that shows the item", now.1, expected)?;
+            situation = (now.1 != from).then_some("item shown");
+        } else {
+            // Nothing else scrolls, so the engine still remembers what it did.
+            return same("offset", now.1, from).map(|()| None);
+        }
+        self.scrolled_to = now.1;
+        Ok(situation)
+    }
+}
+
+/// What a step was an example of. `engine_follows_the_model` checks that each of these
+/// comes up.
+fn situations(
     step: Step,
     error: Option<&str>,
     before: &Model,
     was: &EnginePresentationFrame,
-    model: &mut Model,
-    engine: &WmlEngine,
-    now: &EnginePresentationFrame,
-) -> Result<Option<&'static str>, String> {
-    if model.pushes != before.pushes || model.history.len() != before.history.len() {
-        check_arrival(now)?;
-        return Ok(None);
-    }
-    let end = max_offset(&now.viewport);
-    if end == 0 || matches!(step, Step::Wheel(_)) {
-        return Ok(None);
-    }
-    // A commit or a shorter draft can leave less of the card to scroll.
-    let from = (focus_index(was), was.viewport.offset_row.min(end));
-    let to = position(now);
-    let in_select = matches!(before.edit, Some(Edit::Select(_)));
-    if matches!(step, Step::Up | Step::Down) && error.is_none() && !in_select {
-        let press = check_press(step == Step::Up, &map(engine)?, from, to)?;
-        model.focus = to.0.unwrap_or(0);
-        return Ok(match press {
-            Press::Focus => Some("key moved focus"),
-            Press::Scroll => Some("key scrolled"),
-            Press::Wrap => Some("key wrapped"),
-            Press::Stop => None,
-        });
-    }
-    if let (Some(item), Some(edge)) = (to.0, model.shows) {
-        let map = map(engine)?;
-        if check_shown(&map, item, edge, from.1).is_err() {
-            check_shown(&map, item, edge, to.1)?;
-            return Ok(Some("item shown"));
-        }
-    }
-    same("offset", to.1, from.1).map(|()| None)
-}
-
-/// What a step was an example of, if anything in particular. `engine_follows_the_model`
-/// checks that each of these comes up.
-fn situation(
-    step: Step,
-    before: &Model,
-    was: &EnginePresentationFrame,
-    error: Option<&str>,
-) -> Option<&'static str> {
-    let refused = error.is_some_and(|error| error.contains("rejected"));
+) -> impl Iterator<Item = &'static str> {
     let done = error.is_none();
-    let accept = match step {
-        Step::Ok => before.task_of_ok().is_some(),
-        Step::Softkey(nth) => softkey(was, nth)?.do_type.as_deref() == Some("accept"),
+    let refused = error.is_some_and(|error| error.contains("rejected"));
+    let hidden = hidden(was);
+    let softkey = match step {
+        Step::Softkey(nth) => softkey(was, nth),
+        _ => None,
+    };
+    let by_ok = step == Step::Ok && !hidden && before.task_of_ok().is_some();
+    let by_softkey = softkey.is_some_and(|action| action.do_type.as_deref() == Some("accept"));
+    let leaves = !by_ok && !by_softkey && step != Step::Close;
+    let timer = match (step, before.timer_ms) {
+        (Step::Tick(ms), Some(left)) => left <= ms.into() && before.timer_has_task(),
         _ => false,
     };
-    Some(match step {
-        Step::Ok if hidden(was) => "OK on a hidden item",
-        Step::Ok if accept && done => "OK accept done",
-        Step::Ok if accept && refused => "OK accept refused",
-        Step::Softkey(_) if accept && done => "softkey accept done",
-        Step::Softkey(_) if accept && refused => "softkey accept refused",
-        Step::Up | Step::Down | Step::Click(_) | Step::Softkey(_) | Step::Tick(_) if refused => {
-            "leaving a field refused"
-        }
-        Step::Type(_) if matches!(before.edit, Some(Edit::Input(_))) => "typed",
-        Step::Pick(_) if matches!(before.edit, Some(Edit::Select(_))) => "picked",
-        Step::Tick(ms) if before.timer_ms.is_some_and(|left| left <= ms.into()) => "timer fired",
-        Step::Back if has_prev_softkey(before) => return None,
-        Step::Back if before.history.is_empty() => "Back with no history",
-        Step::Back => "Back",
-        _ => return None,
-    })
+    let back = step == Step::Back && !has_prev_softkey(before);
+    [
+        ("OK accept done", by_ok && done),
+        ("OK accept refused", by_ok && refused),
+        ("OK on a hidden item", step == Step::Ok && hidden),
+        ("softkey accept done", by_softkey && done),
+        ("softkey accept refused", by_softkey && refused),
+        ("leaving a field refused", leaves && refused),
+        (
+            "typed",
+            matches!(step, Step::Type(_)) && matches!(before.edit, Some(Edit::Input(_))),
+        ),
+        (
+            "picked",
+            matches!(step, Step::Pick(_)) && matches!(before.edit, Some(Edit::Select(_))),
+        ),
+        ("timer ran its task", timer),
+        ("Back", back && !before.history.is_empty()),
+        ("Back with no history", back && before.history.is_empty()),
+    ]
+    .into_iter()
+    .filter(|(_, holds)| *holds)
+    .map(|(name, _)| name)
 }
 
 /// Send one step to both sides, and return the engine's own error if it refused the
@@ -340,7 +428,11 @@ fn call(
             return Ok(engine.commit_focused_input_edit()? || engine.commit_focused_select_edit()?)
         }
         Step::Cancel => {
-            return Ok(engine.cancel_focused_input_edit() || engine.cancel_focused_select_edit())
+            return Ok(if engine.focused_select_edit_value().is_some() {
+                engine.cancel_focused_select_edit()
+            } else {
+                engine.cancel_focused_input_edit()
+            })
         }
         Step::Pick(delta) => return Ok(engine.move_focused_select_edit(delta.into())),
         Step::Tick(ms) => return engine.advance_time_ms(ms.into()).map(|()| true),
@@ -364,10 +456,10 @@ fn predict(
             Some(action) => match &action.do_name {
                 Some(name) => {
                     let mut softkeys = model.softkeys().into_iter();
-                    let (_, kind, task) = softkeys
-                        .find(|(offered, ..)| offered == name)
+                    let offered = softkeys
+                        .find(|offered| offered.name == *name)
                         .ok_or("the model does not have this softkey")?;
-                    model.softkey(kind, task)
+                    model.softkey(offered.softkey)
                 }
                 // The only action without a name is the engine's own Back.
                 None => {
@@ -379,7 +471,7 @@ fn predict(
         },
         Step::Click(nth) => match region(frame, nth) {
             Some(region) => {
-                let item = item_of(region)?;
+                let item = item_of(&region.action_id)?;
                 // A click on the focused item closes nothing first.
                 let on_display = item == model.focus || item_is_shown_after_commit(engine, item)?;
                 model.click(item, on_display)
@@ -398,7 +490,7 @@ fn predict(
             let open = model.edit.is_some();
             return Ok(model.commit().map(|()| open));
         }
-        Step::Cancel => return Ok(Ok(model.edit.take().is_some())),
+        Step::Cancel => return Ok(Ok(model.cancel())),
         Step::Pick(delta) => return Ok(Ok(model.pick(delta.into()))),
     };
     Ok(outcome.map(|()| true))
@@ -412,8 +504,7 @@ fn item_is_shown_after_commit(engine: &WmlEngine, item: usize) -> Result<bool, S
     let _ = copy.commit_focused_input_edit();
     let _ = copy.commit_focused_select_edit();
     let frame = copy.render_frame().map_err(|error| error.to_string())?;
-    let items: Result<Vec<_>, _> = frame.hit_regions.iter().map(item_of).collect();
-    Ok(items?.contains(&item))
+    Ok(!hidden_item(&frame, &format!("focus:{item}")))
 }
 
 fn softkey(frame: &EnginePresentationFrame, nth: u8) -> Option<&EngineAffordance> {

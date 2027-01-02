@@ -84,23 +84,26 @@ pub fn trace(engine: &WmlEngine) -> Vec<String> {
 
 /// Whether an item has focus and none of its rows is on the display.
 pub fn hidden(frame: &EnginePresentationFrame) -> bool {
-    frame.focus.as_ref().is_some_and(|focus| {
-        !frame
-            .hit_regions
-            .iter()
-            .any(|region| region.action_id == focus.focus_id)
-    })
+    let focus = frame.focus.as_ref();
+    focus.is_some_and(|focus| hidden_item(frame, &focus.focus_id))
+}
+
+pub fn hidden_item(frame: &EnginePresentationFrame, id: &str) -> bool {
+    !frame
+        .hit_regions
+        .iter()
+        .any(|region| region.action_id == id)
 }
 
 pub fn focus_index(frame: &EnginePresentationFrame) -> Option<usize> {
     frame.focus.as_ref().map(|focus| focus.index as usize)
 }
 
-/// The item that a click on this region would reach.
-pub fn item_of(region: &EngineHitRegion) -> Result<usize, String> {
-    let item = region.action_id.strip_prefix("focus:");
+/// The item that `focus:1` and the like stand for.
+pub fn item_of(id: &str) -> Result<usize, String> {
+    let item = id.strip_prefix("focus:");
     item.and_then(|item| item.parse().ok())
-        .ok_or_else(|| format!("{region:?} belongs to no item"))
+        .ok_or_else(|| format!("{id} is not the id of an item"))
 }
 
 /// How far the card can be scrolled. Zero if it fits.
@@ -137,18 +140,32 @@ pub fn check_frame(engine: &WmlEngine) -> Result<EnginePresentationFrame, String
     })?;
 
     let focus_id = frame.focus.as_ref().map(|focus| focus.focus_id.as_str());
-    for segment in frame.rows.iter().flat_map(|row| &row.segments) {
-        if let EngineFrameSegment::Focusable {
-            focus_id: id,
-            focused,
-            ..
-        } = segment
-        {
-            ensure(*focused == (Some(id.as_str()) == focus_id), || {
-                format!("focus is {focus_id:?}, but {segment:?}")
-            })?;
+    let mut regions = Vec::new();
+    for row in &frame.rows {
+        for segment in &row.segments {
+            if let EngineFrameSegment::Focusable {
+                x,
+                text,
+                focus_id: id,
+                target_kind,
+                focused,
+            } = segment
+            {
+                ensure(*focused == (Some(id.as_str()) == focus_id), || {
+                    format!("focus is {focus_id:?}, but {segment:?}")
+                })?;
+                regions.push(EngineHitRegion {
+                    x: *x,
+                    y: row.index,
+                    width: text.chars().count() as u32,
+                    height: 1,
+                    action_id: id.clone(),
+                    target_kind: *target_kind,
+                });
+            }
         }
     }
+    same_lines("where items can be clicked", &frame.hit_regions, &regions)?;
     let item_actions: Vec<_> = frame
         .affordances
         .iter()
@@ -184,6 +201,21 @@ fn check_frame_for_js(engine: &WmlEngine, frame: &EnginePresentationFrame) -> Re
     same_lines("frame in JavaScript", received, serde_json::json!(frame))
 }
 
+/// The id of a frame changes exactly when the frame does. It is how the engine tells an
+/// old click or softkey from a new one.
+pub fn check_identity(
+    was: &EnginePresentationFrame,
+    now: &EnginePresentationFrame,
+) -> Result<(), String> {
+    let same_id = EnginePresentationFrame {
+        frame_id: now.frame_id.clone(),
+        ..was.clone()
+    };
+    ensure((was.frame_id == now.frame_id) == (same_id == *now), || {
+        format!("frame ids {} and {}", was.frame_id, now.frame_id)
+    })
+}
+
 /// Invariants 8 and 9.
 pub fn check_step(
     step: Step,
@@ -212,10 +244,14 @@ pub fn check_arrival(frame: &EnginePresentationFrame) -> Result<(), String> {
     same("focus on arrival", focus_index(frame).unwrap_or(0), 0)
 }
 
-/// Invariant 7. The failure code is not compared, because it belongs to the last
-/// input, and every input clears it.
-pub fn check_stale(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<(), String> {
-    let frame_id = format!("{}-old", now.frame_id);
+/// Invariant 7, with the id of an earlier frame. The failure code is not compared,
+/// because it belongs to the last input, and every input clears it.
+pub fn check_stale(
+    engine: &WmlEngine,
+    now: &EnginePresentationFrame,
+    old_id: &str,
+) -> Result<(), String> {
+    let frame_id = old_id.to_string();
     let scroll = EngineInputEvent::Scroll {
         frame_id: frame_id.clone(),
         delta_rows: if now.viewport.offset_row == 0 { 1 } else { -1 },
@@ -257,8 +293,10 @@ pub fn check_model(
     same("focus", focus_index(frame), focus)?;
     same("pushes", engine.history_push_sequence(), model.pushes)?;
     same("timer", engine.next_timer_wakeup_ms(), model.timer_ms)?;
+
     let request = model.external.then(|| AWAY.to_string());
     same("request", engine.external_navigation_intent(), request)?;
+
     for name in all_vars() {
         let expected = model.vars.get(&name).cloned();
         same(&format!("variable {name}"), engine.get_var(name), expected)?;
@@ -286,7 +324,7 @@ pub fn check_model(
     let softkeys = model.softkeys();
     let expected: Vec<_> = softkeys
         .iter()
-        .map(|(name, kind, _)| (name.as_str(), kind.type_name()))
+        .map(|offered| (&*offered.name, offered.softkey.kind.type_name()))
         .collect();
     same("softkeys", offered, expected)?;
     let back = !model.history.is_empty() || has_prev_softkey(model);
@@ -317,10 +355,8 @@ fn card_id(card: usize) -> String {
 }
 
 pub fn has_prev_softkey(model: &Model) -> bool {
-    let softkeys = model.softkeys();
-    softkeys
-        .iter()
-        .any(|(_, kind, _)| *kind == SoftkeyKind::Prev)
+    let mut softkeys = model.softkeys().into_iter();
+    softkeys.any(|offered| offered.softkey.kind == SoftkeyKind::Prev)
 }
 
 /// Invariant 17, on two copies: OK and the card's first accept softkey do the same.

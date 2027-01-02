@@ -6,20 +6,20 @@
 use std::collections::HashMap;
 
 use crate::deck::{
-    link_task, named_softkeys, option_value, select_var, value, var, words, Card, Deck, Inline,
-    Input, SoftkeyKind, Task, Title,
+    link_task, named_softkeys, option_label, option_value, select_var, value, var, words, Card,
+    Deck, Inline, Input, Softkey, SoftkeyKind, Task, Title,
 };
-use crate::scroll::Edge;
+use crate::scroll::{Edge, Page};
 
 /// The engine reports an error, for a reason that the model does not give.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Refused;
 
 pub type Outcome = Result<(), Refused>;
 
 /// What can take focus.
 pub enum Item {
-    Link(Task),
+    Link { words: u8, task: Task },
     Input(Input),
     Select { var: String, options: u8 },
 }
@@ -31,6 +31,12 @@ pub enum Edit {
     Input(String),
     /// The option shown.
     Select(u8),
+}
+
+/// A softkey that the frame offers.
+pub struct Offered<'d> {
+    pub name: String,
+    pub softkey: &'d Softkey,
 }
 
 #[derive(Clone)]
@@ -91,21 +97,73 @@ impl<'d> Model<'d> {
     /// The card's title with its variables filled in, or `None` if that leaves it blank.
     /// An unset variable is empty. A draft counts only once it is committed.
     pub fn title(&self) -> Option<String> {
-        let variable = |index: &u8| self.vars.get(&var(*index)).cloned().unwrap_or_default();
-        let title = match self.card().title.as_ref()? {
-            Title::Plain(count) => words(*count),
-            Title::Var(index) => format!("T {}", variable(index)),
-            Title::OnlyVar(index) => variable(index),
-            Title::Empty => String::new(),
-        };
+        let title = self.fill_in(self.card().title.as_ref()?);
         (!title.trim().is_empty()).then_some(title)
+    }
+
+    fn fill_in(&self, title: &Title) -> String {
+        title.text(|name| self.variable(name))
+    }
+
+    fn variable(&self, name: String) -> String {
+        self.vars.get(&name).cloned().unwrap_or_default()
+    }
+
+    /// What the card says now, with its variables, the open draft, and the open choice.
+    pub fn page(&self) -> Page {
+        let mut page = Page::default();
+        let mut items = self.items().into_iter().enumerate();
+        // `<br/>` ends a line, and then leaves a row empty, as the older test
+        // `inline_break_forces_a_hard_line_break_between_segments` in
+        // `src/layout/flow_layout.rs` demands. In `nowrap` text it does not.
+        let mut breaks = 0;
+        for inline in self.card().paras.iter().flatten() {
+            let parts = match inline {
+                Inline::Text(count) => vec![(None, words(*count))],
+                Inline::Lines(count) => vec![(None, "line".to_string()); usize::from(*count)],
+                Inline::Var(index) => vec![(None, self.variable(var(*index)))],
+                Inline::Link { .. } | Inline::Input(_) | Inline::Select { .. } => {
+                    let item = items.next().into_iter();
+                    item.map(|(index, item)| (Some(index), self.item_text(index, &item)))
+                        .collect()
+                }
+            };
+            for (item, text) in parts {
+                if !text.is_empty() {
+                    page.empty_rows += std::mem::take(&mut breaks);
+                    page.say(item, &text);
+                }
+                breaks += usize::from(matches!(inline, Inline::Lines(_)));
+            }
+        }
+        page
+    }
+
+    /// The draft and the choice count before they are committed.
+    fn item_text(&self, index: usize, item: &Item) -> String {
+        let at = (self.card, index);
+        let edit = self.edit.as_ref().filter(|_| index == self.focus);
+        match (item, edit) {
+            (Item::Link { words: count, .. }, _) => words(*count),
+            (Item::Input(input), Some(Edit::Input(draft))) => {
+                format!("[{}: {draft}]", var(input.var))
+            }
+            (Item::Input(input), _) => format!("[{}: {}]", var(input.var), self.inputs[&at]),
+            (Item::Select { var, .. }, Some(Edit::Select(option))) => {
+                format!("[{var}: {}]", option_label(*option))
+            }
+            (Item::Select { var, .. }, _) => format!("[{var}: {}]", option_label(self.picks[&at])),
+        }
     }
 
     /// In the order of the text, which is the order of focus.
     pub fn items(&self) -> Vec<Item> {
         let mut selects = 0;
         let item = |inline: &Inline| match inline {
-            Inline::Link { task, .. } => Some(Item::Link(link_task(*task))),
+            Inline::Link { words, task } => Some(Item::Link {
+                words: *words,
+                task: link_task(*task),
+            }),
             Inline::Input(input) => Some(Item::Input(input.clone())),
             Inline::Select { var, options } => {
                 let (var, options) = (select_var(*var, selects), *options);
@@ -124,22 +182,22 @@ impl<'d> Model<'d> {
 
     /// The card's softkeys, then those of the template that no softkey of the card
     /// replaces by name. One that does nothing is not offered, but still replaces.
-    pub fn softkeys(&self) -> Vec<(String, SoftkeyKind, Task)> {
+    pub fn softkeys(&self) -> Vec<Offered<'d>> {
         let own = named_softkeys(&self.card().dos);
         let mut added = named_softkeys(&self.deck.template);
         added.retain(|(name, _)| !own.iter().any(|(own, _)| own == name));
         own.into_iter()
             .chain(added)
-            .filter(|(_, softkey)| softkey.task != Task::Noop)
-            .map(|(name, softkey)| (name, softkey.kind, softkey.task))
+            .map(|(name, softkey)| Offered { name, softkey })
+            .filter(|offered| offered.softkey.task != Task::Noop)
             .collect()
     }
 
     /// The task of the first softkey of this type.
     fn task_of(&self, kind: SoftkeyKind) -> Option<Task> {
-        let softkeys = self.softkeys();
-        let mut tasks = softkeys.into_iter().filter(|(_, k, _)| *k == kind);
-        tasks.next().map(|(_, _, task)| task)
+        let mut softkeys = self.softkeys().into_iter();
+        let offered = softkeys.find(|offered| offered.softkey.kind == kind);
+        offered.map(|offered| offered.softkey.task)
     }
 
     /// In an open select this changes the choice. Otherwise it leaves the open field
@@ -162,7 +220,7 @@ impl<'d> Model<'d> {
             return Ok(());
         }
         match (self.focused(), self.task_of_ok()) {
-            (Some(Item::Link(task)), _) => self.run(task),
+            (Some(Item::Link { task, .. }), _) => self.run(task),
             (_, Some(task)) => self.accept(task),
             _ if self.edit.is_some() => self.commit(),
             _ => {
@@ -176,7 +234,7 @@ impl<'d> Model<'d> {
     pub fn task_of_ok(&self) -> Option<Task> {
         match self.focused() {
             None | Some(Item::Input(_)) => self.task_of(SoftkeyKind::Accept),
-            Some(Item::Link(_) | Item::Select { .. }) => None,
+            Some(Item::Link { .. } | Item::Select { .. }) => None,
         }
     }
 
@@ -194,11 +252,11 @@ impl<'d> Model<'d> {
         self.run(task)
     }
 
-    pub fn softkey(&mut self, kind: SoftkeyKind, task: Task) -> Outcome {
-        if kind == SoftkeyKind::Accept {
-            self.accept(task)
+    pub fn softkey(&mut self, softkey: &Softkey) -> Outcome {
+        if softkey.kind == SoftkeyKind::Accept {
+            self.accept(softkey.task)
         } else {
-            self.run(task)
+            self.run(softkey.task)
         }
     }
 
@@ -230,9 +288,13 @@ impl<'d> Model<'d> {
         let left = left.saturating_sub(ms);
         self.timer_ms = (left > 0).then_some(left);
         match self.card().timer {
-            Some((_, task)) if left == 0 && task != Task::Noop => self.run(task),
+            Some((_, task)) if left == 0 && self.timer_has_task() => self.run(task),
             _ => Ok(()),
         }
+    }
+
+    pub fn timer_has_task(&self) -> bool {
+        matches!(self.card().timer, Some((_, task)) if task != Task::Noop)
     }
 
     /// Edit the focused field or select, from the value it holds. A select that is not
@@ -272,6 +334,11 @@ impl<'d> Model<'d> {
         self.edit = Some(Edit::Select(option as u8));
         self.shows = Some(Edge::Last);
         true
+    }
+
+    /// Forget the draft or the choice.
+    pub fn cancel(&mut self) -> bool {
+        self.edit.take().is_some()
     }
 
     /// Close the open field and keep its value, or refuse and leave it open.
@@ -365,7 +432,7 @@ impl<'d> Model<'d> {
         for (index, item) in self.items().into_iter().enumerate() {
             let at = (self.card, index);
             match item {
-                Item::Link(_) => {}
+                Item::Link { .. } => {}
                 Item::Input(input) => {
                     let name = var(input.var);
                     let default = input.default.map(|index| value(index).to_string());

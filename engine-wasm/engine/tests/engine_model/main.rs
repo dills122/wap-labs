@@ -72,7 +72,7 @@ mod generated {
         "leaving a field refused",
         "typed",
         "picked",
-        "timer fired",
+        "timer ran its task",
         "Back",
         "Back with no history",
         "OK on a hidden item",

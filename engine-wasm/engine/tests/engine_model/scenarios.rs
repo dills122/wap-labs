@@ -4,7 +4,8 @@
 use wavenav_engine::{EngineInputEvent, EngineInputKey, WmlEngine};
 
 use crate::deck::{self, Card, Deck, Inline, Input, Mask, SoftkeyKind, Task, Title, PROLOGUE};
-use crate::driver::{dispatch, load_wml, run, Scenario, Seen, Step};
+use crate::driver::{dispatch, load, load_wml, Scenario, Step};
+use crate::scroll::draw;
 
 pub fn all() -> Vec<(&'static str, Scenario)> {
     vec![
@@ -43,6 +44,10 @@ pub fn all() -> Vec<(&'static str, Scenario)> {
         (
             "a_commit_pushes_the_clicked_link_off_the_display",
             a_commit_pushes_the_clicked_link_off_the_display(),
+        ),
+        (
+            "refresh_a_card_that_became_shorter",
+            refresh_a_card_that_became_shorter(),
         ),
         (
             "a_title_follows_its_variable",
@@ -239,7 +244,8 @@ fn a_commit_pushes_its_own_field_off_the_display() -> Scenario {
 }
 
 /// The same, with a link. It is not on the display any more when its turn comes, so the
-/// click only shows it, and a second one follows it.
+/// click only shows it, and a second one follows it. The design lead decided this on
+/// 2027-01-02: nothing acts on an item that is not on the display.
 fn a_commit_pushes_the_clicked_link_off_the_display() -> Scenario {
     use Step::{Click, Open, Type, Wheel};
     let form = card([
@@ -284,9 +290,44 @@ fn a_title_follows_its_variable() -> Scenario {
     scenario(20, [form, next], steps.concat())
 }
 
+/// Three fields share a variable. Closing the second one unchanged makes the variable
+/// empty. The first `refresh` empties the first field, which had a long default, and the
+/// third clears the variable. So the second `refresh` brings the default back.
+///
+/// `C5-15`: then the display jumps to where it was before the first. The model follows
+/// that, and `refresh_leaves_the_display_where_it_is` says what should happen.
+fn refresh_a_card_that_became_shorter() -> Scenario {
+    use Step::{Close, Down, Open, Softkey, Wheel};
+    let shared = |mask, empty_ok, default| {
+        Inline::Input(Input {
+            var: 0,
+            mask,
+            empty_ok,
+            default,
+            max_len: None,
+        })
+    };
+    let form = Card {
+        dos: vec![softkey(SoftkeyKind::Help, Task::Refresh)],
+        ..card([
+            shared(Mask::Any, true, Some(LONG)),
+            shared(Mask::Pin, true, None),
+            shared(Mask::Pin, false, None),
+            Inline::Lines(9),
+        ])
+    };
+    scenario(
+        8,
+        [form],
+        [Down, Open, Close, Wheel(100), Softkey(0), Softkey(0)],
+    )
+}
+
 // Defects that are known and not fixed yet. The model follows what the engine does
 // today, or the generator keeps out of the way, and a comment there names the ticket.
 // The fix removes that comment and the `ignore` here.
+//
+// `C5-11` is not here: it needs `onpick`, which the generator does not know.
 
 const OK: EngineInputEvent = EngineInputEvent::Key {
     key: EngineInputKey::Enter,
@@ -300,6 +341,22 @@ fn engine_on(content: &str) -> WmlEngine {
 
 fn get(engine: &WmlEngine, name: &str) -> Option<String> {
     engine.get_var(name.to_string())
+}
+
+fn activate(engine: &mut WmlEngine, action_id: &str) -> Result<(), String> {
+    let event = EngineInputEvent::ActivateAction {
+        frame_id: draw(engine)?.frame_id,
+        action_id: action_id.to_string(),
+    };
+    dispatch(engine, event)
+}
+
+fn wheel_to_the_end(engine: &mut WmlEngine) {
+    let scroll = EngineInputEvent::Scroll {
+        frame_id: draw(engine).expect("a frame").frame_id,
+        delta_rows: i32::MAX,
+    };
+    dispatch(engine, scroll).expect("the wheel");
 }
 
 /// Only the focused field is checked, so this form is sent without its second field.
@@ -326,13 +383,9 @@ fn a_hidden_edit_is_shown_before_it_is_committed() {
     let mut engine = engine_on(&format!(r##"{select}{rows}<a href="#c0">Link</a>"##));
     assert_eq!(engine.begin_focused_select_edit(), Ok(true));
     assert!(engine.move_focused_select_edit(1));
-    let scroll = EngineInputEvent::Scroll {
-        frame_id: engine.render_frame().expect("a frame").frame_id,
-        delta_rows: i32::MAX,
-    };
-    dispatch(&mut engine, scroll).expect("the wheel");
+    wheel_to_the_end(&mut engine);
 
-    let frame = engine.render_frame().expect("a frame");
+    let frame = draw(&engine).expect("a frame");
     let mut clicked = engine.clone();
     let link = &frame.hit_regions[0];
     let click = EngineInputEvent::Click {
@@ -344,7 +397,7 @@ fn a_hidden_edit_is_shown_before_it_is_committed() {
     assert_eq!(engine.commit_focused_select_edit(), Ok(false));
 
     for engine in [engine, clicked] {
-        let frame = engine.render_frame().expect("a frame");
+        let frame = draw(&engine).expect("a frame");
         assert_eq!(frame.viewport.offset_row, 0);
         assert_eq!(get(&engine, "x").as_deref(), Some("a"));
         assert_eq!(engine.focused_select_edit_value().as_deref(), Some("b"));
@@ -378,28 +431,25 @@ fn failed_link_changes_no_variable() {
     );
 }
 
-/// Cancelling a long draft can leave the display past the end of a card that is shorter
-/// without it. The frame hides that, until `refresh` makes the card longer again. Then
-/// the display jumps, though nothing scrolled it. Here the second field takes the value
-/// that the first one left in their variable.
+/// `refresh_a_card_that_became_shorter`, as it should be: the first `refresh` shortens the
+/// card, and the second leaves the display where the first one left it.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
-#[ignore = "found by these tests, and not filed yet"]
+#[ignore = "C5-15"]
 fn refresh_leaves_the_display_where_it_is() {
-    use Step::{Cancel, Down, Open, Softkey, Type, Wheel};
-    let form = Card {
-        dos: vec![softkey(SoftkeyKind::Help, Task::Refresh)],
-        ..card([field(Mask::Any), field(Mask::Any), Inline::Lines(9)])
+    let mut engine = load(&refresh_a_card_that_became_shorter()).expect("the deck should load");
+    let down = EngineInputEvent::Key {
+        key: EngineInputKey::Down,
     };
-    let long_draft = [Open, Type(LONG)];
-    let steps = [
-        &long_draft[..],
-        &[Down],
-        &long_draft,
-        &[Wheel(100), Cancel, Softkey(0)],
-    ]
-    .concat();
-    if let Err(error) = run(&scenario(8, [form], steps), &mut Seen::new()) {
-        panic!("{error}");
-    }
+    dispatch(&mut engine, down).expect("the second field");
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    assert_eq!(engine.commit_focused_input_edit(), Ok(true));
+    wheel_to_the_end(&mut engine);
+
+    let mut refresh = || {
+        activate(&mut engine, "do:help").expect("refresh");
+        draw(&engine).expect("a frame").viewport.offset_row
+    };
+    let after_the_first = refresh();
+    assert_eq!(refresh(), after_the_first);
 }

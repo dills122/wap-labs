@@ -5,12 +5,41 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wavenav_engine::{EngineInputEvent, EngineInputKey, EnginePresentationFrame, WmlEngine};
+use wavenav_engine::{
+    EngineFrameSegment, EngineInputEvent, EngineInputKey, EnginePresentationFrame, WmlEngine,
+};
 
 use crate::driver::dispatch;
 use crate::rules::{ensure, focus_index, item_of, same};
 
-/// Where the rows of a card are.
+/// What a card says: its text without the spaces, and the item that each part belongs
+/// to. Where the lines end is for the engine to decide.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Page {
+    pub text: Vec<(Option<usize>, String)>,
+    /// Rows with nothing on them, above the last one that has something.
+    pub empty_rows: usize,
+}
+
+impl Page {
+    pub fn say(&mut self, item: Option<usize>, text: &str) {
+        let text = text.split_whitespace();
+        match self.text.last_mut() {
+            Some((last, said)) if *last == item => said.extend(text),
+            _ => {
+                let text: String = text.collect();
+                if !text.is_empty() {
+                    self.text.push((item, text));
+                }
+            }
+        }
+    }
+}
+
+/// Something drawn on a row: its column, the item that it belongs to, and the text.
+type Piece = (u32, Option<usize>, String);
+
+/// Where the rows of a card are, and what is drawn on them.
 #[derive(Debug)]
 pub struct Map {
     pub content: u32,
@@ -18,6 +47,7 @@ pub struct Map {
     pub rows: u32,
     /// The first and last row of each item.
     pub items: BTreeMap<usize, (u32, u32)>,
+    drawn: BTreeMap<u32, Vec<Piece>>,
 }
 
 /// The focused item and the first row on the display.
@@ -27,45 +57,60 @@ pub fn position(frame: &EnginePresentationFrame) -> At {
     (focus_index(frame), frame.viewport.offset_row)
 }
 
-/// Wheel a copy from top to bottom, and note which rows each item can be clicked on.
-pub fn map(engine: &WmlEngine) -> Result<Map, String> {
+/// The rows that a frame draws, counted from the top of the card.
+fn drawn_rows(
+    frame: &EnginePresentationFrame,
+) -> impl Iterator<Item = Result<(u32, Vec<Piece>), String>> + '_ {
+    frame.rows.iter().map(|row| {
+        let piece = |segment: &EngineFrameSegment| match segment {
+            EngineFrameSegment::Text { x, text } => Ok((*x, None, text.clone())),
+            EngineFrameSegment::Focusable {
+                x, text, focus_id, ..
+            } => Ok((*x, Some(item_of(focus_id)?), text.clone())),
+        };
+        let pieces: Result<Vec<_>, String> = row.segments.iter().map(piece).collect();
+        Ok((frame.viewport.offset_row + row.index, pieces?))
+    })
+}
+
+/// Everything on the card, from the current frame if that shows all of it. If not, wheel
+/// a copy from top to bottom.
+pub fn map(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<Map, String> {
+    let mut map = Map {
+        content: now.viewport.content_rows,
+        rows: now.viewport.rows,
+        items: BTreeMap::new(),
+        drawn: BTreeMap::new(),
+    };
+    if map.end() == 0 {
+        map.add(now)?;
+        return Ok(map);
+    }
     let mut copy = engine.clone();
-    let mut items: BTreeMap<usize, (u32, u32)> = BTreeMap::new();
-    let now = draw(&copy)?;
     let mut frame = wheel(&mut copy, now, i32::MIN)?;
     loop {
-        let view = &frame.viewport;
-        for region in &frame.hit_regions {
-            let row = view.offset_row + region.y;
-            let (first, last) = items.entry(item_of(region)?).or_insert((row, row));
-            (*first, *last) = (row.min(*first), row.max(*last));
+        map.add(&frame)?;
+        if frame.viewport.offset_row >= map.end() {
+            return Ok(map);
         }
-        if view.offset_row + view.rows >= view.content_rows {
-            return Ok(Map {
-                content: view.content_rows,
-                rows: view.rows,
-                items,
-            });
-        }
-        let page = view.rows as i32;
-        frame = wheel(&mut copy, frame, page)?;
+        frame = wheel(&mut copy, &frame, map.rows as i32)?;
     }
 }
 
 fn wheel(
     engine: &mut WmlEngine,
-    frame: EnginePresentationFrame,
+    frame: &EnginePresentationFrame,
     delta_rows: i32,
 ) -> Result<EnginePresentationFrame, String> {
     let scroll = EngineInputEvent::Scroll {
-        frame_id: frame.frame_id,
+        frame_id: frame.frame_id.clone(),
         delta_rows,
     };
     dispatch(engine, scroll)?;
     draw(engine)
 }
 
-fn draw(engine: &WmlEngine) -> Result<EnginePresentationFrame, String> {
+pub fn draw(engine: &WmlEngine) -> Result<EnginePresentationFrame, String> {
     engine.render_frame().map_err(|error| error.to_string())
 }
 
@@ -73,6 +118,40 @@ impl Map {
     /// The last place the display can be scrolled to.
     fn end(&self) -> u32 {
         self.content.saturating_sub(self.rows)
+    }
+
+    fn add(&mut self, frame: &EnginePresentationFrame) -> Result<(), String> {
+        for row in drawn_rows(frame) {
+            let (row, pieces) = row?;
+            for item in pieces.iter().filter_map(|(_, item, _)| *item) {
+                let (first, last) = self.items.entry(item).or_insert((row, row));
+                (*first, *last) = (row.min(*first), row.max(*last));
+            }
+            self.drawn.insert(row, pieces);
+        }
+        Ok(())
+    }
+
+    pub fn page(&self) -> Page {
+        let mut page = Page::default();
+        for (_, item, text) in self.drawn.values().flatten() {
+            page.say(*item, text);
+        }
+        // A row below the last text counts too, and no card should have one.
+        page.empty_rows = self.content as usize - self.drawn.len();
+        page
+    }
+
+    /// The frame draws the part of the card that is on the display, and all of it.
+    /// Returns the rows that it draws.
+    pub fn check_window(&self, frame: &EnginePresentationFrame) -> Result<Vec<u32>, String> {
+        let drawn: Result<Vec<_>, _> = drawn_rows(frame).collect();
+        let offset = frame.viewport.offset_row;
+        let expected = self.drawn.range(offset..offset + self.rows);
+        let expected: Vec<_> = expected.map(|(row, text)| (*row, text.clone())).collect();
+        let rows = expected.iter().map(|(row, _)| *row).collect();
+        same("rows on the display", drawn?, expected)?;
+        Ok(rows)
     }
 }
 
@@ -112,14 +191,8 @@ pub enum Press {
 pub fn check_press(up: bool, map: &Map, was: At, now: At) -> Result<Press, String> {
     let (focus, offset) = was;
     let (press, expected) = if let Some(next) = next_item(up, map, was) {
-        same("focus", now.0, Some(next))?;
         let edge = if up { Edge::Last } else { Edge::First };
-        check_shown(map, next, edge, now.1)?;
-        let (first, last) = map.items[&next];
-        ensure(offset.abs_diff(now.1) <= last - first + 1, || {
-            format!("moved from row {offset} to {} for {first} to {last}", now.1)
-        })?;
-        return Ok(Press::Focus);
+        (Press::Focus, (Some(next), map.showing(next, edge, offset)))
     } else if up && offset > 0 {
         (Press::Scroll, (focus, offset - 1))
     } else if !up && offset < map.end() {
@@ -132,7 +205,18 @@ pub fn check_press(up: bool, map: &Map, was: At, now: At) -> Result<Press, Strin
     } else {
         (Press::Wrap, (Some(0), 0))
     };
-    same(&format!("{press:?} from {was:?} in {map:?}"), now, expected)?;
+    ensure(now == expected, || {
+        let Map {
+            content,
+            rows,
+            items,
+            ..
+        } = map;
+        format!(
+            "{press:?} from {was:?}: found {now:?}, expected {expected:?}, with items at \
+             {items:?} of {content} rows, {rows} shown"
+        )
+    })?;
     Ok(press)
 }
 
@@ -143,39 +227,35 @@ pub enum Edge {
     Last,
 }
 
-/// The item is wholly on the display, or this end of it if it does not fit.
-pub fn check_shown(map: &Map, item: usize, edge: Edge, offset: u32) -> Result<(), String> {
-    let (first, last) = map.items[&item];
-    let below = offset + map.rows;
-    let shown = if last - first < map.rows {
-        offset <= first && last < below
-    } else {
-        match edge {
-            Edge::First => offset == first,
-            Edge::Last => below == last + 1,
-        }
-    };
-    ensure(shown, || {
-        format!("item {item} at {first} to {last} is not shown from row {offset}, with {map:?}")
-    })
+impl Map {
+    /// Where the display goes to show an item: to the nearest place that shows all of it,
+    /// or to one end of it if there is no such place.
+    pub fn showing(&self, item: usize, edge: Edge, offset: u32) -> u32 {
+        let (first, last) = self.items[&item];
+        (0..=self.end())
+            .filter(|at| *at <= first && last < at + self.rows)
+            .min_by_key(|at| at.abs_diff(offset))
+            .unwrap_or_else(|| match edge {
+                Edge::First => first,
+                Edge::Last => last + 1 - self.rows,
+            })
+    }
 }
 
 /// Invariant 25: holding a key reaches the end of the card. From arrival, holding Down
-/// also shows every row, and focuses every item while it is on the display.
-pub fn check_sweep(engine: &WmlEngine, up: bool, fresh: bool) -> Result<(), String> {
-    let map = map(engine)?;
+/// also draws every row, and focuses every item while it is on the display.
+pub fn check_sweep(engine: &WmlEngine, map: &Map, up: bool, fresh: bool) -> Result<(), String> {
     let mut copy = engine.clone();
-    let mut at = position(&draw(&copy)?);
+    let mut frame = draw(&copy)?;
     let mut rows = BTreeSet::new();
     let mut items = BTreeSet::new();
     let most = map.items.len() as u32 + map.content + 1;
     for _ in 0..most {
-        let below = at.1 + map.rows;
-        rows.extend(at.1..below.min(map.content));
-        items.extend(at.0.filter(|item| {
-            let (first, last) = map.items[item];
-            first < below && last >= at.1
-        }));
+        rows.extend(map.check_window(&frame)?);
+        let focused = focus_index(&frame);
+        for region in &frame.hit_regions {
+            items.extend(focused.filter(|item| item_of(&region.action_id) == Ok(*item)));
+        }
 
         let key = if up {
             EngineInputKey::Up
@@ -183,18 +263,16 @@ pub fn check_sweep(engine: &WmlEngine, up: bool, fresh: bool) -> Result<(), Stri
             EngineInputKey::Down
         };
         dispatch(&mut copy, EngineInputEvent::Key { key })?;
-        let now = position(&draw(&copy)?);
-        let press = check_press(up, &map, at, now)?;
+        let next = draw(&copy)?;
+        let press = check_press(up, map, position(&frame), position(&next))?;
         if matches!(press, Press::Wrap | Press::Stop) {
             if fresh {
-                same("rows shown", rows.len(), map.content as usize)?;
+                same("rows drawn", rows.len(), map.drawn.len())?;
                 same("items focused", items.len(), map.items.len())?;
             }
             return Ok(());
         }
-        at = now;
+        frame = next;
     }
-    Err(format!(
-        "the end was not reached in {most} presses, in {map:?}"
-    ))
+    Err(format!("the end was not reached in {most} presses"))
 }

@@ -150,6 +150,10 @@ pub fn option_value(option: u8) -> String {
     char::from(b'a' + option).to_string()
 }
 
+pub fn option_label(option: u8) -> String {
+    format!("Option {}", option_value(option))
+}
+
 /// A link cannot hold `<noop/>`.
 pub fn link_task(task: Task) -> Task {
     match task {
@@ -202,15 +206,7 @@ impl Deck {
 
 fn card_wml(total: usize) -> impl Fn((usize, &Card)) -> String {
     move |(index, card)| {
-        let title = card.title.as_ref().map_or(String::new(), |title| {
-            let title = match title {
-                Title::Plain(count) => words(*count),
-                Title::Var(index) => format!("T $({})", var(*index)),
-                Title::OnlyVar(index) => format!("$({})", var(*index)),
-                Title::Empty => String::new(),
-            };
-            format!(r#" title="{title}""#)
-        });
+        let title = title_wml("title", card.title.as_ref());
         let new_context = if card.new_context {
             r#" newcontext="true""#
         } else {
@@ -249,6 +245,13 @@ fn card_wml(total: usize) -> impl Fn((usize, &Card)) -> String {
     }
 }
 
+fn title_wml(attribute: &str, title: Option<&Title>) -> String {
+    title.map_or(String::new(), |title| {
+        let text = title.text(|variable| format!("$({variable})"));
+        format!(r#" {attribute}="{text}""#)
+    })
+}
+
 fn dos_wml(list: &[Softkey], cards: usize) -> String {
     named_softkeys(list)
         .into_iter()
@@ -284,11 +287,23 @@ impl Inline {
                 let name = select_var(*var, *selects);
                 *selects += 1;
                 let options: String = (0..*options)
-                    .map(option_value)
-                    .map(|value| format!(r#"<option value="{value}">Option {value}</option>"#))
+                    .map(|option| (option_value(option), option_label(option)))
+                    .map(|(value, label)| format!(r#"<option value="{value}">{label}</option>"#))
                     .collect();
                 format!(r#"<select name="{name}">{options}</select>"#)
             }
+        }
+    }
+}
+
+impl Title {
+    /// With this in place of its variable.
+    pub fn text(&self, variable: impl FnOnce(String) -> String) -> String {
+        match self {
+            Self::Plain(count) => words(*count),
+            Self::Var(index) => format!("T {}", variable(var(*index))),
+            Self::OnlyVar(index) => variable(var(*index)),
+            Self::Empty => String::new(),
         }
     }
 }
