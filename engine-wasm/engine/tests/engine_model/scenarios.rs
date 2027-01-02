@@ -46,10 +46,6 @@ pub fn all() -> Vec<(&'static str, Scenario)> {
             a_commit_pushes_the_clicked_link_off_the_display(),
         ),
         (
-            "refresh_a_card_that_became_shorter",
-            refresh_a_card_that_became_shorter(),
-        ),
-        (
             "a_title_follows_its_variable",
             a_title_follows_its_variable(),
         ),
@@ -293,12 +289,138 @@ fn a_title_follows_its_variable() -> Scenario {
     scenario(20, [form, next], steps.concat())
 }
 
+/// Something that the engine does today and that a ticket may change. The model imitates
+/// it, so that the other tests can pass until then.
+pub struct Imitated {
+    pub ticket: &'static str,
+    /// Passes only while the engine does it.
+    pub scenario: Scenario,
+    /// What to change in the tests when the engine has changed.
+    pub then: &'static str,
+}
+
+/// Everything that the model imitates. Without this, a fix would pass the quick tests,
+/// and the weekly run would fail on a correct engine. Only one of them uses `<br/>`, so
+/// that each stays apart from the others.
+pub fn imitated() -> [Imitated; 7] {
+    [
+        Imitated {
+            ticket: "C5-09",
+            scenario: accept_with_another_field_empty(),
+            then: "`Model::accept` in model.rs checks every field of the card. \
+                   Enable `accept_checks_every_field`.",
+        },
+        Imitated {
+            ticket: "C5-10",
+            scenario: commit_what_is_off_the_display(),
+            then: "`Step::Close` and `Step::Click` in driver.rs show an open field that is off \
+                   the display, and commit nothing. \
+                   Enable `a_hidden_edit_is_shown_before_it_is_committed`.",
+        },
+        Imitated {
+            ticket: "C5-12",
+            scenario: follow_a_link_to_nowhere(),
+            then: "`Model::ok` in model.rs keeps the failure code of a link, and `select_var` in \
+                   deck.rs returns `var(var)`. Enable `failed_link_changes_no_variable`.",
+        },
+        Imitated {
+            ticket: "C5-13",
+            scenario: refuse_an_empty_field(),
+            then: "`Model::accept`, `Model::commit`, and `Model::run` in model.rs give this \
+                   refusal its own code.",
+        },
+        Imitated {
+            ticket: "C5-15",
+            scenario: refresh_a_card_that_became_shorter(),
+            then: "Remove `scrolled_to` in driver.rs, and use the offset of the last frame. \
+                   Enable `refresh_leaves_the_display_where_it_is`.",
+        },
+        Imitated {
+            ticket: "C5-16",
+            scenario: edit_a_select_after_a_failure(),
+            then: "Remove `edits_select` in driver.rs. \
+                   Enable `editing_a_select_clears_the_failure`.",
+        },
+        Imitated {
+            ticket: "B5-04",
+            scenario: scenario(20, [card([Inline::Lines(2)])], []),
+            then: "`Model::page` in model.rs counts the rows that `<br/>` takes as the ticket \
+                   decides.",
+        },
+    ]
+}
+
+/// The first field is in focus and may be sent. The second may not be empty, and is.
+fn accept_with_another_field_empty() -> Scenario {
+    use Step::{Ok, Softkey};
+    let input = |var, default| {
+        Inline::Input(Input {
+            var,
+            mask: Mask::Any,
+            empty_ok: false,
+            default,
+            max_len: None,
+        })
+    };
+    let form = Card {
+        dos: vec![softkey(SoftkeyKind::Accept, Task::External)],
+        ..card([input(0, Some(PIN)), input(1, None)])
+    };
+    scenario(20, [form], [Ok, Softkey(0)])
+}
+
+/// Closes a select, then a field, and then clicks a link while the field is open. Each
+/// time, what is open has been scrolled off the display.
+fn commit_what_is_off_the_display() -> Scenario {
+    use Step::{Click, Close, Down, Open, Pick, Type, Wheel};
+    let select = Inline::Select { var: 0, options: 2 };
+    let form = card([
+        select,
+        field(Mask::Any),
+        Inline::Text(100),
+        link(Task::Card(1)),
+    ]);
+    let steps = [
+        &[Open, Pick(1), Wheel(100), Close][..],
+        &[Wheel(-100), Down, Open, Type(PIN), Wheel(100), Close],
+        &[Open, Type(LETTERS), Wheel(100), Click(0)],
+    ];
+    scenario(20, [form, Card::default()], steps.concat())
+}
+
+fn follow_a_link_to_nowhere() -> Scenario {
+    scenario(20, [card([link(Task::Missing)])], [Step::Ok])
+}
+
+/// By an accept softkey, which opens the field, and then by a key, by another softkey, and
+/// by closing it. Only the other softkey gives a code, and that is the general one.
+fn refuse_an_empty_field() -> Scenario {
+    use Step::{Close, Softkey, Up};
+    let form = Card {
+        dos: vec![
+            softkey(SoftkeyKind::Accept, Task::Card(0)),
+            softkey(SoftkeyKind::Help, Task::Card(0)),
+        ],
+        ..card([field(Mask::Pin)])
+    };
+    scenario(20, [form], [Softkey(0), Up, Softkey(1), Close])
+}
+
+/// A failed task leaves the select open. Then the choice changes, and after another
+/// failure the select is cancelled. The failure code stays both times.
+fn edit_a_select_after_a_failure() -> Scenario {
+    use Step::{Cancel, Ok, Pick, Softkey};
+    let form = Card {
+        dos: vec![softkey(SoftkeyKind::Accept, Task::Missing)],
+        ..card([Inline::Select { var: 0, options: 2 }])
+    };
+    scenario(20, [form], [Ok, Softkey(0), Pick(1), Softkey(0), Cancel])
+}
+
 /// Three fields share a variable. Closing the second one unchanged makes the variable
 /// empty. The first `refresh` empties the first field, which had a long default, and the
-/// third clears the variable. So the second `refresh` brings the default back.
-///
-/// `C5-15`: then the display jumps to where it was before the first. The model follows
-/// that, and `refresh_leaves_the_display_where_it_is` says what should happen.
+/// third clears the variable. So the second `refresh` brings the default back, and the
+/// display jumps to where it was before the first.
 fn refresh_a_card_that_became_shorter() -> Scenario {
     use Step::{Close, Down, Open, Softkey, Wheel};
     let shared = |mask, empty_ok, default| {
@@ -316,7 +438,7 @@ fn refresh_a_card_that_became_shorter() -> Scenario {
             shared(Mask::Any, true, Some(LONG)),
             shared(Mask::Pin, true, None),
             shared(Mask::Pin, false, None),
-            Inline::Lines(9),
+            Inline::Text(20),
         ])
     };
     scenario(
@@ -326,9 +448,7 @@ fn refresh_a_card_that_became_shorter() -> Scenario {
     )
 }
 
-// Defects that are known and not fixed yet. The model follows what the engine does
-// today, or the generator keeps out of the way, and a comment there names the ticket.
-// The fix removes that comment and the `ignore` here.
+// What should happen instead, for each defect in `imitated`. The fix enables these.
 //
 // `C5-11` is not here: it needs `onpick`, which the generator does not know.
 

@@ -28,6 +28,21 @@ fn named_scenarios_follow_the_model() {
     }
 }
 
+/// Fails when a defect that the model imitates has been fixed, and says what to do then.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn imitated_behaviour_is_unchanged() {
+    let changed: Vec<_> = scenarios::imitated()
+        .into_iter()
+        .filter_map(|imitated| {
+            let error = run(&imitated.scenario, &mut Seen::new()).err()?;
+            let (ticket, then) = (imitated.ticket, imitated.then);
+            Some(format!("{ticket} may be done. If so: {then}\n{error}"))
+        })
+        .collect();
+    assert!(changed.is_empty(), "{}", changed.join("\n\n"));
+}
+
 /// The same 64 scenarios on native and WASM, from a fixed sequence of bytes.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
