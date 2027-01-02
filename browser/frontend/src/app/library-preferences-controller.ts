@@ -20,7 +20,7 @@ import { applyHostAccessibility, type HostAccessibility } from './host-accessibi
 import { DEFAULT_HANDSET_SCALE, isHandsetScaleStep } from './handset-scale-control';
 import { LOCAL_DECK_EXAMPLES } from './local-examples';
 import { WAVES_COPY } from './waves-copy';
-import { SHOW_VIEWPORT_EVENT } from './host-view';
+import { moveLostFocus, SHOW_VIEWPORT_EVENT } from './host-view';
 import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 
 export interface LibraryPreferencesControllerOptions {
@@ -43,6 +43,7 @@ export interface LibraryPreferencesControllerOptions {
 }
 
 const MESSAGE_SOURCE = 'application-data';
+const REMOVE_SELECTOR = '[data-action="remove"]';
 
 const required = <T extends Element>(document: Document, selector: string): T => {
   const element = document.querySelector<T>(selector);
@@ -306,6 +307,8 @@ export class LibraryPreferencesController {
 
   private closeSurfaces(restoreFocus = true): void {
     const library = required<HTMLElement>(this.document, '#library-surface');
+    const button = library.hidden ? '#btn-preferences' : '#btn-library';
+    const focused = this.document.activeElement;
     library.hidden = true;
     library.closest('main')?.removeAttribute('aria-labelledby');
     required<HTMLElement>(this.document, '#preferences-surface').hidden = true;
@@ -319,7 +322,10 @@ export class LibraryPreferencesController {
     );
     this.hideResetConfirmation();
     this.setSaveStatus('');
-    if (restoreFocus) this.opener?.focus();
+    if (!restoreFocus) return;
+    this.opener?.focus();
+    // The opener can have gone, and there is none if nothing had the focus.
+    moveLostFocus(focused, this.document.querySelector<HTMLElement>(button));
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
@@ -365,8 +371,15 @@ export class LibraryPreferencesController {
     }
   }
 
-  private renderFavorites(): void {
+  // Draws every row afresh. The focus stays on the same button of the same place in the list: on the item that
+  // takes the place of one that was removed, or on the one before the last. `pressed` stands for the button that
+  // has the focus, because WKWebView does not focus one that the pointer clicks.
+  private renderFavorites(pressed?: HTMLButtonElement): void {
     const list = required<HTMLElement>(this.document, '#library-favorite-list');
+    const focused = this.document.activeElement;
+    const had = list.contains(focused) ? focused : (pressed ?? null);
+    const place = [...list.children].findIndex((row) => row.contains(had));
+    const isRemove = had?.matches(REMOVE_SELECTOR);
     const summary = required<HTMLElement>(this.document, '#library-favorites-summary');
     list.replaceChildren();
     summary.textContent =
@@ -396,17 +409,24 @@ export class LibraryPreferencesController {
       const remove = this.document.createElement('button');
       remove.className = 'btn';
       remove.type = 'button';
+      remove.dataset.action = 'remove';
       remove.textContent = WAVES_COPY.library.remove;
       remove.disabled = !this.writeAllowed;
       remove.addEventListener('keydown', preventRepeatedEnter);
       remove.addEventListener(
         'click',
-        () => void this.run((by) => this.removeFavorite(by, favorite))
+        () => void this.run((by) => this.removeFavorite(by, favorite, remove))
       );
       actions.append(open, remove);
       row.append(text, actions);
       list.append(row);
     }
+    const next = list.children[Math.min(place, list.children.length - 1)];
+    moveLostFocus(
+      had,
+      next?.querySelector<HTMLElement>(isRemove ? REMOVE_SELECTOR : 'button') ??
+        required<HTMLButtonElement>(this.document, '#btn-add-favorite')
+    );
   }
 
   private readonly addCurrentFavorite = async (by: UserAction): Promise<void> => {
@@ -435,10 +455,14 @@ export class LibraryPreferencesController {
     this.options.notify(by, WAVES_COPY.status.favoriteAdded(created.favorite.title));
   };
 
-  private async removeFavorite(by: UserAction, favorite: Favorite): Promise<void> {
+  private async removeFavorite(
+    by: UserAction,
+    favorite: Favorite,
+    button: HTMLButtonElement
+  ): Promise<void> {
     this.favorites = this.favorites.filter((entry) => entry.id !== favorite.id);
     await this.persistFavorites();
-    this.renderFavorites();
+    this.renderFavorites(button);
     this.options.notify(by, WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 
@@ -446,7 +470,13 @@ export class LibraryPreferencesController {
   private openFromLibrary(target: FavoriteTarget): void {
     void this.run(async (by) => {
       this.closeSurfaces();
-      await this.options.openTarget(by, target);
+      const opener = this.document.activeElement;
+      try {
+        await this.options.openTarget(by, target);
+      } finally {
+        // The deck can be on the other route, which hides the address or the example picker.
+        moveLostFocus(opener);
+      }
     }, WAVES_COPY.status.libraryOpenFailed);
   }
 

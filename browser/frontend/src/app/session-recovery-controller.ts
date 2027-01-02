@@ -4,6 +4,7 @@ import type {
   SafeSessionV1
 } from '../../../contracts/application-state';
 import { getApplicationStateStore, type ApplicationStateStore } from './application-state-store';
+import { moveLostFocus } from './host-view';
 import type { StripCause, StripLevel, UserAction } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
 
@@ -167,6 +168,7 @@ export class SessionRecoveryController {
     this.panel.dataset.recoveryState = 'restoring';
     this.restoreButton.disabled = true;
     this.dismissButton.disabled = true;
+    const returnFocus = cause === 'event' ? undefined : moveLostFocus(this.restoreButton);
     try {
       this.latestCommit = undefined;
       await this.options.restoreSession(cause, candidate.session);
@@ -184,6 +186,7 @@ export class SessionRecoveryController {
         this.panel.dataset.recoveryState = 'offered';
         this.restoreButton.disabled = false;
         this.dismissButton.disabled = false;
+        returnFocus?.();
       }
       this.options.notify(cause, WAVES_COPY.recovery.failed, 'error', MESSAGE_SOURCE);
     }
@@ -194,6 +197,7 @@ export class SessionRecoveryController {
     this.candidate = undefined;
     await this.persistLatest();
     this.hide();
+    moveLostFocus(this.dismissButton);
     this.options.notify(by, WAVES_COPY.recovery.dismissed, 'routine', MESSAGE_SOURCE);
   }
 

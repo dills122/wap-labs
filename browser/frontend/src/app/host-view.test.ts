@@ -3,7 +3,7 @@ import { MemoryApplicationStateStore } from './application-state-store';
 import { mountBrowserShell } from './browser-shell-template';
 import { WAVES_COPY } from './waves-copy';
 import { LibraryPreferencesController } from './library-preferences-controller';
-import { currentHostView, syncContextHeader, type HostView } from './host-view';
+import { currentHostView, moveLostFocus, syncContextHeader, type HostView } from './host-view';
 
 const q = <T extends HTMLElement>(selector: string): T => {
   const el = document.querySelector<T>(selector);
@@ -100,6 +100,18 @@ describe('host view and context header', () => {
     expect(title()).toBe(WAVES_COPY.preferences.title);
   });
 
+  it.each(toViewport)('%s takes the focus from a view that it closes', async (selector) => {
+    await mount();
+    q('#btn-library').click();
+    expect(document.activeElement?.id).toBe('library-surface');
+    const button = q<HTMLButtonElement>(selector);
+    button.disabled = false;
+    // The button that is not on screen cannot take it, and then the display does.
+    const shown = button.checkVisibility();
+    button.click();
+    expect(document.activeElement?.id).toBe(shown ? button.id : 'viewport');
+  });
+
   it('chip is a Help toggle, not a second "Welcome" label', async () => {
     await mount();
     expect(q('#btn-welcome-toggle').textContent?.trim()).toBe(WAVES_COPY.shell.helpToggle);
@@ -154,5 +166,86 @@ describe('host view and context header', () => {
     await flush();
     expect(currentHostView(document)).toBe('library');
     expect(title()).toBe(WAVES_COPY.library.title);
+  });
+});
+
+describe('moveLostFocus', () => {
+  const mountButtons = (): void => {
+    document.body.innerHTML = `
+      <button id="had">Had</button><button id="other">Other</button><button id="to">To</button>
+      <div id="viewport" tabindex="0"></div>
+      <section id="library-surface" hidden></section><button id="btn-library">Library</button>`;
+    q('#had').focus();
+  };
+  const focused = (): string => document.activeElement?.id ?? '';
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    ['hidden', (had: HTMLElement) => (had.hidden = true)],
+    ['removed', (had: HTMLElement) => had.remove()],
+    ['disabled', (had: HTMLElement) => ((had as HTMLButtonElement).disabled = true)],
+    // A browser does this some time after it has hidden the element.
+    [
+      'hidden, and the browser has taken the focus from it',
+      (had: HTMLElement) => {
+        had.hidden = true;
+        had.blur();
+      }
+    ]
+  ])('moves the focus from an element that is %s', (_name, lose) => {
+    mountButtons();
+    const had = q('#had');
+    lose(had);
+    moveLostFocus(had, q('#to'));
+    expect(focused()).toBe('to');
+  });
+
+  it('leaves the focus on an element that is still shown', () => {
+    mountButtons();
+    moveLostFocus(q('#had'), q('#to'));
+    expect(focused()).toBe('had');
+  });
+
+  it('leaves the focus where the user has put it since', () => {
+    mountButtons();
+    const had = q('#had');
+    had.hidden = true;
+    q('#other').focus();
+    moveLostFocus(had, q('#to'));
+    expect(focused()).toBe('other');
+  });
+
+  it('goes to the display, or to the button of the view that hides it', () => {
+    mountButtons();
+    q('#had').hidden = true;
+    moveLostFocus(q('#had'));
+    expect(focused()).toBe('viewport');
+
+    mountButtons();
+    q('#had').hidden = q('#viewport').hidden = true;
+    q('#library-surface').hidden = false;
+    moveLostFocus(q('#had'));
+    expect(focused()).toBe('btn-library');
+  });
+
+  it('gives the focus back once, unless the user has moved it', () => {
+    mountButtons();
+    const had = q('#had');
+    had.hidden = true;
+    const giveBack = moveLostFocus(had, q('#to'));
+    giveBack();
+    expect(focused()).toBe('to');
+    had.hidden = false;
+    giveBack();
+    expect(focused()).toBe('had');
+
+    had.hidden = true;
+    const again = moveLostFocus(had, q('#to'));
+    had.hidden = false;
+    q('#other').focus();
+    again();
+    expect(focused()).toBe('other');
   });
 });

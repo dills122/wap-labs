@@ -66,6 +66,30 @@ describe('engine debug Inspector component', () => {
     binding.dispose();
   });
 
+  // Each phase disables the button that led to it. While a session opens or closes, neither can be pressed.
+  it('keeps the focus in the panel when a button that was pressed is disabled', () => {
+    const binding = bindEngineDebugInspector(root, { dispatch: vi.fn() });
+    const dispose = bindDeveloperToolsWorkspace(root);
+    root.querySelector<HTMLButtonElement>('#devtools-tab-inspector')?.click();
+    const show = (phase: 'active' | 'opening' | 'idle') =>
+      binding.render(
+        buildEngineDebugInspectorViewModel({ ...new EngineDebugStore().getState(), phase })
+      );
+    const press = (id: string) => root.querySelector<HTMLElement>(id)?.focus();
+
+    press('#btn-engine-debug-start');
+    show('active');
+    expect(document.activeElement?.id).toBe('btn-engine-debug-stop');
+    show('idle');
+    expect(document.activeElement?.id).toBe('btn-engine-debug-start');
+    show('opening');
+    expect(document.activeElement?.id).toBe('devtools-tab-inspector');
+    show('active');
+    expect(document.activeElement?.id).toBe('devtools-tab-inspector');
+    dispose();
+    binding.dispose();
+  });
+
   it('renders projected text with textContent and relays read-only capture actions', () => {
     const canary = 'CANARY-MASKED-ORIGINAL';
     const unsafeMaskedValue = {

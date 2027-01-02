@@ -5,6 +5,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Let jsdom provide localStorage instead of Node's experimental global.
     execArgv: ['--no-webstorage'],
+    setupFiles: ['src/test-support/jsdom-visibility.ts'],
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',

@@ -44,7 +44,7 @@ import {
   type NavigationFailureContext,
   type NavigationPhaseContext
 } from './navigation-state';
-import { syncContextHeader } from './host-view';
+import { moveLostFocus, syncContextHeader } from './host-view';
 import {
   clearStripMessage,
   messageAfterFrame,
@@ -476,16 +476,19 @@ export class BrowserPresenter {
     }
   }
 
-  clearNavigationPresentation(): void {
+  // Returns a function that gives the focus back to the button in the bar that had it, if the bar is back.
+  clearNavigationPresentation(): () => void {
     const bar = this.refs.navigationPhaseBarEl;
     if (!bar) {
-      return;
+      return () => undefined;
     }
     bar.dataset.navigationState = 'idle';
-    this.setNavigationRecoveryVisible(bar, false);
+    return this.setNavigationRecoveryVisible(bar, false);
   }
 
-  private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
+  private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): () => void {
+    const goesAway = !visible && !bar.hidden;
+    const focused = bar.ownerDocument.activeElement;
     bar.hidden = !visible;
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
     if (recovery) recovery.hidden = !visible;
@@ -502,6 +505,10 @@ export class BrowserPresenter {
     } else {
       status?.removeAttribute('aria-describedby');
     }
+    // WKWebView does not focus a button that the pointer clicks, so then Retry stands for any of them.
+    return goesAway
+      ? moveLostFocus(bar.contains(focused) ? focused : bar.querySelector('#btn-navigation-retry'))
+      : () => undefined;
   }
 
   private setPhaseBarText(selector: string, value: string): void {

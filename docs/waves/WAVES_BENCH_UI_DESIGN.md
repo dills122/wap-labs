@@ -434,6 +434,10 @@ Added by this design:
 - Each softkey is a button whose name is the affordance label.
 - A stage's state in the trace is always given in words as well as colour.
 - Focus order follows the layout: bar, handset, trace rail, Tools panel, status strip.
+- After anything the user does, the keyboard focus is on a visible control, never on the page's body.
+  If a command hides the control that had it, the focus goes to the command's own button. Remove passes
+  it to the favorite that takes the removed one's place, or else to the one before it, or else to the
+  control that adds one. Not Now and a Retry that works pass it to the handset's display.
 
 ## Where everything goes
 
@@ -636,7 +640,8 @@ visible nowhere. The rule is in [Status strip](#status-strip). D1 follows it: be
 shows the latest answer since the failure, if there has been one. Two rulings followed the same day,
 after the review of that change. When one action produces two answers, the more important of the two
 stands. And a result is late only when a later action of the user's has already posted something, not
-when one has merely begun, so an answer is shown if no later action has been answered yet.
+when one has merely begun, so an answer is shown if no later action has been answered yet. The rule for the
+keyboard focus in [Accessibility](#accessibility) dates from the same day and the same QA pass.
 
 ## Corrections to the deck
 

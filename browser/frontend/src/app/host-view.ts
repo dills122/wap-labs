@@ -52,6 +52,42 @@ export const inspectorVisible = (doc: Document): boolean => {
 export const isShown = (el: Element): boolean =>
   el.isConnected && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
 
+// The button that opens what is on screen in place of the handset's display. Only the Tools panel takes its
+// place while the view is still the browser viewport, in a narrow window.
+const VIEW_BUTTON: Record<HostView, string> = {
+  viewport: '#btn-inspector',
+  welcome: '#btn-welcome-toggle',
+  library: '#btn-library',
+  preferences: '#btn-preferences'
+};
+// Where keys go: the display, or the button of what hides it.
+const displayOrItsView = (doc: Document): HTMLElement | null => {
+  const display = doc.querySelector<HTMLElement>('#viewport');
+  return display && isShown(display)
+    ? display
+    : doc.querySelector(VIEW_BUTTON[currentHostView(doc)]);
+};
+
+const canHoldFocus = (el: Element): boolean => isShown(el) && !el.matches(':disabled');
+
+// The rule for the keyboard focus, in one place: what the user does never leaves it on the page's body, where
+// keys go nowhere that can be seen and Tab starts at the top again. Call this after the control that the user
+// was on, `had`, was hidden, removed or disabled. The focus goes to `to`, or to the display if `to` cannot hold
+// it. If the user has moved it since, it stays where it is.
+//
+// Returns a function that gives the focus back, for a control that can come back.
+export const moveLostFocus = (had: Element | null, to?: HTMLElement | null): (() => void) => {
+  const doc = had?.ownerDocument;
+  if (!had || !doc || had === doc.body || canHoldFocus(had)) return () => undefined;
+  const now = doc.activeElement;
+  if (now && now !== had && now !== doc.body) return () => undefined;
+  (to && canHoldFocus(to) ? to : displayOrItsView(doc))?.focus();
+  const movedTo = doc.activeElement;
+  return () => {
+    if (doc.activeElement === movedTo && canHoldFocus(had)) (had as HTMLElement).focus();
+  };
+};
+
 const viewLabel = (view: HostView, deckTitle: string): string => {
   switch (view) {
     case 'welcome':
@@ -99,9 +135,15 @@ export const bindHostView = (doc: Document): (() => void) => {
     if (el) observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   }
   const onClick = (event: Event): void => {
-    if (event.target instanceof Element && event.target.closest(VIEWPORT_TRIGGER_SELECTOR)) {
-      requestViewport(doc);
-    }
+    const trigger =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>(VIEWPORT_TRIGGER_SELECTOR)
+        : null;
+    if (!trigger) return;
+    const focused = doc.activeElement;
+    requestViewport(doc);
+    // Load Raw WML is itself in the drawer that this can close. Then the display takes the focus.
+    moveLostFocus(focused, trigger);
   };
   const onKeydown = (event: Event): void => {
     if (

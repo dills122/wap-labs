@@ -675,24 +675,25 @@ export class BrowserController {
 
   private readonly handleRetryNavigationClick = async (by: UserAction): Promise<void> => {
     const failed = this.lastFailedNavigation;
-    if (this.navigation.getSessionState().navigationSource === 'history-back') {
-      this.presenter.clearNavigationPresentation();
+    const retryBack = this.navigation.getSessionState().navigationSource === 'history-back';
+    if (!retryBack && !failed) {
+      return;
+    }
+    const returnFocus = this.presenter.clearNavigationPresentation();
+    if (retryBack) {
       await this.handleNavigateBackClick(by);
-      return;
+    } else if (failed) {
+      await this.loadTransportUrl(
+        by,
+        failed.url,
+        failed.source,
+        failed.followExternalIntent,
+        failed.pushHistory,
+        failed.requestPolicy,
+        failed.headers
+      );
     }
-    if (!failed) {
-      return;
-    }
-    this.presenter.clearNavigationPresentation();
-    await this.loadTransportUrl(
-      by,
-      failed.url,
-      failed.source,
-      failed.followExternalIntent,
-      failed.pushHistory,
-      failed.requestPolicy,
-      failed.headers
-    );
+    returnFocus();
   };
 
   private readonly handleChangeNavigationRouteClick = async (by: UserAction): Promise<void> => {

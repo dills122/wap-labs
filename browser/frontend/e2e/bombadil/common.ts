@@ -18,6 +18,7 @@ export const ids = {
   library: 'btn-library',
   libraryView: 'library-surface',
   libraryClose: 'btn-library-close',
+  addFavorite: 'btn-add-favorite',
   preferences: 'btn-preferences',
   preferencesView: 'preferences-surface',
   preferencesClose: 'btn-preferences-close',
@@ -65,6 +66,7 @@ export const selectors = {
   failureMessage: '#navigation-error-message',
   // What a toast would be found by, if one came back.
   toast: '[id*="toast" i], [class*="toast" i]',
+  removeFavorite: '#library-favorite-list [data-action="remove"]',
   navigationStatus: '[data-devtools-value="navigation-status"]',
   failureRequest: '#navigation-correlation-id',
   selectedTab: '[role="tab"][aria-selected="true"]',

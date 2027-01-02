@@ -1,6 +1,6 @@
 import { bindHandsetScaleControl } from './handset-scale-control';
 import { bindRouteIndicator, deriveRouteLabel } from './route-indicator';
-import { bindHostView, inspectorVisible } from './host-view';
+import { bindHostView, inspectorVisible, moveLostFocus } from './host-view';
 import { bindWelcomeHelpControls } from './welcome-help-control';
 import { WAVES_CONFIG } from './waves-config';
 import { bindDeveloperToolsWorkspace } from './developer-tools-workspace';
@@ -198,7 +198,13 @@ export const mountBrowserShell = (
       syncInspectorPresentation();
       inspectorTab.focus();
     });
-    utilityRailPanelEl.addEventListener('toggle', syncInspectorPresentation);
+    utilityRailPanelEl.addEventListener('toggle', () => {
+      syncInspectorPresentation();
+      // The panel's own Close Tools button goes with it.
+      if (!utilityRailPanelEl.open) {
+        moveLostFocus(utilityRailPanelEl.querySelector('summary'), inspectorButtonEl);
+      }
+    });
     // Escape closes the drawer like Library and Preferences, but only from the toggle
     // or inside the drawer, never while a select/text control or another handler owns it.
     app.addEventListener('keydown', (event) => {

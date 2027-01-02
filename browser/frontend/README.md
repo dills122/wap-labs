@@ -17,8 +17,12 @@ and DOM shell with a WASM-backed host client. Only that entry installs
 
 Library and Preferences keep keyboard input out of the hidden deck. From Help, switching to
 Bundled or Network focuses the destination field as soon as it becomes enabled.
-Library keeps its original keyboard return point when Favorites refresh. Escape returns to the
-opener, and each Open button includes its example or favorite title in its accessible name.
+After anything that the user does, the keyboard focus is on a visible control, never on the page's
+body. If a command hides, removes or disables the control that had it, the focus goes to the
+command's own button. After Remove it goes to the favorite that takes the place of the removed one,
+and after Not Now or Retry to the handset's display. `moveLostFocus` in `src/app/host-view.ts` is the
+one place for that rule. Library keeps its original keyboard return point when Favorites refresh.
+Escape returns to the opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
 confirming a reset from the keyboard returns focus to Default run mode so Tab continues through
 Preferences.
@@ -220,7 +224,7 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters, and the Failure Policy deck, whose action always fails. Mix refusals, corrections, submissions and the wheel. Check that a refusal stays on the strip until the field is corrected, and no longer, that the refused field stays open on its card, and that a failed action stays until the next card or load. |
 | [recovery](e2e/bombadil/recovery.ts) | A deck whose action runs out of memory once and then succeeds without a message. Mix OK and Enter with other keys and the Library. Check that the error stays until the action succeeds, and goes then. |
 | [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Paste WML over a failure. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
-| [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. Saves Night and Day, so that the panel is seen in both. |
+| [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. Saves Night and Day, so that the panel is seen in both. Presses the Help and Reload shortcuts, and adds and removes a favorite, because each can take away the control that has the focus. |
 
 All the suites also check that every host surface on screen takes its background from the theme in
 use, and that the page's `color-scheme` matches that theme. The status strip on the page
@@ -230,7 +234,8 @@ What the user does is answered where they can read it, whatever stood on the str
 nobody asked for never takes the place of a more important one. An error stays while its reason stands,
 unless another error or an answer takes its place. What Health, Render and Snapshot come to can be read on
 the strip or, if it comes late and the strip holds something more important, in the docked Tools panel, and
-never in both. No toast ever appears. Each press of a handset arrow is announced.
+never in both. No toast ever appears. Each press of a handset arrow is announced. No action leaves the
+keyboard focus on the page's body.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network

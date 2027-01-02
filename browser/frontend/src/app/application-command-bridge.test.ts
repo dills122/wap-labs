@@ -66,28 +66,34 @@ describe('application command bridge', () => {
     }
   );
 
-  describe('the focus after the Tools command', () => {
-    // jsdom has no layout, so each case says what the browser would report for the focused element.
+  describe.each([
+    ['app.tools', 'btn-inspector'],
+    ['app.help', 'btn-welcome-toggle'],
+    ['app.reload', 'btn-reload']
+  ] as const)('the focus after %s', (command, button) => {
     it.each([
-      ['stays on a visible element', true, false, 'devtools-tab-inspector'],
-      ['stays where the browser cannot tell', undefined, false, 'devtools-tab-inspector'],
-      ['moves from a hidden element to Tools', false, false, 'btn-inspector'],
-      ['moves from a removed element to Tools', undefined, true, 'btn-inspector']
-    ])('%s', (_name, visible, removed, expected) => {
-      mountCommandControls();
-      const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
-      if (visible !== undefined) Object.assign(tab, { checkVisibility: () => visible });
-      tab.focus();
-      document.querySelector('#btn-inspector')?.addEventListener('click', () => {
-        if (removed) tab.remove();
-      });
-      new ApplicationCommandBridge({ platform: 'linux' }).request('app.tools', 'native-menu');
-      expect(document.activeElement?.id).toBe(expected);
+      ['stays on a visible element', () => undefined, 'devtools-tab-inspector'],
+      ['moves from a hidden element to the button', (tab: HTMLElement) => (tab.hidden = true)],
+      ['moves from a removed element to the button', (tab: HTMLElement) => tab.remove()]
+    ])('%s', async (_name, run, expected: string = button) => {
+      // A menu command, and then a click, because WKWebView does not focus a button that the pointer clicks.
+      for (const pointer of [false, true]) {
+        mountCommandControls();
+        const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
+        tab.focus();
+        document.getElementById(button)?.addEventListener('click', () => run(tab));
+        const bridge = new ApplicationCommandBridge({ platform: 'linux' });
+        await bridge.bind();
+        if (pointer) document.getElementById(button)?.click();
+        else bridge.request(command, 'native-menu');
+        expect(document.activeElement?.id, pointer ? 'click' : 'menu').toBe(expected);
+        bridge.dispose();
+      }
     });
 
     it('is not taken when nothing had it', () => {
       mountCommandControls();
-      new ApplicationCommandBridge({ platform: 'linux' }).request('app.tools', 'native-menu');
+      new ApplicationCommandBridge({ platform: 'linux' }).request(command, 'native-menu');
       expect(document.activeElement).toBe(document.body);
     });
   });

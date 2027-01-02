@@ -427,6 +427,43 @@ describe('integrated Library and Preferences', () => {
     await flush();
   });
 
+  // Only a menu command can leave the focus on one of these, because the toolbar's button takes it.
+  it.each([
+    [
+      'hidden while the Library was open',
+      (opener: HTMLElement) => (opener.hidden = true),
+      'btn-library'
+    ],
+    ['hidden by the deck that it opened', () => undefined, 'viewport']
+  ])('does not lose the focus when the opener is %s', async (_name, whileOpen, expected) => {
+    mount();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<input id="opener" /><div id="viewport" tabindex="0"></div>'
+    );
+    const opener = document.querySelector<HTMLElement>('#opener')!;
+    const controller = new LibraryPreferencesController({
+      store: new MemoryApplicationStateStore(),
+      openTarget: async () => {
+        opener.hidden = true;
+      },
+      currentTarget: () => undefined,
+      notify: vi.fn(),
+      announce: vi.fn(),
+      startAction: () => ACTION,
+      runCommand: (_source, run) => run(ACTION)
+    });
+    await controller.init();
+    opener.focus();
+    document.querySelector<HTMLButtonElement>('#btn-library')?.click();
+    whileOpen(opener);
+    if (expected === 'viewport')
+      document.querySelector<HTMLButtonElement>('#library-example-list button')?.click();
+    else document.querySelector<HTMLButtonElement>('#btn-library-close')?.click();
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe(expected));
+    controller.dispose();
+  });
+
   // Waves tells the user that data from a newer version is left untouched until they reset it, and turns off
   // the only button that resets it. Resetting works: the store allows it, because it starts from nothing.
   it.fails('can reset the saved data that it says must be reset', async () => {

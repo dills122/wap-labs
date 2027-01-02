@@ -15,6 +15,18 @@ export const oneMainView = always(() => {
 });
 export const controlsMatchMode = always(() => !shell.current.ready || shell.current.controlsMatch);
 
+// What the user does never leaves the keyboard focus on the page's body, where the next Tab starts at the top
+// again: not when a command hides, removes or disables the control that had it, and not some time later. Tab is
+// left out, because it leaves the page after the last control.
+const TAB = 9;
+export const focusIsNeverLost = always(() => {
+  const { hasFocus } = shell.current;
+  return next(() => {
+    const { click, key, hasFocus: kept } = shell.current;
+    return kept || key === TAB || !(hasFocus || click);
+  });
+});
+
 // The colours as the page resolves them. A canvas gives every CSS colour the same spelling, so that a
 // surface can be compared with a role.
 const paint = extract(({ document, window }) => {

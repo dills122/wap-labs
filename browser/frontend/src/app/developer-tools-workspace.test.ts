@@ -85,6 +85,17 @@ describe('Developer Tools workspace', () => {
     dispose();
   });
 
+  // A scripted click does not move the focus, and neither does a pointer's in WKWebView.
+  it('takes the focus to the tab when the panel that had it is hidden', () => {
+    document.body.innerHTML = developerDrawerTemplate('window');
+    const root = document.querySelector<HTMLElement>('#developer-tools-workspace')!;
+    const dispose = bindDeveloperToolsWorkspace(root);
+    root.querySelector<HTMLElement>('[data-devtools-value="navigation-status"]')?.focus();
+    root.querySelector<HTMLButtonElement>('#devtools-tab-source')?.click();
+    expect(document.activeElement?.id).toBe('devtools-tab-source');
+    dispose();
+  });
+
   it('uses one selected tab and one exposed task panel at a time', () => {
     const dispose = bindDeveloperToolsWorkspace(root);
     const transportTab = root.querySelector<HTMLButtonElement>('#devtools-tab-transport');

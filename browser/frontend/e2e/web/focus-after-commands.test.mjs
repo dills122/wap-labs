@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import { expect } from '@playwright/test';
-import { notYet } from './known-gap.mjs';
 import { onMac, openNetworkStory, openStory, wml } from './story-page.mjs';
 
 // A command never leaves the keyboard nowhere. When the focus falls to the page's body, the next Tab starts
@@ -78,9 +77,7 @@ test('opening a deck from the Library keeps the focus in the page', async (t) =>
   await keepsFocus(page);
 });
 
-// These hide or replace the button that has the focus, and put it nowhere.
-const LOST = 'the focus moves to a control that is still there';
-test('Remove on a favorite: known gap', async (t) => {
+test('Remove on a favorite', async (t) => {
   const { page, waves } = await openStory(t);
   await waves.openLibrary();
   await pressed(page, waves.control('addFavorite'));
@@ -88,34 +85,100 @@ test('Remove on a favorite: known gap', async (t) => {
   await pressed(page, remove);
   await expect(remove).toHaveCount(0);
   await expect(waves.control('libraryView')).toBeVisible();
-  await notYet(keepsFocus(page), LOST);
+  await keepsFocus(page);
+  await expect(waves.control('addFavorite')).toBeFocused();
+});
+
+test('Remove moves to the favorite that takes the place of the removed one', async (t) => {
+  const { page, waves } = await openStory(t);
+  for (const key of ['basic', 'yourFirstDeck', 'f204KeyScroll']) {
+    await waves.openExample(key);
+    await waves.openLibrary();
+    await waves.control('addFavorite').click();
+    await waves.closeLibrary();
+  }
+  await waves.openLibrary();
+  const remove = waves.control('favorites').getByRole('button', { name: /Remove/ });
+  // The first goes, and the second takes its place. Then the last goes, and the one before it is left.
+  for (const [removed, left, next] of [
+    [0, 2, 0],
+    [1, 1, 0]
+  ]) {
+    await pressed(page, remove.nth(removed));
+    await expect(remove).toHaveCount(left);
+    await expect(remove.nth(next)).toBeFocused();
+  }
 });
 
 // A shortcut clicks the command's button, which does not move the focus to it. What the command hides can have
-// the focus. app.tools looks after that (src/app/application-command-bridge.ts), and these do not.
-for (const [title, mac, linux, view] of [
-  ['the Help shortcut, pressed in the deck', 'Meta+Shift+/', 'F1', 'deck'],
-  ['the Reload shortcut, pressed in the Library', 'Meta+r', 'Control+r', 'libraryView']
+// the focus. Then it goes to that button.
+for (const [title, mac, linux, view, button] of [
+  ['the Help shortcut, pressed in the deck', 'Meta+Shift+/', 'F1', 'deck', 'help'],
+  ['the Reload shortcut, pressed in the Library', 'Meta+r', 'Control+r', 'libraryView', 'reload']
 ]) {
-  test(`${title}: known gap`, async (t) => {
+  test(title, async (t) => {
     const { page, waves } = await openStory(t);
     if (view === 'libraryView') await waves.openLibrary();
     await pressed(page, waves.control(view), (await onMac(page)) ? mac : linux);
     await expect(waves.control(view)).toBeHidden();
-    await notYet(keepsFocus(page), LOST);
+    await keepsFocus(page);
+    await expect(waves.control(button)).toBeFocused();
   });
 }
 
-test('Not Now on the offer to restore a session: known gap', async (t) => {
-  const url = encodeURIComponent('http://fixtures.test/examples/basic.wml');
-  const { page } = await openStory(t, `?recover-session-url=${url}`);
+const offer = (url, more = '') => `?recover-session-url=${encodeURIComponent(url)}${more}`;
+const SAVED = 'http://fixtures.test/examples/basic.wml';
+test('Not Now on the offer to restore a session', async (t) => {
+  const { page, waves } = await openStory(t, offer(SAVED));
   await pressed(page, page.locator('#btn-session-recovery-dismiss'));
   await expect(page.locator('#session-recovery')).toBeHidden();
-  await notYet(keepsFocus(page), LOST);
+  await keepsFocus(page);
+  await expect(waves.control('deck')).toBeFocused();
+});
+// At a launch the Welcome view is in front of the handset, which cannot take the focus then.
+for (const button of ['dismiss', 'restore']) {
+  test(`the offer to restore a session, beside the Welcome view: ${button}`, async (t) => {
+    const { page, waves } = await openStory(t, offer(SAVED, '&welcome=1'));
+    await pressed(page, page.locator(`#btn-session-recovery-${button}`));
+    await expect(page.locator('#session-recovery')).toBeHidden();
+    await keepsFocus(page);
+    await expect(waves.control('help')).toBeFocused();
+  });
+}
+test('a restore that fails gives the focus back to its button', async (t) => {
+  const { page } = await openStory(t, offer(MISSING));
+  const restore = page.locator('#btn-session-recovery-restore');
+  await pressed(page, restore);
+  await expect(restore).toBeEnabled();
+  await keepsFocus(page);
+  await expect(restore).toBeFocused();
 });
 
-// A load that the user started at the address moves the focus to the deck. These loads do not, and the
-// failure bar has gone with the button.
+// A load that the user started at the address moves the focus to the deck. The failure bar goes with its button
+// when Retry starts a load, and comes back if that fails.
+const openTwoCards = async (t) => {
+  const servers = { '': true, two: true };
+  let wait = Promise.resolve();
+  const story = await openNetworkStory(t, async (path) => {
+    await wait;
+    return servers[path]
+      ? wml(
+          path === 'two'
+            ? '<card id="two"><p>Two</p></card>'
+            : '<card id="one"><p><a href="two">Two</a></p></card>'
+        )
+      : null;
+  });
+  await story.waves.openAddress(story.origin);
+  await settled(story.page);
+  // Every request waits from now on, until the function that this returns is called.
+  const hold = () => {
+    let release;
+    wait = new Promise((resolve) => (release = resolve));
+    return release;
+  };
+  return { ...story, servers, hold };
+};
 for (const [title, fail] of [
   [
     'a link',
@@ -134,25 +197,51 @@ for (const [title, fail] of [
     }
   ]
 ]) {
-  test(`Retry that works, after ${title} failed: known gap`, async (t) => {
-    const servers = { '': true, two: true };
-    const { page, waves, origin } = await openNetworkStory(t, async (path) =>
-      servers[path]
-        ? wml(
-            path === 'two'
-              ? '<card id="two"><p>Two</p></card>'
-              : '<card id="one"><p><a href="two">Two</a></p></card>'
-          )
-        : null
-    );
-    await waves.openAddress(origin);
-    await settled(page);
-    await fail({ page, waves, servers });
+  test(`Retry that works, after ${title} failed`, async (t) => {
+    const story = await openTwoCards(t);
+    const { page, waves, servers } = story;
+    await fail(story);
     await expect(waves.control('recovery')).toBeVisible();
     servers[''] = servers.two = true;
     await pressed(page, waves.control('retry'));
     await expect(waves.control('recovery')).toBeHidden();
     await expect.poll(async () => (await waves.evidence()).session.navigationStatus).toBe('loaded');
-    await notYet(keepsFocus(page), LOST);
+    await keepsFocus(page);
+    await expect(waves.control('deck')).toBeFocused();
+  });
+
+  test(`Retry while it loads, and when it fails again, after ${title} failed`, async (t) => {
+    const story = await openTwoCards(t);
+    const { page, waves, hold } = story;
+    await fail(story);
+    const release = hold();
+    await waves.control('retry').focus();
+    await page.keyboard.press('Enter');
+    await expect(waves.control('recovery')).toBeHidden();
+    await keepsFocus(page);
+    await expect(waves.control('deck')).toBeFocused();
+    release();
+    await expect(waves.control('recovery')).toBeVisible();
+    await settled(page);
+    await keepsFocus(page);
+    await expect(waves.control('retry')).toBeFocused();
   });
 }
+
+test('closing the Tools panel with its own button', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openTools();
+  await pressed(page, page.locator('#utility-rail-toggle'));
+  await expect(waves.control('toolsView')).toBeHidden();
+  await keepsFocus(page);
+  await expect(waves.control('tools')).toBeFocused();
+});
+
+test('Load Raw WML in a narrow window, where the handset takes the place of the panel', async (t) => {
+  const { page, waves } = await openStory(t, '', { viewport: { width: 640, height: 900 } });
+  await waves.openTools('source');
+  await pressed(page, page.locator('#btn-load-context'));
+  await expect(waves.control('toolsView')).toBeHidden();
+  await keepsFocus(page);
+  await expect(waves.control('deck')).toBeFocused();
+});

@@ -7,6 +7,7 @@ import {
   ENGINE_DEBUG_EVENT_GROUPS,
   type EngineDebugInspectorViewModel
 } from '../app/engine-debug-view-model';
+import { moveLostFocus } from '../app/host-view';
 import { WAVES_COPY } from '../app/waves-copy';
 
 const COPY = WAVES_COPY.inspector;
@@ -209,11 +210,20 @@ export const bindEngineDebugInspector = (
   reportVisibility();
 
   const render = (viewModel: EngineDebugInspectorViewModel): void => {
+    const focused = document.activeElement;
     inspector.setAttribute('aria-busy', String(viewModel.busy));
     startButton.disabled = !viewModel.canStart;
     stopButton.disabled = !viewModel.canStop;
     snapshotButton.disabled = !viewModel.canSnapshot;
     exportButton.disabled = !viewModel.canExport;
+    // Start and Stop each disable the button that was pressed.
+    if (inspector.contains(focused)) {
+      moveLostFocus(
+        focused,
+        [startButton, stopButton].find(({ disabled }) => !disabled) ??
+          root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      );
+    }
     if (groupSelect.value !== viewModel.filter.group) groupSelect.value = viewModel.filter.group;
     if (queryInput.value !== viewModel.filter.query) queryInput.value = viewModel.filter.query;
     setText(inspector, '[data-engine-debug-value="policy"]', viewModel.policyLabel);

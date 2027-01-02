@@ -1092,7 +1092,7 @@ describe('BrowserPresenter status strip', () => {
           'navigation'
         );
       },
-      barGone: () => presenter.clearNavigationPresentation()
+      barGone: () => void presenter.clearNavigationPresentation()
     };
     const names = Object.keys(steps);
     const sequences = names

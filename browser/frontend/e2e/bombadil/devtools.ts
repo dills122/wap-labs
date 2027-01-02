@@ -96,6 +96,24 @@ const toolsShortcut = actions(() => [
       : { code: toolsKey, ctrl: true, shift: true }
   }
 ]);
+// Two more commands that can hide what has the focus: Help, over the deck, and Reload, from the other views.
+const otherShortcuts = actions(
+  () =>
+    tools.current.mac
+      ? [
+          { PressKey: { code: 191, meta: true, shift: true } }, // Slash
+          { PressKey: { code: 82, meta: true } } // R
+        ]
+      : [{ PressKey: { code: 112 } }, { PressKey: { code: 82, ctrl: true } }] // F1, R
+);
+// Remove has no id of its own. Each favorite has one.
+const removeFavorite = registerCustomAction('removeFavorite', async (document) => {
+  const remove = document.querySelector<HTMLButtonElement>(selectors.removeFavorite);
+  remove?.focus();
+  remove?.click();
+});
+const removal = actions(() => [removeFavorite()]);
+const inLibrary = () => shell.current.view === 'library';
 // The theme starts as the system's, so without this a run sees the Tools panel in one theme only.
 const saveTheme = registerCustomAction('saveTheme', async (document, _window, value: string) => {
   (document.getElementById(ids.theme) as HTMLSelectElement).value = value;
@@ -111,6 +129,9 @@ export const explore = whenReady(
     [4, toolsShortcut],
     [2, buttonClicks(ids.help)], // Opens the Welcome view, and closes it again.
     [2, buttonClicks(ids.up, ids.down, ids.ok, ids.health, ids.snapshot, ids.render)],
-    [8, themes.when(() => shell.current.view === 'preferences')]
+    [8, themes.when(() => shell.current.view === 'preferences')],
+    [3, otherShortcuts],
+    [8, buttonClicks(ids.addFavorite).when(inLibrary)],
+    [8, removal.when(inLibrary)]
   ])
 );
