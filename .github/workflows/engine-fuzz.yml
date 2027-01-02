@@ -83,12 +83,14 @@ jobs:
 
       - name: Run engine model fuzz target
         working-directory: engine-wasm/engine
-        # 481 bytes are one settings byte and 120 records, which is all that it reads.
+        # 481 bytes are one settings byte and 120 records, which is all that it reads. The
+        # sanitizer's own bookkeeping reached 1.6 GB in 20 minutes, close to the default
+        # limit of 2 GB, and stopping there would look like a finding.
         run: >-
           cargo +nightly fuzz run engine_model_fuzzer --target x86_64-unknown-linux-gnu --
           ${{ github.event_name == 'pull_request'
           && '-runs=1000 -max_len=481 -seed=1'
-          || '-max_total_time=1200 -max_len=481' }}
+          || '-max_total_time=1200 -max_len=481 -rss_limit_mb=4096' }}
 
       - name: Upload fuzz artifacts
         if: always()
