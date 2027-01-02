@@ -416,6 +416,8 @@ impl WmlEngine {
             self.focused_link_idx,
             limits,
         )?;
+        let window = self.row_window(&layout);
+        let (offset_row, visible_end) = (window.offset, window.end());
         let render = layout.render_list;
         let focus_index = if layout.focus_targets.is_empty() {
             None
@@ -425,18 +427,6 @@ impl WmlEngine {
                 layout.focus_targets.len(),
             ))
         };
-
-        let content_rows = layout
-            .segments
-            .last()
-            .map_or(0, |segment| segment.y.saturating_add(1))
-            .max(layout.reserved_row_end);
-        let viewport_rows = ENGINE_VIEWPORT_ROWS;
-        let max_offset_row = content_rows.saturating_sub(viewport_rows);
-        let offset_row = u32::try_from(self.viewport_offset_row)
-            .unwrap_or(u32::MAX)
-            .min(max_offset_row);
-        let visible_end = offset_row.saturating_add(viewport_rows);
 
         let mut rows: Vec<EngineFrameRow> = Vec::new();
         for segment in layout
@@ -620,9 +610,9 @@ impl WmlEngine {
             viewport: EngineViewport {
                 cols: u32::try_from(self.viewport_cols)
                     .expect("viewport range is validated before engine state mutation"),
-                rows: viewport_rows,
+                rows: window.rows,
                 offset_row,
-                content_rows,
+                content_rows: window.content_rows,
             },
             deck: EngineDeckDisplayMetadata {
                 base_url: self.base_url.clone(),

@@ -1,4 +1,5 @@
 use crate::layout::flow_layout::table_column_starts;
+use crate::nav::scroll::Travel;
 use crate::runtime::card::{link_label_fallback, CardGoRequest};
 use crate::runtime::node::{InlineContext, InlineNode, Node, ParagraphMode};
 use crate::runtime::variable::{
@@ -12,6 +13,7 @@ mod node_lookup;
 mod script_effects;
 mod timers;
 mod trace;
+mod viewport;
 
 #[cfg(test)]
 pub(crate) use navigation::{parse_script_href, ParsedScriptRef};
@@ -257,31 +259,20 @@ impl WmlEngine {
         self.focused_link_idx = clamp_focus(self.focused_link_idx, target_total);
 
         match key {
-            "up" => {
+            "up" | "down" => {
+                let (travel, delta) = if key == "up" {
+                    (Travel::Up, -1)
+                } else {
+                    (Travel::Down, 1)
+                };
                 if self.active_select_edit.is_some() {
-                    self.move_focused_select_edit(-1);
+                    self.move_focused_select_edit(delta);
                     return Ok(());
                 }
                 if self.active_input_edit.is_some() {
                     self.commit_focused_input_edit_internal()?;
                 }
-                self.set_focused_link_idx_with_debug(move_focus_up(
-                    self.focused_link_idx,
-                    target_total,
-                ));
-            }
-            "down" => {
-                if self.active_select_edit.is_some() {
-                    self.move_focused_select_edit(1);
-                    return Ok(());
-                }
-                if self.active_input_edit.is_some() {
-                    self.commit_focused_input_edit_internal()?;
-                }
-                self.set_focused_link_idx_with_debug(move_focus_down(
-                    self.focused_link_idx,
-                    target_total,
-                ));
+                self.step_focus_or_scroll(travel, target_total);
             }
             "enter" => {
                 if target_total == 0 {

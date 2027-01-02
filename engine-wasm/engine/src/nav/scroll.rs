@@ -1,0 +1,302 @@
+/// Rows an item covers, counted from the top of the card. Both ends are included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowSpan {
+    pub first: u32,
+    pub last: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Travel {
+    Up,
+    Down,
+}
+
+/// The rows of a card that are on the display, and where its items are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowWindow {
+    pub offset: u32,
+    pub rows: u32,
+    pub content_rows: u32,
+    /// One per focusable item, in focus order.
+    pub items: Vec<RowSpan>,
+}
+
+impl RowWindow {
+    /// Smallest move that shows the whole item. An item taller than the display
+    /// shows its first rows for Down and its last rows for Up.
+    pub fn offset_showing(&self, item: usize, travel: Travel) -> u32 {
+        let Some(span) = self.items.get(item) else {
+            return self.offset;
+        };
+        let first_on_top = span.first;
+        let last_at_bottom = span.last.saturating_add(1).saturating_sub(self.rows);
+        // Every offset from `last_at_bottom` to `first_on_top` shows the whole
+        // item. An item taller than the display has no such offset.
+        if last_at_bottom > first_on_top {
+            match travel {
+                Travel::Up => last_at_bottom,
+                Travel::Down => first_on_top,
+            }
+        } else {
+            self.offset.clamp(last_at_bottom, first_on_top)
+        }
+    }
+
+    /// Focus and offset after one Up or Down press.
+    pub fn step(&self, focused: usize, travel: Travel) -> (usize, u32) {
+        if let Some(next) = self.next_in_reach(focused, travel) {
+            return (next, self.offset_showing(next, travel));
+        }
+        let last = self.items.len().checked_sub(1);
+        match travel {
+            Travel::Down if self.offset < self.max_offset() => (focused, self.offset + 1),
+            Travel::Up if self.offset > 0 => (focused, self.offset - 1),
+            // The card has been read to its end. Without items there is nothing
+            // to wrap to.
+            Travel::Down => last.map_or((focused, self.offset), |_| (0, 0)),
+            Travel::Up => last.map_or((focused, self.offset), |last| (last, self.max_offset())),
+        }
+    }
+
+    /// The next item that is on the display, or one row beyond it.
+    fn next_in_reach(&self, focused: usize, travel: Travel) -> Option<usize> {
+        let current = self.items.get(focused)?;
+        // `ahead` means that the focused item is hidden in the direction of
+        // travel, as it can be after the wheel. An item already passed is never
+        // picked again: items that share rows would trap the keys in a loop.
+        match travel {
+            Travel::Down => {
+                let ahead = current.first >= self.end();
+                let mut candidates = if ahead {
+                    0..focused + 1
+                } else {
+                    focused + 1..self.items.len()
+                };
+                candidates.find(|item| {
+                    let span = self.items[*item];
+                    span.last >= self.offset && span.first <= self.end()
+                })
+            }
+            Travel::Up => {
+                let ahead = current.last < self.offset;
+                let candidates = if ahead {
+                    focused..self.items.len()
+                } else {
+                    0..focused
+                };
+                candidates.rev().find(|item| {
+                    let span = self.items[*item];
+                    span.first < self.end() && span.last.saturating_add(1) >= self.offset
+                })
+            }
+        }
+    }
+
+    /// The first row below the display.
+    pub fn end(&self) -> u32 {
+        self.offset.saturating_add(self.rows)
+    }
+
+    fn max_offset(&self) -> u32 {
+        self.content_rows.saturating_sub(self.rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RowSpan, RowWindow, Travel};
+    use Travel::{Down, Up};
+
+    fn window(offset: u32, rows: u32, content_rows: u32, items: &[(u32, u32)]) -> RowWindow {
+        RowWindow {
+            offset,
+            rows,
+            content_rows,
+            items: items
+                .iter()
+                .map(|&(first, last)| RowSpan { first, last })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_card_that_fits_wraps_focus_and_never_scrolls() {
+        let card = window(0, 4, 4, &[(0, 0), (1, 1), (3, 3)]);
+        assert_eq!(card.step(0, Down), (1, 0));
+        assert_eq!(card.step(1, Down), (2, 0));
+        assert_eq!(card.step(2, Down), (0, 0));
+        assert_eq!(card.step(0, Up), (2, 0));
+        assert_eq!(card.step(2, Up), (1, 0));
+    }
+
+    #[test]
+    fn an_item_one_row_beyond_the_display_takes_focus_and_is_shown_whole() {
+        let card = window(0, 4, 10, &[(0, 0), (4, 5)]);
+        assert_eq!(card.step(0, Down), (1, 2));
+
+        let card = window(6, 4, 10, &[(4, 5), (9, 9)]);
+        assert_eq!(card.step(1, Up), (0, 4));
+    }
+
+    #[test]
+    fn an_item_further_away_scrolls_one_row_and_keeps_focus() {
+        let card = window(0, 4, 10, &[(0, 0), (5, 5)]);
+        assert_eq!(card.step(0, Down), (0, 1));
+
+        let card = window(6, 4, 10, &[(4, 4), (9, 9)]);
+        assert_eq!(card.step(1, Up), (1, 5));
+    }
+
+    #[test]
+    fn focus_wraps_only_after_the_rest_of_the_card_was_shown() {
+        let items = [(0, 0), (3, 3)];
+        assert_eq!(window(4, 4, 9, &items).step(1, Down), (1, 5));
+        assert_eq!(window(5, 4, 9, &items).step(1, Down), (0, 0));
+
+        let items = [(5, 5), (8, 8)];
+        assert_eq!(window(1, 4, 9, &items).step(0, Up), (0, 0));
+        assert_eq!(window(0, 4, 9, &items).step(0, Up), (1, 5));
+    }
+
+    #[test]
+    fn a_card_without_items_scrolls_and_stops_at_both_ends() {
+        assert_eq!(window(0, 4, 6, &[]).step(0, Down), (0, 1));
+        assert_eq!(window(2, 4, 6, &[]).step(0, Down), (0, 2));
+        assert_eq!(window(2, 4, 6, &[]).step(0, Up), (0, 1));
+        assert_eq!(window(0, 4, 6, &[]).step(0, Up), (0, 0));
+        assert_eq!(window(0, 4, 0, &[]).step(0, Down), (0, 0));
+    }
+
+    #[test]
+    fn keys_start_from_what_is_shown_after_the_wheel() {
+        // The focused item is behind the direction of travel.
+        let items = [(0, 0), (1, 1), (6, 6), (7, 7), (9, 9)];
+        assert_eq!(window(5, 4, 10, &items).step(0, Down), (2, 5));
+        assert_eq!(window(1, 4, 10, &items).step(4, Up), (1, 1));
+        // The focused item is ahead of it.
+        assert_eq!(window(0, 4, 10, &items).step(4, Down), (0, 0));
+        assert_eq!(window(5, 4, 10, &items).step(0, Up), (3, 5));
+    }
+
+    #[test]
+    fn a_first_item_below_the_first_screen_is_reached_by_scrolling() {
+        let items = [(6, 6)];
+        assert_eq!(window(0, 4, 8, &items).step(0, Down), (0, 1));
+        assert_eq!(window(2, 4, 8, &items).step(0, Down), (0, 3));
+        // Wrapping restores the state on arrival: top of the card, first item not yet shown.
+        let top = window(4, 4, 8, &items);
+        assert_eq!(top.step(0, Down), (0, 0));
+    }
+
+    #[test]
+    fn an_item_taller_than_the_display_is_read_row_by_row() {
+        let items = [(0, 0), (1, 7), (8, 8)];
+        assert_eq!(window(0, 4, 9, &items).step(0, Down), (1, 1));
+        assert_eq!(window(1, 4, 9, &items).step(1, Down), (1, 2));
+        assert_eq!(window(4, 4, 9, &items).step(1, Down), (2, 5));
+
+        assert_eq!(window(5, 4, 9, &items).step(2, Up), (1, 4));
+        assert_eq!(window(4, 4, 9, &items).step(1, Up), (1, 3));
+        assert_eq!(window(1, 4, 9, &items).step(1, Up), (0, 0));
+    }
+
+    #[test]
+    fn items_that_share_rows_do_not_trap_the_keys() {
+        let items = [(0, 2), (2, 4), (4, 4)];
+        let card = window(1, 2, 8, &items);
+        assert_eq!(card.step(1, Down), (1, 2));
+        assert_eq!(window(2, 2, 8, &items).step(1, Down), (2, 3));
+        assert_eq!(window(3, 2, 8, &items).step(2, Down), (2, 4));
+        assert_eq!(window(5, 2, 8, &items).step(2, Down), (2, 6));
+    }
+
+    #[test]
+    fn showing_an_item_moves_as_little_as_possible() {
+        let items = [(0, 1), (4, 5), (9, 10), (2, 9), (11, 11)];
+        let card = window(3, 4, 12, &items);
+        for travel in [Up, Down] {
+            assert_eq!(card.offset_showing(0, travel), 0);
+            assert_eq!(card.offset_showing(1, travel), 3);
+            assert_eq!(card.offset_showing(2, travel), 7);
+            assert_eq!(card.offset_showing(4, travel), 8);
+        }
+        assert_eq!(card.offset_showing(3, Down), 2);
+        assert_eq!(card.offset_showing(3, Up), 6);
+    }
+
+    /// Small, fixed, and local, so that a failing layout can be replayed by its number.
+    struct Sequence(u64);
+
+    impl Sequence {
+        fn below(&mut self, limit: u32) -> u32 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            u32::try_from((self.0 >> 33) % u64::from(limit)).expect("below a u32 limit")
+        }
+    }
+
+    fn random_card(sequence: &mut Sequence) -> RowWindow {
+        let mut items = Vec::new();
+        let mut row = sequence.below(12);
+        for _ in 0..sequence.below(7) {
+            let last = row + [0, 0, 0, 1, 2, 11][sequence.below(6) as usize];
+            items.push((row, last));
+            // Zero starts the next item on the last row of this one.
+            row = last + [0, 1, 1, 2, 9][sequence.below(5) as usize];
+        }
+        let end = items.last().map_or(0, |&(_, last)| last + 1);
+        window(0, 1 + sequence.below(8), end + sequence.below(12), &items)
+    }
+
+    /// Press one key until the card has been read once. Every row must be shown,
+    /// and every item must be focused while it is on the display.
+    fn assert_reads_whole_card(mut card: RowWindow, mut focused: usize, travel: Travel) {
+        let start = (focused, card.offset);
+        let layout = card.clone();
+        let mut shown = vec![false; card.content_rows as usize];
+        let mut reached = vec![false; card.items.len()];
+        let most_presses = card.content_rows as usize + card.items.len() + 1;
+        for _ in 0..=most_presses {
+            for row in card.offset..(card.offset + card.rows).min(card.content_rows) {
+                shown[row as usize] = true;
+            }
+            if let Some(item) = card.items.get(focused) {
+                reached[focused] |= item.first < card.end() && item.last >= card.offset;
+            }
+            let next = card.step(focused, travel);
+            let stopped = next == (focused, card.offset);
+            (focused, card.offset) = next;
+            if stopped || next == start {
+                assert!(shown.iter().all(|row| *row), "{travel:?} {layout:?}");
+                assert!(reached.iter().all(|item| *item), "{travel:?} {layout:?}");
+                return;
+            }
+        }
+        panic!("{travel:?} never finishes {layout:?}");
+    }
+
+    #[test]
+    fn repeated_keys_show_every_row_and_focus_every_item() {
+        let mut sequence = Sequence(0xF2_04);
+        for _ in 0..4_000 {
+            let card = random_card(&mut sequence);
+            assert_reads_whole_card(card.clone(), 0, Down);
+
+            let (last, end) = if card.items.is_empty() {
+                (0, card.content_rows.saturating_sub(card.rows))
+            } else {
+                card.step(0, Up)
+            };
+            assert_reads_whole_card(
+                RowWindow {
+                    offset: end,
+                    ..card
+                },
+                last,
+                Up,
+            );
+        }
+    }
+}

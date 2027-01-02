@@ -1,0 +1,79 @@
+use crate::layout::flow_layout::LayoutResult;
+use crate::nav::scroll::{RowSpan, RowWindow, Travel};
+use crate::*;
+
+impl WmlEngine {
+    /// The rows on the display and the rows of every focusable item. The
+    /// presentation frame and the keys both read this, so they cannot disagree.
+    pub(crate) fn row_window(&self, layout: &LayoutResult<'_>) -> RowWindow {
+        let rows = ENGINE_VIEWPORT_ROWS;
+        let content_rows = layout
+            .segments
+            .last()
+            .map_or(0, |segment| segment.y.saturating_add(1))
+            .max(layout.reserved_row_end);
+        let offset = u32::try_from(self.viewport_offset_row)
+            .unwrap_or(u32::MAX)
+            .min(content_rows.saturating_sub(rows));
+
+        let mut spans = vec![None::<RowSpan>; layout.focus_targets.len()];
+        for segment in &layout.segments {
+            let Some(index) = segment.focus_index else {
+                continue;
+            };
+            // Segments are in row order.
+            spans[index]
+                .get_or_insert(RowSpan {
+                    first: segment.y,
+                    last: segment.y,
+                })
+                .last = segment.y;
+        }
+        // An item that paints nothing takes the rows of the item before it.
+        let mut previous = RowSpan { first: 0, last: 0 };
+        let items = spans
+            .into_iter()
+            .map(|span| {
+                previous = span.unwrap_or(previous);
+                previous
+            })
+            .collect();
+
+        RowWindow {
+            offset,
+            rows,
+            content_rows,
+            items,
+        }
+    }
+
+    /// `None` when the active card cannot be laid out.
+    fn current_row_window(&self) -> Option<RowWindow> {
+        let card = self.runtime_card_for_layout().ok()?;
+        let layout = layout_card_with_limits(
+            &card,
+            self.viewport_cols,
+            self.focused_link_idx,
+            EngineRenderLimits::default(),
+        )
+        .ok()?;
+        Some(self.row_window(&layout))
+    }
+
+    /// One Up or Down press. On a card that cannot be laid out the keys still
+    /// move focus, because they may be the way off it.
+    pub(crate) fn step_focus_or_scroll(&mut self, travel: Travel, total: usize) {
+        let focused = match self.current_row_window() {
+            Some(window) => {
+                let (focused, offset) = window.step(self.focused_link_idx, travel);
+                self.viewport_offset_row = offset as usize;
+                focused
+            }
+            None => match travel {
+                Travel::Up => move_focus_up(self.focused_link_idx, total),
+                Travel::Down => move_focus_down(self.focused_link_idx, total),
+            },
+        };
+        self.set_focused_link_idx_with_debug(focused);
+    }
+}
