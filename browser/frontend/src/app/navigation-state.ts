@@ -1309,7 +1309,7 @@ const headersEqual = (a?: Record<string, string>, b?: Record<string, string>): b
   return aEntries.every(([key, value]) => b[key] === value);
 };
 
-const requestPolicyEqual = (a?: FetchRequestPolicy, b?: FetchRequestPolicy): boolean =>
+export const requestPolicyEqual = (a?: FetchRequestPolicy, b?: FetchRequestPolicy): boolean =>
   a === b ||
   (!!a &&
     !!b &&

@@ -1,6 +1,7 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
 import { drawnStrip, ids, isAnswered, selectors, shell, strip } from './common.ts';
+import { deckPress } from './deck-press.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
 import { EVENT } from './event-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
@@ -102,8 +103,7 @@ const messages = extract(({ document, window }) => {
   return {
     // The last message posted, whether or not the strip shows it.
     status: evidence?.status ?? '',
-    announcement: document.getElementById(ids.announcer)?.textContent?.trim() ?? '',
-    linkWaiting: !!evidence?.snapshot?.externalNavigationIntent
+    announcement: document.getElementById(ids.announcer)?.textContent?.trim() ?? ''
   };
 });
 export const statusCallsADeckADeck = always(
@@ -119,20 +119,32 @@ const arrowEcho = () => {
 const refusalIsShown = () => strip.current.isError && FIELD_REFUSED.test(strip.current.text);
 // A message that the key leads to is announced after the echo, and replaces it. Then the announcer holds
 // the status. That can be the status there was before the key: a field that is refused twice reports the
-// same error twice, and a waiting link is followed again on the Network route.
+// same error twice.
 export const handsetKeyIsAnnounced = always(() => {
   const before = messages.current.status;
   return next(() => {
     const echo = arrowEcho();
-    const { status, announcement, linkWaiting } = messages.current;
+    const { status, announcement } = messages.current;
     if (!echo || announcement === echo) return true;
-    return (status !== before || refusalIsShown() || linkWaiting) && announcement === status;
+    return (status !== before || refusalIsShown()) && announcement === status;
+  });
+});
+// While a failed load stands, no key of the handset sends a request again. The failure bar names the request that it
+// is about, so a new one puts another name there or takes the bar away. OK on a link that was not waiting yet is a
+// request of its own. No link out of a deck in these suites loads, so it fails too.
+export const noKeySendsAFailedRequestAgain = always(() => {
+  const { failure } = strip.current;
+  const { focus, waiting } = shell.current;
+  return next(() => {
+    const press = deckPress(focus, shell.current);
+    if (failure === null || !press || strip.current.failure === failure) return true;
+    return press === 'ok' && shell.current.waiting !== null && shell.current.waiting !== waiting;
   });
 });
 // In Bundled, a link out of the deck is reported when OK or a click captures it. While it waits, the
 // arrows speak for themselves.
 export const waitingLinkIsReportedOnce = always(() => {
-  const waiting = shell.current.mode === 'local' && messages.current.linkWaiting;
+  const waiting = shell.current.mode === 'local' && shell.current.waiting !== null;
   return next(() => {
     const echo = arrowEcho();
     return !waiting || !echo || refusalIsShown() || messages.current.announcement === echo;

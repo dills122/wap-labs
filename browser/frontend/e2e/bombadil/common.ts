@@ -138,6 +138,8 @@ export const shell = extract(({ document, window, lastAction }) => {
     // of the waves suite is such a card, and only that suite compares it with the presses.
     links: new Set(links.map(({ href }) => href)).size,
     fragment: link?.href.startsWith('#') ? link.href.slice(1) : null,
+    // The address of the link out of the deck that the engine repeats in every frame.
+    waiting: evidence?.snapshot?.externalNavigationIntent ?? null,
     hasCanvas: !!canvas?.checkVisibility() && canvas.width > 0 && canvas.height > 0,
     fallbackIncludesLink: !!link && !!lcd?.includes(link.text),
     fallbackIncludesAnyLink: links.some(({ text }) => lcd?.includes(text)),

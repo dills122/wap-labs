@@ -18,6 +18,7 @@ import { EngineTimerRuntime } from './engine-timer-runtime';
 import { FocusedControlEditController, type ControlEditDisposition } from './focused-control-edit';
 import {
   createNavigationStateMachine,
+  requestPolicyEqual,
   shouldRenderTimerSnapshot,
   startsLoad,
   type BackNavigationMode,
@@ -138,6 +139,7 @@ export class BrowserController {
   private pendingLocalTimerFrame: { generation: number; frame: EngineFrame } | undefined;
   private committedFrame: EngineFrame | undefined;
   private committedDeckGeneration = 0;
+  private handledLinkBeforeTick: EngineRuntimeSnapshot | undefined;
   // The waiting link that the user knows about. Every frame repeats the link until it is cleared.
   private reportedExternalIntent: string | undefined;
   private networkNavigationCancellable = false;
@@ -268,8 +270,9 @@ export class BrowserController {
         }
         return frame.snapshot;
       },
-      advanceNetwork: (deltaMs) => {
+      advanceNetwork: async (deltaMs) => {
         this.presenter.forgetRuntimeFailure();
+        this.handledLinkBeforeTick = await this.settleHandledLink();
         return this.navigation.applyEngineTimerTick(deltaMs);
       },
       getSessionState: () => this.presenter.getSessionState(),
@@ -293,15 +296,7 @@ export class BrowserController {
           await this.handleExternalIntentInLocalMode('event', intentUrl);
           return;
         }
-        if (
-          this.navigation.isExternalIntentQuarantined(
-            intentUrl,
-            snapshot.externalNavigationRequestPolicy
-          )
-        ) {
-          return;
-        }
-        await this.followExternalIntent('event', intentUrl, snapshot);
+        await this.followNewLink('event', snapshot, this.handledLinkBeforeTick);
       },
       recordTimeline: (action, phase, details) =>
         this.presenter.recordTimeline(action, phase, details)
@@ -1253,9 +1248,11 @@ export class BrowserController {
     const startingGeneration = this.navigation.captureNavigationGeneration();
     const previousSnapshot = this.presenter.getSnapshot();
     const previousFrame = this.committedFrame;
+    let handledLink: EngineRuntimeSnapshot | undefined;
     let localFrame: EngineFrame | null;
     let snapshot: EngineRuntimeSnapshot | null;
     try {
+      handledLink = await this.settleHandledLink();
       localFrame = startingRunMode === 'local' ? await mutateLocal() : null;
       snapshot = localFrame ? localFrame.snapshot : await mutateNetwork();
     } catch (error) {
@@ -1290,13 +1287,11 @@ export class BrowserController {
     }
     this.timerRuntime.applySnapshot(snapshot);
     const failed = this.reportRuntimeFailure(by, snapshot, command);
-    if (snapshot.externalNavigationIntent) {
-      // The user ran the waiting link again, so answer again.
-      if (command === 'activate' && !failed && leadsOut(previousFrame, localFrame)) {
-        this.reportedExternalIntent = undefined;
-      }
-      await this.followExternalIntent(by, snapshot.externalNavigationIntent, snapshot);
+    // The user ran the waiting link again, so answer again.
+    if (command === 'activate' && !failed && leadsOut(previousFrame, localFrame)) {
+      this.reportedExternalIntent = undefined;
     }
+    await this.followNewLink(by, snapshot, handledLink);
   }
 
   // The edit controller applies its own frames, so their runtime failures are reported here.
@@ -1305,10 +1300,15 @@ export class BrowserController {
     edit: () => Promise<ControlEditDisposition>,
     command = 'keyboard-control-edit'
   ): Promise<ControlEditDisposition> {
+    const handledLink = await this.settleHandledLink();
     const before = this.committedFrame;
     const disposition = await edit();
     const frame = this.committedFrame;
-    if (frame && frame !== before) this.reportRuntimeFailure(by, frame.snapshot, command);
+    if (frame && frame !== before) {
+      this.reportRuntimeFailure(by, frame.snapshot, command);
+      // An option can open a link when it is picked.
+      await this.followNewLink(by, frame.snapshot, handledLink);
+    }
     return disposition;
   }
 
@@ -1327,6 +1327,41 @@ export class BrowserController {
       'error',
       runtimeFailureSource(code, command)
     );
+    return true;
+  }
+
+  // Call this on the Network route before the engine does anything. Each of its frames repeats the link that waits
+  // for the host, and does not say whether it was run again. So the engine forgets a link that the host has
+  // followed, and one that waits after the next thing that it does was run by that. While a failed load stands the
+  // link stays, for Retry and Reload. Then this returns the snapshot that has it, and followNewLink leaves it alone.
+  private async settleHandledLink(): Promise<EngineRuntimeSnapshot | undefined> {
+    const snapshot = this.presenter.getSnapshot();
+    if (this.runMode === 'local' || !snapshot?.externalNavigationIntent) return undefined;
+    if (this.navigation.getSessionState().navigationStatus === 'error') return snapshot;
+    await this.hostClient.engineClearExternalNavigationIntentFrame();
+    return undefined;
+  }
+
+  // Follows the link that waits in a snapshot, unless it is the one that the host has followed already. Only Retry
+  // sends a request that failed again, because the server can have taken a form whose answer was lost. Returns
+  // whether there was a link to follow.
+  private async followNewLink(
+    cause: StripCause,
+    snapshot: EngineRuntimeSnapshot,
+    handled: EngineRuntimeSnapshot | undefined
+  ): Promise<boolean> {
+    const url = snapshot.externalNavigationIntent;
+    if (!url) return false;
+    if (
+      url === handled?.externalNavigationIntent &&
+      requestPolicyEqual(
+        snapshot.externalNavigationRequestPolicy,
+        handled.externalNavigationRequestPolicy
+      )
+    ) {
+      return false;
+    }
+    await this.followExternalIntent(cause, url, snapshot);
     return true;
   }
 
@@ -1386,6 +1421,7 @@ export class BrowserController {
         }
       }
 
+      const handledLink = await this.settleHandledLink();
       const mode = await this.navigation.navigateBackWithFallback(by);
       if (this.runMode !== startingRunMode) {
         return 'none';
@@ -1398,8 +1434,7 @@ export class BrowserController {
       if (mode === 'engine') {
         const snapshot = this.presenter.getSnapshot();
         if (snapshot) this.reportRuntimeFailure(by, snapshot, 'back');
-        if (snapshot?.externalNavigationIntent) {
-          await this.followExternalIntent(by, snapshot.externalNavigationIntent, snapshot);
+        if (snapshot && (await this.followNewLink(by, snapshot, handledLink))) {
           return this.navigation.getSessionState().navigationStatus === 'error'
             ? 'failed'
             : 'external';

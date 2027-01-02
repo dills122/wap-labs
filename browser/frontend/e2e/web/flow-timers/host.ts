@@ -8,9 +8,14 @@ import { installWavesStoryObservationBridge } from '../../../src/test-support/wa
 
 const host = await createWasmBrowserTestHost();
 const startUrl = new URL('/origin/', location.href).href;
-host.client.fetchDeck = async ({ url, method }) => {
-  if (!url.startsWith(startUrl) || method !== 'GET') throw new Error('Expected loopback GET');
-  const response = await fetch(url, { method, cache: 'no-store' });
+host.client.fetchDeck = async ({ url, method, requestPolicy }) => {
+  if (!url.startsWith(startUrl)) throw new Error('Expected a loopback address');
+  const fields = requestPolicy?.requestIntent?.postFields.map(({ name, value }) => [name, value]);
+  const response = await fetch(url, {
+    method,
+    cache: 'no-store',
+    ...(method === 'POST' ? { body: new URLSearchParams(fields) } : {})
+  });
   if (!response.ok) throw new Error(`Origin returned ${response.status}`);
   const wml = await response.text();
   if (new URL(url).searchParams.has('held')) document.body.dataset.heldDeckRead = url;

@@ -48,12 +48,13 @@ export async function openToolsWindow(page, waves) {
 export const onMac = (page) => page.evaluate(() => /mac/i.test(navigator.platform));
 
 // Opens the host that starts on the Network route and fetches for real. `answer` gets each path below the
-// origin and returns the deck for it, or null for an address where nothing answers. Returns the origin too.
+// origin, and the request, and returns the deck for it, or null for an address where nothing answers. Returns
+// the origin too.
 export async function openNetworkStory(t, answer, options) {
   const { page, waves } = await openStory(t, '', options);
   const origin = new URL('/origin/', page.url()).href;
   await page.route(`${origin}**`, async (route) => {
-    const wml = await answer(route.request().url().slice(origin.length));
+    const wml = await answer(route.request().url().slice(origin.length), route.request());
     if (wml === null) await route.abort('connectionrefused');
     else await route.fulfill({ contentType: 'text/vnd.wap.wml', body: wml });
   });

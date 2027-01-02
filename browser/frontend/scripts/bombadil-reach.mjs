@@ -13,7 +13,8 @@ export function createReach() {
     takenBack: 0,
     toolsResults: 0,
     heldBack: 0,
-    pasted: 0
+    pasted: 0,
+    afterFailedLink: 0
   };
   let toolsResult = null;
   let posts = 0;
@@ -21,6 +22,7 @@ export function createReach() {
   let before;
   let refused = false;
   let failed = false;
+  let linkHasFailed = false;
   // OK has shown a link that was off the display, and the deck has had no press since.
   let linkShown = false;
   const add = (shell, strip, drawnStrip) => {
@@ -42,8 +44,12 @@ export function createReach() {
     failed = RUNTIME_FAILED.test(strip?.text ?? '');
     const last = before;
     before = shell;
+    const linkHadFailed = linkHasFailed;
+    linkHasFailed = bar !== null && Boolean(shell.waiting);
     if (!last) return;
     const press = last.view === 'viewport' ? deckPress(last.focus, shell) : null;
+    // A key while the link that failed still waits, which could send it again.
+    if (press && linkHadFailed) counts.afterFailedLink++;
     const first = press === 'ok' && last.offDisplay;
     const sameCard = shell.epoch === last.epoch && shell.card === last.card;
     if (press === 'ok' && sameCard && hadFailed && !strip?.text) counts.takenBack++;

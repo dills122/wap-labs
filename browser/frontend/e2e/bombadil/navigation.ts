@@ -114,10 +114,22 @@ export const submissionLoadsOrPreservesDeck = always(() => {
   });
 });
 
+// Runs the link out of the basic deck, which has no answer. Its card has one other link, which leads to a card.
+const runLinkOut = registerCustomAction('runLinkOut', async (document) => {
+  document.getElementById(ids.down)!.click();
+  document.getElementById(ids.ok)!.click();
+});
+const onLinkToCard = () =>
+  network() &&
+  shell.current.view === 'viewport' &&
+  shell.current.fragment === 'next' &&
+  shell.current.links === 2;
+
 const network = () => shell.current.mode === 'network';
 const enterAddress = () => network() && !navigation.current.staged;
 const recovering = () => enterAddress() && navigation.current.recovery;
 const withTools = () => recovering() && navigation.current.toolsOpen;
+const linkHasFailed = () => recovering() && shell.current.waiting !== null;
 export const explore = whenReady(
   weighted([
     [1, buttonClicks(ids.routeNetwork).when(() => !network())],
@@ -134,6 +146,9 @@ export const explore = whenReady(
     [3, pastes.when(withTools)],
     [8, buttonClicks(ids.loadRaw).when(recovering)],
     [1, lateEvent.when(recovering)],
-    [3, pressKeys(27).when(() => recovering() && shell.current.focus === ids.address)]
+    [3, pressKeys(27).when(() => recovering() && shell.current.focus === ids.address)],
+    // The engine repeats a link that failed in every frame, and no key may send it again.
+    [4, actions(() => [runLinkOut()]).when(onLinkToCard)],
+    [8, buttonClicks(ids.up, ids.ok, ids.down).when(linkHasFailed)]
   ])
 );

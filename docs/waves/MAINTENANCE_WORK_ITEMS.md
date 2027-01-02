@@ -679,6 +679,36 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). Finding 3 of the whole-branch review of Bench slice 1. `M1-33` and `M1-35` wait for the same number.
 
+### M1-39 A key sends a failed link or form again (2027-01-02)
+
+1. `Status`: `done`
+2. `Priority`: `P1`
+3. `Depends On`: `M1-26`, which closed the same path for timers and is not edited.
+4. `Files`:
+- `browser/frontend/src/app/browser-controller.ts` (`settleHandledLink`, `followNewLink`)
+- `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `browser/frontend/e2e/web/failed-requests.test.mjs`
+- `browser/frontend/e2e/bombadil/properties.ts`, `browser/frontend/e2e/bombadil/navigation.ts`
+5. `Finding`:
+- The engine repeats a link that waits for the host in every frame, and the host followed it after every key. `M1-26` accepts only an explicit retry, and suppressed the repeat for timers alone.
+- Measured on the Network route with a link that fails: OK, Down, Up, Down, OK on another link, Down made 6 requests. After a failed form post, Down and Up each posted the form again, while the page said "Retrying may submit it again".
+- The same happened with the wheel, with a letter typed into a field, with OK on a link to another card, with Back to the card before, and after Stop or Dismiss.
+- A timer did it too once another address had failed, because the record of `M1-26` ends with the next load.
+- The link of a picked option (`onpick`) was followed by the next key, and not by the OK that picked it.
+6. `Build`:
+- Follow a link only when it is new: the frame before did not have it, or it is another request.
+- While a failed load stands, leave the link that failed to Retry. Otherwise the engine forgets a link that the host has followed before it does anything else, so OK on the same link is a new request.
+7. `Tests`:
+- `pnpm --dir browser/frontend run test:web`, with `browser/frontend/e2e/web/failed-requests.test.mjs`
+- "a request that failed on the Network route" in `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `pnpm --dir browser/frontend run test:bombadil --suite navigation`, with the properties `noKeySendsAFailedRequestAgain` and `handsetKeyIsAnnounced`
+8. `Accept`:
+- After a failed link or form, no key, click, wheel step, edit, Back or timer sends it again. Retry does, once.
+- OK on another link, or on a form with another value, is a request of its own.
+- After Dismiss or Stop, OK on the link opens it, and nothing else does.
+9. `Resolution`:
+- The six keys above make 2 requests, one for each link that OK ran. No engine, transport or contract change.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`

@@ -37,7 +37,8 @@ const none = {
   takenBack: 0,
   toolsResults: 0,
   heldBack: 0,
-  pasted: 0
+  pasted: 0,
+  afterFailedLink: 0
 };
 
 test('a scroll is a press that moves the display by one row', () => {
@@ -98,6 +99,18 @@ test('pasted WML counts when it ends a failure', () => {
   const failed = { bar: 'Fetch failed: x' };
   const { pasted } = reach(failed, load, load, failed, { ...load, ...failed }, {});
   assert.equal(pasted, 1);
+});
+test('a key counts after a link that failed, while it waits', () => {
+  const failed = { bar: 'Fetch failed: x', waiting: 'http://example.test/' };
+  const { afterFailedLink } = reach(
+    { ...ok, ...failed }, // The OK that ran it.
+    { ...down, ...failed },
+    { click: 'another-button', ...failed },
+    { ...down, ...failed, waiting: null }, // The address failed, and not a link.
+    { ...down, bar: failed.bar },
+    { ...down, ...failed, bar: null }
+  );
+  assert.equal(afterFailedLink, 2);
 });
 test('an error is taken back by an OK that leaves the strip without a message, on the same card', () => {
   const failed = { ...ok, says: 'Error: That action could not be completed.' };

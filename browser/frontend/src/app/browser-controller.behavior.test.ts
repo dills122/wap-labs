@@ -2505,6 +2505,147 @@ describe('network toolbar navigation', () => {
   });
 });
 
+// Each frame of the engine repeats the link that waits, until it is told to forget it or another link takes its place.
+describe('a request that failed on the Network route', () => {
+  const origin = 'http://origin.test/';
+  const post = (value: string) => ({
+    requestIntent: {
+      method: 'post' as const,
+      enctype: 'application/x-www-form-urlencoded',
+      sendReferer: false,
+      sameDeck: false,
+      postFields: [{ name: 'n', value }]
+    }
+  });
+  const open = async () => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const host = createHostClient();
+    const controller = new BrowserController(host as never, presenter, refs);
+    await controller.init('<wml><card id="seed"/></wml>');
+    const { timerRuntime, keyboardIntentRouter } = controllerPrivates(controller);
+    timerRuntime.stop();
+    await controllerPrivates(controller).setRunMode('event', 'network', {
+      loadLocalOnEnter: false
+    });
+    const load = async (url: string) => {
+      refs.fetchUrlInput.value = url;
+      await click('#btn-fetch-url');
+    };
+    const click = async (id: string) => {
+      document.querySelector<HTMLButtonElement>(id)!.click();
+      await flushAsyncWork();
+    };
+    // What OK runs, and what waits since.
+    const engine: Record<'ok' | 'waiting', { url: string; value?: string } | undefined> = {
+      ok: { url: `${origin}gone` },
+      waiting: undefined
+    };
+    const says = async (field: Parameters<typeof frame>[0] = {}) =>
+      frame({
+        ...field,
+        activeCardId: 'loaded-home',
+        baseUrl: origin,
+        lastBackNavigationHandled: true,
+        externalNavigationIntent: engine.waiting?.url,
+        externalNavigationRequestPolicy:
+          engine.waiting?.value === undefined ? undefined : post(engine.waiting.value)
+      });
+    await load(origin);
+    host.engineHandleInputFrame.mockImplementation((({
+      event
+    }: {
+      event: { type: string; key?: string };
+    }) => {
+      if (event.key === 'enter') engine.waiting = engine.ok;
+      return says();
+    }) as never);
+    host.engineClearExternalNavigationIntentFrame.mockImplementation(async () => {
+      engine.waiting = undefined;
+      return says();
+    });
+    host.engineNavigateBackFrame.mockImplementation(() => says());
+    host.engineAdvanceTimeMsFrame.mockImplementation(() => says());
+    const edit = () => says({ focusedInputEditName: 'n', focusedInputEditValue: 'AB' });
+    host.engineBeginFocusedInputEditFrame.mockImplementation(edit);
+    host.engineSetFocusedInputEditDraftFrame.mockImplementation(edit);
+    host.fetchDeck.mockClear();
+    host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
+    const sent = () =>
+      host.fetchDeck.mock.calls.map(
+        ([request]) => request.url.slice(origin.length) || 'the deck itself'
+      );
+    const key = async (name: string) => {
+      keyboardIntentRouter.handleWindowKeydown(new KeyboardEvent('keydown', { key: name }));
+      await flushAsyncWork();
+    };
+    const tick = () => controllerPrivates(controller).tickEngineTimerRuntime();
+    return { refs, presenter, host, engine, load, click, key, tick, sent };
+  };
+
+  it.each([
+    ['a link', undefined],
+    ['a form', 'AB']
+  ])('%s is sent again by Retry, and by no key, click, edit or timer', async (_name, value) => {
+    const { refs, presenter, host, engine, click, key, tick, sent } = await open();
+    engine.ok = { url: `${origin}gone`, value };
+    await click('#btn-enter');
+    expect(sent()).toEqual(['gone']);
+    for (const id of ['#btn-down', '#btn-up', '#btn-enter', '#btn-back']) await click(id);
+    for (const name of ['ArrowDown', 'Enter', 'x', 'Backspace']) await key(name);
+    refs.viewportEl.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }));
+    await flushAsyncWork();
+    await tick();
+    expect(sent()).toEqual(['gone']);
+    expect(presenter.getSessionState().navigationStatus).toBe('error');
+    // The engine keeps the link for as long as its failure stands.
+    expect(host.engineClearExternalNavigationIntentFrame).not.toHaveBeenCalled();
+    await click('#btn-navigation-retry');
+    expect(sent()).toEqual(['gone', 'gone']);
+    expect(host.fetchDeck.mock.calls[1]![0]).toMatchObject({
+      method: value === undefined ? 'GET' : 'POST'
+    });
+  });
+
+  it('another link, and a form with another value, are other requests', async () => {
+    const { engine, click, sent } = await open();
+    await click('#btn-enter');
+    for (const ok of [
+      { url: `${origin}other` },
+      { url: `${origin}form`, value: 'AB' },
+      { url: `${origin}form`, value: 'ABC' }
+    ]) {
+      engine.ok = ok;
+      await click('#btn-enter');
+      await click('#btn-down');
+    }
+    expect(sent()).toEqual(['gone', 'other', 'form', 'form']);
+  });
+
+  it('stays unsent after another address has failed', async () => {
+    const { load, click, tick, sent } = await open();
+    await click('#btn-enter');
+    await load(`${origin}address`);
+    await click('#btn-down');
+    await tick();
+    expect(sent()).toEqual(['gone', 'address']);
+  });
+
+  it('is a new request once the failure was dismissed, and only for OK', async () => {
+    const { presenter, click, key, tick, sent } = await open();
+    await click('#btn-enter');
+    await click('#btn-navigation-return');
+    await click('#btn-down');
+    await key('x');
+    await tick();
+    await click('#btn-back');
+    expect(sent()).toEqual(['gone']);
+    expect(presenter.getSnapshot()?.externalNavigationIntent).toBeUndefined();
+    await click('#btn-enter');
+    expect(sent()).toEqual(['gone', 'gone']);
+  });
+});
+
 describe('status strip', () => {
   const deckUrl = defaultLocalDeckExample().baseUrl;
   const onDeck = (overrides: Parameters<typeof frame>[0] = {}) =>

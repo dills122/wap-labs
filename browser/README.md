@@ -64,12 +64,14 @@ Implemented now:
 - Go/Stop reflects actual cancellability; failed navigation preserves the previous committed frame
   and offers exact-request Retry, Edit address, Details, and Dismiss without engine-authored error UI.
   Details opens Tools to Overview and focuses the navigation status, even when the drawer is already open or Preferences covers it.
+  Only Retry, or Reload for a failed link, sends a failed request again. No key, click on the deck, wheel step, or deck timer does.
 - Failure notifications wrap long addresses and allow immediate pointer access to all recovery actions.
 - At high browser zoom, scroll the window to reach the handset and softkeys. On narrow windows,
   opening Tools replaces the handset until the drawer closes.
 - Handset, Library, and Preferences each expose the active main landmark. Muted instructions on
   the stage, Welcome, and Preferences meet the 4.5:1 contrast threshold.
-- External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle)
+- External intent follow loop (`externalNavigationIntent` -> host fetch/load cycle). The engine repeats a waiting
+  intent in every frame, so the host follows it once, when it is new
 - Generation-scoped navigation coordination prevents overlapping startup, timer, and user loads
   from committing stale engine, history, status, or persistence state
 - The Source panel reports malformed XML in both docked and detached Tools. Other load errors
