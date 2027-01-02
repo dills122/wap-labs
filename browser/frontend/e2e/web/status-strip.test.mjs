@@ -90,12 +90,21 @@ test('a refused field stays an error while the deck is only scrolled or clicked 
   }
 });
 
+const loadRaw = (page, wml) =>
+  page.evaluate((text) => {
+    document.querySelector('#wml-input').value = text;
+    document.querySelector('#btn-load-context').click();
+  }, wml);
+const on = (waves, card) =>
+  expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
+
 // OK on card `full` copies 60 kB into 20 variables, which is more than the engine's 1 MB holds.
+const copies = Array.from({ length: 20 }, (_, n) => `<setvar name="V${n}" value="$(F)"/>`).join('');
 const exhaustsMemory = `<?xml version="1.0"?>
 <!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
 <wml>
 <card id="start"><do type="accept"><go href="#full"><setvar name="F" value="${'x'.repeat(60_000)}"/></go></do><p>Start</p></card>
-<card id="full"><do type="accept"><refresh>${Array.from({ length: 20 }, (_, n) => `<setvar name="V${n}" value="$(F)"/>`).join('')}</refresh></do><p>Full</p></card>
+<card id="full"><do type="accept"><refresh>${copies}</refresh></do><p>Full</p></card>
 </wml>`;
 test('a runtime failure stays until its command succeeds, or the next navigation', async (t) => {
   const { page, waves, shows } = await openStrip(t);
@@ -123,20 +132,15 @@ test('a runtime failure stays until its command succeeds, or the next navigation
       await shows(failed);
     }
   };
-  const on = (card) =>
-    expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
   const exhausted = {
     text: 'Error: Browser memory was exhausted. The page context was reset.',
     level: 'error'
   };
 
-  await page.evaluate((wml) => {
-    document.querySelector('#wml-input').value = wml;
-    document.querySelector('#btn-load-context').click();
-  }, exhaustsMemory);
-  await on('start');
+  await loadRaw(page, exhaustsMemory);
+  await on(waves, 'start');
   await waves.control('ok').click();
-  await on('full');
+  await on(waves, 'full');
   await waves.control('ok').click();
   await staysThroughInput(exhausted);
   // The reset emptied the variable, so the same command now succeeds.
@@ -146,7 +150,7 @@ test('a runtime failure stays until its command succeeds, or the next navigation
   await waves.openExample('wml306PolicyRecovery');
 
   await waves.control('ok').click();
-  await on('failure');
+  await on(waves, 'failure');
   await waves.control('ok').click();
   await staysThroughInput({
     text: 'Error: The requested page action could not be completed.',
@@ -154,8 +158,46 @@ test('a runtime failure stays until its command succeeds, or the next navigation
   });
   // Its command can only fail again here. Another card is a navigation.
   await waves.control('back').click();
-  await on('home');
+  await on(waves, 'home');
   await shows({ level: 'routine' });
+});
+
+// The same failure, raised by picking the second option of a list.
+const exhaustsMemoryOnPick = `<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">
+<wml>
+<card id="start"><do type="accept"><go href="#list"><setvar name="F" value="${'x'.repeat(60_000)}"/></go></do><p>Start</p></card>
+<card id="list"><p><select name="S"><option value="a">First</option>
+<option value="b">Second<onevent type="onpick"><refresh>${copies}</refresh></onevent></option>
+</select></p></card>
+</wml>`;
+test('a failure left by picking from a list with Enter goes when Enter next succeeds', async (t) => {
+  const { page, waves, shows } = await openStrip(t);
+  const picking = (name) =>
+    expect
+      .poll(async () => (await waves.evidence()).snapshot.focusedSelectEditName ?? null)
+      .toBe(name);
+  await loadRaw(page, exhaustsMemoryOnPick);
+  await on(waves, 'start');
+  await waves.control('deck').focus();
+  await page.keyboard.press('Enter');
+  await on(waves, 'list');
+  const failed = {
+    text: 'Error: Browser memory was exhausted. The page context was reset.',
+    level: 'error'
+  };
+  await page.keyboard.press('Enter');
+  await picking('S');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await picking(null);
+  await shows(failed);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+  await shows(failed);
+  await page.keyboard.press('Enter');
+  await picking('S');
+  await shows(clear);
 });
 
 test('correcting a field leaves an unrelated error alone', async (t) => {
@@ -288,8 +330,6 @@ const traced = (waves, kind) => async () =>
 
 test('a script that fails again after the card was left: known gap', async (t) => {
   const { waves, strip, shows } = await openStrip(t);
-  const on = (card) =>
-    expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
   const runs = traced(waves, 'ACTION_SCRIPT');
   await waves.openExample('scriptLinkExecution');
   await waves.control('ok').click();
@@ -298,10 +338,10 @@ test('a script that fails again after the card was left: known gap', async (t) =
   await expect.poll(runs).toBe(1);
   await waves.control('down').click();
   await waves.control('ok').click();
-  await on('done');
+  await on(waves, 'done');
   await shows(clear);
   await waves.control('back').click();
-  await on('home');
+  await on(waves, 'home');
   while ((await focusIndex(waves)) !== 0) {
     const index = await focusIndex(waves);
     await waves.control('up').click();

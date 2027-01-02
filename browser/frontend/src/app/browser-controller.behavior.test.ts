@@ -2764,6 +2764,55 @@ describe('status strip', () => {
     expect(presenter.getStrip().text).toBe(WAVES_COPY.status.navigateBackEngine);
   });
 
+  it('a runtime failure that Enter left by picking from a list goes when Enter next succeeds', async () => {
+    const { presenter, host, click, press } = await bundled();
+    const list = { focusedSelectEditName: 'country', focusedSelectEditValue: 'CA' };
+    const pick = async (frame: ReturnType<typeof withItem>) => {
+      host.engineHandleInputFrame.mockResolvedValueOnce(withItem(list));
+      await click('#btn-down');
+      host.engineCommitFocusedSelectEditFrame.mockResolvedValueOnce(frame);
+      await press('Enter');
+    };
+    for (const again of [
+      () => press('Enter'),
+      () => click('#btn-enter'),
+      // The next pick succeeds.
+      () => pick(withItem())
+    ]) {
+      await pick(failing());
+      expect(presenter.getStrip()).toEqual(reset);
+      host.engineHandleInputFrame.mockResolvedValue(withItem());
+      await press('ArrowDown');
+      expect(presenter.getStrip()).toEqual(reset);
+      await again();
+      expect(presenter.getStrip()).toEqual({ word: 'loaded', text: '', level: 'routine' });
+    }
+  });
+
+  it('Control+Backspace in a field goes Back, and clears the failure that it left', async () => {
+    const { presenter, host, controller, edit, openField } = await bundled();
+    const { keyboardIntentRouter } = controllerPrivates(controller);
+    const controlBackspace = async () => {
+      keyboardIntentRouter.handleWindowKeydown(
+        new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true })
+      );
+      await flushAsyncWork();
+    };
+    const back = (code?: string) =>
+      withItem({ ...edit, lastBackNavigationHandled: true, lastRuntimeFailureCode: code }, 'input');
+    await openField();
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back('WML_CONTEXT_RESET'));
+    await controlBackspace();
+    expect(presenter.getStrip()).toEqual(reset);
+    host.engineNavigateBackFrame.mockResolvedValueOnce(back());
+    await controlBackspace();
+    expect(host.engineNavigateBackFrame).toHaveBeenCalledTimes(2);
+    expect(presenter.getStrip()).toMatchObject({
+      text: WAVES_COPY.status.keyboardBackEngine,
+      level: 'routine'
+    });
+  });
+
   it('a refused character stops being an error once the field is typed in', async () => {
     const { presenter, host, press, edit, openField, type } = await bundled();
     await openField();

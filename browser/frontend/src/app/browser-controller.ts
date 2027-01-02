@@ -15,7 +15,7 @@ import type { TauriHostClient } from '../../../contracts/generated/tauri-host-cl
 import { isTauri } from '@tauri-apps/api/core';
 import { saveTimelineFile } from './timeline-file-save';
 import { EngineTimerRuntime } from './engine-timer-runtime';
-import { FocusedControlEditController } from './focused-control-edit';
+import { FocusedControlEditController, type ControlEditDisposition } from './focused-control-edit';
 import {
   createNavigationStateMachine,
   shouldRenderTimerSnapshot,
@@ -66,6 +66,9 @@ const COMMANDS: Record<string, string> = {
   'navigate-back': 'back',
   'keyboard-backspace': 'back'
 };
+
+// The keys that are the same command in an open list as outside it. Any other key edits.
+const EDIT_KEYS: Record<string, string> = { Enter: 'activate', ArrowUp: 'up', ArrowDown: 'down' };
 
 class NavigationActionFailure extends Error {
   constructor(error: unknown) {
@@ -310,8 +313,10 @@ export class BrowserController {
         this.refs.devDrawerEl.open = open;
         return open;
       },
-      insertFocusedText: (text) => this.focusedControlEdit.insertText(text),
-      applyFocusedControlEditKey: (key) => this.focusedControlEdit.applyKey(key),
+      insertFocusedText: (text) =>
+        this.editFocusedControl(() => this.focusedControlEdit.insertText(text)),
+      applyFocusedControlEditKey: (key) =>
+        this.editFocusedControl(() => this.focusedControlEdit.applyKey(key), EDIT_KEYS[key]),
       applyEngineKey: (key) => this.applyEngineKey(key),
       navigateBackWithFallback: () => this.navigateBackWithFallback(),
       interruptNavigationForBack: () => {
@@ -1240,6 +1245,18 @@ export class BrowserController {
     }
   }
 
+  // The edit controller applies its own frames, so their runtime failures are reported here.
+  private async editFocusedControl(
+    edit: () => Promise<ControlEditDisposition>,
+    command = 'keyboard-control-edit'
+  ): Promise<ControlEditDisposition> {
+    const before = this.committedFrame;
+    const disposition = await edit();
+    const frame = this.committedFrame;
+    if (frame && frame !== before) this.reportRuntimeFailure(frame.snapshot, command);
+    return disposition;
+  }
+
   // The presenter reports a runtime failure from any frame. This adds the command that raised it.
   private reportRuntimeFailure(snapshot: EngineRuntimeSnapshot, command: string): boolean {
     const code = snapshot.lastRuntimeFailureCode;
@@ -1270,6 +1287,8 @@ export class BrowserController {
   }
 
   private async navigateBackWithFallback(): Promise<BackNavigationMode> {
+    // Control+Backspace in a field gets here as an edit, which clears only what an edit left.
+    this.presenter.clearStatus('back');
     const startingRunMode = this.runMode;
     const endNavigationProgress = this.presenter.beginNavigationProgress();
     try {
