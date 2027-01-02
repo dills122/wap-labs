@@ -401,4 +401,30 @@ describe('integrated Library and Preferences', () => {
     controller.dispose();
     await flush();
   });
+
+  // Waves tells the user that data from a newer version is left untouched until they reset it, and turns off
+  // the only button that resets it. Resetting works: the store allows it, because it starts from nothing.
+  it.fails('can reset the saved data that it says must be reset', async () => {
+    mount();
+    const store = new MemoryApplicationStateStore();
+    vi.spyOn(store, 'load').mockResolvedValue({
+      state: structuredClone(DEFAULT_APPLICATION_STATE_V1) as never,
+      status: 'defaulted-future-version',
+      writeAllowed: false,
+      removedMonitorWindowState: false
+    });
+    const controller = new LibraryPreferencesController({
+      store,
+      openTarget: vi.fn(),
+      currentTarget: () => undefined,
+      notify: vi.fn(),
+      announce: vi.fn(),
+      runCommand: (_source, run) => run()
+    });
+    await controller.init();
+    expect(WAVES_COPY.recovery.futureState).toContain('until you reset it');
+    const button = document.querySelector<HTMLButtonElement>('#btn-request-reset-all');
+    controller.dispose();
+    expect(button?.disabled).toBe(false);
+  });
 });

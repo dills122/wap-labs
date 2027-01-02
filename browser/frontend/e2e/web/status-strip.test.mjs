@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect } from '@playwright/test';
-import { openStory } from './story-page.mjs';
+import { notYet } from './known-gap.mjs';
+import { openRaw, openStory, wml } from './story-page.mjs';
 import { STATUS_TEXT } from './waves-page.mjs';
 
 // The strip's rules, on real decks and the real engine. The rules are read from the story evidence. The
@@ -90,11 +91,6 @@ test('a refused field stays an error while the deck is only scrolled or clicked 
   }
 });
 
-const loadRaw = (page, wml) =>
-  page.evaluate((text) => {
-    document.querySelector('#wml-input').value = text;
-    document.querySelector('#btn-load-context').click();
-  }, wml);
 const on = (waves, card) =>
   expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(card);
 
@@ -137,7 +133,7 @@ test('a runtime failure stays until its command succeeds, or the next navigation
     level: 'error'
   };
 
-  await loadRaw(page, exhaustsMemory);
+  await openRaw(page, exhaustsMemory);
   await on(waves, 'start');
   await waves.control('ok').click();
   await on(waves, 'full');
@@ -177,7 +173,7 @@ test('a failure left by picking from a list with Enter goes when Enter next succ
     expect
       .poll(async () => (await waves.evidence()).snapshot.focusedSelectEditName ?? null)
       .toBe(name);
-  await loadRaw(page, exhaustsMemoryOnPick);
+  await openRaw(page, exhaustsMemoryOnPick);
   await on(waves, 'start');
   await waves.control('deck').focus();
   await page.keyboard.press('Enter');
@@ -280,6 +276,59 @@ test('OK or a click on a link that is already waiting reports it again', async (
   await shows({ text: '' });
 });
 
+// Twenty-four rows with a link above them, on a display of twenty.
+const longCard = (href) =>
+  wml(
+    `<card id="long"><p><a href="${href}">Away</a><br/>` +
+      Array.from({ length: 24 }, (_, row) => `Row ${row}<br/>`).join('') +
+      '<a href="#end">End</a></p></card><card id="end"><p>End</p></card>'
+  );
+const focusIsShown = (waves, shown) =>
+  expect.poll(async () => (await waves.evidence()).display.focusedItemShown).toBe(shown);
+
+test('an OK that only brings a waiting link back to the display does not report it', async (t) => {
+  const { page, waves, shows } = await openStrip(t);
+  await openRaw(page, longCard('http://example.com/away'));
+  await on(waves, 'long');
+  await waves.control('ok').click();
+  await shows({ text: expect.stringContaining('captured, not fetched') });
+  for (const ok of [() => waves.control('ok').click(), () => page.keyboard.press('Enter')]) {
+    for (let press = 0; press < 2; press++) await waves.control('down').click();
+    await focusIsShown(waves, false);
+    await waves.postStatus('Snapshot refreshed.');
+    await ok();
+    await focusIsShown(waves, true);
+    await shows({ text: 'Snapshot refreshed.' });
+    await ok();
+    await shows({ text: expect.stringContaining('captured, not fetched') });
+  }
+});
+
+test('a click on a link that is on the display follows it at once, while the focus is off it', async (t) => {
+  const { page, waves } = await openStrip(t);
+  await openRaw(page, longCard('#end'));
+  await on(waves, 'long');
+  await waves.control('deckCanvas').hover();
+  const links = async () =>
+    (await waves.evidence()).render.draw.filter(({ type }) => type === 'link');
+  const { display } = await waves.evidence();
+  const end = display.contentRows - display.rows;
+  for (let row = 1; row <= end; row++) {
+    await page.mouse.wheel(0, 40);
+    await expect.poll(async () => (await waves.evidence()).display.offsetRow).toBe(row);
+  }
+  await focusIsShown(waves, false);
+  assert.equal(await focusIndex(waves), 0);
+  const last = (await links()).at(-1);
+  const height = await waves
+    .control('deck')
+    .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
+  await waves
+    .control('deckCanvas')
+    .click({ position: { x: 12, y: (last.y - end + 0.5) * height } });
+  await on(waves, 'end');
+});
+
 test('a link left waiting by the Network route is not news to the next key in Bundled', async (t) => {
   // Reduced from a Bombadil trace.
   const { waves, strip, shows } = await openStrip(t);
@@ -315,11 +364,7 @@ test('OK on a form that is already waiting reports it again, and opening its fie
   await shows({ text: report, level: 'routine' });
 });
 
-// Known gaps. The last step, which cannot work yet, is expected to fail, and names the engine work that it
-// waits for. Every step before it holds now and will hold then, so when the work lands the test fails on
-// that last step: make it a plain assertion.
-const notYet = (step, waitsFor) =>
-  assert.rejects(step, undefined, `this works now, so the gap is closed: ${waitsFor}`);
+// Known gaps. The last step of each waits for engine work.
 const soon = (strip, view) => expect.poll(strip, { timeout: 500 }).toMatchObject(view);
 // The Bombadil suites allow for this gap too. Once the engine returns a frame for an empty refusal,
 // `stillOpen` in refusedFieldStaysOpen (../bombadil/refusals.ts) becomes `after.editing`.

@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import { expect } from '@playwright/test';
-import { openStory } from './story-page.mjs';
+import { onMac, openStory } from './story-page.mjs';
 import { NAMES, STATUS_TEXT } from './waves-page.mjs';
 
-const onMac = (page) => page.evaluate(() => /mac/i.test(navigator.platform));
 const toolsChord = async (page) => ((await onMac(page)) ? 'Meta+Alt+i' : 'Control+Shift+i');
 
 test('Details reveals and focuses Overview, including from Preferences', async (t) => {

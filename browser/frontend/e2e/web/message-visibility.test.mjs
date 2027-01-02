@@ -1,0 +1,370 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { expect } from '@playwright/test';
+import { notYet } from './known-gap.mjs';
+import {
+  openNetworkStory,
+  openRaw,
+  openStory,
+  openToolsWindow,
+  registerScripts,
+  SCRIPTS,
+  wml
+} from './story-page.mjs';
+import { STATUS_TEXT } from './waves-page.mjs';
+
+// The slice's exit condition: no message is invisible or shown twice. Each test posts a message with the
+// command that posts it, while a message of each level stands on the strip, and counts where it can be read.
+
+// The places on screen where a person can read `text`. The announcer is for screen readers only.
+const timesShown = (page, text) =>
+  page.evaluate((text) => {
+    const places = new Set();
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const place = nodes.currentNode.parentElement;
+      if (place.closest('#live-announcer, pre, [role="tabpanel"]')) continue;
+      if (!nodes.currentNode.data.includes(text)) continue;
+      const box = place.getBoundingClientRect();
+      if (place.checkVisibility({ visibilityProperty: true }) && box.width > 1 && box.height > 1)
+        places.add(place);
+    }
+    return places.size;
+  }, text);
+const shownOnce = (page, text) =>
+  expect.poll(() => timesShown(page, text), { message: text, timeout: 1500 }).toBe(1);
+const notShownYet = async (page, text, waitsFor) => {
+  await notYet(shownOnce(page, text), waitsFor);
+  assert.equal(await timesShown(page, text), 0, `${text} is shown more than once`);
+};
+const idle = (page) =>
+  expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+
+const STANDING = [
+  ['nothing', async () => {}],
+  ['a notice', (waves) => waves.postStatus('Script alert: "Standing"', 'notice')],
+  ['an error', (waves) => waves.postStatus('Error: standing.', 'error')]
+];
+const press = (page, name) => page.locator(`#btn-${name}`).click();
+// A captured link is there for the command that clears it.
+const captureLink = async ({ waves }) => {
+  await waves.control('down').click();
+  await waves.control('ok').click();
+};
+const scriptDeck = wml(
+  '<card id="home"><p><a href="script:alert.wmlsc">Run</a> <a href="#two">Two</a> ' +
+    '<a href="http://example.com/out">Out</a></p></card><card id="two"><p>Two</p></card>'
+);
+
+// Each row: the command, what has to be open for it, how it is run, and a part of its message.
+const TOOLS = [
+  ['health', 'overview', STATUS_TEXT.health],
+  ['render', 'overview', STATUS_TEXT.rendered],
+  ['snapshot', 'overview', 'Snapshot refreshed.'],
+  ['clear-intent', 'runtime', 'Cleared the captured link.'],
+  ['export-timeline', 'timeline', 'Timeline exported.'],
+  ['clear-timeline', 'timeline', 'Timeline cleared.']
+];
+for (const [standing, stand] of STANDING) {
+  test(`every result of a Tools command is shown once while ${standing} stands`, async (t) => {
+    const { page, waves } = await openStory(t);
+    await waves.openExample('basic');
+    await captureLink({ waves });
+    await idle(page);
+    await stand(waves);
+    for (const [name, tab, text] of TOOLS) {
+      await waves.openTools(tab);
+      await press(page, name);
+      await shownOnce(page, text);
+    }
+  });
+
+  test(`a load, and every failure, is shown once while ${standing} stands`, async (t) => {
+    const { page, waves } = await openStory(t);
+    const fresh = async () => {
+      await waves.openExample('basic');
+      await stand(waves);
+    };
+    await fresh();
+    await waves.openExample('yourFirstDeck');
+    await shownOnce(page, STATUS_TEXT.loadedBundled);
+
+    await waves.openExample('wml306PolicyRecovery');
+    await waves.control('ok').click();
+    await expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe('failure');
+    await stand(waves);
+    await waves.control('ok').click();
+    await shownOnce(page, 'That action could not be completed.');
+
+    await waves.openExample('formsUsernameValidation');
+    await stand(waves);
+    await waves.control('deck').focus();
+    await page.keyboard.type('é');
+    await waves.control('ok').click();
+    await shownOnce(page, 'That character is not allowed here.');
+
+    await fresh();
+    await page.evaluate(() => {
+      window.open = () => null;
+    });
+    await waves.openTools();
+    await waves.control('toolsWindow').click();
+    await shownOnce(page, 'The Tools window could not open.');
+    await waves.closeTools();
+
+    await waves.switchRoute('network');
+    await stand(waves);
+    assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+    await shownOnce(page, 'No deterministic Waves fixture');
+    await waves.control('dismiss').click();
+    await shownOnce(page, 'Back on the last deck that loaded.');
+    await stand(waves);
+    assert.equal(await waves.openAddress('http://fixtures.test/examples/basic.wml'), 'loaded');
+    await shownOnce(page, 'Opened http://fixtures.test/examples/basic.wml');
+  });
+}
+
+// What the strip drops. Nothing else on the page has room for these, so a person who presses the button
+// sees no answer. Each works while nothing stands, so what the gap hides is the message, not the command.
+const BEHIND = 'a message that ranks below the one on the strip is shown somewhere, or after it';
+const DROPPED = [
+  [
+    'a link out of a bundled deck, and a more important message before it',
+    captureLink,
+    'captured, not fetched',
+    ['a notice', 'an error']
+  ],
+  [
+    'Back with nothing to go back to',
+    ({ waves }) => waves.control('back').click(),
+    'Nothing to go back to.',
+    ['a notice', 'an error']
+  ],
+  [
+    'Reset Preferences',
+    async ({ waves }) => {
+      await waves.openPreferences();
+      await waves.control('preferencesReset').click();
+    },
+    'Preferences reset to defaults.',
+    ['a notice', 'an error']
+  ],
+  [
+    'Reset All',
+    async ({ page, waves }) => {
+      await waves.openPreferences();
+      await press(page, 'request-reset-all');
+      await press(page, 'confirm-reset-all');
+    },
+    'All saved data was reset.',
+    ['a notice', 'an error']
+  ],
+  [
+    "a script's alert",
+    ({ waves }) => waves.control('ok').click(),
+    'Script alert: "hello"',
+    ['an error']
+  ]
+];
+for (const [title, run, text, hiddenBehind] of DROPPED) {
+  test(`${title}: known gap`, async (t) => {
+    const { page, waves } = await openStory(t);
+    await registerScripts(page, { 'alert.wmlsc': SCRIPTS.alert('hello') });
+    const open = async () => {
+      if (text.startsWith('Script')) {
+        await openRaw(page, scriptDeck);
+        await shownOnce(page, STATUS_TEXT.rawLoaded);
+      } else await waves.openExample('basic');
+    };
+    for (const [standing, stand] of STANDING) {
+      await open();
+      await stand(waves);
+      await run({ page, waves });
+      await expect.poll(async () => (await waves.evidence()).status).toContain(text);
+      if (hiddenBehind.includes(standing)) await notShownYet(page, text, BEHIND);
+      else await shownOnce(page, text);
+    }
+  });
+}
+
+// An error always stands when Edit address can be pressed, so its message is never shown. The review table
+// says so (docs/waves/BENCH_STATUS_COPY.md), but the exit condition does not except it.
+test('what to do after Edit address: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openAddress('http://fixtures.test/missing');
+  await waves.control('editAddress').click();
+  const text = 'Edit the address, then press Go.';
+  await expect(waves.control('announcer')).toHaveText(text);
+  await expect(waves.control('address')).toBeFocused();
+  await notShownYet(page, text, BEHIND);
+});
+
+// The engine reports the failure, and the host throws the frame away, because shouldRenderTimerSnapshot
+// (src/app/navigation-state.ts) does not look at failure codes. The next key ends the report.
+test('a timer task that fails without leaving the card: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  const failing = wml(
+    '<card id="wait"><onevent type="ontimer"><go href="#nowhere"/></onevent>' +
+      '<timer value="2"/><p>Wait</p></card>'
+  );
+  const text = 'That action could not be completed.';
+  const timerRan = () =>
+    expect
+      .poll(async () => (await waves.evidence()).traceEntries.map(({ kind }) => kind))
+      .toContain('ACTION_ONTIMER');
+  // Snapshot asks the engine for a frame, and that one shows the failure. So the engine did report it.
+  await openRaw(page, failing);
+  await timerRan();
+  await waves.openTools('overview');
+  await press(page, 'snapshot');
+  await shownOnce(page, text);
+  await openRaw(page, failing);
+  await expect.poll(async () => (await waves.evidence()).status).toContain(STATUS_TEXT.rawLoaded);
+  await timerRan();
+  await notShownYet(page, text, 'a failed timer task is shown without another command');
+});
+
+// The host remembers the last script failure for as long as it runs. A new deck does not make it forget.
+test('a script that fails again after its deck was opened again: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  const text = 'Script error (';
+  await waves.openExample('scriptLinkExecution');
+  await waves.control('ok').click();
+  await shownOnce(page, text);
+  await waves.openExample('scriptLinkExecution');
+  await waves.control('ok').click();
+  await expect
+    .poll(async () => (await waves.evidence()).traceEntries.map(({ kind }) => kind))
+    .toContain('ACTION_SCRIPT');
+  await idle(page);
+  await notShownYet(page, text, 'ticket C5-14: script execution sequence number');
+});
+test('an alert is shown again after its deck was opened again', async (t) => {
+  const { page, waves } = await openStory(t);
+  await registerScripts(page, { 'alert.wmlsc': SCRIPTS.alert('hello') });
+  for (let time = 0; time < 2; time++) {
+    await openRaw(page, scriptDeck);
+    await shownOnce(page, STATUS_TEXT.rawLoaded);
+    await waves.control('ok').click();
+    await shownOnce(page, 'Script alert: "hello"');
+  }
+});
+
+// The same gap as a script error's, with a real alert. The unit test for it makes up what the engine says.
+test('an alert that is raised again after its card was left: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  await registerScripts(page, { 'alert.wmlsc': SCRIPTS.alert('hello') });
+  const text = 'Script alert: "hello"';
+  const card = (id) =>
+    expect.poll(async () => (await waves.evidence()).snapshot.activeCardId).toBe(id);
+  const alerts = async () =>
+    (await waves.evidence()).traceEntries.filter(({ kind }) => kind === 'DIALOG_ALERT').length;
+  await openRaw(page, scriptDeck);
+  await shownOnce(page, STATUS_TEXT.rawLoaded);
+  await waves.control('ok').click();
+  await shownOnce(page, text);
+  await waves.control('down').click();
+  await waves.control('ok').click();
+  await card('two');
+  await waves.control('back').click();
+  await card('home');
+  while ((await waves.evidence()).snapshot.focusedLinkIndex !== 0) {
+    await waves.control('up').click();
+    await idle(page);
+  }
+  await waves.control('ok').click();
+  await expect.poll(alerts).toBe(2);
+  await notShownYet(page, text, 'ticket C5-14: script execution sequence number');
+});
+
+// The startup check of the gateway goes on after the user has opened another address, and nothing stops it.
+test('a deck that loaded is not followed by a warning about the address before it: known gap', async (t) => {
+  let refused = 0;
+  const { page, waves, origin } = await openNetworkStory(t, async (path) => {
+    if (path !== '') return wml('<card id="here"><p>Here</p></card>');
+    refused++;
+    return null;
+  });
+  const opened = `Opened ${origin}here`;
+  assert.equal(await waves.openAddress(`${origin}here`), 'loaded');
+  await shownOnce(page, opened);
+  await expect.poll(() => refused, { timeout: 10_000 }).toBe(3);
+  await idle(page);
+  await notShownYet(page, opened, 'a load ends the startup check of the gateway');
+});
+
+// Load Raw WML replaces the deck and the session's status, but leaves the failure bar of the last load.
+test('pasted WML that loads over a failed address: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  assert.equal(await waves.openAddress('http://fixtures.test/missing'), 'error');
+  await openRaw(page, wml('<card id="raw"><p>Raw</p></card>'));
+  await shownOnce(page, STATUS_TEXT.rawLoaded);
+  await expect(waves.control('statusWord')).toHaveText('Loaded');
+  await notYet(
+    expect(waves.control('recovery')).toBeHidden({ timeout: 1000 }),
+    'the page does not say both Loaded and that the navigation failed'
+  );
+});
+
+test('the separate Tools window shows each result once, in front of an older warning or error', async (t) => {
+  const { page, waves, origin } = await openNetworkStory(t, async (path) =>
+    path === '' ? null : wml('<card id="here"><p>Here</p></card>')
+  );
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayUnverified, {
+    timeout: 10_000
+  });
+  // The window's address is relative to the page, and this host's page is in a folder of its own.
+  await page
+    .context()
+    .route('**/flow-timers/devtools.html', (route) =>
+      route.continue({ url: new URL('/devtools.html', page.url()).href })
+    );
+  const tools = await openToolsWindow(page, waves);
+  const line = tools.locator('#developer-tools-host-status');
+  await expect(line).toContainText(STATUS_TEXT.gatewayUnverified);
+  await press(tools, 'health');
+  await expect(line).toHaveText('Health: completed.');
+  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayUnverified);
+  await shownOnce(page, STATUS_TEXT.health);
+  // Only the last result waits. Then an error is news, and the window shows that there is one.
+  await tools.locator('#devtools-tab-timeline').click();
+  await press(tools, 'clear-timeline');
+  await expect(line).toHaveText('Timeline cleared.');
+  await waves.postStatus('Error: Unable to save timeline.');
+  await expect(line).toHaveText('Error: Action failed.');
+  await press(tools, 'clear-timeline');
+  await expect(line).toHaveText('Timeline cleared.');
+  await waves.openAddress(`${origin}here`);
+  await expect(line).toHaveText('Navigation: loaded');
+});
+
+// One script call asks for one timer. The engine repeats the request in every frame until another script
+// runs, and the host takes each repeat for a new one.
+test('a script timer is scheduled once, however many keys follow: known gap', async (t) => {
+  const { page, waves } = await openStory(t);
+  await registerScripts(page, { 'timer.wmlsc': SCRIPTS.timer(100, 'otp') });
+  await openRaw(
+    page,
+    wml(
+      '<card id="home"><p><a href="script:timer.wmlsc">Run</a> <a href="#two">Two</a></p></card>' +
+        '<card id="two"><p>Two</p></card>'
+    )
+  );
+  await shownOnce(page, STATUS_TEXT.rawLoaded);
+  await waves.openTools('timeline');
+  const recorded = async (action) =>
+    JSON.parse(await page.locator('#timeline').textContent()).filter(
+      (entry) => entry.action === `script-timer-${action}`
+    ).length;
+  await waves.control('ok').click();
+  await expect.poll(() => recorded('expire')).toBe(1);
+  for (const key of ['down', 'up', 'down']) {
+    await waves.control(key).click();
+    await idle(page);
+  }
+  const { traceEntries } = await waves.evidence();
+  assert.equal(traceEntries.filter(({ kind }) => kind === 'TIMER_SCHEDULE').length, 1);
+  await notYet(async () => {
+    assert.equal(await recorded('schedule'), 1);
+  }, 'the host schedules a script timer once for each script that asks for it');
+});
