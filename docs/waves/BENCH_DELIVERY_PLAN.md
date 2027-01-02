@@ -79,6 +79,17 @@ Size is relative to slice 1, judged from how much code and how many tests each o
 | 4     | The Library, Preferences, and Welcome views are gone with no lost function.                                                                                          |
 | 5     | The old dock is gone with no lost function.                                                                                                                          |
 
+**Gaps that slice 1 closes with.** It is done apart from these, and each has a ticket. Users cannot reach
+`M1-33` and `M1-35` before Waves fetches scripts.
+
+| Ticket | What is left | Waits for |
+| --- | --- | --- |
+| `C5-13` | In the desktop app, an empty field that is refused says "Engine command failed.", and the error outlives the correction | The engine: a failure code for the refusal (engine item 5) |
+| `C5-14` | A script's error or alert that comes again on the same card is not shown. `M1-37` is the host's part | The engine: a number for each script execution |
+| `M1-33` | A script's alert hides the link that the same script captured | The change that fetches scripts |
+| `M1-34` | The app's first picture has the system's theme and not the saved one, also in the separate Tools window | Slice 2b, which draws the handset from first paint |
+| `M1-35` | Every key schedules a script's timer again, in the Timeline only | `C5-14` |
+
 **Order.** 1, 2a, and 2b run one after another. Slices 3 and 4 can then run at the same time; whichever
 merges second re-records the screenshots. Slice 5 comes last: the architecture needs only 2b for it, but
 it deletes the old styles, which the Library and Preferences use until slice 4 replaces them.

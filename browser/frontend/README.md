@@ -17,13 +17,16 @@ and DOM shell with a WASM-backed host client. Only that entry installs
 
 Library and Preferences keep keyboard input out of the hidden deck. From Help, switching to
 Bundled or Network focuses the destination field as soon as it becomes enabled.
-After anything that the user does, the keyboard focus is on a visible control, never on the page's
-body. If a command hides, removes or disables the control that had it, the focus goes to the
-command's own button. After Remove it goes to the favorite that takes the place of the removed one,
-and after Not Now or Retry to the handset's display. The focus is moved only to save it: one that is
-on a visible control stays, and once the user has pressed a key or the pointer, a command that they ran
-before does not move it again. `bindFocusKeeper` and `moveLostFocus` in `src/app/host-view.ts` are the
-one place for that rule. Library keeps its original keyboard return point when Favorites refresh.
+After any command, the keyboard focus is on a visible control, never on the page's body. If the command
+hides, removes or disables the control that had it, the focus goes to the command's own button. After
+Remove it goes to the favorite that takes the place of the removed one, and after Not Now or Retry to the
+handset's display. Beside the Welcome view, which hides the display, Not Now and Reopen put it on the Help
+button. Otherwise the focus is moved only to save it: one that is on a visible control stays. The exception
+is a page opened on the Network route, by address, favorite or Reload, which puts it on the display once it
+has loaded. Once the user has pressed a key or the pointer, nothing that they asked for before moves the
+focus again, and that includes a load that ends. `bindFocusKeeper`, `moveLostFocus` and `watchForPress` in
+`src/app/host-view.ts` are the one place for that rule.
+Library keeps its original keyboard return point when Favorites refresh.
 Escape returns to the opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
 confirming a reset from the keyboard returns focus to Default run mode so Tab continues through
@@ -370,7 +373,7 @@ The address bar and Reload retain an explicitly requested card fragment when
 transport returns a final deck URL without one. After a failed load, Retry uses the
 failed address. Dismiss immediately clears the navigation error, reveals the
 deck and restores its last successful network address, including the fragment.
-Unrelated notifications keep their normal lifetime. If Go or Retry fails with
+The status strip then says that the last deck that loaded is back. If Go or Retry fails with
 focus on the document body, Waves focuses Retry to protect the previous form.
 Clicking the error text can clear focus, so the keyboard router also ignores
 page-level keys while recovery is visible. A focused address field keeps focus.

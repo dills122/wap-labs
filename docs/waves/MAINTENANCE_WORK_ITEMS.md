@@ -590,20 +590,23 @@ Completed maintenance tickets are archived in:
 - `browser/frontend/src/main.ts`
 - `browser/frontend/src/app/library-preferences-controller.ts` (`applyPresentationPreferences`)
 - `browser/frontend/src/app/host-accessibility.ts`
-- `browser/frontend/index.html`
+- `browser/frontend/index.html`, `browser/frontend/devtools.html`, `browser/frontend/src/app/developer-tools-bridge.ts`
 - `browser/frontend/e2e/web/display-preferences.test.mjs`
 4. `Finding`:
 - The app draws its shell before it has asked for the saved state. With Day saved on a dark system the window opens in Night, and turns Day when the saved state arrives.
 - Measured at 49 ms on the app's own `index.html`, with a stand-in for the desktop that answers after 60 ms. The delay in the real desktop app is not measured.
 - Before that comes the teal splash, which slice 2b removes.
+- By reading, the separate Tools window does the same: `devtools.html` has no theme until the first state arrives from the main window, so it opens in the system's theme too.
 5. `Build`:
 - Draw nothing in a theme until the saved one is known: read it before the shell mounts, or keep a copy that the page can read at once.
 - High contrast and reduced motion arrive in the same way, so treat all three together.
+- Give the separate Tools window its theme before it draws as well, for example in the address that it is opened with.
 6. `Tests`:
 - "the first picture of the app has the saved theme: known gap" in `browser/frontend/e2e/web/display-preferences.test.mjs`. Make its marked step a plain assertion.
 - `pnpm --dir browser/frontend run test:web`
 7. `Accept`:
 - The first frame that shows the shell has the saved theme, for Night and Day, on a light and on a dark system.
+- So has the first frame of the separate Tools window.
 - A saved state that cannot be read does not hold the window back.
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 8 of the QA pass of Bench slice 1.
@@ -681,6 +684,32 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). Finding 3 of the whole-branch review of Bench slice 1. `M1-33` and `M1-35` wait for the same number.
 
+### M1-38 Pasted WML on the Network route breaks Back for good (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`
+3. `Files`:
+- `browser/frontend/src/app/navigation-state.ts` (`applyEngineFrameMutation`, `noteDirectLoad`)
+- `browser/frontend/src/session-history.ts` (`updateCurrentHistoryCard`)
+- `browser/frontend/e2e/web/saved-session.test.mjs`
+4. `Finding`:
+- A key on the Network route writes the card that is on the display into the current history entry. After WML was pasted on the Source tab, that entry is still the page before it, so it gets a card that the page does not have.
+- Measured on the real page: open `a`. Paste a deck with the cards `one` and `two`. Press OK on its link to `two`. The history entry of `a` now names the card `two`. Open `b` and press Back. The strip says "Error: Card id not found", and `b` stays. Every further Back does the same, so `a` cannot be reached again.
+- It is older than Bench slice 1. `fac55928f` has the same code.
+5. `Build`:
+- Keep a deck that was loaded straight into the engine out of the history entry of the page before it. Either the history has no current entry while such a deck is open, or the entry is not updated until the next page has loaded.
+- Decide what Back does while a pasted deck is open and the engine has nothing to go back to. By reading, today it loads the page before `a`.
+- If a stored card is missing from the page, Back can still open the page at its first card. Consider that as a second line of defence.
+6. `Tests`:
+- "Back after a deck was pasted between two pages: known gap" in `browser/frontend/e2e/web/saved-session.test.mjs`. Make its marked step a plain assertion.
+- Unit tests beside the others for `noteDirectLoad` in `browser/frontend/src/app/browser-controller.behavior.test.ts`
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- After the steps above, Back opens `a` at the card that it was left on.
+- No key that is pressed in a pasted deck changes a history entry.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 8 of the whole-branch review of Bench slice 1.
+
 ### M1-39 A key sends a failed link or form again (2027-01-02)
 
 1. `Status`: `done`
@@ -710,6 +739,52 @@ Completed maintenance tickets are archived in:
 - After Dismiss or Stop, OK on the link opens it, and nothing else does.
 9. `Resolution`:
 - The six keys above make 2 requests, one for each link that OK ran. No engine, transport or contract change.
+
+### M1-40 The engine should number the link that waits for the host (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P2`. Do it with or after `C5-14`, which gives script executions a number in the same way.
+3. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`, `engine-wasm/engine/src/engine_runtime_internal/script_effects.rs` (where `external_nav_intent` is set)
+- `engine-wasm/contracts/wml-engine.ts` and the generated browser contracts
+- `browser/frontend/src/app/browser-controller.ts` (`leadsOut`, `settleHandledLink`, `followNewLink`, `reportedExternalIntent`)
+4. `Finding`:
+- The engine repeats `externalNavigationIntent` in every frame until it is cleared, and does not say whether the last key ran the link again.
+- In Bundled the host works that out for itself: `leadsOut` reads the frames before and after OK, and the kind of the focused item. The Bench design calls a second source of truth for WML an anti-goal. It also misses a link in an `anchor` element, and a link that a script opens, so a second OK on one of those gets no answer.
+- On the Network route the host tells the engine to forget the link before each action (`M1-39`). That is exact, and costs one more call to the engine.
+5. `Build`:
+- Add a number to the snapshot that goes up each time a task, a script, or an option sets the link, also when the address is the same. Use the same form as the number of `C5-14`.
+- Follow or report a link once for each number. Remove `leadsOut` and the call that makes the engine forget the link. A failed request keeps its number, so only Retry sends it again.
+6. `Tests`:
+- Engine tests on native and WASM: the number goes up with each way to run a link, and not with any other key, a timer that runs nothing, or a render. Extend `engine-wasm/engine/tests/engine_model/` as `docs/agents/RUST_ENGINE_STEERING.md` section 9 asks.
+- `browser/frontend/e2e/web/failed-requests.test.mjs` passes unchanged.
+- `pnpm --dir browser run contracts:check`
+7. `Accept`:
+- The host has no code that infers from a frame whether a link was run.
+- In Bundled, every OK on a link out of the deck is answered, for `a`, `anchor`, `do`, `option`, and a script.
+8. `Policy refs`:
+- `AGENTS.md` (Contract-first surfaces; Multi-target compatibility policy). `docs/waves/WAVES_BENCH_UI_DESIGN.md` (anti-goals). Finding 15 of the whole-branch review of Bench slice 1. `M1-33` and `M1-37` wait for the other number.
+
+### M1-41 The browser's test and gate scripts are neither linted nor format-checked (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`
+3. `Files`:
+- `browser/frontend/package.json` (`lint`, `format`, `format:check`)
+- `browser/frontend/eslint.config.js`
+- `browser/frontend/e2e/**/*.mjs`, `browser/frontend/scripts/*.mjs`
+4. `Finding`:
+- `lint` and `format:check` read `src/` only. The web tests, the gate scripts, and the runners are `.mjs` files outside it, and Bench slice 1 added a great deal there. The Bombadil suites are type-checked, and not linted.
+- On 2027-01-02, 24 of the 85 `.mjs` files there differed from Prettier's format, 18 of them in `e2e/native/`.
+5. `Build`:
+- Add `e2e/**/*.{mjs,ts}` and `scripts/**/*.mjs` to the three scripts and to the pre-commit hook's `lint-staged` patterns. Give ESLint the Node and browser globals that these files use.
+- Format the files that differ in a commit of its own.
+6. `Tests`:
+- `pnpm --dir browser/frontend run lint` and `pnpm --dir browser/frontend run format:check`
+7. `Accept`:
+- An unused variable or a wrongly formatted line in a web test fails the static gate, locally and in CI.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 18 of the whole-branch review of Bench slice 1.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

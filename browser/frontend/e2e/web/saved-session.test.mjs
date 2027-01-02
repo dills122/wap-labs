@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { expect } from '@playwright/test';
+import { notYet } from './known-gap.mjs';
 import { openNetworkStory, openRaw, wml } from './story-page.mjs';
 import { STATUS_TEXT } from './waves-page.mjs';
 
@@ -50,3 +51,34 @@ for (const first of ['a deck', 'a deck and a failed address']) {
     await saved({ recoveryPending: true, session: here });
   });
 }
+
+// A key in the pasted deck writes its card into the history entry of the page before it, which has no such card.
+test('Back after a deck was pasted between two pages: known gap', async (t) => {
+  const { page, waves, origin } = await openNetworkStory(t, async (path) =>
+    ['a', 'b'].includes(path) ? wml(`<card id="in-${path}"><p>Page</p></card>`) : null
+  );
+  const idle = () =>
+    expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
+  const card = async () => (await waves.evidence()).snapshot.activeCardId;
+  await waves.openAddress(`${origin}a`);
+  await openRaw(
+    page,
+    wml('<card id="one"><p><a href="#two">Two</a></p></card><card id="two"><p>Two</p></card>')
+  );
+  await expect(waves.control('statusMessage')).toHaveText(STATUS_TEXT.rawLoaded);
+  await waves.control('ok').click();
+  await expect.poll(card).toBe('two');
+  await idle();
+  await waves.openAddress(`${origin}b`);
+  await expect.poll(card).toBe('in-b');
+  // The first failure does not end it: every further Back fails in the same way.
+  for (const time of ['first', 'second']) {
+    await waves.control('back').click();
+    await idle();
+    await notYet(
+      async () => expect(await card()).toBe('in-a'),
+      `ticket M1-38: the ${time} Back opens the page before`
+    );
+  }
+  await expect(waves.control('statusMessage')).toHaveText('Error: Card id not found');
+});

@@ -434,13 +434,23 @@ Added by this design:
 - Each softkey is a button whose name is the affordance label.
 - A stage's state in the trace is always given in words as well as colour.
 - Focus order follows the layout: bar, handset, trace rail, Tools panel, status strip.
-- After anything the user does, the keyboard focus is on a visible control, never on the page's body.
-  If a command hides the control that had it, the focus goes to the command's own button. Remove passes
-  it to the favorite that takes the removed one's place, or else to the one before it, or else to the
-  control that adds one. Not Now and a Retry that works pass it to the handset's display.
-- The app moves the focus only to save it, never to take it. A focus on a visible control stays. Once the
-  user has pressed a key or the pointer, a command that they ran before does not move it again. This holds
-  in WebKit too, where a click of the pointer does not focus a button: the focus goes back to where it was.
+- After any command, the keyboard focus is on a visible control, never on the page's body. If the command
+  hides the control that had it, the focus goes to the command's own button. Remove passes it to the
+  favorite that takes the removed one's place, or else to the one before it, or else to the control that
+  adds one. Not Now and a Retry that works pass it to the handset's display. At a launch the Welcome view
+  hides the display. Then Not Now and Reopen pass it to the Help button. If a load fails and nothing else
+  has the focus, Retry gets it. A click on plain text is not a command, and Tab leaves the page after the
+  last control.
+- A command that leads somewhere, such as Library, Edit address, or Details, puts the focus there.
+  Otherwise the app moves the focus only to save it, never to take it: a focus on a visible control stays.
+  There is one exception: a page that the user opens on the Network route, by address or by favorite, puts
+  the focus on the display once it has loaded, because the keys are for the deck then. Reload on that
+  route does the same, which is unchanged in slice 1. A bundled deck opened from the Library leaves the
+  focus on the Library button.
+- Once the user has pressed a key or the pointer, nothing that they asked for before moves the focus
+  again, whatever control it is on. That goes for a load that ends, too.
+- All of this holds in WebKit, where on macOS a click of the pointer does not focus a button: the focus
+  goes back to where it was.
 
 ## Where everything goes
 
@@ -650,6 +660,8 @@ Amended 2027-01-02 by the design lead after the whole-branch review of slice 1: 
 strip, as the answer to Reset Preferences does, and the line beside the Save button is gone. D2 had kept it there.
 Reason: after Enter in a Preferences field the line was below the fold at 1024×768 and 880×640, and it still stood
 there when a later save had failed.
+The rule for the keyboard focus in [Accessibility](#accessibility) was written more widely than it can hold. It now
+says "after any command" and names what it leaves out.
 
 ## Corrections to the deck
 

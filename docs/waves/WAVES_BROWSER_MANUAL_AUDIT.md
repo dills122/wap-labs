@@ -15,14 +15,14 @@ desktop work differ materially:
 
 | Surface                                                                        | Current `main`                                             | Pending change                                            |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------- |
-| Native shell, address bar, Local/Network modes, Welcome/Help, handset viewport | available                                                  | retained                                                  |
+| Native shell, address bar, Bundled/Network, Welcome/Help, handset viewport     | available                                                  | retained                                                  |
 | Engine-owned frame, Canvas renderer, click regions                             | available                                                  | retained                                                  |
 | Back/Reload/Go and request-shaped history                                      | available, including typed POST replay                     | native replay evidence remains                            |
 | Long-deck movement                                                             | deterministic viewport scrolling available                 | native scrolling evidence remains                         |
 | Keyboard, buttons, pointer, and softkey routing                                | unified engine input routing available                     | native input-equivalence evidence remains                 |
 | Loading and recovery                                                           | basic loading/error state                                  | `#544` adds phase-aware presentation and recovery actions |
 | Library, Favorites, Preferences                                                | integrated surfaces and safe import/export/reset available | manual desktop-path evidence remains                      |
-| Inspector, bounded timeline, safe capture export                               | available                                                  | retained                                                  |
+| Tools, bounded timeline, safe capture export                                   | available                                                  | retained                                                  |
 | Crash marker and safe-session recovery offer                                   | not implemented (`WBP-12`)                                 | no pending PR                                             |
 | `.waves-session.json` import/replay and 1,000-step memory gate                 | not implemented (`WBP-13`)                                 | no pending PR                                             |
 | Signed/notarized packaged build and packaged VoiceOver result                  | not available                                              | no pending PR                                             |
@@ -42,8 +42,8 @@ CPU architecture:
 Display size/scaling:
 Window size and app zoom:
 State: clean | existing | deliberately corrupt
-Run mode: Local | Network
-Target URL or local example:
+Route: Bundled | Network
+Target URL or bundled example:
 Transport profile and fallback:
 Gateway/origin setup:
 Developer mode/debug policy:
@@ -63,16 +63,16 @@ is `pass`, `oddity`, `blocked`, or `not-applicable`; `blocked` must name the pre
   gateway preflight fails.
 - Confirm native title/menu identity, minimum/default window usability, and absence of a second
   faux application frame.
-- Open and close Welcome/Help. Try Tour, Local examples, and Connect to a WAP server.
-- Switch Local/Network modes repeatedly. The visible source, route, profile, and available primary
+- Open and close Welcome/Help. Try the tour, Bundled Examples, and Connect to a WAP server.
+- Switch between the Bundled and Network routes repeatedly. The visible source, route, profile, and available primary
   action must stay truthful.
-- Exercise address focus, Reload, Inspector, and Help through both visible controls and platform
+- Exercise address focus, Reload, Tools, and Help through both visible controls and platform
   shortcuts. Focused host text fields must retain ordinary typing/editing shortcuts.
 - On macOS, press Command-L from a non-editing network card. The address should be selected.
   Press Command-R from the card to reload it. While editing a WML alias or choosing a layout,
   verify those shortcuts leave the edit intact.
 
-### 2. Local WML runtime
+### 2. Bundled WML runtime
 
 - Load `Your First Deck`; traverse it with viewport focus, Up/Down/Enter, and visible handset
   buttons.
@@ -92,7 +92,7 @@ Use the same local stack as `make smoke-native-tauri-kannel-ui` when practical.
 - Load `wap://localhost/`, enter the menu, and open the static example.
 - Load Pocket Portal and follow its fragment directory link.
 - Load Preferences and Interop examples; confirm content type, final address, route, and active card
-  in Developer Tools.
+  in Tools.
 - Repeat one navigation and watch origin metrics for duplicate requests.
 - Exercise GET, form-urlencoded POST, and Back. Confirm Back replays the typed POST identity and
   never changes method/body semantics.
@@ -124,9 +124,9 @@ This section is partial until `#544` merges and the controlled fault routes exis
   actions, and whether the last good frame survived.
 - On macOS with the native test fixtures enabled, load `wap://localhost/examples/preferences.wml`
   and append `X` to the alias. Enter `wap://localhost/e2e/navigation/form-recovery-a1/invalid.wmlc`
-  and **click Load**. After the error appears, type `Q` without clicking anywhere. Click Retry,
+  and **click Go**. After the error appears, type `Q` without clicking anywhere. Click Retry,
   wait for a new request ID and type `Y`. Click the error heading and type `K`.
-  The alias must still be `GUESTX`. Click Return and
+  The alias must still be `GUESTX`. Click Dismiss and
   type `Z` to confirm editing resumes as `GUESTXZ`. Repeat the failed load with the Return key
   in the address field and verify that the field retains focus.
 - Try a second navigation while one is active. Only the current generation may commit.
@@ -146,11 +146,11 @@ This section applies to current `main`.
 
 Do not file missing safe-session crash recovery as an APP-SHELL regression; it remains `WBP-12`.
 
-### 7. Developer Tools and diagnostics
+### 7. Tools and diagnostics
 
-- Toggle the docked Inspector and open its separate window. Opening, closing, or changing tabs must
+- Toggle the docked Tools panel and open its separate window. Opening, closing, or changing tabs must
   not change runtime ordering, focus, navigation, or timer behavior.
-- Exercise Overview, Transport, Runtime, Inspector, Timeline, and Source panels. Arrow/Home/End tab
+- Exercise the Overview, Transport, Runtime, Events, Timeline, and Source tabs. Arrow/Home/End tab
   navigation and focus return should be predictable.
 - Run Health, Render, Snapshot, clear intent, clear/export timeline, raw WML load, and the
   default-disabled engine debug session boundary.
@@ -167,7 +167,7 @@ Do not file missing safe-session crash recovery as an APP-SHELL regression; it r
   overflow, clipped controls, target size, and whether the LCD remains usable by vertical scroll.
 - Confirm loading, failure, and script events use one announcement channel and do not duplicate
   spoken/status output.
-- Resize aggressively during navigation and while Developer Tools are open. No panic, blank shell,
+- Resize aggressively during navigation and while Tools is open. No panic, blank shell,
   lost current frame, or unbounded layout loop is acceptable.
 - Packaged VoiceOver behavior remains `blocked`, not `pass`, until packaging exists and the manual
   procedure in `WAVES_BROWSER_ACCESSIBILITY_EVIDENCE.md` is recorded.
