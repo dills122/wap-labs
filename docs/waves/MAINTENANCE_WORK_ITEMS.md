@@ -429,6 +429,33 @@ Completed maintenance tickets are archived in:
 9. `Policy refs`:
 - `docs/agents/SHELL_STEERING.md` and `docs/agents/SCRIPTING_STEERING.md` require POSIX-oriented shared hook scripts and favor reuse of existing tooling.
 
+### M1-31 Engine property, state-machine, and fuzz tests
+
+1. `Status`: `in-progress`
+2. `Priority`: `P1`
+3. `Depends On`: `C5-08` in `docs/wml-engine/work-items.md`; `F2-04` in
+   `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/Cargo.toml`
+- `engine-wasm/engine/Cargo.lock`
+- `engine-wasm/engine/tests/engine_model/main.rs`
+- `engine-wasm/engine/tests/engine_model/deck.rs`
+- `engine-wasm/engine/tests/engine_model/decode.rs`
+- `engine-wasm/engine/tests/engine_model/driver.rs`
+5. `Build`:
+- Generate small WML decks and input sequences, send each step to the engine and to a simple model of its rules,
+  and compare them after every step.
+- Run the same scenarios in `cargo test`, in the WASM tests, and in a second fuzz target.
+- Require the same tests of every later change to engine behaviour.
+6. `Tests`:
+- `cargo test --test engine_model` and `wasm-pack test --node --test engine_model` in `engine-wasm/engine`
+7. `Accept`:
+- Every invariant in the plan has a check, and a deliberate break in the engine that makes the check fail.
+- The tests add at most 10 seconds to a local `cargo test`, and a failure comes back on the next run.
+- No engine behaviour changes.
+8. `Notes`:
+- Plan: `docs/waves/BENCH_ENGINE_PROPERTY_TESTS_PLAN.md`.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`
