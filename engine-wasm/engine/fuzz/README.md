@@ -53,6 +53,37 @@ and uses the normal text loader without nightly Rust or libFuzzer.
 
 ## Target behavior
 
+`engine_wml_fuzzer`:
+
 - Loads fuzzed input as WML XML with `load_deck_context`.
 - Performs render, navigation-key, and timer operations.
 - Verifies core runtime paths remain panic-free under invalid or malformed decks.
+
+`engine_model_fuzzer`:
+
+- Turns the input into a small valid deck and a sequence of keys, softkeys, clicks, edits, and time.
+- Runs the same checks as `cargo test --test engine_model`, whose files it shares: frame rules, and a model
+  of the engine that is compared with it after every step.
+- Finds wrong behaviour, and not only panics.
+
+## Run the model target
+
+```bash
+cd engine-wasm/engine
+cargo +nightly fuzz run engine_model_fuzzer -- -max_len=481
+```
+
+An input is one settings byte and up to 120 records of four bytes, so more than 481 bytes are never read.
+
+A crash prints the broken rule, the deck, and the scenario. Shrink it with
+`cargo +nightly fuzz tmin engine_model_fuzzer <crash file>`. Then add the scenario to
+`tests/engine_model/scenarios.rs`, where it runs on every `cargo test`, and commit the file as
+`seed-<ticket>-<what>`.
+
+The 16 files `seed-mixed-00` to `seed-mixed-15` hold pseudo-random bytes, so that fuzzing starts from long
+scenarios. They are never regenerated: what a record means may change, and any bytes will do.
+
+## Runs in CI
+
+`.github/workflows/engine-fuzz.yml` runs both targets every week, and briefly on pull requests that touch the
+engine.

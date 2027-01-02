@@ -445,6 +445,14 @@ Completed maintenance tickets are archived in:
 - `engine-wasm/engine/tests/engine_model/model.rs`
 - `engine-wasm/engine/tests/engine_model/rules.rs`
 - `engine-wasm/engine/tests/engine_model/scenarios.rs`
+- `engine-wasm/engine/fuzz/Cargo.toml`
+- `engine-wasm/engine/fuzz/README.md`
+- `engine-wasm/engine/fuzz/fuzz_targets/engine_model_fuzzer.rs`
+- `engine-wasm/engine/fuzz/corpus/engine_model_fuzzer/seed-mixed-*`
+- `engine-wasm/engine/README.md`
+- `.github/workflows/engine-fuzz.yml`
+- `Makefile`
+- `docs/ci/REQUIRED_CHECKS.md`
 5. `Build`:
 - Generate small WML decks and input sequences, send each step to the engine and to a simple model of its rules,
   and compare them after every step.
@@ -452,6 +460,8 @@ Completed maintenance tickets are archived in:
 - Require the same tests of every later change to engine behaviour.
 6. `Tests`:
 - `cargo test --test engine_model` and `wasm-pack test --node --test engine_model` in `engine-wasm/engine`
+- `make test-rust-engine-deep`
+- `cargo +nightly fuzz run engine_model_fuzzer -- -runs=1000 -max_len=481 -seed=1` in `engine-wasm/engine`
 7. `Accept`:
 - Every invariant in the plan has a check, and a deliberate break in the engine that makes the check fail.
 - The tests add at most 10 seconds to a local `cargo test`, and a failure comes back on the next run.

@@ -11,7 +11,7 @@ RUST_FUNCTION_COVERAGE_MIN ?= 85
 	coverage-rust coverage-rust-engine coverage-rust-transport \
 	lint-rust lint-rust-engine lint-rust-transport lint-node lint-go lint-tofu \
 	lint-network-preview-deploy \
-	test-rust test-rust-engine test-rust-transport test-transport-fixtures test-node test-go \
+	test-rust test-rust-engine test-rust-engine-deep test-rust-transport test-transport-fixtures test-node test-go \
 	hooks-install hooks-update hooks-run \
 	dev-wavenav-host \
 	install-marketing-site dev-marketing-site build-marketing-site \
@@ -179,6 +179,16 @@ test-rust-engine:
 	cd engine-wasm/engine; \
 	echo "==> cargo test (engine-wasm/engine)"; \
 	cargo test
+
+# Many more property cases, from a new seed each time. Set both variables to what it
+# prints to repeat a run.
+test-rust-engine-deep:
+	@$(check-cargo); \
+	cd engine-wasm/engine; \
+	export PROPTEST_CASES="$${PROPTEST_CASES:-20000}"; \
+	export PROPTEST_RNG_SEED="$${PROPTEST_RNG_SEED:-$$(date +%s)}"; \
+	echo "==> PROPTEST_RNG_SEED=$$PROPTEST_RNG_SEED PROPTEST_CASES=$$PROPTEST_CASES cargo test --release --locked --test engine_model (engine-wasm/engine)"; \
+	cargo test --release --locked --test engine_model
 
 coverage-rust:
 	@$(MAKE) coverage-rust-engine
