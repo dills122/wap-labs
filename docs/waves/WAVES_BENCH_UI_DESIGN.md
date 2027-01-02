@@ -305,7 +305,7 @@ One line along the bottom, always filled in.
 - Right: a readout of profile, columns, and scale, for example `Class C · 20 cols · 2×`. It is
   a button that opens Preferences at Display.
 
-There are no toasts. Confirmations such as "Exported timeline JSON." are strip messages, and so
+There are no toasts. Confirmations such as "Timeline exported." are strip messages, and so
 are script dialog outcomes and script errors, which are toasts today. The polite live region for
 screen readers stays as it is.
 

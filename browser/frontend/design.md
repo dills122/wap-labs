@@ -8,7 +8,7 @@ operating system. The real Class C LCD is the visual hero; host chrome recedes i
 native-feeling control surface.
 
 The shell uses Hallmark's **Map / Diagram** macrostructure: one compact command bar maps an address
-or fixture into a centered simulator stage, an optional docked Developer Tools toolbox exposes
+or fixture into a centered simulator stage, an optional docked Tools panel exposes
 supporting detail, and a persistent status strip reports the current route and display configuration.
 This rotates away from the previous Workbench/Almanac sidebar-and-card fingerprint while preserving
 the product's existing information architecture and controller seams.
@@ -50,18 +50,18 @@ All production color declarations live as named OKLCH tokens in `src/tokens.css`
 ## Shell components
 
 - **Command bar:** Waves identity, grouped history controls, dominant mode-aware omnibox, a compact
-  Local/Network segment, and Inspector toggle. It is real browser functionality, not fake chrome.
+  Bundled/Network segment, and Tools toggle. It is real browser functionality, not fake chrome.
 - **Simulator stage:** open fog canvas with a small reference-view label. It opens on the
   welcome/help view by default, keeps that view available from a quiet stage-level toggle, and
   reveals the authentic LCD reference view when the welcome view is dismissed. A saved preference
   can skip Welcome on later launches without removing the toggle.
 - **Reference view:** minimal graphite support around the real viewport and softkeys. No speaker,
   LED, vendor frame, or decorative hardware.
-- **Developer Tools:** closed by default and opened from the command bar as a bounded, tabbed
-  toolbox. Overview, Transport, Runtime, Inspector, Timeline, and Source are task panels with one scroll owner
+- **Tools:** closed by default and opened from the command bar as a bounded, tabbed
+  toolbox. Overview, Transport, Runtime, Events, Timeline, and Source are task panels with one scroll owner
   each, a shared action bar, and compact session telemetry. “Open in Window” creates a real native
   Tauri webview window synchronized with the current session; it is not imitation IDE chrome.
-  Runtime Snapshot sits one heading level below Developer Tools on both surfaces. The Inspector
+  Runtime Snapshot sits one heading level below Tools on both surfaces. The Events
   live status announces the number of rendered rows after filtering (“1 event row rendered”).
 - **Status strip:** persistent two-tier technical readout. Connection state and display controls
   occupy the first tier; route, profile, and an ellipsized address occupy the second. Constrained
@@ -72,7 +72,7 @@ All production color declarations live as named OKLCH tokens in `src/tokens.css`
 Waves teal is the sole ordinary host interaction accent for primary actions, links, selection,
 progress, success, and active states. Amber and red are reserved for warning and error status.
 Controls expose hover, active, disabled, busy/success/error where relevant, and an immediate high-
-contrast focus ring. Action copy is compact and literal: “Go”, “Load”, “Inspector”, “Render”.
+contrast focus ring. Action copy is compact and literal: “Go”, “Edit address”, “Tools”, “Render”.
 
 ## Responsive allowances
 
@@ -98,4 +98,4 @@ pointer targets expand to at least 44px. Horizontal overflow is not permitted.
 
 ### Interaction signature
 
-`mode-aware omnibox · segmented Local/Network control · recallable Welcome · docked/detached Developer Tools · persistent route/status telemetry · instant focus`
+`mode-aware omnibox · segmented Bundled/Network control · recallable Welcome · docked/detached Tools · persistent route/status telemetry · instant focus`

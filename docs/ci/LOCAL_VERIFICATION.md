@@ -13,7 +13,7 @@ the same check through the always-on workspace-quality lane.
 | -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Fast     | `pnpm verify:fast`                    | Runs the verification-orchestrator tests, whitespace check, and managed-version check.                                                                                                                                                                                         |
 | Change   | `pnpm verify` or `pnpm verify:change` | Runs strict common checks plus every deterministic lane selected by changed paths relative to `origin/main`. Override the base with `WAP_VERIFY_BASE=<ref>` or `--base <ref>`.                                                                                                 |
-| Full     | `pnpm verify:full`                    | Runs every deterministic offline lane, including compliance/status drift, graph drift, native and WASM engine checks, contracts, stories, transport, browser host/frontend unit/rendered accessibility, Atlas, marketing, Go WML origin, and backend-disabled OpenTofu checks. |
+| Full     | `pnpm verify:full`                    | Runs every deterministic offline lane, including compliance/status drift, graph drift, native and WASM engine checks, contracts, stories, transport, browser host/frontend unit/web/Bombadil/rendered accessibility, Atlas, marketing, Go WML origin, and backend-disabled OpenTofu checks. |
 | Extended | `pnpm verify:extended`                | Runs the full profile, then requires the already-running live Kannel/WML stack and runs the browser baseline as a non-blocking stability signal.                                                                                                                               |
 
 Equivalent Make targets are `verify-fast`, `verify-change`, `verify-full`, and `verify-extended`.
@@ -36,7 +36,8 @@ There is no successful skip for a missing prerequisite in a selected required la
 `./scripts/init-refresh.sh` to refresh workspace dependencies. Install the repository Node/pnpm
 versions first when absent; use `AUTO_INSTALL_RUST_TOOLS=1 ./scripts/init-refresh.sh` when the
 pinned `wasm-pack` or Tauri CLI must be installed. Go 1.25 or newer is required when the selected
-lane includes `wml-server/`. OpenTofu 1.12.5 and actionlint 1.7.12 are required when the selected
+lane includes `wml-server/` or `browser/`, because the Waves web tests start the Go origin. The
+browser lane also needs Docker, for the rendered accessibility gate. OpenTofu 1.12.5 and actionlint 1.7.12 are required when the selected
 lane includes `infra/network-preview/`; install actionlint with
 `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`. Its static lane validates the three
 OpenTofu workflow definitions semantically, never receives cloud credentials, and never enables

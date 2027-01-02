@@ -60,12 +60,14 @@ There are 34 expectations: 28 host captures, 5 LCD captures and `deck-rows.png`.
 - **LCD captures**, `<width>-<scene>-lcd.png`, show the LCD inside its border, so that the host's focus ring cannot appear in them. The LCD keeps its colors in every theme, so the Night and high-contrast runs compare theirs with `1024-basic-lcd.png`, even with `--update-visual`.
 - **`deck-rows.png`** is the top-left 200×350 pixels of the deck canvas at 1×, showing rows 00 to 19 of the Deterministic Viewport Scroll example. It is read from the canvas, not from a picture of the page. It proves that the font, text color, left padding and row height the renderer draws with have not changed, whatever happens to the host around it. It does not cover links or the focus highlight; the LCD captures do.
 
+The LCD's own border is in neither kind of capture: the LCD captures start inside it, and the rectangle over the LCD in a host capture covers it. The dock and error scenes have no rectangle, so they check the border, in Day and Night. No capture checks it in high contrast.
+
 Moving the handset by as little as one pixel can change the LCD captures by one color level, because Chromium dithers the LCD background by its position on the page; `deck-rows.png` is the check that survives a moved handset.
 
 ## Review a change
 
 Compare the expected, actual and highlighted diff PNGs. The combined gate writes failures to its normal accessibility output directory. The visual-only command uses `browser/frontend/test-results/soundings/`. Verify the fixture, selected link or field, and viewport before accepting an intentional change. The story Inspector runs with capture disabled by fixture policy.
 
-After visual review, run `node browser/frontend/scripts/run-soundings-visual.mjs --update-visual` in the same pinned environment. Stage only reviewed expectations. Keep the existing LCD expectation for a host-only change. Run comparison mode five times to check stability. Include the changed host regions and reason in the PR.
+After visual review, run `node browser/frontend/scripts/run-soundings-visual.mjs --update-visual` in the same pinned environment. Stage only reviewed expectations. Keep the existing LCD expectation for a host-only change, with one exception: if the change moved the handset and `deck-rows.png` is unchanged, record the LCD captures again, because only the dithering can differ. Run comparison mode five times to check stability. Include the changed host regions and reason in the PR.
 
 For a design review, set `WAVES_VISUAL_OUTPUT_DIR` to an absolute working directory and run `node browser/frontend/scripts/run-soundings-visual.mjs --progress` on each revision. This exports full, unmasked PNGs in OS light and dark, including a deliberately pending network deck and the frame after Stop. Use the same capture script and image digest for both revisions. Compare matching filenames, inspect changed regions, and keep review images separate from regression expectations.

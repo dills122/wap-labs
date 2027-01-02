@@ -202,7 +202,9 @@ Triggers and classification:
     `cargo clippy --all-targets --all-features -- -D warnings` without warning suppression.
   - `Required - Rendered Accessibility (path-scoped)` runs for browser frontend and its
     engine/contract/build inputs. It preserves the deterministic unit accessibility test and adds
-    the production-built Chromium/axe rendered check.
+    the production-built Chromium/axe rendered check. It also runs the Waves web tests, which need
+    Go for the loopback WML origin, and the six Waves Bombadil suites, 30 seconds each, which explore
+    the UI in a random order. A Bombadil violation fails the job.
   - `Extended Quality Required Gate` is the stable required aggregate. It succeeds when selected
     jobs pass and permits only intentional path-filter skips.
 - Weekly schedule (`17 7 * * 0`) and `workflow_dispatch`
@@ -219,7 +221,9 @@ Prerequisites and artifacts:
   `wasm-pack` 0.13.1, and the lockfile's Playwright Chromium version. Before running the browser
   checks, run `wasm-pack build --target web --out-dir ../pkg` from `engine-wasm/engine`.
 - Rendered accessibility failures upload JSON, screenshots, and Playwright traces when a page was
-  available. The dedicated failure artifact is retained for 14 days.
+  available. The dedicated failure artifact is retained for 14 days. It also holds the Bombadil
+  traces, under `bombadil/`. The [frontend README](../../browser/frontend/README.md#exploring-the-waves-ui-with-bombadil)
+  says how to replay one.
 - Baseline runs always attempt to upload the JSON and screenshots produced before completion for
   14 days. These runtime outputs remain ignored local/generated evidence and are not committed.
 - All actions are pinned to full commit SHAs, permissions are read-only, and checkout credentials

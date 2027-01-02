@@ -7,7 +7,7 @@ Current responsibilities:
 - URL entry and navigation controls
 - WAP viewport hosting with softkey/input bindings
 - runtime/debug state panels
-- local/network mode orchestration
+- Bundled/Network route orchestration
 - integration glue to invoke Tauri host commands
 
 The production entry remains `src/main.ts`, which composes the shell with the generated Tauri host
@@ -69,9 +69,9 @@ This frontend now includes a browser-style shell with a hidden developer harness
 - startup boot sequencing states (`booting` -> `shell-ready` -> `engine-ready` -> `deck-ready`)
 - first-render viewport skeleton placeholder to avoid blank deck area while initial load is in flight
 - runtime mode switch (`Bundled`/`Network`) with Bundled mode loading bundled offline WML examples directly into the engine
-- local example source of truth is `engine-wasm/examples/generated/examples.ts` (mapped into frontend local mode)
-- local-only example notes panel (collapsed by default) shows metadata + testing AC for the selected local deck
-- local mode captures external form/link intents for inspection instead of fetching them
+- bundled example source of truth is `engine-wasm/examples/generated/examples.ts` (mapped into the Bundled route)
+- example notes panel, on the Bundled route only (collapsed by default), shows metadata + testing AC for the selected local deck
+- the Bundled route captures external form/link intents for inspection instead of fetching them
 - focused text-input and single-select edit flows are driven by engine-owned state, not browser shadow state
 - automatic external intent follow loop (`externalNavigationIntent` fetch/load cycle)
 - debug-only raw WML textarea path (`Load Raw WML (Debug)`)
@@ -196,7 +196,10 @@ Select softkey. The runner fails if a configured delayed command is never exerci
 
 Run this locally from the repository root on Apple Silicon macOS or Linux x64/arm64.
 The runner uses the workspace dependencies, the same WASM build as the story tests and
-Playwright's full Chromium executable. Set `CHROME` to use a different Chrome binary.
+Playwright's full Chromium executable. If that is not installed, and only the headless shell is,
+it uses the installed Google Chrome, so a local run and a CI run can use different browsers. Set
+`CHROME` to use a different Chrome binary. Each run starts with a `Browser:` line that says which
+one it is, and why.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -260,9 +263,10 @@ pnpm --dir browser/frontend exec bombadil browser inspect "$trace"
 pnpm --dir browser/frontend test:bombadil --suite forms --reproduce "$trace"
 ```
 
-CI runs all the suites for every browser change, in the "Waves Bombadil suites" step of the
-Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take about three
-minutes. Bombadil has no seed option. Each run explores a new sequence, and its trace is the only
+CI runs all the suites in the "Waves Bombadil suites" step of the Extended Quality workflow, when a
+change touches the frontend, the browser contracts, `tauri.conf.json`, the engine, the examples, the
+WML origin, or the workspace's lockfile and configuration. A change to the Rust host alone does not
+start it. The browser lane of `scripts/verify.mjs` runs them too. They take about three minutes. Bombadil has no seed option. Each run explores a new sequence, and its trace is the only
 way to repeat it. The step prints each trace path, and a failed property also prints the replay
 command. To replay a CI failure, check out the commit that failed and download the job's evidence:
 

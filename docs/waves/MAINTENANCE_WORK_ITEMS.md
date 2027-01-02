@@ -582,6 +582,56 @@ Completed maintenance tickets are archived in:
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` (Scope Control). `docs/waves/WAVES_BENCH_UI_DESIGN.md` ("Status strip"). The second OK depends on `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
 
+### M1-34 The desktop app shows the system's theme before the saved one (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3`. Do it in Bench slice 2b, which draws the handset from the first picture.
+3. `Files`:
+- `browser/frontend/src/main.ts`
+- `browser/frontend/src/app/library-preferences-controller.ts` (`applyPresentationPreferences`)
+- `browser/frontend/src/app/host-accessibility.ts`
+- `browser/frontend/index.html`
+- `browser/frontend/e2e/web/display-preferences.test.mjs`
+4. `Finding`:
+- The app draws its shell before it has asked for the saved state. With Day saved on a dark system the window opens in Night, and turns Day when the saved state arrives.
+- Measured at 49 ms on the app's own `index.html`, with a stand-in for the desktop that answers after 60 ms. The delay in the real desktop app is not measured.
+- Before that comes the teal splash, which slice 2b removes.
+5. `Build`:
+- Draw nothing in a theme until the saved one is known: read it before the shell mounts, or keep a copy that the page can read at once.
+- High contrast and reduced motion arrive in the same way, so treat all three together.
+6. `Tests`:
+- "the first picture of the app has the saved theme: known gap" in `browser/frontend/e2e/web/display-preferences.test.mjs`. Make its marked step a plain assertion.
+- `pnpm --dir browser/frontend run test:web`
+7. `Accept`:
+- The first frame that shows the shell has the saved theme, for Night and Day, on a light and on a dark system.
+- A saved state that cannot be read does not hold the window back.
+8. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 8 of the QA pass of Bench slice 1.
+
+### M1-35 Every key schedules a script's timer again (2027-01-02)
+
+1. `Status`: `todo`
+2. `Priority`: `P3` until Waves fetches scripts.
+3. `Depends On`: `C5-14`, the engine's script execution number, which `docs/wml-engine/work-items.md` keeps reserved.
+4. `Files`:
+- `browser/frontend/src/app/script-timer-registry.ts`
+- `browser/frontend/src/app/engine-timer-runtime.ts`
+- `browser/frontend/e2e/web/message-visibility.test.mjs`
+5. `Finding`:
+- The engine repeats a script's timer request in every frame until another script runs, and the host takes each repeat for a new request.
+- One `setTimer` and three key presses gave 8 schedules and 4 expiries in the Timeline. Without a token they gave 8 and 8.
+- Nothing acts on an expiry, so only the Timeline is wrong. Users cannot reach it today, because Waves fetches no scripts.
+6. `Build`:
+- Take a timer request once for each script execution, by the number that `C5-14` adds to the snapshot.
+7. `Tests`:
+- "a script timer is scheduled once, however many keys follow: known gap" in `browser/frontend/e2e/web/message-visibility.test.mjs`. Make its marked step a plain assertion.
+- `pnpm --dir browser/frontend run test:web`
+8. `Accept`:
+- One `setTimer` gives one schedule and one expiry, with a token and without one, however many frames follow.
+- A script that runs again and sets its timer again gives a second schedule.
+9. `Policy refs`:
+- `docs/agents/AGENT_STANDARDS.md` (Scope Control). Finding 9 of the QA pass of Bench slice 1.
+
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 
 1. `Status`: `todo`
