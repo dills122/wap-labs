@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { sandboxArgs } from './bombadil-sandbox.mjs';
 import { startWavesPreview } from './waves-preview.mjs';
 
 // The CLI can hit its time limit during startup and still exit successfully.
@@ -56,9 +57,6 @@ if (values.reproduce && values['time-limit']) {
 const root = path.resolve(import.meta.dirname, '..');
 const results = path.join(root, 'test-results/bombadil');
 await mkdir(results, { recursive: true });
-// Ubuntu CI runners block the user namespaces that Chromium's sandbox needs, so Chromium exits at
-// startup there. Playwright turns the sandbox off by default. Local runs keep it on.
-const sandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : [];
 const preview = await startWavesPreview();
 try {
   const mode = values.reproduce
@@ -73,7 +71,7 @@ try {
         'browser',
         'test',
         '--headless',
-        ...sandbox,
+        ...sandboxArgs(process.env),
         '--output-path',
         trace,
         ...mode,

@@ -162,7 +162,11 @@ jobs:
         run: pnpm --dir browser/frontend run test:web
 
       - name: Waves Bombadil suites
-        run: pnpm --dir browser/frontend run test:bombadil --suite all
+        env:
+          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
+        run: |
+          ls -l "$CHROME_DEVEL_SANDBOX" || true
+          pnpm --dir browser/frontend run test:bombadil --suite all
 
       - name: Rendered accessibility gate
         env:
