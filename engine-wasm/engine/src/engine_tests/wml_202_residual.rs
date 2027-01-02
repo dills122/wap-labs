@@ -137,20 +137,60 @@ fn wml_202_root_language_and_card_language_are_exposed_with_inheritance() {
     assert_eq!(engine.active_card_language().as_deref(), Some("fr"));
 }
 
-#[test]
-fn wml_202_newcontext_resets_vars_history_and_private_entry_state_only_for_go() {
+fn before_newcontext_go() -> WmlEngine {
     let mut engine = WmlEngine::new();
     engine
         .load_deck(
-            r##"<wml><card id="home"><p><a href="#reset">Reset</a></p></card><card id="reset" newcontext="true"><p>Reset</p></card></wml>"##,
+            r##"<wml>
+              <card id="start"><p>Start</p></card>
+              <card id="home"><p>
+                <a href="pending.wml">External</a>
+                <a href="#reset">Reset</a>
+                <a href="#broken">Broken</a>
+              </p></card>
+              <card id="reset" newcontext="true"><p>Reset</p></card>
+              <card id="broken" newcontext="true">
+                <onevent type="onenterforward"><go href="script:missing.wmlsc#main"/></onevent>
+                <p>Broken</p>
+              </card>
+            </wml>"##,
         )
         .expect("newcontext deck should load");
-    engine.set_var("secret".to_string(), "value".to_string());
+    engine.navigate_to_card("home".into()).unwrap();
+    assert!(engine.set_var("secret".into(), "preserved".into()));
+    script_runtime::register_dialog_and_timer_fixture(&mut engine);
+    engine.invoke_script_ref("effects.wmlsc".into()).unwrap();
+    engine.handle_key("enter".into()).unwrap();
+    engine.handle_key("down".into()).unwrap();
+
+    // Give both successful reset and rollback observable state to clear or retain.
+    assert_eq!(engine.history_push_sequence(), 1);
+    assert_eq!(engine.last_script_execution_ok(), Some(true));
+    assert!(!engine.last_script_dialog_requests().is_empty());
+    assert!(!engine.last_script_timer_requests().is_empty());
+    assert_eq!(
+        engine.external_navigation_intent().as_deref(),
+        Some("pending.wml")
+    );
+    assert!(engine.external_navigation_request_policy().is_some());
+    engine
+}
+
+#[test]
+fn wml_202_newcontext_resets_vars_history_and_private_entry_state_only_for_go() {
+    let mut engine = before_newcontext_go();
+    let epoch = engine.browser_context_epoch();
     engine
         .handle_key("enter".to_string())
         .expect("go navigation should succeed");
 
     assert_eq!(engine.active_card_id().as_deref(), Ok("reset"));
+    assert_eq!(engine.browser_context_epoch(), epoch + 1);
+    assert_eq!(engine.last_script_execution_ok(), None);
+    assert!(engine.last_script_dialog_requests().is_empty());
+    assert!(engine.last_script_timer_requests().is_empty());
+    assert_eq!(engine.external_navigation_intent(), None);
+    assert_eq!(engine.external_navigation_request_policy(), None);
     assert_eq!(engine.get_var("secret".to_string()), None);
     assert!(!engine.navigate_back(), "newcontext must clear go history");
     assert_eq!(engine.focused_link_index(), 0);
@@ -178,19 +218,9 @@ fn wml_202_newcontext_resets_vars_history_and_private_entry_state_only_for_go() 
 
 #[test]
 fn wml_202_newcontext_entry_failure_restores_the_previous_browser_context() {
-    let mut engine = WmlEngine::new();
-    engine
-        .load_deck(
-            r##"<wml>
-              <card id="home"><p><a href="#reset">Reset</a></p></card>
-              <card id="reset" newcontext="true">
-                <onevent type="onenterforward"><go href="script:missing.wmlsc#main"/></onevent>
-                <p>Reset</p>
-              </card>
-            </wml>"##,
-        )
-        .expect("newcontext rollback deck should load");
-    engine.set_var("secret".to_string(), "preserved".to_string());
+    let mut engine = before_newcontext_go();
+    engine.handle_key("down".into()).unwrap();
+    let before = engine.clone();
 
     let error = engine
         .handle_key("enter".to_string())
@@ -198,10 +228,35 @@ fn wml_202_newcontext_entry_failure_restores_the_previous_browser_context() {
 
     assert!(error.contains("not registered"));
     assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+    assert_eq!(engine.focused_link_index(), 2);
+    assert_eq!(engine.history_push_sequence(), 1);
+    assert_eq!(
+        engine.browser_context_epoch(),
+        before.browser_context_epoch()
+    );
+    assert_eq!(engine.last_script_execution_ok(), Some(true));
+    assert_eq!(
+        engine.last_script_dialog_requests(),
+        before.last_script_dialog_requests()
+    );
+    assert_eq!(
+        engine.last_script_timer_requests(),
+        before.last_script_timer_requests()
+    );
+    assert_eq!(
+        engine.external_navigation_intent(),
+        before.external_navigation_intent()
+    );
+    assert_eq!(
+        engine.external_navigation_request_policy(),
+        before.external_navigation_request_policy()
+    );
     assert_eq!(
         engine.get_var("secret".to_string()).as_deref(),
         Some("preserved")
     );
+    assert!(engine.navigate_back());
+    assert_eq!(engine.active_card_id().as_deref(), Ok("start"));
     assert!(
         !engine.navigate_back(),
         "failed navigation must not create history"

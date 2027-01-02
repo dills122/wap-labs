@@ -30,7 +30,10 @@ async function waitFor(path) {
   assert.fail(`timed out waiting for ${path}`);
 }
 
-async function startGateway(t, { status = 200, profile = 'production', failures = 0 } = {}) {
+async function startGateway(
+  t,
+  { status = 200, profile = 'production', failures = 0, bearerboxMode = 'run' } = {}
+) {
   const supervisor = profile === 'production' ? 'entrypoint.sh' : '../start.sh';
   const password = profile === 'production' ? statusPassword : 'changeme';
   const dir = mkdtempSync(join(tmpdir(), 'kannel-production-'));
@@ -39,6 +42,7 @@ async function startGateway(t, { status = 200, profile = 'production', failures 
     ...process.env,
     PATH: `${dir}:${process.env.PATH}`,
     CURL_HOME: dir,
+    FAKE_BEARERBOX_MODE: bearerboxMode,
     no_proxy: '127.0.0.1',
     KANNEL_ADMIN_PASSWORD_FILE: join(dir, 'admin'),
     KANNEL_STATUS_PASSWORD_FILE: join(dir, 'status'),
@@ -67,6 +71,12 @@ async function startGateway(t, { status = 200, profile = 'production', failures 
     const valid = request.method === 'GET' && request.url === `/status?password=${password}`;
     const statusCode = gateway.probes <= failures ? 503 : gateway.status;
     const code = valid ? statusCode : 400;
+    // Keep a valid connection open beyond both curl deadlines. Bound the
+    // fixture too, so a missing deadline cannot leave a request hanging.
+    if (code === 'stall') {
+      response.setTimeout(5000, () => response.end());
+      return;
+    }
     if (code === 200) writeFileSync(join(dir, 'ready'), '');
     response.writeHead(code).end();
   });
@@ -163,18 +173,47 @@ test('production exhausts its readiness retries without starting wapbox', async 
   gateway.assertStopped('bearerbox');
 });
 
-test('TERM during retry ends startup without probing or starting another child', async (t) => {
-  const gateway = await startGateway(t, { status: 503 });
-  await waitFor(join(gateway.dir, 'sleeping'));
-  const before = gateway.probes;
-  gateway.child.kill('SIGTERM');
-  gateway.status = 200;
-  const result = await gateway.exit;
-  assert.equal(existsSync(join(gateway.runtime, 'wapbox.pid')), false);
-  assert.equal(gateway.probes, before);
-  assert.deepEqual(result, [143, null]);
+test('production abandons readiness retries when bearerbox exits', async (t) => {
+  const gateway = await startGateway(t, { failures: Infinity, bearerboxMode: 'exit' });
+  assert.deepEqual(await gateway.exit, [1, null]);
+  assert.ok(gateway.probes < productionProbeLimit, 'exhausted retry budget for a dead bearerbox');
+  assert.equal(existsSync(join(gateway.dir, 'wapbox.pid')), false);
   gateway.assertStopped('bearerbox');
 });
+
+test('production bounds stalled status probes during startup and health checks', async (t) => {
+  const gateway = await startGateway(t, { status: 'stall' });
+  await waitFor(join(gateway.dir, 'sleeping'));
+  assert.equal(existsSync(join(gateway.runtime, 'wapbox.pid')), false);
+  gateway.status = 200;
+  await waitFor(join(gateway.dir, 'wapbox.pid'));
+  assert.ok(gateway.probes >= 2);
+  gateway.status = 'stall';
+  assert.equal(await gateway.health(), 28, 'curl should report an operation timeout');
+  gateway.status = 200;
+  assert.equal(await gateway.health(), 0);
+  gateway.child.kill('SIGTERM');
+  assert.deepEqual(await gateway.exit, [143, null]);
+});
+
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGINT', 130],
+  ['SIGTERM', 143]
+]) {
+  test(`${signal} during retry ends startup without probing or starting another child`, async (t) => {
+    const gateway = await startGateway(t, { status: 503 });
+    await waitFor(join(gateway.dir, 'sleeping'));
+    const before = gateway.probes;
+    gateway.child.kill(signal);
+    gateway.status = 200;
+    const result = await gateway.exit;
+    assert.equal(existsSync(join(gateway.runtime, 'wapbox.pid')), false);
+    assert.equal(gateway.probes, before);
+    assert.deepEqual(result, [code, null]);
+    gateway.assertStopped('bearerbox');
+  });
+}
 
 test('production health rejects HTTP errors and requires two live child PIDs', async (t) => {
   const gateway = await startGateway(t);
