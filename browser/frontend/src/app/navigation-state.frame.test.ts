@@ -24,12 +24,7 @@ const load = (
   machine: ReturnType<typeof createNavigationStateMachine>,
   url: string,
   followExternalIntent = false
-) =>
-  machine.loadTransportUrl({
-    url,
-    source: 'user',
-    followExternalIntent
-  });
+) => machine.loadTransportUrl({ cause: 'event', url, source: 'user', followExternalIntent });
 
 const fetchOkFor = (url: string): FetchResponse => {
   const response = fetchOk({ finalUrl: url });
@@ -67,7 +62,7 @@ describe('navigation-state frame sequencing', () => {
     );
 
     await load(machine, 'http://example.test/start.wml');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
 
     expect(sequence).toEqual(['engine-load', 'frame:loaded', 'engine-input', 'frame:after-input']);
     expect(publishedCards).toEqual(['loaded', 'after-input']);
@@ -182,12 +177,12 @@ describe('navigation-state frame sequencing', () => {
     );
 
     await load(machine, 'http://example.test/a.wml');
-    await machine.applyEngineKey('enter');
+    await machine.applyEngineKey('enter', 'event');
     await load(machine, 'http://example.test/b.wml');
     publishedCards.length = 0;
     transitions.length = 0;
 
-    await expect(machine.navigateBackWithFallback()).resolves.toBe('host');
+    await expect(machine.navigateBackWithFallback('event')).resolves.toBe('host');
 
     expect(transitions).toEqual(['back:no-op', 'load:a-home', 'card:a-details']);
     expect(publishedCards).toEqual(['a-details']);

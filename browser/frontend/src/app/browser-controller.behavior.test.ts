@@ -2833,12 +2833,17 @@ describe('status strip', () => {
   });
 
   it.each(STANDING)('shows an alert on the Network route while %s stands', async (_, stand) => {
-    const { presenter, host, click, press, visit } = await network();
+    const shell = await network();
+    const { presenter, host, click, press, visit } = shell;
     const url = 'http://example.test/deck.wml';
     const on = (overrides: Parameters<typeof frame>[0] = {}) =>
-      frame({ activeCardId: 'loaded-home', baseUrl: url, ...overrides });
+      withItem({ activeCardId: 'loaded-home', baseUrl: url, ...overrides });
     await visit(url);
-    for (const key of [() => click('#btn-enter'), () => press('ArrowDown')]) {
+    for (const key of [
+      () => click('#btn-enter'),
+      () => press('ArrowDown'),
+      () => clickRow(shell, 0)
+    ]) {
       host.engineHandleInputFrame.mockResolvedValueOnce(on());
       await click('#btn-down');
       stand(presenter);

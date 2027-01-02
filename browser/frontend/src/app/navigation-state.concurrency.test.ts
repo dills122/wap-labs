@@ -21,11 +21,7 @@ const deferred = <T>(): Deferred<T> => {
 };
 
 const load = (machine: ReturnType<typeof createNavigationStateMachine>, url: string) =>
-  machine.loadTransportUrl({
-    url,
-    source: 'user',
-    followExternalIntent: false
-  });
+  machine.loadTransportUrl({ cause: 'event', url, source: 'user', followExternalIntent: false });
 
 const fetchOkFor = (url: string): FetchResponse => {
   const response = fetchOk({ finalUrl: url });
@@ -224,7 +220,7 @@ describe('NavigationStateMachine concurrency ownership', () => {
     const pendingLoad = load(machine, 'http://example.test/pending.wml');
     await Promise.resolve();
 
-    expect(await machine.applyEngineKey('up')).toBeNull();
+    expect(await machine.applyEngineKey('up', 'event')).toBeNull();
     expect(await machine.applyEngineTimerTick(100)).toBeNull();
     expect(engineHandleKeyFrame).not.toHaveBeenCalled();
     expect(engineAdvanceTimeMs).not.toHaveBeenCalled();
@@ -259,7 +255,7 @@ describe('NavigationStateMachine concurrency ownership', () => {
 
     await load(machine, 'http://example.test/current.wml');
     snapshots.length = 0;
-    const keyResult = machine.applyEngineKey('enter');
+    const keyResult = machine.applyEngineKey('enter', 'event');
     await Promise.resolve();
     const nextLoad = load(machine, 'http://example.test/next.wml');
 
@@ -361,7 +357,7 @@ describe('NavigationStateMachine concurrency ownership', () => {
     await load(machine, 'http://example.test/two.wml');
     const interruptedLoad = load(machine, 'http://example.test/stale.wml');
     await Promise.resolve();
-    const back = machine.navigateBackWithFallback();
+    const back = machine.navigateBackWithFallback('event');
     await Promise.resolve();
 
     expect(cancelFetch).toHaveBeenCalledTimes(1);

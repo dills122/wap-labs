@@ -151,22 +151,23 @@ export interface LoadTransportOptions {
   followExternalIntent: boolean;
   pushHistory?: boolean;
   requestPolicy?: FetchRequestPolicy;
-  cause?: StripCause;
+  cause: StripCause;
 }
 
-// An operation that is not told whom it is for is an event. The machine only hands this on with its frames.
+// The machine does nothing with a cause but hand it on with the frames that its operation leads to. Each caller
+// has to give one, because a lost one would hide an answer without a word.
 export interface NavigationStateMachine {
   loadTransportUrl(options: LoadTransportOptions): Promise<EngineRuntimeSnapshot | null>;
   applyEngineKey(
     key: HandleKeyRequest['key'],
-    cause?: StripCause
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null>;
   applyEngineInput(
     event: EngineInputEvent,
-    cause?: StripCause
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null>;
   applyEngineTimerTick(deltaMs: number): Promise<EngineRuntimeSnapshot | null>;
-  navigateBackWithFallback(cause?: StripCause): Promise<BackNavigationMode>;
+  navigateBackWithFallback(cause: StripCause): Promise<BackNavigationMode>;
   beginNavigationOperation(): number;
   finishNavigationOperation(generation: number): void;
   captureNavigationGeneration(): number;
@@ -690,7 +691,7 @@ export const createNavigationStateMachine = (
     });
     emitNavigationPhase('card', requestId, requestedUrl);
     if (publishLoadedFrame) {
-      publishFrame(frame, options.cause ?? 'event');
+      publishFrame(frame, options.cause);
     }
     // A committed navigation establishes a fresh engine state, so a prior
     // terminal-intent quarantine no longer applies.
@@ -850,13 +851,13 @@ export const createNavigationStateMachine = (
 
   const applyEngineKey = (
     key: HandleKeyRequest['key'],
-    cause: StripCause = 'event'
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null> =>
     applyEngineFrameMutation(() => hostClient.engineHandleKeyFrame({ key }), cause);
 
   const applyEngineInput = (
     event: EngineInputEvent,
-    cause: StripCause = 'event'
+    cause: StripCause
   ): Promise<EngineRuntimeSnapshot | null> =>
     applyEngineFrameMutation(() => hostClient.engineHandleInputFrame({ event }), cause);
 
@@ -897,9 +898,7 @@ export const createNavigationStateMachine = (
     return snapshot;
   };
 
-  const navigateBackWithFallback = async (
-    cause: StripCause = 'event'
-  ): Promise<BackNavigationMode> => {
+  const navigateBackWithFallback = async (cause: StripCause): Promise<BackNavigationMode> => {
     const generation = beginNavigationOperation();
     try {
       if (pendingHostCancellation) {
