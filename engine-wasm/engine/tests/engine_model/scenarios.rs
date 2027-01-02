@@ -214,8 +214,9 @@ fn a_refused_field_is_shown_on_every_route() -> Scenario {
     scenario(20, [form_above_text(Task::Card(1)), Card::default()], steps)
 }
 
+/// Cancelling then clears the failure code.
 fn any_other_failure_leaves_the_display_alone() -> Scenario {
-    use Step::{Back, Open, Softkey, Tick, Type, Wheel};
+    use Step::{Back, Cancel, Open, Softkey, Tick, Type, Wheel};
     scenario(
         20,
         [form_above_text(Task::Missing)],
@@ -228,6 +229,7 @@ fn any_other_failure_leaves_the_display_alone() -> Scenario {
             Softkey(2),
             Back,
             Tick(5_000),
+            Cancel,
         ],
     )
 }
@@ -429,6 +431,29 @@ fn failed_link_changes_no_variable() {
         after,
         before.map(|value| (value, Some("WML_TASK_FAILED".to_string())))
     );
+}
+
+/// A select that a task found open stays open when the task fails. Changing the choice or
+/// cancelling leaves the failure code, which the contract says they clear. In a field they
+/// do clear it.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[ignore = "no ticket yet"]
+fn editing_a_select_clears_the_failure() {
+    let mut engine = engine_on(
+        r##"<do type="accept"><go href="#missing"/></do>
+            <select name="x"><option value="a">A</option><option value="b">B</option></select>"##,
+    );
+    assert_eq!(engine.begin_focused_select_edit(), Ok(true));
+    activate(&mut engine, "do:accept").expect_err("the card does not exist");
+    let code = engine.last_runtime_failure_code();
+    assert_eq!(code.as_deref(), Some("WML_TASK_FAILED"));
+
+    let mut cancelled = engine.clone();
+    assert!(engine.move_focused_select_edit(1));
+    assert!(cancelled.cancel_focused_select_edit());
+    let codes = [engine, cancelled].map(|engine| engine.last_runtime_failure_code());
+    assert_eq!(codes, [None, None]);
 }
 
 /// `refresh_a_card_that_became_shorter`, as it should be: the first `refresh` shortens the

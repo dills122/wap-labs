@@ -297,6 +297,14 @@ pub fn check_model(
     let request = model.external.then(|| AWAY.to_string());
     same("request", engine.external_navigation_intent(), request)?;
 
+    let failure = engine.last_runtime_failure_code();
+    same("failure code", failure.as_deref(), model.failure)?;
+    let message = engine.last_runtime_failure_message();
+    same(
+        "failure message",
+        message.is_some(),
+        model.failure.is_some(),
+    )?;
     for name in all_vars() {
         let expected = model.vars.get(&name).cloned();
         same(&format!("variable {name}"), engine.get_var(name), expected)?;

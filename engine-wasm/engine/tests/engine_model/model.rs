@@ -11,11 +11,35 @@ use crate::deck::{
 };
 use crate::scroll::{Edge, Page};
 
-/// The engine reports an error, for a reason that the model does not give.
-#[derive(Debug, PartialEq)]
-pub struct Refused;
+/// Why the engine reports an error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// The field of this name may not be empty.
+    Empty(String),
+    /// The draft in the field of this name does not match its mask.
+    Format(String),
+    /// A task goes to a card that does not exist.
+    NoSuchCard,
+}
+
+impl Refused {
+    /// The error that the host receives.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Empty(name) => format!("Input '{name}' rejected: empty value is not allowed"),
+            Self::Format(name) => {
+                format!("Input '{name}' rejected: value does not conform to format mask")
+            }
+            Self::NoSuchCard => "Card id not found".to_string(),
+        }
+    }
+}
 
 pub type Outcome = Result<(), Refused>;
+
+/// The codes of `lastRuntimeFailureCode`.
+const FORMAT_REJECTED: &str = "WML_INPUT_FORMAT_REJECTED";
+const TASK_FAILED: &str = "WML_TASK_FAILED";
 
 /// What can take focus.
 pub enum Item {
@@ -56,6 +80,8 @@ pub struct Model<'d> {
     /// refusing a value do, whatever the step was. Nothing else may move the display,
     /// except the wheel, Up, Down, and arriving at a card.
     pub shows: Option<Edge>,
+    /// The code that the host reads after a failure, until the next input clears it.
+    pub failure: Option<&'static str>,
     pub vars: HashMap<String, String>,
     /// What each input and select holds, by card and item. Two inputs can share a
     /// variable, and only one of them may allow its value.
@@ -82,6 +108,7 @@ impl<'d> Model<'d> {
             timer_ms: None,
             edit: None,
             shows: None,
+            failure: None,
             vars: HashMap::new(),
             inputs: HashMap::new(),
             picks: HashMap::new(),
@@ -220,7 +247,13 @@ impl<'d> Model<'d> {
             return Ok(());
         }
         match (self.focused(), self.task_of_ok()) {
-            (Some(Item::Link { task, .. }), _) => self.run(task),
+            (Some(Item::Link { task, .. }), _) => {
+                let outcome = self.run(task);
+                // `C5-12`: a link reports no code. `failed_link_changes_no_variable` in
+                // `scenarios.rs` records that.
+                self.failure = None;
+                outcome
+            }
             (_, Some(task)) => self.accept(task),
             _ if self.edit.is_some() => self.commit(),
             _ => {
@@ -249,7 +282,12 @@ impl<'d> Model<'d> {
                 self.open(true);
             }
         }
-        self.run(task)
+        let outcome = self.run(task);
+        if matches!(outcome, Err(Refused::Empty(_))) {
+            // `C5-13` gives this refusal a code.
+            self.failure = None;
+        }
+        outcome
     }
 
     pub fn softkey(&mut self, softkey: &Softkey) -> Outcome {
@@ -347,7 +385,14 @@ impl<'d> Model<'d> {
             (Some(Edit::Input(draft)), Some(Item::Input(input))) => {
                 if !input.allows(&draft) {
                     self.shows = Some(Edge::Last);
-                    return Err(Refused);
+                    let name = var(input.var);
+                    return Err(if draft.is_empty() {
+                        // No code, until `C5-13`.
+                        Refused::Empty(name)
+                    } else {
+                        self.failure = Some(FORMAT_REJECTED);
+                        Refused::Format(name)
+                    });
                 }
                 self.inputs.insert(self.at(), draft.clone());
                 self.vars.insert(var(input.var), draft);
@@ -383,7 +428,12 @@ impl<'d> Model<'d> {
         });
         if outcome.is_err() {
             let shows = self.shows;
-            *self = Self { shows, ..before };
+            let failure = Some(self.failure.unwrap_or(TASK_FAILED));
+            *self = Self {
+                shows,
+                failure,
+                ..before
+            };
         }
         outcome
     }
@@ -395,7 +445,7 @@ impl<'d> Model<'d> {
                 self.pushes += 1;
                 self.arrive(usize::from(index) % self.deck.cards().len());
             }
-            Task::Missing => return Err(Refused),
+            Task::Missing => return Err(Refused::NoSuchCard),
             Task::External => self.external = true,
             Task::Prev => {
                 self.go_back();

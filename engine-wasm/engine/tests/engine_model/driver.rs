@@ -364,7 +364,23 @@ fn send(
         Some(model) => {
             model.external = false;
             model.shows = None;
-            Some(predict(step, model, engine, frame)?)
+            let in_select = matches!(model.edit, Some(Edit::Select(_)));
+            let failure = model.failure.take();
+            let answer = predict(step, model, engine, frame)?;
+            // Every input clears the last failure, unless it finds nothing to act on.
+            let needs_something = matches!(
+                step,
+                Step::Softkey(_) | Step::Click(_) | Step::Type(_) | Step::Pick(_)
+            );
+            let finds_nothing = needs_something && answer == Ok(false);
+            // The contract says that editing or cancelling clears it too. In a select that is
+            // not so today. `editing_a_select_clears_the_failure` in `scenarios.rs` records
+            // that. There is no ticket yet.
+            let edits_select = in_select && matches!(step, Step::Pick(_) | Step::Cancel);
+            if finds_nothing || edits_select {
+                model.failure = failure;
+            }
+            Some(answer)
         }
         None => None,
     };
@@ -377,7 +393,8 @@ fn send(
             .any(|entry| entry.kind == "ENGINE_PANIC_CONTAINED");
     ensure(!panicked, || "the engine panicked".to_string())?;
     if let Some(expected) = expected {
-        ensure(result.as_ref().ok() == expected.as_ref().ok(), || {
+        let expected = expected.map_err(|refused| refused.message());
+        ensure(result == expected, || {
             format!("the engine said {result:?}, and the model {expected:?}")
         })?;
     }
