@@ -9,10 +9,11 @@ use wavenav_engine::{
 };
 
 use crate::deck::{value, Deck};
-use crate::model::{Model, Refused};
+use crate::model::{Edit, Model, Refused};
 use crate::rules::{
-    check_arrival, check_frame, check_history, check_model, check_stale, check_step, ensure,
-    focus_index, hidden, max_offset, observe, same_lines, trace,
+    check_accept_matches_ok, check_arrival, check_frame, check_history, check_model, check_stale,
+    check_step, ensure, focus_index, has_prev_softkey, hidden, max_offset, observe, same_lines,
+    trace,
 };
 
 const URL: &str = "https://example.test/deck.wml";
@@ -59,12 +60,30 @@ pub enum Step {
 /// How often each situation came up.
 pub type Seen = BTreeMap<&'static str, u32>;
 
+/// What the tests must come across to be worth running. See `situation`.
+pub const SITUATIONS: [&str; 10] = [
+    "OK accept done",
+    "OK accept refused",
+    "softkey accept done",
+    "softkey accept refused",
+    "leaving a field refused",
+    "typed",
+    "picked",
+    "timer fired",
+    "Back",
+    "Back with no history",
+];
+
 pub fn load(scenario: &Scenario) -> Result<WmlEngine, String> {
+    load_wml(&scenario.deck.to_wml(), scenario.cols)
+}
+
+pub fn load_wml(wml: &str, cols: u8) -> Result<WmlEngine, String> {
     let mut engine = WmlEngine::new();
     engine
-        .set_viewport_cols(u64::from(scenario.cols % 24) + 8)
+        .set_viewport_cols(u64::from(cols % 24) + 8)
         .map_err(|error| error.to_string())?;
-    engine.load_deck_context(&scenario.deck.to_wml(), URL, MEDIA, None)?;
+    engine.load_deck_context(wml, URL, MEDIA, None)?;
     Ok(engine)
 }
 
@@ -89,7 +108,7 @@ fn run_twice(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
 }
 
 /// The engine after the last step, and the frame that each step started from.
-fn run_checked(scenario: &Scenario, _seen: &mut Seen) -> Result<(WmlEngine, Vec<String>), String> {
+fn run_checked(scenario: &Scenario, seen: &mut Seen) -> Result<(WmlEngine, Vec<String>), String> {
     let mut engine = load(scenario)?;
     let mut frame = check_frame(&engine)?;
     check_arrival(&frame)?;
@@ -100,20 +119,8 @@ fn run_checked(scenario: &Scenario, _seen: &mut Seen) -> Result<(WmlEngine, Vec<
 
     let mut frame_ids = Vec::new();
     for (index, step) in scenario.steps.iter().enumerate() {
-        let before = engine.clone();
-        let mut check = || {
-            send(*step, &mut engine, &frame, model.as_mut())?;
-            let now = check_frame(&engine)?;
-            check_step(*step, &before, &frame, &engine, &now)?;
-            if let Some(model) = &mut model {
-                if matches!(step, Step::Up | Step::Down) && max_offset(&now.viewport) > 0 {
-                    model.focus = focus_index(&now).unwrap_or(0);
-                }
-                check_model(model, &engine, &now)?;
-            }
-            Ok(now)
-        };
-        let now = check().map_err(|error: String| format!("step {index}, {step:?}: {error}"))?;
+        let now = check_one(*step, &mut engine, &frame, model.as_mut(), seen)
+            .map_err(|error| format!("step {index}, {step:?}: {error}"))?;
         frame_ids.push(frame.frame_id);
         frame = now;
     }
@@ -122,6 +129,71 @@ fn run_checked(scenario: &Scenario, _seen: &mut Seen) -> Result<(WmlEngine, Vec<
         check_history(model, &engine)?;
     }
     Ok((engine, frame_ids))
+}
+
+/// Send one step, and return the frame after it.
+fn check_one(
+    step: Step,
+    engine: &mut WmlEngine,
+    was: &EnginePresentationFrame,
+    mut model: Option<&mut Model>,
+    seen: &mut Seen,
+) -> Result<EnginePresentationFrame, String> {
+    let engine_before = engine.clone();
+    let model_before = model.as_deref().cloned();
+    if let Some(model) = &model_before {
+        check_accept_matches_ok(engine, was, model)?;
+    }
+
+    let error = send(step, engine, was, model.as_deref_mut())?;
+    let now = check_frame(engine)?;
+    check_step(step, &engine_before, was, engine, &now)?;
+
+    if let (Some(model), Some(before)) = (model, model_before) {
+        let moved_focus = matches!(step, Step::Up | Step::Down)
+            && error.is_none()
+            && !matches!(before.edit, Some(Edit::Select(_)));
+        if moved_focus && max_offset(&now.viewport) > 0 {
+            model.focus = focus_index(&now).unwrap_or(0);
+        }
+        check_model(model, engine, &now)?;
+        if let Some(situation) = situation(step, &before, was, error.as_deref()) {
+            *seen.entry(situation).or_default() += 1;
+        }
+    }
+    Ok(now)
+}
+
+/// Which of the [`SITUATIONS`] a step was, if any.
+fn situation(
+    step: Step,
+    before: &Model,
+    was: &EnginePresentationFrame,
+    error: Option<&str>,
+) -> Option<&'static str> {
+    let refused = error.is_some_and(|error| error.contains("rejected"));
+    let done = error.is_none();
+    let accept = match step {
+        Step::Ok => !hidden(was) && before.task_of_ok().is_some(),
+        Step::Softkey(nth) => softkey(was, nth)?.do_type.as_deref() == Some("accept"),
+        _ => false,
+    };
+    Some(match step {
+        Step::Ok if accept && done => "OK accept done",
+        Step::Ok if accept && refused => "OK accept refused",
+        Step::Softkey(_) if accept && done => "softkey accept done",
+        Step::Softkey(_) if accept && refused => "softkey accept refused",
+        Step::Up | Step::Down | Step::Click(_) | Step::Softkey(_) | Step::Tick(_) if refused => {
+            "leaving a field refused"
+        }
+        Step::Type(_) if matches!(before.edit, Some(Edit::Input(_))) => "typed",
+        Step::Pick(_) if matches!(before.edit, Some(Edit::Select(_))) => "picked",
+        Step::Tick(ms) if before.timer_ms.is_some_and(|left| left <= ms.into()) => "timer fired",
+        Step::Back if has_prev_softkey(before) => return None,
+        Step::Back if before.history.is_empty() => "Back with no history",
+        Step::Back => "Back",
+        _ => return None,
+    })
 }
 
 /// Send one step to both sides, and return the engine's own error if it refused the
@@ -248,10 +320,17 @@ fn predict(
         Step::Back => return Ok(model.back()),
         Step::Tick(ms) => model.tick(ms.into()),
         Step::Wheel(_) => Ok(()),
-        // Task 4 adds fields. Until then there is nothing to edit.
-        Step::Open | Step::Type(_) | Step::Close | Step::Cancel | Step::Pick(_) => {
-            return Ok(false)
+        Step::Open => return Ok(model.open()),
+        Step::Type(index) => return Ok(model.type_text(value(index))),
+        // `C5-10`: this commits a select or field that is off the display, and so does a
+        // click on another item. `a_hidden_edit_is_shown_before_it_is_committed` records
+        // that.
+        Step::Close => {
+            let open = model.edit.is_some();
+            return model.commit().map(|()| open);
         }
+        Step::Cancel => return Ok(model.edit.take().is_some()),
+        Step::Pick(delta) => return Ok(model.pick(delta.into())),
     };
     outcome.map(|()| true)
 }

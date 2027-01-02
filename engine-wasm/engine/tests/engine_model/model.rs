@@ -3,7 +3,12 @@
 //! code. When the two disagree, one of them is wrong: find out which, and do not
 //! copy the engine here to make a test pass.
 
-use crate::deck::{link_task, named_softkeys, Card, Deck, Inline, SoftkeyKind, Task};
+use std::collections::HashMap;
+
+use crate::deck::{
+    link_task, named_softkeys, option_value, select_var, value, var, Card, Deck, Inline, Input,
+    SoftkeyKind, Task,
+};
 
 /// The engine reports an error, for a reason that the model does not give.
 #[derive(Debug)]
@@ -14,6 +19,17 @@ pub type Outcome = Result<(), Refused>;
 /// What can take focus.
 pub enum Item {
     Link(Task),
+    Input(Input),
+    Select { var: String, options: u8 },
+}
+
+/// An open field. It always belongs to the focused item.
+#[derive(Clone, Debug)]
+pub enum Edit {
+    /// The draft.
+    Input(String),
+    /// The option shown.
+    Select(u8),
 }
 
 #[derive(Clone)]
@@ -27,6 +43,12 @@ pub struct Model<'d> {
     /// Whether the host has been asked to load another document.
     pub external: bool,
     pub timer_ms: Option<u32>,
+    pub edit: Option<Edit>,
+    pub vars: HashMap<String, String>,
+    /// What each input and select holds, by card and item. Two inputs can share a
+    /// variable, and only one of them may allow its value.
+    inputs: HashMap<(usize, usize), String>,
+    picks: HashMap<(usize, usize), u8>,
 }
 
 impl<'d> Model<'d> {
@@ -35,10 +57,7 @@ impl<'d> Model<'d> {
         let wild = |card: &Card| {
             card.new_context || card.on_forward.is_some() || card.on_backward.is_some()
         };
-        // Task 4 models fields.
-        let field = |inline: &Inline| matches!(inline, Inline::Input(_) | Inline::Select { .. });
-        let fields = |card: &Card| card.paras.iter().flatten().any(field);
-        if deck.cards().iter().any(|card| wild(card) || fields(card)) {
+        if deck.cards().iter().any(wild) {
             return None;
         }
         let mut model = Self {
@@ -49,6 +68,10 @@ impl<'d> Model<'d> {
             focus: 0,
             external: false,
             timer_ms: None,
+            edit: None,
+            vars: HashMap::new(),
+            inputs: HashMap::new(),
+            picks: HashMap::new(),
         };
         model.arrive(0);
         Some(model)
@@ -60,11 +83,18 @@ impl<'d> Model<'d> {
 
     /// In the order of the text, which is the order of focus.
     pub fn items(&self) -> Vec<Item> {
-        let inlines = self.card().paras.iter().flatten();
+        let mut selects = 0;
         let item = |inline: &Inline| match inline {
             Inline::Link { task, .. } => Some(Item::Link(link_task(*task))),
-            _ => None,
+            Inline::Input(input) => Some(Item::Input(input.clone())),
+            Inline::Select { var, options } => {
+                let (var, options) = (select_var(*var, selects), *options);
+                selects += 1;
+                Some(Item::Select { var, options })
+            }
+            Inline::Text(_) | Inline::Lines(_) | Inline::Var(_) => None,
         };
+        let inlines = self.card().paras.iter().flatten();
         inlines.filter_map(item).collect()
     }
 
@@ -92,38 +122,77 @@ impl<'d> Model<'d> {
         tasks.next().map(|(_, _, task)| task)
     }
 
-    /// On a card that fits the display. Elsewhere this does not say where focus goes.
+    /// In an open select this changes the choice. Otherwise it leaves the open field
+    /// and moves focus. That is where focus goes on a card that fits the display.
     pub fn up_or_down(&mut self, delta: i32) -> Outcome {
+        if self.pick(delta) {
+            return Ok(());
+        }
+        self.commit()?;
         self.focus = wrap(self.focus, delta, self.items().len());
         Ok(())
     }
 
+    /// Follow a link, or open or close a select. For a field, and on a card without
+    /// items, the accept softkey comes first.
     pub fn ok(&mut self) -> Outcome {
-        match self.focused() {
-            Some(Item::Link(task)) => self.run(task),
-            None => match self.task_of(SoftkeyKind::Accept) {
-                Some(task) => self.run(task),
-                None => Ok(()),
-            },
+        match (self.focused(), self.task_of_ok()) {
+            (Some(Item::Link(task)), _) => self.run(task),
+            (_, Some(task)) => self.accept(task),
+            _ if self.edit.is_some() => self.commit(),
+            _ => {
+                self.open();
+                Ok(())
+            }
         }
     }
 
-    pub fn softkey(&mut self, _kind: SoftkeyKind, task: Task) -> Outcome {
+    /// The accept task that OK runs here, if it runs one.
+    pub fn task_of_ok(&self) -> Option<Task> {
+        match self.focused() {
+            None | Some(Item::Input(_)) => self.task_of(SoftkeyKind::Accept),
+            Some(Item::Link(_) | Item::Select { .. }) => None,
+        }
+    }
+
+    /// Check the focused field even if nobody opened it, and open it if its value is
+    /// not allowed. The task is then refused, as it is for any open field.
+    ///
+    /// `C5-09`: the card's other fields are not checked. `accept_checks_every_field`
+    /// records that.
+    pub fn accept(&mut self, task: Task) -> Outcome {
+        if let (None, Some(Item::Input(input))) = (&self.edit, self.focused()) {
+            if !input.allows(&self.text()) {
+                self.open();
+            }
+        }
         self.run(task)
     }
 
+    pub fn softkey(&mut self, kind: SoftkeyKind, task: Task) -> Outcome {
+        if kind == SoftkeyKind::Accept {
+            self.accept(task)
+        } else {
+            self.run(task)
+        }
+    }
+
     pub fn click(&mut self, item: usize) -> Outcome {
-        self.focus = item;
+        if item != self.focus {
+            self.commit()?;
+            self.focus = item;
+        }
         self.ok()
     }
 
     /// Whether there was anything to do. A `prev` softkey counts even if its task
     /// fails, unless the task is to go back.
     pub fn back(&mut self) -> bool {
+        let Some(task) = self.task_of(SoftkeyKind::Prev) else {
+            return self.go_back();
+        };
         let anywhere = !self.history.is_empty();
-        let task = self.task_of(SoftkeyKind::Prev);
-        let outcome = self.run(task.unwrap_or(Task::Prev));
-        anywhere || outcome.is_err() || task.is_some_and(|task| task != Task::Prev)
+        self.run(task).is_err() || task != Task::Prev || anywhere
     }
 
     pub fn tick(&mut self, ms: u32) -> Outcome {
@@ -138,10 +207,74 @@ impl<'d> Model<'d> {
         }
     }
 
-    /// Do all of a task, or nothing.
+    /// Edit the focused field or select, from the value it holds.
+    pub fn open(&mut self) -> bool {
+        let edit = match self.focused() {
+            Some(Item::Input(_)) => Edit::Input(self.text()),
+            Some(Item::Select { .. }) => Edit::Select(self.picks[&self.at()]),
+            _ => return false,
+        };
+        self.edit = Some(edit);
+        true
+    }
+
+    pub fn type_text(&mut self, text: &str) -> bool {
+        let (Some(Edit::Input(_)), Some(Item::Input(input))) = (&self.edit, self.focused()) else {
+            return false;
+        };
+        self.edit = Some(Edit::Input(input.clip(text)));
+        true
+    }
+
+    pub fn pick(&mut self, delta: i32) -> bool {
+        let (Some(Edit::Select(option)), Some(Item::Select { options, .. })) =
+            (&self.edit, self.focused())
+        else {
+            return false;
+        };
+        let option = wrap((*option).into(), delta, options.into());
+        self.edit = Some(Edit::Select(option as u8));
+        true
+    }
+
+    /// Close the open field and keep its value, or refuse and leave it open.
+    pub fn commit(&mut self) -> Outcome {
+        match (self.edit.clone(), self.focused()) {
+            (Some(Edit::Input(draft)), Some(Item::Input(input))) => {
+                if !input.allows(&draft) {
+                    return Err(Refused);
+                }
+                self.inputs.insert(self.at(), draft.clone());
+                self.vars.insert(var(input.var), draft);
+            }
+            (Some(Edit::Select(option)), _) => {
+                self.picks.insert(self.at(), option);
+                self.set_select_variables();
+            }
+            _ => {}
+        }
+        self.edit = None;
+        Ok(())
+    }
+
+    /// The focused item, as the key of `inputs` and `picks`.
+    fn at(&self) -> (usize, usize) {
+        (self.card, self.focus)
+    }
+
+    /// What the focused input holds.
+    fn text(&self) -> String {
+        self.inputs.get(&self.at()).cloned().unwrap_or_default()
+    }
+
+    /// Commit the open field and do a task. If either fails, nothing has happened, and
+    /// the field is still open.
     fn run(&mut self, task: Task) -> Outcome {
         let before = self.clone();
-        let outcome = self.act(task);
+        let outcome = self.commit().and_then(|()| {
+            self.set_select_variables();
+            self.act(task)
+        });
         if outcome.is_err() {
             *self = before;
         }
@@ -158,20 +291,69 @@ impl<'d> Model<'d> {
             Task::Missing => return Err(Refused),
             Task::External => self.external = true,
             Task::Prev => {
-                if let Some(card) = self.history.pop() {
-                    self.arrive(card);
-                }
+                self.go_back();
             }
-            Task::Refresh => self.start_timer(),
+            Task::Refresh => {
+                self.set_up_fields();
+                self.start_timer();
+            }
             Task::Noop => {}
         }
         Ok(())
     }
 
+    fn go_back(&mut self) -> bool {
+        let card = self.history.pop();
+        if let Some(card) = card {
+            self.arrive(card);
+        }
+        card.is_some()
+    }
+
     fn arrive(&mut self, card: usize) {
         self.card = card;
         self.focus = 0;
+        self.edit = None;
+        self.set_up_fields();
         self.start_timer();
+    }
+
+    /// An input keeps the variable if it allows the value, or else takes its default,
+    /// or else clears both. A select keeps the variable if one of its options has that
+    /// value, or else takes its first. Later ones see what earlier ones did.
+    fn set_up_fields(&mut self) {
+        for (index, item) in self.items().into_iter().enumerate() {
+            let at = (self.card, index);
+            match item {
+                Item::Link(_) => {}
+                Item::Input(input) => {
+                    let name = var(input.var);
+                    let default = input.default.map(|index| value(index).to_string());
+                    let candidates = [self.vars.remove(&name), default];
+                    let allowed = |text: &String| input.allows(text);
+                    let text = candidates.into_iter().flatten().find(allowed);
+                    self.inputs.insert(at, text.clone().unwrap_or_default());
+                    self.vars.extend(text.map(|text| (name, text)));
+                }
+                Item::Select { var, options } => {
+                    let current = self.vars.get(&var);
+                    let option =
+                        (0..options).find(|option| current == Some(&option_value(*option)));
+                    let option = option.unwrap_or(0);
+                    self.picks.insert(at, option);
+                    self.vars.insert(var, option_value(option));
+                }
+            }
+        }
+    }
+
+    fn set_select_variables(&mut self) {
+        for (index, item) in self.items().into_iter().enumerate() {
+            if let Item::Select { var, .. } = item {
+                let option = self.picks[&(self.card, index)];
+                self.vars.insert(var, option_value(option));
+            }
+        }
     }
 
     fn start_timer(&mut self) {

@@ -543,6 +543,34 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - This happens whether or not the select is on the display, and it was so before `F2-04`. `C5-10` does not fix it.
 - Waves sends every click on the display through `handleInput`, so it behaves the same there.
 
+### C5-12 A failed link changes nothing and reports its failure
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `A5-04`
+4. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`
+- `engine-wasm/engine/src/engine_wasm_bindings_tests.rs`
+- `engine-wasm/engine/tests/engine_model/deck.rs`
+- `engine-wasm/engine/tests/engine_model/scenarios.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+5. `Build`:
+- Run a link's task inside the same rollback boundary as a softkey's, so that a link whose navigation fails leaves every variable, field, and card as it was.
+- Publish `WML_TASK_FAILED` for it, as for any other failed task.
+6. `Tests`:
+- Enable `failed_link_changes_no_variable` in `engine-wasm/engine/tests/engine_model/scenarios.rs`.
+- In `engine-wasm/engine/tests/engine_model/deck.rs`, let `select_var` return the variable it is given, so that the model covers inputs and selects that share one.
+- On native and WASM, compare a link and a softkey that go to a card that does not exist: variables, failure code, and frame.
+7. `Accept`:
+- On native and WASM, following a link to a card that does not exist returns the same error as today, changes no variable, and reports `WML_TASK_FAILED`.
+- A link that succeeds behaves as it does today.
+8. `Notes`:
+- Found by the trial for `docs/waves/BENCH_ENGINE_PROPERTY_TESTS_PLAN.md`, on an engine without other changes.
+- Today OK on a link runs `execute_action_href`, which sets the variable of every select on the card and then navigates, with no rollback. A softkey with the same task restores the variables.
+- The change is visible when a select's variable differs from its choice: another field that shares the variable cleared it, or the host set it. Until then the two agree and nothing seems to happen.
+- Until this is done, generated decks give every select in a card a variable of its own.
+
 ## Suggested First Sprint (7 tickets)
 
 1. `A1-01`

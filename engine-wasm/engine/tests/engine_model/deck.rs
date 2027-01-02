@@ -101,7 +101,7 @@ pub enum Task {
     Noop,
 }
 
-const PROLOGUE: &str = concat!(
+pub const PROLOGUE: &str = concat!(
     "<?xml version=\"1.0\"?>\n",
     r#"<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.3//EN" "http://www.wapforum.org/DTD/wml13.dtd">"#,
     "\n",
@@ -294,6 +294,24 @@ impl Inline {
 }
 
 impl Input {
+    /// Whether the field may hold this. Only `emptyok` allows an empty value, whatever
+    /// the mask.
+    pub fn allows(&self, value: &str) -> bool {
+        let digits = value.chars().all(|digit| digit.is_ascii_digit());
+        match self.mask {
+            _ if value.is_empty() => self.empty_ok,
+            Mask::Any => true,
+            Mask::Pin => digits && value.len() == 4,
+            Mask::Digits => digits,
+        }
+    }
+
+    /// As much of it as can be typed.
+    pub fn clip(&self, value: &str) -> String {
+        let limit = self.max_len.map_or(usize::MAX, usize::from);
+        value.chars().take(limit).collect()
+    }
+
     fn to_wml(&self) -> String {
         let name = var(self.var);
         let format = match self.mask {

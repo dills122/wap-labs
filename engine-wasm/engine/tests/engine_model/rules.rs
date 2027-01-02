@@ -5,12 +5,13 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 
 use wavenav_engine::{
-    EngineFrameSegment, EngineInputEvent, EnginePresentationFrame, EngineViewport, WmlEngine,
+    EngineFrameSegment, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
+    EngineSelectionState, EngineViewport, WmlEngine,
 };
 
-use crate::deck::{select_var, var, SoftkeyKind, VARS};
+use crate::deck::{option_value, select_var, var, SoftkeyKind, VARS};
 use crate::driver::{dispatch, Step, AWAY};
-use crate::model::Model;
+use crate::model::{Edit, Model};
 
 pub fn ensure(holds: bool, message: impl FnOnce() -> String) -> Result<(), String> {
     if holds {
@@ -237,6 +238,24 @@ pub fn check_model(
     same("timer", engine.next_timer_wakeup_ms(), model.timer_ms)?;
     let request = model.external.then(|| AWAY.to_string());
     same("request", engine.external_navigation_intent(), request)?;
+    for name in all_vars() {
+        let expected = model.vars.get(&name).cloned();
+        same(&format!("variable {name}"), engine.get_var(name), expected)?;
+    }
+
+    let (draft, choice) = match &model.edit {
+        Some(Edit::Input(draft)) => (Some(draft.clone()), None),
+        Some(Edit::Select(option)) => (None, Some(option_value(*option))),
+        None => (None, None),
+    };
+    same("draft", engine.focused_input_edit_value(), draft)?;
+    same("choice", engine.focused_select_edit_value(), choice)?;
+    let editing = matches!(
+        frame.selection,
+        EngineSelectionState::Input { editing: true, .. }
+            | EngineSelectionState::Select { editing: true, .. }
+    );
+    same("whether a field is open", editing, model.edit.is_some())?;
 
     let offered: Vec<_> = frame
         .affordances
@@ -276,9 +295,39 @@ fn card_id(card: usize) -> String {
     format!("c{card}")
 }
 
-fn has_prev_softkey(model: &Model) -> bool {
+pub fn has_prev_softkey(model: &Model) -> bool {
     let softkeys = model.softkeys();
     softkeys
         .iter()
         .any(|(_, kind, _)| *kind == SoftkeyKind::Prev)
+}
+
+/// Invariant 17, on two copies: OK and the card's first accept softkey do the same.
+/// The traces differ, because each way in has its own first entry.
+pub fn check_accept_matches_ok(
+    engine: &WmlEngine,
+    frame: &EnginePresentationFrame,
+    model: &Model,
+) -> Result<(), String> {
+    if model.task_of_ok().is_none() || hidden(frame) {
+        return Ok(());
+    }
+    let softkey = frame
+        .affordances
+        .iter()
+        .find(|action| action.do_type.as_deref() == Some("accept"))
+        .ok_or("no accept softkey is offered")?;
+    let after = |event| {
+        let mut copy = engine.clone();
+        let result = dispatch(&mut copy, event);
+        Ok((result, copy.last_runtime_failure_code(), observe(&copy)?))
+    };
+    let by_ok: Result<_, String> = after(EngineInputEvent::Key {
+        key: EngineInputKey::Enter,
+    });
+    let by_softkey = after(EngineInputEvent::ActivateAction {
+        frame_id: frame.frame_id.clone(),
+        action_id: softkey.action_id.clone(),
+    });
+    same_lines("accept softkey, compared with OK", by_softkey?, by_ok?)
 }
