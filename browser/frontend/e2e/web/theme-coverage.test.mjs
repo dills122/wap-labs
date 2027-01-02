@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import axe from 'axe-core';
 import { panelNames } from '../../scripts/keyboard-focus.mjs';
 import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
+import { measureRendered } from './rendered-contrast.mjs';
 import { openStory, openToolsWindow } from './story-page.mjs';
 
 // The role that each surface of a view must take its background from.
@@ -165,19 +167,22 @@ test('the handset and its LCD look the same in Night as in Day, also under the p
   const keys = ['up', 'ok', 'down'].map((name) => waves.control(name));
   const look = (locator) =>
     locator.evaluate((el) => {
-      const { color, backgroundColor, backgroundImage, borderColor, boxShadow } =
+      const { color, colorScheme, backgroundColor, backgroundImage, borderColor, boxShadow } =
         getComputedStyle(el);
-      return { color, backgroundColor, backgroundImage, borderColor, boxShadow };
+      return { color, colorScheme, backgroundColor, backgroundImage, borderColor, boxShadow };
     });
   const measure = async (theme) => {
     await waves.savePreferences({ theme });
     await page.mouse.move(0, 0);
     await settle(page);
     const looks = [];
-    // The case holds no text of its own, so the text colour it inherits cannot show.
-    for (const part of ['.handset-housing', '.device-frame'])
-      looks.push({ ...(await look(page.locator(part))), color: 'unused' });
-    for (const part of [waves.control('deck'), ...keys]) looks.push(await look(part));
+    for (const part of [
+      page.locator('.handset-housing'),
+      page.locator('.device-frame'),
+      waves.control('deck'),
+      ...keys
+    ])
+      looks.push(await look(part));
     for (const key of keys) {
       await key.hover();
       await settle(page);
@@ -186,4 +191,30 @@ test('the handset and its LCD look the same in Night as in Day, also under the p
     return looks;
   };
   assert.deepEqual(await measure('dark'), await measure('light'));
+});
+
+test('the pan control looks the same in every theme, and its label can be read', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openExample('wml201NowrapPanning');
+  const pan = waves.control('pan');
+  const looks = [];
+  for (const theme of ['light', 'dark']) {
+    for (const highContrast of [false, true]) {
+      await waves.savePreferences({ theme, highContrast });
+      await page.mouse.move(0, 0);
+      await settle(page);
+      const { label } = await measureRendered(page, pan);
+      looks.push({
+        label: label.toFixed(2),
+        readable: label >= 4.5,
+        color: await pan.evaluate((el) => getComputedStyle(el).color),
+        // The browser draws the track and the thumb, so only a picture shows their colours.
+        slider: createHash('sha256')
+          .update(await pan.locator('input').screenshot())
+          .digest('hex')
+      });
+    }
+  }
+  assert.deepEqual(looks, Array(looks.length).fill(looks[0]));
+  assert.ok(looks[0].readable, `label ${looks[0].label}`);
 });

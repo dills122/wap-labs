@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
-import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
+import { measureRendered } from './rendered-contrast.mjs';
 import { createWavesPage } from './waves-page.mjs';
 
 const css = readFileSync(
@@ -38,98 +38,6 @@ describe('toolbar button affordance', () => {
   });
 });
 
-// Takes a picture of a control and reports, from its pixels, the contrast of its label and of each of
-// its four edges.
-async function measureRendered(page, control) {
-  await control.scrollIntoViewIfNeeded();
-  // `frame` is the control, and `label` is its text: one box for each piece. A field's text is not in
-  // the DOM, so its label is everything inside its padding.
-  const { frame, label, ground } = await control.evaluate((el) => {
-    const box = ({ left, top, right, bottom }) => ({ left, top, right, bottom });
-    const frame = box(el.getBoundingClientRect());
-    const style = getComputedStyle(el);
-    const boxes = [];
-    if (el.matches('input, select')) {
-      boxes.push({
-        left: frame.left + parseFloat(style.paddingLeft),
-        top: frame.top + 4,
-        right: frame.right - 24,
-        bottom: frame.bottom - 4
-      });
-    } else {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        if (!walker.currentNode.data.trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(walker.currentNode);
-        boxes.push(...[...range.getClientRects()].map(box));
-      }
-    }
-    const toolbar = getComputedStyle(document.querySelector('.browser-chrome'));
-    return { frame, label: boxes, ground: toolbar.backgroundColor.match(/\d+/g).map(Number) };
-  });
-
-  const origin = { x: Math.floor(frame.left) - 2, y: Math.floor(frame.top) - 2 };
-  const clip = {
-    ...origin,
-    width: Math.ceil(frame.right) + 2 - origin.x,
-    height: Math.ceil(frame.bottom) + 2 - origin.y
-  };
-  const png = await page.screenshot({ clip });
-  const pixels = await page.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = 'data:image/png;base64,' + base64;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0);
-    return [...context.getImageData(0, 0, image.width, image.height).data];
-  }, png.toString('base64'));
-  const at = (x, y) => {
-    const offset = ((y - origin.y) * clip.width + (x - origin.x)) * 4;
-    return pixels.slice(offset, offset + 3);
-  };
-  const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-
-  // The commonest colour behind the text is what the letters are read against. Taking it from the text
-  // alone includes the plate that Chromium paints there, and leaves out the button around it.
-  const text = label.flatMap(({ left, top, right, bottom }) =>
-    range(Math.ceil(top), Math.floor(bottom)).flatMap((y) =>
-      range(Math.ceil(left), Math.floor(right)).map((x) => at(x, y))
-    )
-  );
-  const counts = new Map();
-  for (const pixel of text) counts.set(pixel.join(), (counts.get(pixel.join()) ?? 0) + 1);
-  const [plate] = [...counts].sort(([, a], [, b]) => b - a)[0] ?? [''];
-  const behind = plate.split(',').map(Number);
-  const labelContrast = Math.max(...text.map((pixel) => contrastRatio(pixel, behind)));
-
-  // An edge is a line of pixels along one side, and may sit one pixel in or out. Rounded corners take
-  // the ends off, so the contrast that counts is the one that nine tenths of the line reaches.
-  const left = Math.round(frame.left);
-  const right = Math.round(frame.right) - 1;
-  const top = Math.round(frame.top);
-  const bottom = Math.round(frame.bottom) - 1;
-  const strength = (line) =>
-    line.map((pixel) => contrastRatio(pixel, ground)).sort((a, b) => a - b)[
-      Math.floor(line.length / 10)
-    ];
-  const strongest = (line) => Math.max(...[-1, 0, 1].map((shift) => strength(line(shift))));
-  const columns = range(left + 4, right - 3);
-  const rows = range(top + 4, bottom - 3);
-  return {
-    label: labelContrast,
-    edges: {
-      top: strongest((shift) => columns.map((x) => at(x, top + shift))),
-      bottom: strongest((shift) => columns.map((x) => at(x, bottom + shift))),
-      left: strongest((shift) => rows.map((y) => at(left + shift, y))),
-      right: strongest((shift) => rows.map((y) => at(right + shift, y)))
-    }
-  };
-}
-
 const systemColour = (page, name) =>
   page.evaluate((name) => {
     const probe = document.body.appendChild(document.createElement('span'));
@@ -161,6 +69,7 @@ describe('buttons in forced colours', () => {
     const page = await browser.newPage({
       viewport: { width: 1200, height: 900 },
       forcedColors: 'active',
+      reducedMotion: 'reduce',
       colorScheme
     });
     t.after(() => page.close());
@@ -185,6 +94,11 @@ describe('buttons in forced colours', () => {
     // Opening a view also shows its button in the selected state.
     for (const [state, show, selected] of [
       ['Examples selected', async () => {}, ['routeBundled']],
+      [
+        'high contrast on',
+        (waves) => waves.savePreferences({ highContrast: true }),
+        ['routeBundled']
+      ],
       ['Network selected', (waves) => waves.switchRoute('network'), ['routeNetwork']],
       ['Library open', (waves) => waves.openLibrary(), ['routeBundled', 'library']],
       ['Developer Tools open', (waves) => waves.openTools(), ['routeBundled', 'tools']]
@@ -202,6 +116,39 @@ describe('buttons in forced colours', () => {
         const highlight = await systemColour(page, 'Highlight');
         for (const name of selected)
           await expect(waves.control(name)).toHaveCSS('border-bottom-color', highlight);
+      });
+    }
+
+    for (const highContrast of [false, true]) {
+      const title = `${palette} palette${highContrast ? ', high contrast on' : ''}`;
+      it(`keeps the handset keys legible and their edges visible: ${title}`, async (t) => {
+        const { page, waves } = await openForced(t, palette);
+        if (highContrast) await waves.savePreferences({ highContrast });
+        const faults = [];
+        for (const name of ['up', 'ok', 'down']) {
+          const key = waves.control(name);
+          for (const [state, enter] of [
+            ['at rest', () => page.evaluate(() => document.activeElement.blur())],
+            ['focused', () => key.focus()],
+            ['hovered', () => key.hover()],
+            ['pressed', () => page.mouse.down()]
+          ]) {
+            await enter();
+            for (const fault of await findFaults(page, [key])) faults.push(`${state}: ${fault}`);
+          }
+          // Letting go away from the key keeps it from being clicked.
+          await page.mouse.move(0, 0);
+          await page.mouse.up();
+        }
+        assert.deepEqual(faults, []);
+      });
+
+      it(`keeps the handset's pan control legible: ${title}`, async (t) => {
+        const { page, waves } = await openForced(t, palette);
+        if (highContrast) await waves.savePreferences({ highContrast });
+        await waves.openExample('wml201NowrapPanning');
+        const { label } = await measureRendered(page, waves.control('pan'));
+        assert.ok(label >= 4.5, `label ${label.toFixed(2)}`);
       });
     }
 

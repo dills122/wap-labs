@@ -6,6 +6,9 @@
   --key-center: var(--p-case-key-center);
   --key-ink: var(--p-case-key-ink);
   --key-accent: var(--p-case-key-accent);
+  /* Without these, the pan control's label and slider, and the LCD's scroll bar, follow the page. */
+  color: var(--color-device-label);
+  color-scheme: light;
   border-color: var(--case-edge);
   border-radius: 22px 22px 42px 42px;
   background: var(--waves-shell-material);
@@ -106,5 +109,10 @@
   }
   .handset-housing .softkey-row #btn-enter {
     border-style: double;
+  }
+  /* High contrast makes the hovered label Canvas, which the plate behind text hides. */
+  .handset-housing .softkey-row #btn-enter:hover:not(:disabled) {
+    color: ButtonText;
+    background: ButtonFace;
   }
 }

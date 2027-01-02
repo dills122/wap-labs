@@ -45,6 +45,7 @@ const CONTROLS = Object.freeze({
   deck: '#viewport',
   deckCanvas: '.viewport-canvas',
   deckInput: '#viewport-text-input',
+  pan: '.viewport-horizontal-pan',
   up: '#btn-up',
   ok: '#btn-enter',
   down: '#btn-down',
