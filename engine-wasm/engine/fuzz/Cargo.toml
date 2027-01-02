@@ -16,3 +16,9 @@ name = "engine_wml_fuzzer"
 path = "fuzz_targets/engine_wml_fuzzer.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "engine_model_fuzzer"
+path = "fuzz_targets/engine_model_fuzzer.rs"
+test = false
+doc = false

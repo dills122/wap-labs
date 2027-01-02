@@ -35,6 +35,7 @@ for (const target of [
   'lint-rust-engine',
   'lint-rust-transport',
   'test-rust-engine',
+  'test-rust-engine-deep',
   'test-rust-transport',
   'test-transport-fixtures'
 ]) {

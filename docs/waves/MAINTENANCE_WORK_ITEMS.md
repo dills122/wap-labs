@@ -465,7 +465,77 @@ Completed maintenance tickets are archived in:
 8. `Policy refs`:
 - `docs/agents/AGENT_STANDARDS.md` ("Duplication Policy"). Deferred from the Bench slice 1 change that added `story-page.mjs`, to keep that change small.
 
-### M1-31 Reduced motion shows one frame of old layout when the failure bar opens (2027-01-02)
+### M1-31 Engine property, state-machine, and fuzz tests
+
+1. `Status`: `done`
+2. `Priority`: `P1`
+3. `Depends On`: `C5-07` and `C5-08` in `docs/wml-engine/work-items.md`; `F2-04` in
+   `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/Cargo.toml`
+- `engine-wasm/engine/Cargo.lock`
+- `engine-wasm/engine/tests/engine_model/main.rs`
+- `engine-wasm/engine/tests/engine_model/deck.rs`
+- `engine-wasm/engine/tests/engine_model/decode.rs`
+- `engine-wasm/engine/tests/engine_model/driver.rs`
+- `engine-wasm/engine/tests/engine_model/model.rs`
+- `engine-wasm/engine/tests/engine_model/rules.rs`
+- `engine-wasm/engine/tests/engine_model/scenarios.rs`
+- `engine-wasm/engine/tests/engine_model/scroll.rs`
+- `engine-wasm/engine/src/nav/scroll.rs`
+- `engine-wasm/engine/fuzz/Cargo.toml`
+- `engine-wasm/engine/fuzz/README.md`
+- `engine-wasm/engine/fuzz/fuzz_targets/engine_model_fuzzer.rs`
+- `engine-wasm/engine/fuzz/corpus/engine_model_fuzzer/seed-mixed-*`
+- `engine-wasm/engine/README.md`
+- `.github/workflows/engine-fuzz.yml`
+- `Makefile`
+- `docs/ci/REQUIRED_CHECKS.md`
+- `docs/agents/RUST_ENGINE_STEERING.md`
+- `docs/agents/AGENT_STANDARDS.md`
+5. `Build`:
+- Generate small WML decks and input sequences, send each step to the engine and to a simple model of its rules,
+  and compare them after every step.
+- Run the same scenarios in `cargo test`, in the WASM tests, and in a second fuzz target.
+- Require the same tests of every later change to engine behaviour.
+6. `Tests`:
+- `cargo test --test engine_model` and `wasm-pack test --node --test engine_model` in `engine-wasm/engine`
+- `make test-rust-engine-deep`
+- `cargo +nightly fuzz run engine_model_fuzzer -- -runs=1000 -max_len=481 -seed=1` in `engine-wasm/engine`
+7. `Accept`:
+- Every invariant in the plan has a check, and a deliberate break in the engine that makes the check fail.
+- The tests add at most 10 seconds to a local `cargo test`, and a failure comes back on the next run.
+- No engine behaviour changes.
+8. `Notes`:
+- Plan: `docs/waves/BENCH_ENGINE_PROPERTY_TESTS_PLAN.md`.
+- The rule for later engine changes is in section 9 of `docs/agents/RUST_ENGINE_STEERING.md`.
+- **What the model does not cover.** Each is added when it next changes.
+  - WML: scripts, `setvar`, `onpick` (so `C5-11` cannot come up here), multiple-choice selects, `iname` and
+    `value` on selects, `optgroup`, password fields, input titles, `postfield` and every other attribute of
+    `go`, tables, `nowrap` paragraphs, `pre`, images, text styles, `optional` softkeys, `xml:lang`, named timers,
+    and timers or entry tasks in the template.
+  - `newcontext`, `onenterforward`, and `onenterbackward`: generated, but only the frame rules are checked on
+    those decks. The model, the text, and the scrolling rules are not.
+  - Host calls: loading a second deck, `navigateToCard`, `navigateBackToCard`, `setVar`, changing the width of a
+    loaded deck, and the debug recorder.
+  - What the host reads: where lines wrap and how text is indented, the legacy `render()` list, `contractVersion`,
+    `profileId`, the languages of the deck and the card, `privateInput` when it is true, the wording of
+    `lastRuntimeFailureMessage`, the spaces between words, `browserContextEpoch` on ordinary decks, and
+    `focusedLinkIndex`. Older tests catch a break in the last three.
+  - The generator itself: nothing notices if it stops making `newcontext` or entry tasks. Every other kind of record
+    has a minimum count in `engine_follows_the_model`.
+- Known engine defects that the tests follow or keep away from, each with an ignored test in
+  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, `C5-12`, `C5-15`, and `C5-16`. A
+  refused empty value has no failure code until `C5-13`, which `docs/waves/BENCH_ENGINE_FOLLOWUPS_PLAN.md`
+  reserves, and the model follows that.
+- Awaiting a ruling in `B5-04`: `<br/>` leaves an empty row in wrapped text and not in `nowrap` text. The model
+  expects what wrapped text does today.
+- `imitated_behaviour_is_unchanged` in `engine-wasm/engine/tests/engine_model/main.rs` fails when the engine changes
+  for any ticket in the last two points. Its message names the ticket and what to change in the tests.
+- `C5-16` was found by these tests, and `C5-12` by the plan's trial. `C5-15` was found by reading the engine's
+  code while these tests were written. They did not find it: no generated scenario had reached it.
+
+### M1-32 Reduced motion shows one frame of old layout when the failure bar opens (2027-01-02)
 
 1. `Status`: `todo`
 2. `Priority`: `P3`

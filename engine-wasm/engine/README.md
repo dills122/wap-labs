@@ -31,6 +31,17 @@ Run tests:
 cargo test
 ```
 
+Compare the engine with a model of its rules, on generated decks and input sequences. This is part of
+`cargo test`. The second command, from the repo root, runs many more cases with a new seed:
+
+```bash
+cargo test --test engine_model
+make test-rust-engine-deep
+```
+
+A failure prints the smallest scenario that still fails. `PROPTEST_CASES` and `PROPTEST_RNG_SEED` set the number
+of cases and the seed. `fuzz/README.md` describes the fuzz target that runs the same checks.
+
 Run clippy:
 
 ```bash
