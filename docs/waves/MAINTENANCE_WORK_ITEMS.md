@@ -473,13 +473,26 @@ Completed maintenance tickets are archived in:
 8. `Notes`:
 - Plan: `docs/waves/BENCH_ENGINE_PROPERTY_TESTS_PLAN.md`.
 - The rule for later engine changes is in section 9 of `docs/agents/RUST_ENGINE_STEERING.md`.
-- Engine features that the model does not cover: scripts, `setvar`, `onpick`, multiple-choice selects, tables,
-  named timers, loading a second deck, `navigateToCard`, and the debug recorder. Each is added when it next
-  changes.
-- Known engine defects that the tests work around, each with an ignored test in
-  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, and `C5-12`.
-- Found by the plan's trial: `C5-12`. Found by these tests: `refresh` can move the display after a long draft
-  was cancelled. `refresh_leaves_the_display_where_it_is` in the same file records it.
+- **What the model does not cover.** Each is added when it next changes.
+  - WML: scripts, `setvar`, `onpick` (so `C5-11` cannot come up here), multiple-choice selects, `iname` and
+    `value` on selects, `optgroup`, password fields, input titles, `postfield` and every other attribute of
+    `go`, tables, `nowrap` paragraphs, `pre`, images, text styles, `optional` softkeys, `xml:lang`, named timers,
+    and timers or entry tasks in the template.
+  - `newcontext`, `onenterforward`, and `onenterbackward`: generated, but only the frame rules are checked on
+    those decks. The model, the text, and the scrolling rules are not.
+  - Host calls: loading a second deck, `navigateToCard`, `navigateBackToCard`, `setVar`, changing the width of a
+    loaded deck, and the debug recorder.
+  - What the host reads: where lines wrap and how text is indented, the legacy `render()` list, `contractVersion`,
+    `profileId`, the languages of the deck and the card, `privateInput` when it is true, and the wording of
+    `lastRuntimeFailureMessage`.
+- Known engine defects that the tests follow or keep away from, each with an ignored test in
+  `engine-wasm/engine/tests/engine_model/scenarios.rs`: `C5-09`, `C5-10`, `C5-12`, and `C5-15`. A refused empty
+  value has no failure code until `C5-13`, and the model follows that.
+- `C5-12` was found by the plan's trial. `C5-15` was found by reading the engine's code while these tests were
+  written. They did not find it: no generated scenario had reached it.
+- Found by these tests, and without a ticket: changing the choice of an open select, or cancelling it, leaves the
+  failure code of the last task. The contract says that editing or cancelling clears it.
+  `editing_a_select_clears_the_failure` in the same file records it.
 
 ### M1-03 Engine API generator design and bootstrap (non-priority)
 

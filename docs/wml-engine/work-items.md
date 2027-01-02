@@ -609,6 +609,32 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - The change is visible when a select's variable differs from its choice: another field that shares the variable cleared it, or the host set it. Until then the two agree and nothing seems to happen.
 - Until this is done, generated decks give every select in a card a variable of its own.
 
+### C5-15 `refresh` leaves the display where it is
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `F2-04` in `docs/waves/ENGINE_HOST_FRAME_WORK_ITEMS.md`
+4. `Files`:
+- `engine-wasm/engine/src/engine_public_api.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/viewport.rs`
+- `engine-wasm/engine/tests/engine_model/driver.rs`
+- `engine-wasm/engine/tests/engine_model/scenarios.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+5. `Build`:
+- When a card becomes shorter, keep no scroll offset past its new last screen, so that the offset the engine remembers is always the one that the frame shows.
+- State in the contract comments that `refresh` leaves the display where it is, or at the last screen if the card became too short.
+6. `Tests`:
+- Enable `refresh_leaves_the_display_where_it_is` in `engine-wasm/engine/tests/engine_model/scenarios.rs`.
+- In `engine-wasm/engine/tests/engine_model/driver.rs`, remove `scrolled_to` and start every step from the offset of the last frame. The scenario `refresh_a_card_that_became_shorter` then checks the fix on native and WASM.
+7. `Accept`:
+- On native and WASM, no input moves the display unless it scrolls, moves focus, shows an item, or enters a card.
+8. `Notes`:
+- The design lead decided on 2027-01-02 that `refresh` must leave the display where it is.
+- Smallest scenario, without typing, on 8 columns. Three inputs share a variable: the first is optional and has a long default, the second takes four digits and is optional, and the third takes four digits and is required. Nine lines and a `refresh` softkey follow. Open and close the second input, wheel to the end, and press the softkey twice. After the first press the card fits the display, and the frame is at row 0. After the second the card is long again, and the frame is at row 12.
+- Cause: the engine remembers an offset that the shorter card does not have. The frame limits what it shows, not what is remembered. Cancelling a long draft does the same, and then one `refresh` is enough.
+- Native and WASM behave alike. The tests follow this behaviour until it is fixed, so they do not fail on it.
+- `C5-13` and `C5-14` are not used here. An approved follow-ups plan reserves them for two other engine items.
+
 ## Suggested First Sprint (7 tickets)
 
 1. `A1-01`
