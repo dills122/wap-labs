@@ -8,8 +8,9 @@ use wavenav_engine::{
     EngineFrameSegment, EngineInputEvent, EnginePresentationFrame, EngineViewport, WmlEngine,
 };
 
-use crate::deck::{select_var, var, VARS};
-use crate::driver::{dispatch, Step};
+use crate::deck::{select_var, var, SoftkeyKind, VARS};
+use crate::driver::{dispatch, Step, AWAY};
+use crate::model::Model;
 
 pub fn ensure(holds: bool, message: impl FnOnce() -> String) -> Result<(), String> {
     if holds {
@@ -90,8 +91,12 @@ pub fn hidden(frame: &EnginePresentationFrame) -> bool {
     })
 }
 
-/// How far the card can be scrolled.
-fn max_offset(viewport: &EngineViewport) -> u32 {
+pub fn focus_index(frame: &EnginePresentationFrame) -> Option<usize> {
+    frame.focus.as_ref().map(|focus| focus.index as usize)
+}
+
+/// How far the card can be scrolled. Zero if it fits.
+pub fn max_offset(viewport: &EngineViewport) -> u32 {
     viewport.content_rows.saturating_sub(viewport.rows)
 }
 
@@ -183,8 +188,7 @@ pub fn check_step(
 /// A card that was just entered shows its first row and focuses its first item.
 pub fn check_arrival(frame: &EnginePresentationFrame) -> Result<(), String> {
     same("offset on arrival", frame.viewport.offset_row, 0)?;
-    let focus = frame.focus.as_ref().map_or(0, |focus| focus.index);
-    same("focus on arrival", focus, 0)
+    same("focus on arrival", focus_index(frame).unwrap_or(0), 0)
 }
 
 /// Invariant 7. The failure code is not compared, because it belongs to the last
@@ -218,4 +222,63 @@ pub fn check_stale(engine: &WmlEngine, now: &EnginePresentationFrame) -> Result<
         same_lines("after an old frame", trace(&copy), trace(engine))?;
     }
     Ok(())
+}
+
+/// Invariants 10 to 20, as far as they can be seen in one state.
+pub fn check_model(
+    model: &Model,
+    engine: &WmlEngine,
+    frame: &EnginePresentationFrame,
+) -> Result<(), String> {
+    same("card", &frame.card.id, &card_id(model.card))?;
+    let focus = (!model.items().is_empty()).then_some(model.focus);
+    same("focus", focus_index(frame), focus)?;
+    same("pushes", engine.history_push_sequence(), model.pushes)?;
+    same("timer", engine.next_timer_wakeup_ms(), model.timer_ms)?;
+    let request = model.external.then(|| AWAY.to_string());
+    same("request", engine.external_navigation_intent(), request)?;
+
+    let offered: Vec<_> = frame
+        .affordances
+        .iter()
+        .filter_map(|action| Some((action.do_name.as_deref()?, action.do_type.as_deref()?)))
+        .collect();
+    let softkeys = model.softkeys();
+    let expected: Vec<_> = softkeys
+        .iter()
+        .map(|(name, kind, _)| (name.as_str(), kind.type_name()))
+        .collect();
+    same("softkeys", offered, expected)?;
+    let back = !model.history.is_empty() || has_prev_softkey(model);
+    same("whether Back is offered", frame.back_available, back)
+}
+
+/// Invariant 11, on a copy: Back retraces the cards visited, and then there are no
+/// more. A `prev` softkey does something else, so this ends at a card with one.
+pub fn check_history(model: &Model, engine: &WmlEngine) -> Result<(), String> {
+    let (mut model, mut engine) = (model.clone(), engine.clone());
+    while !has_prev_softkey(&model) {
+        let handled = model.back();
+        same("whether Back did anything", engine.navigate_back(), handled)?;
+        same(
+            "card after Back",
+            engine.active_card_id(),
+            Ok(card_id(model.card)),
+        )?;
+        if !handled {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn card_id(card: usize) -> String {
+    format!("c{card}")
+}
+
+fn has_prev_softkey(model: &Model) -> bool {
+    let softkeys = model.softkeys();
+    softkeys
+        .iter()
+        .any(|(_, kind, _)| *kind == SoftkeyKind::Prev)
 }

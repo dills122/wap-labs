@@ -11,6 +11,7 @@
 mod deck;
 mod decode;
 mod driver;
+mod model;
 mod rules;
 
 /// Everything that uses `proptest`, which is not built for WASM.
@@ -23,6 +24,7 @@ mod generated {
     use proptest::prelude::{any, ProptestConfig, Strategy};
     use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
 
+    use crate::deck::Inline;
     use crate::decode::{decode, Record};
     use crate::driver::{load, run, Scenario, Seen};
     use crate::rules::same;
@@ -73,5 +75,28 @@ mod generated {
     #[test]
     fn engine_keeps_the_frame_rules() {
         check(true, 128, run);
+    }
+
+    #[test]
+    fn engine_follows_the_model() {
+        check(false, 256, |scenario, seen| {
+            run(&without_fields(scenario), seen)
+        });
+    }
+
+    /// Task 4 models fields and removes this.
+    fn without_fields(scenario: &Scenario) -> Scenario {
+        let mut scenario = scenario.clone();
+        let paras = scenario
+            .deck
+            .cards
+            .iter_mut()
+            .flat_map(|card| &mut card.paras);
+        for inline in paras.flatten() {
+            if matches!(inline, Inline::Input(_) | Inline::Select { .. }) {
+                *inline = Inline::Text(1);
+            }
+        }
+        scenario
     }
 }

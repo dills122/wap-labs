@@ -442,6 +442,7 @@ Completed maintenance tickets are archived in:
 - `engine-wasm/engine/tests/engine_model/deck.rs`
 - `engine-wasm/engine/tests/engine_model/decode.rs`
 - `engine-wasm/engine/tests/engine_model/driver.rs`
+- `engine-wasm/engine/tests/engine_model/model.rs`
 - `engine-wasm/engine/tests/engine_model/rules.rs`
 5. `Build`:
 - Generate small WML decks and input sequences, send each step to the engine and to a simple model of its rules,

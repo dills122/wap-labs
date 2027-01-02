@@ -3,14 +3,21 @@
 
 use std::collections::BTreeMap;
 
-use wavenav_engine::{EngineInputEvent, EngineInputKey, EnginePresentationFrame, WmlEngine};
+use wavenav_engine::{
+    EngineAffordance, EngineHitRegion, EngineInputEvent, EngineInputKey, EnginePresentationFrame,
+    WmlEngine,
+};
 
 use crate::deck::{value, Deck};
+use crate::model::{Model, Refused};
 use crate::rules::{
-    check_arrival, check_frame, check_stale, check_step, ensure, hidden, same_lines, trace,
+    check_arrival, check_frame, check_history, check_model, check_stale, check_step, ensure,
+    focus_index, hidden, max_offset, observe, same_lines, trace,
 };
 
 const URL: &str = "https://example.test/deck.wml";
+/// Where `Task::External` leads from there.
+pub const AWAY: &str = "https://example.test/away";
 const MEDIA: &str = "text/vnd.wap.wml";
 
 /// A deck, a display width, and what the user and the clock do.
@@ -73,10 +80,11 @@ fn run_twice(scenario: &Scenario, seen: &mut Seen) -> Result<(), String> {
     let mut replayed_ids = Vec::new();
     for step in &scenario.steps {
         let frame = replay.render_frame().map_err(|error| error.to_string())?;
-        send(*step, &mut replay, &frame)?;
+        send(*step, &mut replay, &frame, None)?;
         replayed_ids.push(frame.frame_id);
     }
     same_lines("frames of a second run", replayed_ids, frame_ids)?;
+    same_lines("end of a second run", observe(&replay)?, observe(&engine)?)?;
     same_lines("trace of a second run", trace(&replay), trace(&engine))
 }
 
@@ -85,14 +93,24 @@ fn run_checked(scenario: &Scenario, _seen: &mut Seen) -> Result<(WmlEngine, Vec<
     let mut engine = load(scenario)?;
     let mut frame = check_frame(&engine)?;
     check_arrival(&frame)?;
+    let mut model = Model::new(&scenario.deck);
+    if let Some(model) = &model {
+        check_model(model, &engine, &frame)?;
+    }
 
     let mut frame_ids = Vec::new();
     for (index, step) in scenario.steps.iter().enumerate() {
         let before = engine.clone();
         let mut check = || {
-            send(*step, &mut engine, &frame)?;
+            send(*step, &mut engine, &frame, model.as_mut())?;
             let now = check_frame(&engine)?;
             check_step(*step, &before, &frame, &engine, &now)?;
+            if let Some(model) = &mut model {
+                if matches!(step, Step::Up | Step::Down) && max_offset(&now.viewport) > 0 {
+                    model.focus = focus_index(&now).unwrap_or(0);
+                }
+                check_model(model, &engine, &now)?;
+            }
             Ok(now)
         };
         let now = check().map_err(|error: String| format!("step {index}, {step:?}: {error}"))?;
@@ -100,101 +118,159 @@ fn run_checked(scenario: &Scenario, _seen: &mut Seen) -> Result<(WmlEngine, Vec<
         frame = now;
     }
     check_stale(&engine, &frame)?;
+    if let Some(model) = &model {
+        check_history(model, &engine)?;
+    }
     Ok((engine, frame_ids))
 }
 
-/// Send one step, and return the engine's own error if it refused it. Any other
-/// error is a broken rule.
+/// Send one step to both sides, and return the engine's own error if it refused the
+/// step. Any other error is a broken rule.
 fn send(
     step: Step,
     engine: &mut WmlEngine,
     frame: &EnginePresentationFrame,
+    mut model: Option<&mut Model>,
 ) -> Result<Option<String>, String> {
+    // The host has taken the last request. What is there afterwards is new.
+    engine.clear_external_navigation_intent();
+    if let Some(model) = &mut model {
+        model.external = false;
+    }
     // Task 8 removes this. Key scrolling changes what these do.
     if matches!(step, Step::Ok | Step::Open) && hidden(frame) {
         return Ok(None);
     }
-    let result = match step {
-        Step::Up => press(engine, EngineInputKey::Up),
-        Step::Down => press(engine, EngineInputKey::Down),
-        Step::Ok => press(engine, EngineInputKey::Enter),
-        Step::Back => {
-            engine.navigate_back();
-            Ok(())
-        }
-        Step::Softkey(nth) => {
-            let softkeys: Vec<_> = frame
-                .affordances
-                .iter()
-                .filter(|action| !action.action_id.starts_with("focus:"))
-                .collect();
-            let Some(action) = pick(&softkeys, nth) else {
-                return Ok(None);
-            };
-            let event = EngineInputEvent::ActivateAction {
-                frame_id: frame.frame_id.clone(),
-                action_id: action.action_id.clone(),
-            };
-            dispatch(engine, event)
-        }
-        Step::Click(nth) => {
-            let Some(region) = pick(&frame.hit_regions, nth) else {
-                return Ok(None);
-            };
-            let event = EngineInputEvent::Click {
-                frame_id: frame.frame_id.clone(),
-                x: region.x,
-                y: region.y,
-            };
-            dispatch(engine, event)
-        }
-        Step::Wheel(delta) => {
-            let event = EngineInputEvent::Scroll {
-                frame_id: frame.frame_id.clone(),
-                delta_rows: delta.into(),
-            };
-            dispatch(engine, event)
-        }
-        Step::Open => engine
-            .begin_focused_input_edit()
-            .and_then(|_| engine.begin_focused_select_edit())
-            .map(drop),
-        Step::Type(index) => {
-            engine.set_focused_input_edit_draft(value(index).to_string());
-            Ok(())
-        }
-        Step::Close => engine
-            .commit_focused_input_edit()
-            .and_then(|_| engine.commit_focused_select_edit())
-            .map(drop),
-        Step::Cancel => {
-            engine.cancel_focused_input_edit();
-            engine.cancel_focused_select_edit();
-            Ok(())
-        }
-        Step::Pick(delta) => {
-            engine.move_focused_select_edit(delta.into());
-            Ok(())
-        }
-        Step::Tick(ms) => engine.advance_time_ms(ms.into()),
-    };
+    let result = call(step, engine, frame);
     // The engine catches its own panics, and reports them in one of these two ways.
-    let error = result.err();
-    let panicked = error.as_ref().is_some_and(|error| error.contains("panic"))
+    let panicked = matches!(&result, Err(error) if error.contains("panic"))
         || engine
             .trace_entries()
             .iter()
             .any(|entry| entry.kind == "ENGINE_PANIC_CONTAINED");
     ensure(!panicked, || "the engine panicked".to_string())?;
-    Ok(error)
+    if let Some(model) = model {
+        let expected = predict(step, model, frame);
+        ensure(result.as_ref().ok() == expected.as_ref().ok(), || {
+            format!("the engine said {result:?}, and the model {expected:?}")
+        })?;
+    }
+    Ok(result.err())
+}
+
+/// What the engine answers. `true` where the call has no answer but success, and
+/// `false` if there was nothing to send.
+fn call(
+    step: Step,
+    engine: &mut WmlEngine,
+    frame: &EnginePresentationFrame,
+) -> Result<bool, String> {
+    let frame_id = frame.frame_id.clone();
+    let event = match step {
+        Step::Up => EngineInputEvent::Key {
+            key: EngineInputKey::Up,
+        },
+        Step::Down => EngineInputEvent::Key {
+            key: EngineInputKey::Down,
+        },
+        Step::Ok => EngineInputEvent::Key {
+            key: EngineInputKey::Enter,
+        },
+        Step::Softkey(nth) => match softkey(frame, nth) {
+            Some(action) => EngineInputEvent::ActivateAction {
+                frame_id,
+                action_id: action.action_id.clone(),
+            },
+            None => return Ok(false),
+        },
+        Step::Click(nth) => match region(frame, nth) {
+            Some(&EngineHitRegion { x, y, .. }) => EngineInputEvent::Click { frame_id, x, y },
+            None => return Ok(false),
+        },
+        Step::Wheel(delta) => EngineInputEvent::Scroll {
+            frame_id,
+            delta_rows: delta.into(),
+        },
+        Step::Back => return Ok(engine.navigate_back()),
+        Step::Open => {
+            return Ok(engine.begin_focused_input_edit()? || engine.begin_focused_select_edit()?)
+        }
+        Step::Type(index) => {
+            return Ok(engine.set_focused_input_edit_draft(value(index).to_string()))
+        }
+        Step::Close => {
+            return Ok(engine.commit_focused_input_edit()? || engine.commit_focused_select_edit()?)
+        }
+        Step::Cancel => {
+            return Ok(engine.cancel_focused_input_edit() || engine.cancel_focused_select_edit())
+        }
+        Step::Pick(delta) => return Ok(engine.move_focused_select_edit(delta.into())),
+        Step::Tick(ms) => return engine.advance_time_ms(ms.into()).map(|()| true),
+    };
+    dispatch(engine, event).map(|()| true)
+}
+
+/// What [`call`] should answer.
+fn predict(
+    step: Step,
+    model: &mut Model,
+    frame: &EnginePresentationFrame,
+) -> Result<bool, Refused> {
+    let outcome = match step {
+        Step::Up => model.up_or_down(-1),
+        Step::Down => model.up_or_down(1),
+        Step::Ok => model.ok(),
+        Step::Softkey(nth) => match softkey(frame, nth) {
+            Some(action) => match &action.do_name {
+                Some(name) => {
+                    let mut softkeys = model.softkeys().into_iter();
+                    let (_, kind, task) = softkeys
+                        .find(|(offered, ..)| offered == name)
+                        .expect("check_model compares them");
+                    model.softkey(kind, task)
+                }
+                // The only action without a name is the engine's own Back.
+                None => {
+                    model.back();
+                    Ok(())
+                }
+            },
+            None => return Ok(false),
+        },
+        Step::Click(nth) => match region(frame, nth) {
+            Some(region) => {
+                let item = region.action_id.strip_prefix("focus:");
+                let item = item.and_then(|item| item.parse().ok());
+                model.click(item.expect("a region belongs to an item"))
+            }
+            None => return Ok(false),
+        },
+        Step::Back => return Ok(model.back()),
+        Step::Tick(ms) => model.tick(ms.into()),
+        Step::Wheel(_) => Ok(()),
+        // Task 4 adds fields. Until then there is nothing to edit.
+        Step::Open | Step::Type(_) | Step::Close | Step::Cancel | Step::Pick(_) => {
+            return Ok(false)
+        }
+    };
+    outcome.map(|()| true)
+}
+
+fn softkey(frame: &EnginePresentationFrame, nth: u8) -> Option<&EngineAffordance> {
+    let softkeys: Vec<_> = frame
+        .affordances
+        .iter()
+        .filter(|action| !action.action_id.starts_with("focus:"))
+        .collect();
+    pick(&softkeys, nth).copied()
+}
+
+fn region(frame: &EnginePresentationFrame, nth: u8) -> Option<&EngineHitRegion> {
+    pick(&frame.hit_regions, nth)
 }
 
 fn pick<T>(list: &[T], nth: u8) -> Option<&T> {
     list.get(usize::from(nth).checked_rem(list.len())?)
-}
-
-fn press(engine: &mut WmlEngine, key: EngineInputKey) -> Result<(), String> {
-    dispatch(engine, EngineInputEvent::Key { key })
 }
 
 /// The one place where input enters the engine.
