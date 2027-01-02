@@ -240,32 +240,110 @@ fn f2_04_a_field_taller_than_the_display_shows_where_the_text_ends() {
     assert_eq!(position(&engine), (0, 0));
 }
 
+/// A `NN` field under every kind of authored task, each going to `target`.
+fn form_with_tasks_to(target: &str) -> String {
+    format!(
+        r##"<onevent type="ontimer"><go href="{target}"/></onevent><timer value="10"/>
+        <do type="accept"><go href="{target}"/></do>
+        <do type="help"><go href="{target}"/></do>
+        <do type="prev"><go href="{target}"/></do>
+        <p><input name="pin" format="NN"/></p>"##
+    )
+}
+
+/// The form with an open draft, scrolled three rows so that the field is hidden.
+fn hidden_draft(target: &str, draft: &str) -> WmlEngine {
+    let mut engine = loaded_above_text(&form_with_tasks_to(target));
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    assert!(engine.set_focused_input_edit_draft(draft.to_string()));
+    scroll(&mut engine, 3).expect("wheel should scroll");
+    assert_eq!(position(&engine), (0, 3));
+    engine
+}
+
+/// Try to leave the card, and fail. Back reports that it was handled, not why
+/// it failed.
+fn fail_by(engine: &mut WmlEngine, route: &str) {
+    let result = match route {
+        "back" => {
+            assert!(engine.navigate_back());
+            return;
+        }
+        "timer" => engine.advance_time_ms(1_000),
+        "up" | "down" | "enter" => engine.handle_key(route.to_string()),
+        "commit" => engine.commit_focused_input_edit().map(|_| ()),
+        softkey => activate(engine, softkey),
+    };
+    result.expect_err(route);
+}
+
 #[test]
 fn f2_04_refusing_a_hidden_field_shows_it() {
-    let form = r##"
-        <do type="accept"><go href="#next"/></do>
-        <do type="help"><go href="#next"/></do>
-        <p><input name="pin" format="NN"/></p>"##;
-    for control in ["do:accept", "do:help", "down", "commit"] {
-        let mut engine = loaded_above_text(form);
-        assert_eq!(engine.begin_focused_input_edit(), Ok(true));
-        assert!(engine.set_focused_input_edit_draft("x".to_string()));
-        scroll(&mut engine, 3).expect("wheel should scroll");
+    // An empty value and one that breaks the mask are refused alike.
+    for draft in ["", "x"] {
+        for route in [
+            "do:accept",
+            "do:help",
+            "do:prev",
+            "back",
+            "timer",
+            "up",
+            "down",
+            "commit",
+        ] {
+            let mut engine = hidden_draft("#next", draft);
+            fail_by(&mut engine, route);
+            assert_eq!(position(&engine), (0, 0), "{draft:?} by {route}");
+            assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+            assert_eq!(engine.focused_input_edit_value().as_deref(), Some(draft));
+        }
 
-        let refused = match control {
-            "down" => engine.handle_key("down".to_string()),
-            "commit" => engine.commit_focused_input_edit().map(|_| ()),
-            softkey => activate(&mut engine, softkey),
-        };
-        refused.expect_err("the draft breaks the mask");
-        assert_eq!(position(&engine), (0, 0), "{control}");
-        assert_eq!(engine.focused_input_edit_value().as_deref(), Some("x"));
+        // OK shows the field before it can refuse the value.
+        let mut engine = hidden_draft("#next", draft);
+        press(&mut engine, "enter");
+        assert_eq!(position(&engine), (0, 0), "{draft:?} by the first OK");
+        fail_by(&mut engine, "enter");
+        assert_eq!(position(&engine), (0, 0), "{draft:?} by the second OK");
     }
+}
 
-    let mut engine = loaded_above_text(form);
+#[test]
+fn f2_04_a_click_refused_by_a_hidden_draft_shows_it() {
+    let field = r#"<p><input name="pin" format="NN"/></p>"#;
+    let mut engine = loaded_above_text(&[field, LINK].concat());
+    assert_eq!(engine.begin_focused_input_edit(), Ok(true));
+    assert!(engine.set_focused_input_edit_draft("x".to_string()));
+    scroll(&mut engine, 1).expect("wheel should scroll");
+
+    let frame_id = engine.render_frame().expect("frame").frame_id;
+    engine
+        .handle_input(EngineInputEvent::Click {
+            frame_id,
+            x: 0,
+            y: 0,
+        })
+        .expect_err("the link is not followed while the draft is refused");
+    assert_eq!(position(&engine), (0, 0));
+    assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+}
+
+#[test]
+fn f2_04_an_unrelated_failure_leaves_the_display_alone() {
+    for route in ["do:accept", "do:help", "do:prev", "back", "timer"] {
+        let mut engine = hidden_draft("#missing", "12");
+        fail_by(&mut engine, route);
+        assert_eq!(position(&engine), (0, 3), "{route}");
+        assert_eq!(engine.active_card_id().as_deref(), Ok("home"));
+        assert_eq!(engine.focused_input_edit_value().as_deref(), Some("12"));
+    }
+}
+
+#[test]
+fn f2_04_a_refused_field_that_was_never_opened_is_opened_and_shown() {
+    let mut engine = loaded_above_text(&form_with_tasks_to("#next"));
     scroll(&mut engine, 3).expect("wheel should scroll");
-    activate(&mut engine, "do:accept").expect_err("an empty value is not allowed");
-    assert_eq!(position(&engine), (0, 0), "a field that was never opened");
+    fail_by(&mut engine, "do:accept");
+    assert_eq!(position(&engine), (0, 0));
     assert_eq!(engine.focused_input_edit_name().as_deref(), Some("pin"));
 }
 

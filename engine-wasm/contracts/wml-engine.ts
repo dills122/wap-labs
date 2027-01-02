@@ -214,8 +214,11 @@ export interface WmlEngineCommon {
   // Enter on an item that is not on the display scrolls to it and does nothing
   // else. On a card that exceeds the layout limits, Up and Down only move focus
   // and Enter acts at once.
-  // Opening, typing into, or refusing a field, and changing the choice of an
-  // open select, also bring it onto the display.
+  // Opening or typing into a field, and changing the choice of an open select,
+  // also bring it onto the display. So does refusing a field's value, whatever
+  // tried to commit it: a key, a click, an action, Back, a timer, or
+  // commitFocusedInputEdit(). A task that fails for any other reason leaves the
+  // display where it was, even while a draft is open.
   handleKey(key: EngineKey): void;
   // Primary typed input boundary for keys, frame-bound logical clicks/actions,
   // and signed row scrolling. Hosts normalize physical wheel input without

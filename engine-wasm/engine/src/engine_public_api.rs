@@ -759,17 +759,11 @@ impl WmlEngine {
         let is_accept = binding.matches_do_type("accept");
         let action = binding.action.clone();
         self.push_trace("ACTION_AFFORDANCE", format!("action_id={action_id}"));
-        let result = if is_accept {
+        if is_accept {
             self.execute_accept(&action, Some(name))
         } else {
             self.execute_card_task_action(&action)
-        };
-        if result.is_err() && self.active_input_edit.is_some() {
-            // The field stays open for correction, but rolling back the task
-            // also put the display back where it was.
-            self.show_focused_item(Travel::Up);
         }
-        result
     }
 
     /// Navigate directly to a card id and push history.

@@ -391,6 +391,16 @@ impl WmlEngine {
         Ok(true)
     }
 
+    /// Whether committing the open draft would fail the input check.
+    fn open_draft_is_refused(&self) -> bool {
+        self.active_input_edit.as_ref().is_some_and(|edit| {
+            self.input_constraints_on_active_card(&edit.control_id)
+                .is_some_and(|(mask, empty_ok)| {
+                    !input_value_is_valid(&mask, empty_ok, &edit.draft_value)
+                })
+        })
+    }
+
     pub(crate) fn commit_focused_input_edit_internal(&mut self) -> Result<bool, String> {
         let Some(edit) = self.active_input_edit.clone() else {
             return Ok(false);
