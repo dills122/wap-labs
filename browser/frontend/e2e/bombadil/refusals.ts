@@ -1,5 +1,16 @@
+import { eventually } from '@antithesishq/bombadil';
 import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
-import { buttonClicks, ids, pick, pressKeys, selectors, shell, whenReady } from './common.ts';
+import {
+  buttonClicks,
+  ids,
+  pick,
+  pressKeys,
+  selectors,
+  shell,
+  strip,
+  whenReady
+} from './common.ts';
+import { FIELD_REFUSED } from './error-texts.ts';
 export * from './properties.ts';
 
 // Decks that refuse things. Username validation: the username must not be empty or hold an accent, and
@@ -10,6 +21,12 @@ const decks = ['formsUsernameValidation', 'wml306PolicyRecovery'];
 const choose = actions(() => decks.map((key) => pick(key)));
 const editing = () => decks.includes(shell.current.example ?? '');
 const inField = () => editing() && shell.current.focus === ids.deckInput;
+// A run that never gets here checks nothing that this suite is for.
+export const aFieldIsRefused = eventually(() => FIELD_REFUSED.test(strip.current.text)).within(
+  20,
+  'seconds'
+);
+
 const text = (pattern: string) => actions(() => [{ TypeText: { text: { Regexp: pattern } } }]);
 const display = extract(({ document }) => {
   const box = document.querySelector(selectors.deckCanvas)?.getBoundingClientRect();

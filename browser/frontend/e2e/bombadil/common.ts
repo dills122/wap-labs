@@ -126,6 +126,31 @@ export const shell = extract(({ document, window, lastAction }) => {
   };
 });
 
+// What the status strip says, and what the page shows of the reasons for it.
+export const strip = extract(({ document, window }) => {
+  const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
+  const snapshot = evidence?.snapshot;
+  const shown = (id: string) => document.getElementById(id)?.checkVisibility() ?? false;
+  return {
+    word: evidence?.strip.word ?? null,
+    text: evidence?.strip.text ?? '',
+    isError: evidence?.strip.level === 'error',
+    navigation: evidence?.session.navigationStatus ?? null,
+    stoppable: document.getElementById(ids.go)?.dataset.navigationAction === 'stop',
+    // The failure bar, and the request it is about.
+    failure: shown(ids.recovery)
+      ? (document.querySelector(selectors.failureRequest)?.textContent ?? '')
+      : null,
+    // The deck load and card that the user is on, and the item on it that has the focus.
+    card: [evidence?.session.runMode, snapshot?.browserContextEpoch, snapshot?.activeCardId].join(
+      ' '
+    ),
+    item: snapshot?.focusedLinkIndex ?? null,
+    draft: snapshot?.focusedInputEditValue ?? '',
+    editing: !!snapshot?.focusedInputEditName
+  };
+});
+
 export const buttonClicks = (...wanted: string[]) =>
   clicks.filter(
     (action) =>

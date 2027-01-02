@@ -1,6 +1,6 @@
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
-import { ids, selectors, shell } from './common.ts';
+import { ids, selectors, shell, strip } from './common.ts';
 import { FIELD_REFUSED, RUNTIME_FAILED } from './error-texts.ts';
 import { handledKey, KEY_ECHO } from './key-echoes.ts';
 import { RETIRED } from './retired-names.ts';
@@ -92,7 +92,6 @@ const messages = extract(({ document, window }) => {
   const element = document.getElementById(ids.status);
   return {
     status: element?.shadowRoot?.querySelector(selectors.statusMessage)?.textContent?.trim() ?? '',
-    isError: element?.getAttribute('tone') === 'error',
     announcement: document.getElementById(ids.announcer)?.textContent?.trim() ?? '',
     linkWaiting: !!evidence?.snapshot?.externalNavigationIntent
   };
@@ -104,51 +103,29 @@ const arrowEcho = () => {
   const { click } = shell.current;
   return click === ids.up || click === ids.down ? handledKey(click === ids.up ? 'up' : 'down') : '';
 };
+const refusalIsShown = () => strip.current.isError && FIELD_REFUSED.test(strip.current.text);
 // A message that the key leads to is announced after the echo, and replaces it. Then the announcer holds
-// the status. That can be the status there was before the key: refusing the same field twice reports the
+// the status. That can be the status there was before the key: a field that is refused twice reports the
 // same error twice, and a waiting link is followed again on the Network route.
 export const handsetKeyIsAnnounced = always(() => {
   const before = messages.current.status;
   return next(() => {
     const echo = arrowEcho();
-    const { status, announcement, isError, linkWaiting } = messages.current;
+    const { status, announcement, linkWaiting } = messages.current;
     if (!echo || announcement === echo) return true;
-    return (status !== before || isError || linkWaiting) && announcement === status;
+    return (status !== before || refusalIsShown() || linkWaiting) && announcement === status;
   });
 });
-// In Bundled, a link out of the deck is reported when it is captured. While it waits, keys speak for
-// themselves.
+// In Bundled, a link out of the deck is reported when OK or a click captures it. While it waits, the
+// arrows speak for themselves.
 export const waitingLinkIsReportedOnce = always(() => {
   const waiting = shell.current.mode === 'local' && messages.current.linkWaiting;
   return next(() => {
     const echo = arrowEcho();
-    return !waiting || !echo || messages.current.isError || messages.current.announcement === echo;
+    return !waiting || !echo || refusalIsShown() || messages.current.announcement === echo;
   });
 });
 
-const strip = extract(({ document, window }) => {
-  const evidence = window.__WAVENAV_STORY_EVIDENCE__?.collect();
-  const snapshot = evidence?.snapshot;
-  const shown = (id: string) => document.getElementById(id)?.checkVisibility() ?? false;
-  return {
-    word: evidence?.strip.word ?? null,
-    text: evidence?.strip.text ?? '',
-    isError: evidence?.strip.level === 'error',
-    navigation: evidence?.session.navigationStatus ?? null,
-    stoppable: document.getElementById(ids.go)?.dataset.navigationAction === 'stop',
-    // The failure bar, and the request it is about.
-    failure: shown(ids.recovery)
-      ? (document.querySelector(selectors.failureRequest)?.textContent ?? '')
-      : null,
-    // The deck load and card that the user is on, and the item on it that has the focus.
-    card: [evidence?.session.runMode, snapshot?.browserContextEpoch, snapshot?.activeCardId].join(
-      ' '
-    ),
-    item: snapshot?.focusedLinkIndex ?? null,
-    draft: snapshot?.focusedInputEditValue ?? '',
-    editing: !!snapshot?.focusedInputEditName
-  };
-});
 type Strip = typeof strip.current;
 const fieldChanged = (before: Strip, after: Strip) =>
   before.card !== after.card ||
@@ -156,21 +133,26 @@ const fieldChanged = (before: Strip, after: Strip) =>
   before.draft !== after.draft ||
   (before.editing && !after.editing);
 
-// The word agrees with the rest of the page: the session, the failure bar, and the Stop button. A load
-// that was stopped leaves the last deck's status behind it.
-const words: Record<string, string[]> = {
-  idle: ['ready', 'stopped'],
-  loading: ['loading'],
-  loaded: ['loaded', 'stopped'],
-  error: ['failed', 'stopped']
+// The word agrees with the rest of the page: the session, the failure bar, and the Stop button. After a
+// load was stopped it says so, whatever status the last deck gets back.
+const words: Record<string, string> = {
+  idle: 'ready',
+  loading: 'loading',
+  loaded: 'loaded',
+  error: 'failed'
 };
 export const stripWordMatchesNavigation = always(() => {
   if (!shell.current.ready) return true;
   const { word, navigation, failure, stoppable } = strip.current;
-  return (
-    (words[navigation ?? ''] ?? []).includes(word ?? '') &&
-    (failure === null || word === 'failed') &&
-    (!stoppable || word === 'loading')
+  if (failure !== null && word !== 'failed') return false;
+  if (stoppable && word !== 'loading') return false;
+  return word === 'stopped' || word === words[navigation ?? ''];
+});
+// Only a load that was in flight can be stopped.
+export const stoppedNeedsAStop = always(() => {
+  const { word, navigation } = strip.current;
+  return next(
+    () => strip.current.word !== 'stopped' || word === 'stopped' || navigation === 'loading'
   );
 });
 // An error holds the strip while its reason stands, and only another error may take its place. A refused
