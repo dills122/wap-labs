@@ -1,6 +1,5 @@
 use super::f2_02_scroll::scroll;
-use super::panic_containment::without_panic_hook_noise;
-use crate::runtime::node::{InlineNode, Node, Table};
+use super::{break_layout_of_first_card, panic_containment::without_panic_hook_noise};
 use crate::{
     EngineInputEvent, WmlEngine, DEFAULT_VIEWPORT_COLS, ENGINE_MAX_LAYOUT_ROWS,
     ENGINE_VIEWPORT_ROWS,
@@ -391,20 +390,7 @@ fn f2_04_changing_the_choice_of_a_hidden_select_shows_it() {
 fn f2_04_typing_survives_a_panic_while_the_field_is_shown() {
     let mut engine = loaded(r#"<p><input name="user"/></p>"#);
     assert_eq!(engine.begin_focused_input_edit(), Ok(true));
-    // The parser never nests tables, and layout treats one as unreachable.
-    let table = |legacy| {
-        InlineNode::Table(Table {
-            columns: 1,
-            rows: Vec::new(),
-            legacy,
-            legacy_cell_spacing: None,
-            column_starts: Vec::new(),
-        })
-    };
-    let nested = table(vec![table(Vec::new())]);
-    engine.deck.as_mut().expect("deck").cards[0]
-        .nodes
-        .push(Node::CardContent(vec![nested]));
+    break_layout_of_first_card(&mut engine);
 
     let typed = without_panic_hook_noise(|| engine.set_focused_input_edit_draft("Sam".to_string()));
     assert!(typed);
@@ -416,4 +402,50 @@ fn f2_04_typing_survives_a_panic_while_the_field_is_shown() {
             .map(|entry| entry.kind.clone()),
         Some("ENGINE_PANIC_CONTAINED".to_string())
     );
+}
+
+/// A card whose layout panics, with "next" behind it in the history.
+fn undrawable(content: &str) -> WmlEngine {
+    let mut engine = loaded(content);
+    for card in ["next", "home"] {
+        engine.navigate_to_card(card.to_string()).expect(card);
+    }
+    break_layout_of_first_card(&mut engine);
+    without_panic_hook_noise(|| engine.render_frame()).expect_err("the card cannot be drawn");
+    engine
+}
+
+#[test]
+fn f2_04_keys_still_leave_a_card_whose_layout_panics() {
+    let links = r##"<p><a href="#home">Here</a> <a href="#next">Next</a></p>"##;
+    let mut engine = undrawable(links);
+    for (key, focused) in [("down", 1), ("down", 0), ("up", 1)] {
+        let pressed = without_panic_hook_noise(|| engine.handle_key(key.to_string()));
+        assert_eq!(pressed, Ok(()), "{key}");
+        assert_eq!(engine.focused_link_index(), focused, "{key}");
+    }
+    let pressed = without_panic_hook_noise(|| engine.handle_key("enter".to_string()));
+    assert_eq!(pressed, Ok(()));
+    assert_eq!(
+        engine.active_card_id().as_deref(),
+        Ok("next"),
+        "the first OK follows the focused link"
+    );
+
+    let mut engine = undrawable(links);
+    assert!(engine.navigate_back());
+    assert_eq!(engine.active_card_id().as_deref(), Ok("next"));
+}
+
+#[test]
+fn f2_04_fields_still_open_on_a_card_whose_layout_panics() {
+    let mut engine = undrawable(r#"<p><input name="user"/></p>"#);
+    let pressed = without_panic_hook_noise(|| engine.handle_key("enter".to_string()));
+    assert_eq!(pressed, Ok(()));
+    assert_eq!(engine.focused_input_edit_name().as_deref(), Some("user"));
+
+    let mut engine = undrawable(SELECT);
+    let pressed = without_panic_hook_noise(|| engine.handle_key("enter".to_string()));
+    assert_eq!(pressed, Ok(()));
+    assert_eq!(engine.focused_select_edit_name().as_deref(), Some("choice"));
 }

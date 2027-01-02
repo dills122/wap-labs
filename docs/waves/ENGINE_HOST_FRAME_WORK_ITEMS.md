@@ -397,6 +397,9 @@ Archive:
   `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, and `pnpm test:story F2-04`.
 - A refused draft is shown even when it was opened and then scrolled away. Rolling back a task also
   restores the scroll offset, so a failed softkey shows the field again afterwards.
+- A card whose layout panics keeps the old keys, as one that exceeds the layout limits does. A card
+  that is laid out but whose frame exceeds the 2 MiB output limit does not: its keys scroll unseen,
+  and OK on a hidden item takes two presses.
 - Follow-up: `C5-10` in `docs/wml-engine/work-items.md`. `commitFocusedSelectEdit` and
   `commitFocusedInputEdit` still commit an edit that is not on the display, without showing it.
 

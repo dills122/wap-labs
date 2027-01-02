@@ -39,7 +39,7 @@ impl WmlEngine {
         }
     }
 
-    fn read_with_panic_boundary<T: 'static>(
+    pub(crate) fn read_with_panic_boundary<T: 'static>(
         &self,
         mut operation: impl FnMut(&Self) -> T + 'static,
     ) -> Result<T, String> {
@@ -877,18 +877,8 @@ impl WmlEngine {
                 value: crate::engine_debug_recorder::sanitize_text(&draft_value, reason),
             });
         }
-        self.show_edited_item();
+        self.show_focused_item(Travel::Up);
         true
-    }
-
-    /// Show the field or select being edited. Laying out the card is driven by
-    /// deck content, so it gets its own panic boundary here: the edit itself is
-    /// kept, and the failure is recorded as a trace entry.
-    fn show_edited_item(&mut self) {
-        let shown = self.mutate_with_panic_boundary(|engine| engine.show_focused_item(Travel::Up));
-        if let Err(message) = shown {
-            self.push_trace("ENGINE_PANIC_CONTAINED", message);
-        }
     }
 
     /// Commit active focused-input edit session.
@@ -930,7 +920,7 @@ impl WmlEngine {
             return false;
         };
         edit.draft_index = wrap_select_index(edit.draft_index, delta, option_count);
-        self.show_edited_item();
+        self.show_focused_item(Travel::Up);
         true
     }
 

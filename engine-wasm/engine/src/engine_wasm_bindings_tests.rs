@@ -4,7 +4,9 @@ use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_test::*;
 
-use crate::engine_tests::{engine_with_empty_select, WMLS_504_LANG_NUMERIC_UNIT};
+use crate::engine_tests::{
+    break_layout_of_first_card, engine_with_empty_select, WMLS_504_LANG_NUMERIC_UNIT,
+};
 use crate::wavescript::wap_decoder::{decode_wap_compilation_unit, WapDecodeError};
 
 const SAMPLE: &str = r##"
@@ -1487,6 +1489,37 @@ fn wasm_f2_04_key_scrolling_matches_native_for_the_same_keys() {
         );
     }
     assert_eq!(wasm.active_card_id_wasm().ok().as_deref(), Some("next"));
+}
+
+/// A contained panic is a trap here, not an unwind, and the key goes on after it.
+#[wasm_bindgen_test]
+fn wasm_f2_04_keys_still_leave_a_card_whose_layout_panics() {
+    let mut engine = WmlEngine::wasm_new();
+    engine
+        .load_deck_wasm(
+            r##"<wml><card id="home"><p><a href="#home">Here</a> <a href="#next">Next</a></p></card>
+            <card id="next"><p>Next</p></card></wml>"##,
+        )
+        .expect("deck should load");
+    break_layout_of_first_card(&mut engine);
+    assert!(
+        engine.render_frame_wasm().is_err(),
+        "the card cannot be drawn"
+    );
+
+    for (key, focused) in [("down", 1), ("down", 0), ("up", 1)] {
+        engine
+            .handle_key_wasm(key.to_string())
+            .expect("the key should move focus");
+        assert_eq!(engine.focused_link_index_wasm(), focused, "{key}");
+    }
+    engine
+        .handle_key_wasm("enter".to_string())
+        .expect("OK should follow the link");
+    assert_eq!(engine.active_card_id_wasm().ok().as_deref(), Some("next"));
+    engine
+        .render_frame_wasm()
+        .expect("the next card should be drawn");
 }
 
 #[wasm_bindgen_test]

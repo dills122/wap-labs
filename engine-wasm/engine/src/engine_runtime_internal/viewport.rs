@@ -47,8 +47,7 @@ impl WmlEngine {
         }
     }
 
-    /// `None` when the active card cannot be laid out.
-    fn current_row_window(&self) -> Option<RowWindow> {
+    fn lay_out_row_window(&self) -> Option<RowWindow> {
         let card = self.runtime_card_for_layout().ok()?;
         let layout = layout_card_with_limits(
             &card,
@@ -60,8 +59,20 @@ impl WmlEngine {
         Some(self.row_window(&layout))
     }
 
-    /// One Up or Down press. On a card that cannot be laid out the keys still
-    /// move focus, because they may be the way off it.
+    /// `None` when the active card cannot be laid out. Layout is driven by deck
+    /// content, so a panic in it is contained here and traced. It must not stop
+    /// a key or an edit: they may be the way off the card.
+    fn current_row_window(&mut self) -> Option<RowWindow> {
+        match self.read_with_panic_boundary(Self::lay_out_row_window) {
+            Ok(window) => window,
+            Err(message) => {
+                self.push_trace("ENGINE_PANIC_CONTAINED", message);
+                None
+            }
+        }
+    }
+
+    /// One Up or Down press. On a card that cannot be laid out it moves focus.
     pub(crate) fn step_focus_or_scroll(&mut self, travel: Travel, total: usize) {
         let focused = match self.current_row_window() {
             Some(window) => {
@@ -76,8 +87,9 @@ impl WmlEngine {
         };
         self.set_focused_link_idx_with_debug(focused);
     }
+
     /// `true` when the card cannot be laid out, so that OK can still act on it.
-    pub(crate) fn focused_item_is_visible(&self) -> bool {
+    pub(crate) fn focused_item_is_visible(&mut self) -> bool {
         self.current_row_window()
             .is_none_or(|window| window.shows(self.focused_link_idx))
     }

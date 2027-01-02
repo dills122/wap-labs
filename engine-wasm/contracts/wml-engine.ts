@@ -212,8 +212,10 @@ export interface WmlEngineCommon {
   // a press can move the frame's offsetRow and not focusedLinkIndex. Focus wraps
   // once the card has been read to its end; a card without items stops there.
   // Enter on an item that is not on the display scrolls to it and does nothing
-  // else. On a card that exceeds the layout limits, Up and Down only move focus
-  // and Enter acts at once.
+  // else. On a card that cannot be laid out, Up and Down only move focus and
+  // Enter acts at once, so the user can leave it. A card that is laid out but
+  // whose frame exceeds the output size limit scrolls unseen, and there Enter on
+  // an item outside the window still takes two presses.
   // Opening or typing into a field, and changing the choice of an open select,
   // also bring it onto the display. So does refusing a field's value, whatever
   // tried to commit it: a key, a click, an action, Back, a timer, or
