@@ -17,7 +17,8 @@ export const controlsMatchMode = always(() => !shell.current.ready || shell.curr
 
 // What the user does never leaves the keyboard focus on the page's body, where the next Tab starts at the top
 // again: not when a command hides, removes or disables the control that had it, and not some time later. Tab is
-// left out, because it leaves the page after the last control.
+// left out, because it leaves the page after the last control. Bombadil runs in Chromium only, where a click of the
+// pointer gives the button the focus. In WebKit it does not: ../web/focus-after-commands.test.mjs runs there too.
 const TAB = 9;
 export const focusIsNeverLost = always(() => {
   const { hasFocus } = shell.current;

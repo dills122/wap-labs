@@ -18,6 +18,7 @@
     "test:bombadil": "node ./scripts/run-bombadil.mjs",
     "test:coverage": "vitest run --coverage",
     "test:web": "node --test --test-concurrency=2 \"e2e/*.test.mjs\" \"e2e/web/*.test.mjs\" && playwright test e2e/web/flow-timers/navigation.spec.mjs --reporter=line --output test-results/flow-timers",
+    "test:web:webkit": "WAVES_WEB_BROWSER=webkit node --test --test-concurrency=2 \"e2e/web/focus-*.test.mjs\"",
     "test:accessibility:rendered": "node ./scripts/check-rendered-accessibility.mjs",
     "test:native-kannel:ui": "node ./scripts/native-tauri-kannel-e2e.mjs",
     "test:native-kannel:unit": "node --test ./e2e/native/*.test.mjs ./e2e/native/scenarios/*.test.mjs",

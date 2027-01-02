@@ -200,9 +200,15 @@ export const mountBrowserShell = (
     });
     utilityRailPanelEl.addEventListener('toggle', () => {
       syncInspectorPresentation();
-      // The panel's own Close Tools button goes with it.
+      // The panel's own Close Tools button goes with it. That closes only after its click, so the focus can be on
+      // it, on whatever had it in the panel, or already on the body.
       if (!utilityRailPanelEl.open) {
-        moveLostFocus(utilityRailPanelEl.querySelector('summary'), inspectorButtonEl);
+        const focused = document.activeElement;
+        const isInPanel = utilityRailPanelEl.contains(focused);
+        moveLostFocus(
+          isInPanel ? focused : utilityRailPanelEl.querySelector('summary'),
+          inspectorButtonEl
+        );
       }
     });
     // Escape closes the drawer like Library and Preferences, but only from the toggle

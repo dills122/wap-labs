@@ -371,14 +371,14 @@ export class LibraryPreferencesController {
     }
   }
 
-  // Draws every row afresh. The focus stays on the same button of the same place in the list: on the item that
-  // takes the place of one that was removed, or on the one before the last. `pressed` stands for the button that
-  // has the focus, because WKWebView does not focus one that the pointer clicks.
-  private renderFavorites(pressed?: HTMLButtonElement): void {
+  // Draws every row afresh. A focus in the list stays on the same button of the same favorite. If that is the one
+  // that was removed, it goes to the favorite that takes its place, or to the one before if it was the last.
+  private renderFavorites(): void {
     const list = required<HTMLElement>(this.document, '#library-favorite-list');
-    const focused = this.document.activeElement;
-    const had = list.contains(focused) ? focused : (pressed ?? null);
-    const place = [...list.children].findIndex((row) => row.contains(had));
+    const rows = [...list.children] as HTMLElement[];
+    const had = this.document.activeElement;
+    const place = rows.findIndex((row) => row.contains(had));
+    const favoriteId = rows[place]?.dataset.favoriteId;
     const isRemove = had?.matches(REMOVE_SELECTOR);
     const summary = required<HTMLElement>(this.document, '#library-favorites-summary');
     list.replaceChildren();
@@ -389,6 +389,7 @@ export class LibraryPreferencesController {
     for (const favorite of this.favorites) {
       const row = this.document.createElement('div');
       row.className = 'library-row';
+      row.dataset.favoriteId = favorite.id;
       const text = this.document.createElement('div');
       const title = this.document.createElement('strong');
       title.textContent = favorite.title;
@@ -413,15 +414,20 @@ export class LibraryPreferencesController {
       remove.textContent = WAVES_COPY.library.remove;
       remove.disabled = !this.writeAllowed;
       remove.addEventListener('keydown', preventRepeatedEnter);
-      remove.addEventListener(
-        'click',
-        () => void this.run((by) => this.removeFavorite(by, favorite, remove))
-      );
+      remove.addEventListener('click', () => {
+        // WebKit does not focus a button that the pointer clicks.
+        remove.focus();
+        void this.run((by) => this.removeFavorite(by, favorite));
+      });
       actions.append(open, remove);
       row.append(text, actions);
       list.append(row);
     }
-    const next = list.children[Math.min(place, list.children.length - 1)];
+    if (place < 0) return;
+    const drawn = [...list.children] as HTMLElement[];
+    const next =
+      drawn.find((row) => row.dataset.favoriteId === favoriteId) ??
+      drawn[Math.min(place, drawn.length - 1)];
     moveLostFocus(
       had,
       next?.querySelector<HTMLElement>(isRemove ? REMOVE_SELECTOR : 'button') ??
@@ -455,14 +461,10 @@ export class LibraryPreferencesController {
     this.options.notify(by, WAVES_COPY.status.favoriteAdded(created.favorite.title));
   };
 
-  private async removeFavorite(
-    by: UserAction,
-    favorite: Favorite,
-    button: HTMLButtonElement
-  ): Promise<void> {
+  private async removeFavorite(by: UserAction, favorite: Favorite): Promise<void> {
     this.favorites = this.favorites.filter((entry) => entry.id !== favorite.id);
     await this.persistFavorites();
-    this.renderFavorites(button);
+    this.renderFavorites();
     this.options.notify(by, WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 

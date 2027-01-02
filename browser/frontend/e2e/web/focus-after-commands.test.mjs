@@ -1,16 +1,20 @@
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect } from '@playwright/test';
+import { inWebKit } from './story-browser.mjs';
 import { onMac, openNetworkStory, openStory, wml } from './story-page.mjs';
+import { toolTab } from './waves-page.mjs';
 
 // A command never leaves the keyboard nowhere. When the focus falls to the page's body, the next Tab starts
-// again at the top of the page.
+// again at the top of the page. These tests run in Chromium with the others, and in WebKit by themselves
+// (test:web:webkit).
 
 const MISSING = 'http://fixtures.test/missing';
 const focused = (page) =>
   page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
 const settled = (page) =>
   expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
-// Each command is run from the keyboard, as its user would.
+// Runs a command from the keyboard. A click of the pointer is a test of its own, because the browsers differ.
 const pressed = async (page, control, key = 'Enter') => {
   await control.focus();
   await page.keyboard.press(key);
@@ -244,4 +248,138 @@ test('Load Raw WML in a narrow window, where the handset takes the place of the 
   await expect(waves.control('toolsView')).toBeHidden();
   await keepsFocus(page);
   await expect(waves.control('deck')).toBeFocused();
+});
+
+// In WebKit a click of the pointer takes the focus away from where it was and does not give it to the button. It
+// goes back there, or to the button if the command has hidden the place. Chromium gives it to the button.
+for (const [name, hidesDeck] of [
+  ['help', true],
+  ['reload', false],
+  ['tools', false],
+  ['back', false],
+  ['routeNetwork', false]
+]) {
+  test(`a click on ${name}, with the focus in the deck`, async (t) => {
+    const { page, waves } = await openStory(t);
+    await waves.control('deck').focus();
+    await waves.control(name).click();
+    await settled(page);
+    await keepsFocus(page);
+    await expect(waves.control(inWebKit && !hidesDeck ? 'deck' : name)).toBeFocused();
+  });
+}
+test('a click on a tab of the Tools panel, with the focus in the panel that it hides', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openTools('overview');
+  await page.locator('[data-devtools-value="navigation-status"]').focus();
+  await toolTab(page, 'source').click();
+  await keepsFocus(page);
+  await expect(toolTab(page, 'source')).toBeFocused();
+});
+test('a click on Close Tools', async (t) => {
+  const { page, waves } = await openStory(t);
+  await waves.openTools('overview');
+  await toolTab(page, 'overview').focus();
+  await page.locator('#utility-rail-toggle').click();
+  await expect(waves.control('toolsView')).toBeHidden();
+  await keepsFocus(page);
+  await expect(waves.control('tools')).toBeFocused();
+});
+test('a click on Not Now, when nothing had the focus', async (t) => {
+  const { page, waves } = await openStory(t, offer(SAVED));
+  await page.locator('#btn-session-recovery-dismiss').click();
+  await expect(page.locator('#session-recovery')).toBeHidden();
+  await keepsFocus(page);
+  await expect(waves.control('deck')).toBeFocused();
+});
+
+test('a click on Remove', async (t) => {
+  const { page, waves } = await openStory(t);
+  for (const key of ['basic', 'yourFirstDeck']) {
+    await waves.openExample(key);
+    await waves.openLibrary();
+    await waves.control('addFavorite').click();
+    await waves.closeLibrary();
+  }
+  await waves.openLibrary();
+  const remove = waves.control('favorites').getByRole('button', { name: /Remove/ });
+  await remove.first().click();
+  await expect(remove).toHaveCount(1);
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await expect(waves.control('addFavorite')).toBeFocused();
+});
+
+// The deck stays on the display while the next load fails. Its field is open, so a key that reaches the deck by
+// accident edits it.
+const openFieldStory = async (t) => {
+  let wait = Promise.resolve();
+  const story = await openNetworkStory(t, async (path) => {
+    await wait;
+    return path === 'ok'
+      ? wml('<card id="a"><p>Name <input name="n" value="AB"/></p></card>')
+      : null;
+  });
+  const { page, waves, origin } = story;
+  await waves.openAddress(origin + 'ok');
+  await settled(page);
+  const field = page.locator('[data-canvas-text-fallback]');
+  await expect(field).toContainText('[n: AB]');
+  // Every request waits from now on, until the function that this returns is called.
+  const hold = () => {
+    let release;
+    wait = new Promise((resolve) => (release = resolve));
+    return release;
+  };
+  const request = () => waves.control('failureRequest').textContent();
+  return { ...story, field, hold, request };
+};
+
+test('a second Go that fails leaves the focus beside the failure, not in the old deck', async (t) => {
+  const { page, waves, origin, field } = await openFieldStory(t);
+  for (const path of ['bad', 'worse']) {
+    assert.equal(await waves.openAddress(origin + path), 'error');
+    await settled(page);
+    await keepsFocus(page);
+    await expect(waves.control(inWebKit ? 'retry' : 'go')).toBeFocused();
+  }
+  await page.keyboard.type('q2');
+  await settled(page);
+  await expect(field).toContainText('[n: AB]');
+});
+
+test('a Retry that fails leaves the focus to a user who is typing in the deck', async (t) => {
+  const { page, waves, origin, field, hold, request } = await openFieldStory(t);
+  assert.equal(await waves.openAddress(origin + 'bad'), 'error');
+  await settled(page);
+  const release = hold();
+  await waves.control('retry').click();
+  await expect(waves.control('recovery')).toBeHidden();
+  await waves.control('deck').click();
+  await page.keyboard.type('xy');
+  release();
+  await expect(waves.control('recovery')).toBeVisible();
+  await settled(page);
+  await expect(waves.control('deckInput')).toBeFocused();
+  await expect(field).toContainText('[n: ABxy]');
+  await page.keyboard.type('z');
+  await expect(field).toContainText('[n: ABxyz]');
+  const failed = await request();
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.equal(await request(), failed, 'Enter started another load');
+});
+
+test('a load that ends leaves the focus to a user who has begun to type elsewhere', async (t) => {
+  const { page, waves, origin, hold } = await openFieldStory(t);
+  await waves.openTools('source');
+  const release = hold();
+  await waves.openAddress(origin + 'ok', { submit: 'enter', wait: false });
+  const source = page.locator('#wml-input');
+  await source.click();
+  await page.keyboard.type('x');
+  release();
+  await waves.waitForLoaded();
+  await settled(page);
+  await expect(source).toBeFocused();
 });

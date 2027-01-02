@@ -31,6 +31,7 @@ import { projectDiagnosticUrl } from './diagnostic-projection';
 import { defaultStartUrl } from './defaults';
 import type { BrowserPresenter } from './browser-presenter';
 import { syncRunModePresentation, type BrowserShellRefs } from './browser-shell-template';
+import { watchForTyping } from './host-view';
 import {
   defaultLocalDeckExample,
   findLocalDeckExample,
@@ -667,25 +668,24 @@ export class BrowserController {
 
   private readonly handleRetryNavigationClick = async (by: UserAction): Promise<void> => {
     const failed = this.lastFailedNavigation;
-    const retryBack = this.navigation.getSessionState().navigationSource === 'history-back';
-    if (!retryBack && !failed) {
+    if (this.navigation.getSessionState().navigationSource === 'history-back') {
+      this.presenter.clearNavigationPresentation();
+      await this.handleNavigateBackClick(by);
       return;
     }
-    const returnFocus = this.presenter.clearNavigationPresentation();
-    if (retryBack) {
-      await this.handleNavigateBackClick(by);
-    } else if (failed) {
-      await this.loadTransportUrl(
-        by,
-        failed.url,
-        failed.source,
-        failed.followExternalIntent,
-        failed.pushHistory,
-        failed.requestPolicy,
-        failed.headers
-      );
+    if (!failed) {
+      return;
     }
-    returnFocus();
+    this.presenter.clearNavigationPresentation();
+    await this.loadTransportUrl(
+      by,
+      failed.url,
+      failed.source,
+      failed.followExternalIntent,
+      failed.pushHistory,
+      failed.requestPolicy,
+      failed.headers
+    );
   };
 
   private readonly handleChangeNavigationRouteClick = async (by: UserAction): Promise<void> => {
@@ -1443,6 +1443,7 @@ export class BrowserController {
       return null;
     }
     const requestedUrl = url.trim();
+    const isTyping = watchForTyping(document);
     const endNavigationProgress = this.presenter.beginNavigationProgress();
     try {
       const loadPromise = this.navigation.loadTransportUrl({
@@ -1508,7 +1509,7 @@ export class BrowserController {
           cause,
           WAVES_COPY.status.fetchedAndLoadedDeck(projectDiagnosticUrl(state.finalUrl) ?? '')
         );
-        if (source === 'user' || source === 'reload') {
+        if ((source === 'user' || source === 'reload') && !isTyping()) {
           this.refs.viewportEl.focus();
         }
       }

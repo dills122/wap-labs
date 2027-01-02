@@ -438,6 +438,9 @@ Added by this design:
   If a command hides the control that had it, the focus goes to the command's own button. Remove passes
   it to the favorite that takes the removed one's place, or else to the one before it, or else to the
   control that adds one. Not Now and a Retry that works pass it to the handset's display.
+- The app moves the focus only to save it, never to take it. A focus on a visible control stays. Once the
+  user has pressed a key or the pointer, a command that they ran before does not move it again. This holds
+  in WebKit too, where a click of the pointer does not focus a button: the focus goes back to where it was.
 
 ## Where everything goes
 

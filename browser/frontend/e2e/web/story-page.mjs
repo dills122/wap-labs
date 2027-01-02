@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { launchStoryBrowser } from './story-browser.mjs';
 import { createWavesPage } from './waves-page.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -27,7 +28,7 @@ export async function openStory(t, query = '', options = {}) {
   });
   t.after(() => server.close());
   await server.listen();
-  const browser = await chromium.launch();
+  const browser = await launchStoryBrowser();
   t.after(() => browser.close());
   const page = await browser.newPage(options);
   await page.goto(new URL('browser-story.html' + query, server.resolvedUrls.local[0]).href);

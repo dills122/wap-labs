@@ -20,7 +20,9 @@ Bundled or Network focuses the destination field as soon as it becomes enabled.
 After anything that the user does, the keyboard focus is on a visible control, never on the page's
 body. If a command hides, removes or disables the control that had it, the focus goes to the
 command's own button. After Remove it goes to the favorite that takes the place of the removed one,
-and after Not Now or Retry to the handset's display. `moveLostFocus` in `src/app/host-view.ts` is the
+and after Not Now or Retry to the handset's display. The focus is moved only to save it: one that is
+on a visible control stays, and once the user has pressed a key or the pointer, a command that they ran
+before does not move it again. `bindFocusKeeper` and `moveLostFocus` in `src/app/host-view.ts` are the
 one place for that rule. Library keeps its original keyboard return point when Favorites refresh.
 Escape returns to the opener, and each Open button includes its example or favorite title in its accessible name.
 Holding Enter cannot confirm a full-data reset or activate Remove on key repeat. Canceling or
@@ -37,7 +39,18 @@ installed, run all of them from the repository root:
 pnpm --dir browser/frontend run test:web
 ```
 
-They cover the Library, Preferences and Timeline Export behavior above. They also compare the LCD
+The keyboard focus tests run in WebKit too, by a command of their own. The desktop app on macOS is a
+WebKit view, and a click of the pointer does not focus a button there:
+
+```bash
+pnpm --dir browser/frontend exec playwright install webkit
+pnpm --dir browser/frontend run test:web:webkit
+```
+
+It uses the WebKit of an older Playwright if the current one's is not installed, and says which one it
+started.
+
+The web tests cover the Library, Preferences and Timeline Export behavior above. They also compare the LCD
 and engine state after keyboard, handset button and canvas input on the Go origin’s home and menu
 cards. The tests start the loopback servers that they need.
 
@@ -145,6 +158,8 @@ pnpm --dir browser/frontend lint
 pnpm --dir browser/frontend typecheck
 pnpm --dir browser/frontend test
 pnpm --dir browser/frontend test:coverage
+pnpm --dir browser/frontend test:web
+pnpm --dir browser/frontend test:web:webkit
 pnpm --dir browser/frontend build
 ```
 

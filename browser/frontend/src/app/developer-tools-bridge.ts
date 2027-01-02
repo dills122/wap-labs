@@ -1,3 +1,4 @@
+import { bindFocusKeeper } from './host-view';
 import type { DeveloperToolsState } from './developer-tools-workspace';
 import {
   bindDeveloperToolsWorkspace,
@@ -342,7 +343,7 @@ const actionFromButton = (
 
 export const bindDeveloperToolsWindow = async (root: HTMLElement): Promise<() => void> => {
   const disposeWorkspace = bindDeveloperToolsWorkspace(root);
-  const cleanups: Array<() => void> = [disposeWorkspace];
+  const cleanups: Array<() => void> = [disposeWorkspace, bindFocusKeeper(root.ownerDocument)];
   const channel = openWebChannel(window.name);
   const dispose = (): void => {
     while (cleanups.length > 0) cleanups.pop()?.();

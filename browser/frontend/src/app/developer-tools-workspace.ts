@@ -1,5 +1,4 @@
 import { applyHostAccessibility, type HostAccessibility } from './host-accessibility';
-import { moveLostFocus } from './host-view';
 import type {
   DiagnosticRuntimeSnapshot,
   DiagnosticSessionState,
@@ -146,7 +145,6 @@ export const renderDeveloperToolsState = (root: HTMLElement, state: DeveloperToo
 
 const selectTab = (root: HTMLElement, nextTab: HTMLButtonElement): void => {
   const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-  const focused = root.ownerDocument.activeElement;
   for (const tab of tabs) {
     const selected = tab === nextTab;
     tab.setAttribute('aria-selected', String(selected));
@@ -155,7 +153,6 @@ const selectTab = (root: HTMLElement, nextTab: HTMLButtonElement): void => {
     const panel = panelId ? root.querySelector<HTMLElement>(`#${panelId}`) : null;
     if (panel) panel.hidden = !selected;
   }
-  moveLostFocus(focused, nextTab);
 };
 
 export const bindDeveloperToolsWorkspace = (root: HTMLElement): (() => void) => {

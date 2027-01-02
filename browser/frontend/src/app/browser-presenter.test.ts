@@ -3,6 +3,7 @@ import type { HostSessionState } from '../../../contracts/transport';
 import { ENGINE_RENDER_LIMITS, type RenderList } from '../../../contracts/engine';
 import type { BrowserShellRefs } from './browser-shell-template';
 import { BrowserPresenter } from './browser-presenter';
+import { bindFocusKeeper } from './host-view';
 import { snapshot } from './navigation-state.test-helpers';
 import { FIELD_REJECTION } from './strip/strip-state';
 import { WAVES_COPY } from './waves-copy';
@@ -94,6 +95,82 @@ describe('BrowserPresenter', () => {
     createObjectUrlSpy.mockRestore();
     revokeObjectUrlSpy.mockRestore();
     document.body.innerHTML = '';
+  });
+
+  // WebKit: a click on Go leaves the focus on the body. The load of a second address hides the bar of the first.
+  it('focuses Retry after a second failure too, and not the deck', () => {
+    const refs = createRefs();
+    refs.viewportEl.id = 'viewport';
+    refs.viewportEl.tabIndex = 0;
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const bar = refs.navigationPhaseBarEl!;
+    document.body.append(bar, refs.viewportEl, refs.fetchUrlInput);
+    const context = { requestId: 'waves-navigation-2-1', requestedUrl: 'wap://example.test/' };
+    const fail = () =>
+      presenter.showNavigationFailure(
+        'gateway timed out',
+        { ...context, layer: 'gateway', category: 'GATEWAY_TIMEOUT' },
+        true
+      );
+    fail();
+    refs.fetchUrlInput.focus();
+    refs.fetchUrlInput.blur();
+    presenter.showNavigationPhase({ ...context, phase: 'preparing' });
+    expect(document.activeElement).toBe(document.body);
+    fail();
+    expect(document.activeElement?.id).toBe('btn-navigation-retry');
+  });
+
+  // A click of the pointer in WebKit, with the focus in the address. The focus goes back there for the time being.
+  it.each([
+    ['from a place where the app put it for that load', 'btn-reload', () => undefined, 'retry'],
+    [
+      'and not once the user has pressed a key',
+      'btn-reload',
+      () =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'x', bubbles: true })
+        ),
+      'address'
+    ],
+    [
+      'and not after a command that loads nothing',
+      'btn-welcome-toggle',
+      () => undefined,
+      'address'
+    ],
+    [
+      'and not when that load had ended well',
+      'btn-reload',
+      (presenter: BrowserPresenter) => presenter.clearNavigationPresentation(),
+      'address'
+    ]
+  ])('takes the focus to Retry %s', (_name, button, meanwhile, expected) => {
+    const refs = createRefs();
+    const presenter = new BrowserPresenter(refs, initialSession, 20);
+    const command = document.createElement('button');
+    command.id = button;
+    document.body.append(refs.navigationPhaseBarEl!, refs.fetchUrlInput, command);
+    const release = bindFocusKeeper(document);
+    refs.fetchUrlInput.focus();
+    command.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    refs.fetchUrlInput.blur();
+    command.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(document.activeElement).toBe(refs.fetchUrlInput);
+    meanwhile(presenter);
+    presenter.showNavigationFailure(
+      'gateway timed out',
+      {
+        layer: 'gateway',
+        category: 'GATEWAY_TIMEOUT',
+        requestId: 'waves-navigation-2-1',
+        requestedUrl: 'wap://example.test/'
+      },
+      true
+    );
+    release();
+    const retry = refs.navigationPhaseBarEl!.querySelector('#btn-navigation-retry');
+    expect(document.activeElement).toBe(expected === 'retry' ? retry : refs.fetchUrlInput);
   });
 
   it('sets boot phase on document body', () => {

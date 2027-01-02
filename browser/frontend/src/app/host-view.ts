@@ -72,21 +72,108 @@ const displayOrItsView = (doc: Document): HTMLElement | null => {
 
 const canHoldFocus = (el: Element): boolean => isShown(el) && !el.matches(':disabled');
 
-// The rule for the keyboard focus, in one place: what the user does never leaves it on the page's body, where
-// keys go nowhere that can be seen and Tab starts at the top again. Call this after the control that the user
-// was on, `had`, was hidden, removed or disabled. The focus goes to `to`, or to the display if `to` cannot hold
-// it. If the user has moved it since, it stays where it is.
+// The rule for the keyboard focus, in one place. What the user does never leaves it on the page's body, where keys
+// go nowhere that can be seen and Tab starts at the top again. And the app moves it only to save it: a focus that
+// is on a control that can hold it stays there, and so does one that the user has moved since.
 //
-// Returns a function that gives the focus back, for a control that can come back.
+// Two things save it. bindFocusKeeper looks after each click. moveLostFocus is for what a command hides, removes or
+// disables later than that.
+const LOAD_SELECTOR = '#btn-fetch-url, #btn-reload, #btn-back, #btn-navigation-retry';
+const CONTROL_SELECTOR = 'button, summary, a[href], input, select, textarea';
+
+// How often the user has pressed a key or the pointer.
+let presses = 0;
+// The last time that the app moved the focus: where to, and whether a load is what the user asked for then.
+let lastMove: { to: Element | null; loads: boolean; presses: number } | null = null;
+
+const focusedElement = (doc: Document): Element | null =>
+  doc.activeElement === doc.body ? null : doc.activeElement;
+
+// Returns whether the focus is still where this put it, with no key or pointer pressed since.
+const putFocus = (doc: Document, to: Element | null | undefined, by: Element): (() => boolean) => {
+  const target = to && canHoldFocus(to) ? (to as HTMLElement) : displayOrItsView(doc);
+  target?.focus();
+  const move = { to: doc.activeElement, loads: by.matches(LOAD_SELECTOR), presses };
+  lastMove = move;
+  return () => lastMove === move && presses === move.presses && doc.activeElement === move.to;
+};
+
+// Call this after the control that the user was on, `had`, was hidden, removed or disabled. The focus goes to `to`,
+// or to the display if `to` cannot hold it.
+//
+// Returns a function that gives the focus back, for a control that can come back. It does nothing once the user has
+// pressed a key or the pointer.
 export const moveLostFocus = (had: Element | null, to?: HTMLElement | null): (() => void) => {
   const doc = had?.ownerDocument;
   if (!had || !doc || had === doc.body || canHoldFocus(had)) return () => undefined;
-  const now = doc.activeElement;
-  if (now && now !== had && now !== doc.body) return () => undefined;
-  (to && canHoldFocus(to) ? to : displayOrItsView(doc))?.focus();
-  const movedTo = doc.activeElement;
+  const now = focusedElement(doc);
+  if (now && now !== had) return () => undefined;
+  const isUntouched = putFocus(doc, to, had);
   return () => {
-    if (doc.activeElement === movedTo && canHoldFocus(had)) (had as HTMLElement).focus();
+    if (isUntouched() && canHoldFocus(had)) (had as HTMLElement).focus();
+  };
+};
+
+// Whether a load that has failed may put the focus beside the failure: nothing has it, or the app only put it
+// somewhere safe when that load was asked for.
+export const focusAwaitsLoad = (doc: Document): boolean =>
+  !focusedElement(doc) ||
+  (lastMove !== null &&
+    lastMove.loads &&
+    lastMove.presses === presses &&
+    lastMove.to === doc.activeElement);
+
+// The load has ended well, so what comes later has nothing to do with it.
+export const settleFocus = (): void => {
+  lastMove = null;
+};
+
+// For a load: returns whether the user has begun to type in a field since.
+export const watchForTyping = (doc: Document): (() => boolean) => {
+  const before = presses;
+  return () => presses !== before && !!focusedElement(doc)?.matches('input, select, textarea');
+};
+
+// Saves the focus after each click on a control. In WebKit, and so in the desktop app on macOS, the pointer takes
+// the focus from where it was when it is pressed, and a button does not get it. Then it goes back to where it was.
+// In every browser it goes to the control that was clicked if the command has hidden the place that had it, as a
+// shortcut or a menu command can, because those are clicks that a script makes.
+export const bindFocusKeeper = (doc: Document): (() => void) => {
+  const view = doc.defaultView;
+  const atClick = new WeakMap<Event, Element | null>();
+  let atPress: Element | null = null;
+  // A click of the pointer. One that the keyboard or a script makes counts no presses.
+  const isPointer = (event: Event): boolean => event instanceof MouseEvent && event.detail > 0;
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (!event.repeat) presses += 1;
+  };
+  const onPointerdown = (): void => {
+    presses += 1;
+    atPress = focusedElement(doc);
+  };
+  const beforeClick = (event: Event): void => {
+    atClick.set(event, focusedElement(doc) ?? (isPointer(event) ? atPress : null));
+  };
+  const afterClick = (event: Event): void => {
+    const control = event.target instanceof Element ? event.target.closest(CONTROL_SELECTOR) : null;
+    const now = focusedElement(doc);
+    if (!control || (now && canHoldFocus(now))) return;
+    const had = atClick.get(event);
+    // A script's click takes no focus if nothing had it.
+    if (!had && !isPointer(event)) return;
+    putFocus(doc, had && canHoldFocus(had) ? had : control, control);
+  };
+  // On the window, and bound before the application's shortcuts, which stop the event there.
+  view?.addEventListener('keydown', onKeydown, true);
+  view?.addEventListener('pointerdown', onPointerdown, true);
+  view?.addEventListener('click', beforeClick, true);
+  doc.addEventListener('click', afterClick);
+  return () => {
+    view?.removeEventListener('keydown', onKeydown, true);
+    view?.removeEventListener('pointerdown', onPointerdown, true);
+    view?.removeEventListener('click', beforeClick, true);
+    doc.removeEventListener('click', afterClick);
   };
 };
 
@@ -137,15 +224,9 @@ export const bindHostView = (doc: Document): (() => void) => {
     if (el) observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   }
   const onClick = (event: Event): void => {
-    const trigger =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(VIEWPORT_TRIGGER_SELECTOR)
-        : null;
-    if (!trigger) return;
-    const focused = doc.activeElement;
-    requestViewport(doc);
-    // Load Raw WML is itself in the drawer that this can close. Then the display takes the focus.
-    moveLostFocus(focused, trigger);
+    if (event.target instanceof Element && event.target.closest(VIEWPORT_TRIGGER_SELECTOR)) {
+      requestViewport(doc);
+    }
   };
   const onKeydown = (event: Event): void => {
     if (
@@ -157,10 +238,12 @@ export const bindHostView = (doc: Document): (() => void) => {
       requestViewport(doc);
     }
   };
+  const releaseFocus = bindFocusKeeper(doc);
   doc.addEventListener('click', onClick, true);
   doc.addEventListener('keydown', onKeydown, true);
   syncContextHeader(doc);
   return () => {
+    releaseFocus();
     observer.disconnect();
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('keydown', onKeydown, true);

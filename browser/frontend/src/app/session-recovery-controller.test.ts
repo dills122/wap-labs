@@ -4,6 +4,7 @@ import type {
   SafeSessionV1
 } from '../../../contracts/application-state';
 import { networkHistoryEntryIsSafeForRecovery } from './browser-controller';
+import { bindFocusKeeper } from './host-view';
 import {
   MemoryApplicationStateStore,
   defaultApplicationStateV1,
@@ -197,6 +198,45 @@ describe('safe session and crash recovery', () => {
     });
     await controller.prepare();
     expect(notify).toHaveBeenCalledExactlyOnceWith('event', message, 'notice');
+  });
+
+  it.each([
+    ['gives the focus back to Reopen', () => undefined, 'btn-session-recovery-restore'],
+    [
+      'leaves the focus to a user who has gone on in the deck',
+      () =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'x', bubbles: true })
+        ),
+      'viewport'
+    ]
+  ])('a restore that fails %s', async (_name, meanwhile, expected) => {
+    setup();
+    document.body.insertAdjacentHTML('beforeend', '<div id="viewport" tabindex="0"></div>');
+    const release = bindFocusKeeper(document);
+    let fail = (): void => undefined;
+    const controller = new SessionRecoveryController({
+      store: new MemoryApplicationStateStore({
+        initialState: crashedState({ kind: 'network-get', url: 'https://example.test/home.wml' })
+      }),
+      shellAppearedAt: 0,
+      restoreSession: () =>
+        new Promise((_resolve, reject) => (fail = () => reject(new Error('offline')))),
+      notify: vi.fn(),
+      announce: vi.fn(),
+      runCommand: (_source, run) => run(ACTION)
+    });
+    await controller.prepare();
+    const button = document.querySelector<HTMLButtonElement>('#btn-session-recovery-restore')!;
+    button.focus();
+    button.click();
+    expect(document.activeElement?.id).toBe('viewport');
+    meanwhile();
+    fail();
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+    expect(document.activeElement?.id).toBe(expected);
+    controller.dispose();
+    release();
   });
 
   it('reports a recovery that failed as an error', async () => {

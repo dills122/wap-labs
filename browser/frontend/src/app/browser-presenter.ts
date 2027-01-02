@@ -45,7 +45,7 @@ import {
   type NavigationFailureContext,
   type NavigationPhaseContext
 } from './navigation-state';
-import { moveLostFocus, syncContextHeader } from './host-view';
+import { focusAwaitsLoad, moveLostFocus, settleFocus, syncContextHeader } from './host-view';
 import {
   clearStripMessage,
   messageAfterFrame,
@@ -478,26 +478,24 @@ export class BrowserPresenter {
     if (returnButton) {
       returnButton.hidden = !canReturn;
     }
-    // WKWebView can leave focus on the body after clicking Load or hiding
-    // Retry. Body key events would otherwise edit the preserved WML form.
-    const doc = bar.ownerDocument;
-    if (doc.activeElement === doc.body) {
+    // Otherwise the next keys could edit the form that is still on the display.
+    if (focusAwaitsLoad(bar.ownerDocument)) {
       bar.querySelector<HTMLButtonElement>('#btn-navigation-retry')?.focus();
     }
   }
 
-  // Returns a function that gives the focus back to the button in the bar that had it, if the bar is back.
-  clearNavigationPresentation(): () => void {
+  // Retry calls this before its load starts. Any other load calls it when it has ended well.
+  clearNavigationPresentation(): void {
     const bar = this.refs.navigationPhaseBarEl;
     if (!bar) {
-      return () => undefined;
+      return;
     }
     bar.dataset.navigationState = 'idle';
-    return this.setNavigationRecoveryVisible(bar, false);
+    if (bar.hidden) settleFocus();
+    this.setNavigationRecoveryVisible(bar, false);
   }
 
-  private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): () => void {
-    const goesAway = !visible && !bar.hidden;
+  private setNavigationRecoveryVisible(bar: HTMLElement, visible: boolean): void {
     const focused = bar.ownerDocument.activeElement;
     bar.hidden = !visible;
     const recovery = bar.querySelector<HTMLElement>('#navigation-recovery');
@@ -515,10 +513,7 @@ export class BrowserPresenter {
     } else {
       status?.removeAttribute('aria-describedby');
     }
-    // WKWebView does not focus a button that the pointer clicks, so then Retry stands for any of them.
-    return goesAway
-      ? moveLostFocus(bar.contains(focused) ? focused : bar.querySelector('#btn-navigation-retry'))
-      : () => undefined;
+    if (!visible && bar.contains(focused)) moveLostFocus(focused);
   }
 
   private setPhaseBarText(selector: string, value: string): void {

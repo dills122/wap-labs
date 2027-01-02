@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindFocusKeeper } from './host-view';
 import {
   APPLICATION_COMMAND_DISPATCHED_EVENT,
   type ApplicationCommandDispatchDetail
@@ -75,25 +76,23 @@ describe('application command bridge', () => {
       ['stays on a visible element', () => undefined, 'devtools-tab-inspector'],
       ['moves from a hidden element to the button', (tab: HTMLElement) => (tab.hidden = true)],
       ['moves from a removed element to the button', (tab: HTMLElement) => tab.remove()]
-    ])('%s', async (_name, run, expected: string = button) => {
-      // A menu command, and then a click, because WKWebView does not focus a button that the pointer clicks.
-      for (const pointer of [false, true]) {
-        mountCommandControls();
-        const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
-        tab.focus();
-        document.getElementById(button)?.addEventListener('click', () => run(tab));
-        const bridge = new ApplicationCommandBridge({ platform: 'linux' });
-        await bridge.bind();
-        if (pointer) document.getElementById(button)?.click();
-        else bridge.request(command, 'native-menu');
-        expect(document.activeElement?.id, pointer ? 'click' : 'menu').toBe(expected);
-        bridge.dispose();
-      }
+    ])('%s', (_name, run, expected: string = button) => {
+      mountCommandControls();
+      const tab = document.querySelector<HTMLButtonElement>('#devtools-tab-inspector')!;
+      const release = bindFocusKeeper(document);
+      const bridge = new ApplicationCommandBridge({ platform: 'linux' });
+      document.getElementById(button)?.addEventListener('click', () => run(tab));
+      tab.focus();
+      bridge.request(command, 'native-menu');
+      release();
+      expect(document.activeElement?.id).toBe(expected);
     });
 
     it('is not taken when nothing had it', () => {
       mountCommandControls();
+      const release = bindFocusKeeper(document);
       new ApplicationCommandBridge({ platform: 'linux' }).request(command, 'native-menu');
+      release();
       expect(document.activeElement).toBe(document.body);
     });
   });

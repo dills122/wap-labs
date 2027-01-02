@@ -14,7 +14,6 @@ import {
   type ApplicationCommandHandler,
   type ApplicationCommandSource
 } from './application-command-registry';
-import { moveLostFocus } from './host-view';
 
 export { APPLICATION_COMMAND_EVENT as NATIVE_APPLICATION_COMMAND_EVENT };
 
@@ -99,7 +98,6 @@ export class ApplicationCommandBridge {
   private readonly listenNative: NativeCommandListen;
   private readonly isWmlEditing: () => boolean;
   private readonly pendingControlSource = new Map<Element, ApplicationCommandSource>();
-  private focusedBeforeClick: Element | null = null;
   private unlistenNative: (() => void) | undefined;
   private bound = false;
 
@@ -149,7 +147,6 @@ export class ApplicationCommandBridge {
       return;
     }
     this.document.addEventListener('click', this.handleControlClick, true);
-    this.document.addEventListener('click', this.handleControlClicked);
     this.eventTarget.addEventListener('keydown', this.handleKeydown, true);
     this.bound = true;
     let unlisten: () => void;
@@ -177,7 +174,6 @@ export class ApplicationCommandBridge {
   dispose(): void {
     this.bound = false;
     this.document.removeEventListener('click', this.handleControlClick, true);
-    this.document.removeEventListener('click', this.handleControlClicked);
     this.eventTarget.removeEventListener('keydown', this.handleKeydown, true);
     this.unlistenNative?.();
     this.unlistenNative = undefined;
@@ -210,19 +206,10 @@ export class ApplicationCommandBridge {
   }
 
   private readonly handleControlClick = (event: Event): void => {
-    this.focusedBeforeClick = this.document.activeElement;
     const clicked = clickedControl(event);
     if (!clicked) return;
     const source = this.pendingControlSource.get(clicked.control) ?? 'frontend-control';
     this.registry.dispatch(clicked.commandId, source);
-  };
-
-  // Runs after the control's own handlers, which can hide the element that has the focus. A scripted click, as
-  // for a shortcut or a menu command, does not move the focus to the control, and neither does a click of the
-  // pointer in WKWebView.
-  private readonly handleControlClicked = (event: Event): void => {
-    const clicked = clickedControl(event);
-    if (clicked) moveLostFocus(this.focusedBeforeClick, clicked.control);
   };
 
   private readonly handleKeydown = (event: Event): void => {

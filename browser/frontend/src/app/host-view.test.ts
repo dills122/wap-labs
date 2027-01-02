@@ -4,6 +4,7 @@ import { mountBrowserShell } from './browser-shell-template';
 import { WAVES_COPY } from './waves-copy';
 import { LibraryPreferencesController } from './library-preferences-controller';
 import {
+  bindFocusKeeper,
   currentHostView,
   isShown,
   moveLostFocus,
@@ -267,5 +268,95 @@ describe('moveLostFocus', () => {
     q('#other').focus();
     again();
     expect(focused()).toBe('other');
+  });
+});
+
+// What WebKit does when the pointer clicks a button: the focus leaves where it was at the press, and does not go
+// to the button. A script's click has neither part.
+const clickInWebKit = (el: HTMLElement): void => {
+  el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  (document.activeElement as HTMLElement | null)?.blur();
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+};
+
+describe('the focus after a click in WebKit', () => {
+  let release = (): void => undefined;
+  const mountPage = (): void => {
+    document.body.innerHTML = `
+      <button id="had">Had</button><button id="clicked">Clicked</button>
+      <section id="view" hidden><button id="inside">Inside</button></section>
+      <div id="viewport" tabindex="0"></div><p id="text">Text</p>`;
+    release = bindFocusKeeper(document);
+  };
+  const focused = (): string => document.activeElement?.id ?? '';
+  afterEach(() => {
+    release();
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    ['goes back to where it was', () => undefined, 'had'],
+    ['goes to the button when the command hides that', () => (q('#had').hidden = true), 'clicked'],
+    ['goes to the button when the command removes that', () => q('#had').remove(), 'clicked'],
+    [
+      'goes to the display when both are gone',
+      () => (q('#had').hidden = q('#clicked').hidden = true),
+      'viewport'
+    ],
+    ['stays where the command puts it', () => q('#viewport').focus(), 'viewport']
+  ])('%s', (_name, run, expected) => {
+    mountPage();
+    q('#had').focus();
+    q('#clicked').addEventListener('click', run);
+    clickInWebKit(q('#clicked'));
+    expect(focused()).toBe(expected);
+  });
+
+  it('goes to the button when nothing had it', () => {
+    mountPage();
+    clickInWebKit(q('#clicked'));
+    expect(focused()).toBe('clicked');
+  });
+
+  it('is left alone by a click on text', () => {
+    mountPage();
+    q('#had').focus();
+    clickInWebKit(q('#text'));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('is not put back where an older click found it, by a later menu command', () => {
+    mountPage();
+    q('#had').focus();
+    clickInWebKit(q('#text'));
+    q('#clicked').click();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('a user who has gone on', () => {
+  it.each([
+    ['a key', () => new KeyboardEvent('keydown', { key: 'x', bubbles: true }), 'to'],
+    ['the pointer', () => new MouseEvent('pointerdown', { bubbles: true }), 'to'],
+    // Holding Enter on the button is still the press that began it.
+    [
+      'a key held down',
+      () => new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }),
+      'had'
+    ]
+  ])('keeps the focus after %s', (_name, press, expected) => {
+    document.body.innerHTML = '<button id="had">Had</button><button id="to">To</button>';
+    const release = bindFocusKeeper(document);
+    const had = q('#had');
+    had.focus();
+    had.hidden = true;
+    const giveBack = moveLostFocus(had, q('#to'));
+    q('#to').dispatchEvent(press());
+    had.hidden = false;
+    giveBack();
+    expect(document.activeElement?.id).toBe(expected);
+    release();
+    document.body.innerHTML = '';
   });
 });

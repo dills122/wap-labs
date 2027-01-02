@@ -429,6 +429,55 @@ describe('integrated Library and Preferences', () => {
     await flush();
   });
 
+  // Saving can take a while, and the user can go on. Then the redraw must not put the focus on another favorite's
+  // Remove, because Enter would remove that one.
+  it.each([
+    ['C', 'C'],
+    ['A', 'B']
+  ])(
+    'with the focus on %s when the save of a removal ends, leaves it on %s',
+    async (on, expected) => {
+      mount();
+      const store = new MemoryApplicationStateStore();
+      let title = '';
+      const controller = new LibraryPreferencesController({
+        store,
+        openTarget: async () => undefined,
+        currentTarget: () => ({
+          title,
+          target: { kind: 'local-example', exampleId: `example-${title}` as never }
+        }),
+        notify: vi.fn(),
+        announce: vi.fn(),
+        startAction: () => ACTION,
+        runCommand: (_source, run) => run(ACTION)
+      });
+      await controller.init();
+      const rows = () => [...document.querySelectorAll<HTMLElement>('#library-favorite-list > *')];
+      const row = (name: string) =>
+        rows().find((it) => it.querySelector('strong')?.textContent === name)!;
+      const remove = (name: string) => row(name).querySelectorAll('button')[1]!;
+      document.querySelector<HTMLButtonElement>('#btn-library')?.click();
+      for (title of ['A', 'B', 'C', 'D']) {
+        document.querySelector<HTMLButtonElement>('#btn-add-favorite')?.click();
+        await vi.waitFor(() => expect(row(title)).toBeDefined());
+      }
+      let save = (): void => undefined;
+      const update = store.update.bind(store);
+      vi.spyOn(store, 'update').mockImplementationOnce(async (project) => {
+        await new Promise<void>((resolve) => (save = resolve));
+        return update(project);
+      });
+      remove('A').focus();
+      remove('A').click();
+      remove(on).focus();
+      save();
+      await vi.waitFor(() => expect(rows()).toHaveLength(3));
+      expect(document.activeElement).toBe(remove(expected));
+      controller.dispose();
+    }
+  );
+
   // Only a menu command can leave the focus on one of these, because the toolbar's button takes it.
   it.each([
     [
