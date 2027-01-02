@@ -4,7 +4,7 @@
   "flows": [
     {
       "id": "waves-explicit-anchor-task-activation",
-      "title": "Waves local mode activates explicit anchor tasks and shorthand navigation",
+      "title": "Waves activates explicit anchor tasks and shorthand navigation",
       "target": "waves-browser",
       "setup": { "runMode": "local" },
       "workItems": ["WML-201"],

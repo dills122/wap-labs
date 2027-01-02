@@ -61,16 +61,21 @@ describe('Waves copy', () => {
     'Loaded Local example: x',
     'Try Local Examples',
     'Local mode enabled.',
-    'Developer tools opened.'
+    'Developer tools opened.',
+    'Local-mode form example',
+    'Waves local mode',
+    'Forms Select (Local)'
   ])('knows that "%s" uses a retired name', (text) => {
     expect(text).toMatch(RETIRED);
   });
-  it.each(['"action": "load-local-example"', 'Try Bundled Examples', '/examples/basic.wml'])(
-    'knows that "%s" uses none',
-    (text) => {
-      expect(text).not.toMatch(RETIRED);
-    }
-  );
+  it.each([
+    '"action": "load-local-example"',
+    'Try Bundled Examples',
+    '/examples/basic.wml',
+    'These decks run locally and do not require a gateway.'
+  ])('knows that "%s" uses none', (text) => {
+    expect(text).not.toMatch(RETIRED);
+  });
   it('words each message as the review table does', () => {
     const rows = parseReviewTable(table);
     expect(rows).toHaveLength(100);
