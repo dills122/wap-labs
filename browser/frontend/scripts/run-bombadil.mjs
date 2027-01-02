@@ -15,6 +15,7 @@ const reached = {
   waves: ({ scrolls, firstOks, secondOks }) =>
     `${scrolls} scrolls, ${firstOks} first OKs on a link off the display, ${secondOks} second OKs`,
   refusals: ({ refusals }) => `${refusals} refused fields`,
+  recovery: ({ takenBack }) => `${takenBack} errors that the next OK took back`,
   navigation: ({ toolsResults }) => `${toolsResults} results in the docked Tools panel`
 };
 
@@ -57,9 +58,9 @@ const { values } = parseArgs({
     suite: { type: 'string', default: 'waves' }
   }
 });
-const suites = ['waves', 'forms', 'refusals', 'navigation', 'devtools'];
+const suites = ['waves', 'forms', 'refusals', 'recovery', 'navigation', 'devtools'];
 if (!suites.includes(values.suite) && values.suite !== 'all') {
-  throw new Error('Choose --suite waves, forms, refusals, navigation, devtools or all');
+  throw new Error('Choose --suite waves, forms, refusals, recovery, navigation, devtools or all');
 }
 if (values.reproduce && values.suite === 'all') {
   throw new Error('Replay a trace with the individual suite that recorded it');

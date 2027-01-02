@@ -202,11 +202,12 @@ pnpm --dir browser/frontend test:bombadil
 ```
 
 The default run explores the `waves` suite for 30 seconds. Pick a focused suite or run
-all five in sequence. The time limit applies to each suite.
+all six in sequence. The time limit applies to each suite.
 
 ```bash
 pnpm --dir browser/frontend test:bombadil --suite forms --time-limit 2m
 pnpm --dir browser/frontend test:bombadil --suite refusals
+pnpm --dir browser/frontend test:bombadil --suite recovery
 pnpm --dir browser/frontend test:bombadil --suite navigation
 pnpm --dir browser/frontend test:bombadil --suite devtools
 pnpm --dir browser/frontend test:bombadil --suite all
@@ -217,8 +218,9 @@ pnpm --dir browser/frontend test:bombadil --suite all
 | [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes, on the basic, tour and key-scroll decks. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. On the key-scroll deck, which is taller than the display: Up and Down scroll one row, OK shows a link that is off the display before it follows it, and every card opens at its start. The main window's theme changes only on Save or Reset, and Preferences opens on the theme in use. Also turns high contrast on and off. |
 | [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
 | [refusals](e2e/bombadil/refusals.ts) | The Username validation deck, whose fields refuse an empty value and some characters, and the Failure Policy deck, whose action always fails. Mix refusals, corrections, submissions and the wheel. Check that a refusal stays on the strip until the field is corrected, and no longer, that the refused field stays open on its card, and that a failed action stays until the next card or load. |
+| [recovery](e2e/bombadil/recovery.ts) | A deck whose action runs out of memory once and then succeeds without a message. Mix OK and Enter with other keys and the Library. Check that the error stays until the action succeeds, and goes then. |
 | [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
-| [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
+| [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. Saves Night and Day, so that the panel is seen in both. |
 
 All the suites also check that every host surface on screen takes its background from the theme in
 use, and that the page's `color-scheme` matches that theme. The status strip on the page
@@ -235,8 +237,9 @@ clicks, keys and typing use Chromium. Native Tauri, live transport and pixel com
 have separate tests. A run with no completed click, key press or typing fails. A passing
 run summarizes interactions, views and card IDs. For `waves` it also counts scrolls and the two
 steps of OK on a link that is off the display, for `refusals` the refused fields,
-and for `navigation` the results that the docked Tools panel showed. `waves` fails if it
-does not reach the first step in 25 seconds, and `refusals` if no field is refused in 20.
+for `recovery` the errors that the next OK took back, and for `navigation` the results that the
+docked Tools panel showed. `waves` fails if it does not reach the first step in 25 seconds,
+`refusals` if no field is refused in 20, and `recovery` if no failed action is run again in 20.
 
 Each run prints a new trace path under the ignored `browser/frontend/test-results/bombadil/`
 directory. Replay with the suite named in the filename. The wrapper starts a fresh
@@ -249,7 +252,7 @@ pnpm --dir browser/frontend test:bombadil --suite forms --reproduce "$trace"
 ```
 
 CI runs all the suites for every browser change, in the "Waves Bombadil suites" step of the
-Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take under three
+Extended Quality workflow. So does the browser lane of `scripts/verify.mjs`. They take about three
 minutes. Bombadil has no seed option. Each run explores a new sequence, and its trace is the only
 way to repeat it. The step prints each trace path, and a failed property also prints the replay
 command. To replay a CI failure, check out the commit that failed and download the job's evidence:

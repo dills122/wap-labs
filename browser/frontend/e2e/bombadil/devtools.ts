@@ -1,5 +1,5 @@
 import { always, next } from '@antithesishq/bombadil';
-import { actions, extract, weighted } from '@antithesishq/bombadil/browser';
+import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import {
   buttonClicks,
   ids,
@@ -96,6 +96,12 @@ const toolsShortcut = actions(() => [
       : { code: toolsKey, ctrl: true, shift: true }
   }
 ]);
+// The theme starts as the system's, so without this a run sees the Tools panel in one theme only.
+const saveTheme = registerCustomAction('saveTheme', async (document, _window, value: string) => {
+  (document.getElementById(ids.theme) as HTMLSelectElement).value = value;
+  document.getElementById(ids.preferencesSave)!.click();
+});
+const themes = actions(() => ['dark', 'light'].map((value) => saveTheme(value)));
 export const explore = whenReady(
   weighted([
     [4, buttonClicks(ids.tools)],
@@ -104,6 +110,7 @@ export const explore = whenReady(
     [8, tabKeys],
     [4, toolsShortcut],
     [2, buttonClicks(ids.help)], // Opens the Welcome view, and closes it again.
-    [2, buttonClicks(ids.up, ids.down, ids.ok, ids.health, ids.snapshot, ids.render)]
+    [2, buttonClicks(ids.up, ids.down, ids.ok, ids.health, ids.snapshot, ids.render)],
+    [8, themes.when(() => shell.current.view === 'preferences')]
   ])
 );

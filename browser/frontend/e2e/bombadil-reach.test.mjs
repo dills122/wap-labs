@@ -23,7 +23,14 @@ const reach = (...changes) => {
 };
 const down = { click: 'btn-down' };
 const ok = { click: 'btn-enter' };
-const none = { scrolls: 0, firstOks: 0, secondOks: 0, refusals: 0, toolsResults: 0 };
+const none = {
+  scrolls: 0,
+  firstOks: 0,
+  secondOks: 0,
+  refusals: 0,
+  takenBack: 0,
+  toolsResults: 0
+};
 
 test('a scroll is a press that moves the display by one row', () => {
   const counts = reach(
@@ -65,4 +72,13 @@ test('a Tools result counts once while the panel shows it', () => {
     health
   );
   assert.equal(toolsResults, 3);
+});
+test('an error is taken back by an OK that leaves the strip without a message, on the same card', () => {
+  const failed = { ...ok, says: 'Error: That action could not be completed.' };
+  const counted = (...after) => reach(failed, ...after).takenBack;
+  assert.equal(counted({ ...ok, says: '' }), 1);
+  assert.equal(counted(failed), 0);
+  assert.equal(counted({ ...down, says: '' }), 0);
+  assert.equal(counted({ ...ok, says: '', card: 'first' }), 0);
+  assert.equal(counted({ ...down }, { ...ok, says: '' }), 1);
 });

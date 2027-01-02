@@ -35,6 +35,9 @@ export const ids = {
   startTour: 'btn-start-tour',
   tryExamples: 'btn-try-local-examples',
   connectNetwork: 'btn-connect-network',
+  // The Source tab of the Tools panel, which opens a deck that no example holds.
+  rawWml: 'wml-input',
+  loadRaw: 'btn-load-context',
   ...deckIds,
   deckInput: 'viewport-text-input',
   recovery: 'navigation-recovery',
