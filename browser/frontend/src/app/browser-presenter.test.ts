@@ -1025,6 +1025,8 @@ describe('BrowserPresenter status strip', () => {
   });
 
   // Every sequence of four things that can happen to the strip, with two commands that can overlap.
+  // That is 10,000 pages. They take 3 seconds on a fast machine, and under coverage on a busy one more than
+  // the 5 that a test gets, so this one has a limit of its own.
   it('draws what the rules say, except for an error taken back while a command runs', async () => {
     const running = new Map<string, { end: () => void; over: Promise<void> }>();
     const toggle = async (source: string): Promise<void> => {
@@ -1086,7 +1088,7 @@ describe('BrowserPresenter status strip', () => {
       }
     }
     expect([...faults]).toEqual([]);
-  });
+  }, 30_000);
 
   // Every sequence of four, from messages, Tools results and loads. The model remembers a result from when it
   // was outranked until the strip has shown it, another result has come, or a load has started.
