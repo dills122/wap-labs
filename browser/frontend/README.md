@@ -114,8 +114,6 @@ UI component baseline:
 - Default host presentation follows the `Authentic Core, Modern Console` direction: the native Tauri
   title bar is the application frame, host chrome uses compact system typography and restrained
   platform-like surfaces, and period typography/focus remains scoped to the handset LCD.
-- Upstream `win95.css` remains vendored in `src/vendor/win95/` (including required image assets and MIT
-  license) as optional reusable material; it is not imported by or authoritative over the default shell.
 
 App logic modules:
 
@@ -213,10 +211,13 @@ pnpm --dir browser/frontend test:bombadil --suite all
 
 | Suite | What the browser checks |
 | --- | --- |
-| [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. The main window's theme changes only on Save or Reset, and Preferences opens on the theme in use. |
+| [waves](e2e/bombadil/waves.ts) | Handset, Help, Library, Preferences and mode changes. Focus transfers, hidden deck state, fragment navigation, canvas and accessible link text. The main window's theme changes only on Save or Reset, and Preferences opens on the theme in use. Also turns high contrast on and off. |
 | [forms](e2e/bombadil/forms.ts) | Local select and login decks. Mix handset buttons with typing, Backspace, arrows, Enter and Escape. Check draft updates, PIN masking, selection and zero outbound POSTs. |
 | [navigation](e2e/bombadil/navigation.ts) | Load known cards and missing addresses by button or Enter. Check that failed loads preserve the deck, recovery stays available and its controls reach the right view. |
 | [devtools](e2e/bombadil/devtools.ts) | Open and close the dock across Library and Preferences. Check the selected tab, visible panel, keyboard navigation, Escape and expanded state. |
+
+All four suites also check that every host surface on screen takes its background from the theme in
+use, and that the page's `color-scheme` matches that theme.
 
 The runner builds `browser-story.html` in a temporary directory, serves it on loopback
 and stops on the first violation. The suites use synthetic input and in-memory network

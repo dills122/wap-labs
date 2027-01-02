@@ -1,6 +1,39 @@
 # Soundings host palette and visual baselines
 
-The [palette module](../../browser/frontend/src/styles/waves-palette.css) supplies opaque sRGB primitives, the Class C case gradient and semantic host roles. The existing tokens sheet imports it. The toolbar, active deck heading and navigation feedback consume these roles. The default and explicit light palette use the Soundings study's colors. Dark uses a deep teal canvas and mint accent. On the document root, an absent or system `data-host-theme` follows OS light/dark preference. Explicit light/dark overrides the OS. Independent `data-high-contrast="true"` uses black and white in the selected polarity. Forced colors take precedence and use system color keywords. Other host surfaces can opt in separately.
+The [palette module](../../browser/frontend/src/styles/waves-palette.css) holds the Night and Day colors, the handset case colors and the semantic host roles. Every host surface takes its colors from the roles. The older `--color-*`, `--host-*`, `--status-*` and `--panel-*` tokens in [tokens.css](../../browser/frontend/src/tokens.css) are aliases of them. Only the palette module, and the LCD, device, bezel and shadow constants in `tokens.css`, may name a raw color; `e2e/web/raw-colours.test.mjs` enforces this.
+
+On the document root, an absent or system `data-host-theme` follows the OS light or dark preference. An explicit light (Day) or dark (Night) choice overrides the OS. Each theme also sets `color-scheme`, so that selects and scroll bars match it. Independent `data-high-contrast="true"` uses black and white in the selected polarity. Forced colors take precedence and use system color keywords. The LCD and the handset keep their colors in Night and Day. `e2e/web/theme-coverage.test.mjs` checks each surface in every theme, in both windows.
+
+In forced colors, do not put text on the signal role. Chromium paints a `Canvas` plate behind text, which hides a `HighlightText` label. Use `ButtonText` on `ButtonFace`. The contrast check below cannot see this fault, so `e2e/web/toolbar-button-affordance.test.mjs` measures rendered buttons.
+
+## Colors and measured contrast
+
+The ratios are from the contrast table that the visual runner prints. Text needs 4.5:1. Lines and the focus ring need 3:1. A role that is used on several surfaces shows its ratio against each. The Day line on the stage is given to four places because it only just passes.
+
+| Role            | Night     | Night ratios                                      | Day       | Day ratios                                        |
+| --------------- | --------- | ------------------------------------------------- | --------- | ------------------------------------------------- |
+| Stage           | `#14191B` |                                                   | `#ECEAE3` |                                                   |
+| Surface         | `#1E2528` |                                                   | `#F7F5EE` |                                                   |
+| Failure surface | `#3A2420` |                                                   | `#F8E1DC` |                                                   |
+| Text            | `#E2E8E6` | stage 14.28, surface 12.53, failure surface 11.64 | `#1B2524` | stage 13.05, surface 14.40, failure surface 12.56 |
+| Muted text      | `#8C9C99` | stage 6.19, surface 5.43                          | `#5D6B68` | stage 4.63, surface 5.11                          |
+| Signal          | `#5FD4C4` | stage 9.88, surface 8.66                          | `#0D766D` | stage 4.56, surface 5.03                          |
+| Text on signal  | `#0B1213` | signal 10.54                                      | `#FBFAF6` | signal 5.25                                       |
+| Failure         | `#FF9B85` | stage 8.68, surface 7.61, failure surface 7.07    | `#B4402F` | stage 4.70, surface 5.18, failure surface 4.52    |
+| Warning         | `#F2C265` | stage 10.70, surface 9.39                         | `#8A5A1E` | stage 4.90, surface 5.40                          |
+| Line            | `#5D7178` | stage 3.46, surface 3.04                          | `#90866B` | stage 3.0035, surface 3.31                        |
+| Focus ring      | `#5FD4C4` | stage 9.88, surface 8.66, failure surface 8.05    | `#0D766D` | stage 4.56, surface 5.03, failure surface 4.39    |
+
+In high contrast every pair measures 21:1.
+
+Four values differ from the [starting colors in the design](WAVES_BENCH_UI_DESIGN.md#starting-colours), because those failed the check. The hue is the same and the lightness moved:
+
+| Value                     | Design    | Worst ratio of the design value | Now       | Worst ratio now |
+| ------------------------- | --------- | ------------------------------- | --------- | --------------- |
+| Night line                | `#333E42` | 1.41, needs 3                   | `#5D7178` | 3.04            |
+| Day line                  | `#C8C3B5` | 1.46, needs 3                   | `#90866B` | 3.0035          |
+| Day signal and focus ring | `#0E7C72` | 4.21, needs 4.5                 | `#0D766D` | 4.56            |
+| Day failure               | `#B5402F` | 4.49, needs 4.5                 | `#B4402F` | 4.52            |
 
 ## Compare captures
 

@@ -14,8 +14,9 @@ const noWatch = {
   }
 };
 
-// Opens the browser story on its own dev server and browser. Both close when test `t` ends.
-export async function openStory(t, query = '') {
+// Opens the browser story on its own dev server and browser. Both close when test `t` ends. `options`
+// go to Playwright's newPage, for example { colorScheme: 'dark' }.
+export async function openStory(t, query = '', options = {}) {
   const server = await createServer({
     root,
     // Vite rebuilds its dependency cache when the plugin list changes. Tests that start their own
@@ -28,8 +29,16 @@ export async function openStory(t, query = '') {
   await server.listen();
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage();
+  const page = await browser.newPage(options);
   await page.goto(new URL('browser-story.html' + query, server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
   return { page, waves: createWavesPage(page) };
+}
+
+// Opens the Developer Tools in their own window and returns its page.
+export async function openToolsWindow(page, waves) {
+  await waves.openTools();
+  const popup = page.waitForEvent('popup');
+  await waves.control('toolsWindow').click();
+  return popup;
 }

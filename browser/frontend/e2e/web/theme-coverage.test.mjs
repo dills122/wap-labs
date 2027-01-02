@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import axe from 'axe-core';
+import { panelNames } from '../../scripts/keyboard-focus.mjs';
+import { contrastRatio } from '../../scripts/soundings/contrast.mjs';
+import { openStory, openToolsWindow } from './story-page.mjs';
+
+// The role that each surface of a view must take its background from.
+const SURFACES = [
+  [
+    'deck',
+    async () => {},
+    {
+      body: 'stage',
+      '.browser-chrome': 'surface',
+      '.stage-heading': 'stage',
+      '.status-bar': 'surface'
+    }
+  ],
+  [
+    'library',
+    (waves) => waves.openLibrary(),
+    { '#library-surface': 'stage', '.library-section': 'surface' }
+  ],
+  [
+    'preferences',
+    (waves) => waves.openPreferences(),
+    { '#preferences-surface': 'stage', '.preferences-grid fieldset': 'surface' }
+  ],
+  [
+    'tools',
+    (waves) => waves.openTools('transport'),
+    { '.developer-tools-workspace': 'surface', '.developer-tools-toolbar': 'stage' }
+  ],
+  [
+    'failure',
+    (waves) => waves.openAddress('http://fixtures.test/missing'),
+    { '.phase-bar-slot': 'failure-surface' }
+  ]
+];
+const TOOLS_WINDOW = {
+  'body.developer-tools-window': 'stage',
+  '.developer-tools-workspace': 'surface',
+  '.developer-tools-toolbar': 'stage'
+};
+
+// Explicit themes run on the opposite system theme, so a pass proves the choice wins.
+const THEMES = [
+  ['light', 'dark'],
+  ['dark', 'light'],
+  ['system', 'dark']
+];
+
+// Reduced motion gives every element a 0.01 ms transition, so a colour is settled two frames later.
+const settle = (page) =>
+  page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+
+async function assertRoles(page, roles) {
+  await settle(page);
+  const { actual, expected } = await page.evaluate((roles) => {
+    const roleColour = (role) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.cssText = `transition: none; background: var(--waves-${role})`;
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      if (colour === 'rgba(0, 0, 0, 0)') throw new Error(`role ${role} has no colour`);
+      return colour;
+    };
+    const backgrounds = (selector) => {
+      const elements = [...document.querySelectorAll(selector)];
+      return [...new Set(elements.map((el) => getComputedStyle(el).backgroundColor))];
+    };
+    const each = (read) =>
+      Object.fromEntries(
+        Object.entries(roles).map(([selector, role]) => [selector, read(selector, role)])
+      );
+    return {
+      actual: each((selector) => backgrounds(selector)),
+      expected: each((_selector, role) => [roleColour(role)])
+    };
+  }, roles);
+  assert.deepEqual(actual, expected);
+}
+
+async function assertReadable(page) {
+  await page.addScriptTag({ content: axe.source });
+  const unreadable = await page.evaluate(async () => {
+    const { violations } = await window.axe.run(document, { runOnly: ['color-contrast'] });
+    return violations.flatMap(({ nodes }) =>
+      nodes.map(({ target, any }) => `${target}: ${any[0].message}`)
+    );
+  });
+  assert.deepEqual(unreadable, []);
+}
+
+// Browsers draw selects, checkboxes and scroll bars in the page's colour scheme.
+const assertScheme = async (page, scheme) =>
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    scheme
+  );
+
+for (const [theme, colorScheme] of THEMES) {
+  const scheme = theme === 'system' ? colorScheme : theme;
+  for (const highContrast of [false, true]) {
+    const title = `${theme}${highContrast ? ' in high contrast' : ''}`;
+    for (const [name, show, roles] of SURFACES) {
+      test(`${name} follows ${title}`, async (t) => {
+        const { page, waves } = await openStory(t, '', { colorScheme });
+        await waves.savePreferences({ theme, highContrast });
+        await show(waves);
+        await assertScheme(page, scheme);
+        await assertRoles(page, roles);
+        await assertReadable(page);
+      });
+    }
+    test(`an open Tools window follows ${title} on every tab`, async (t) => {
+      const { page, waves } = await openStory(t, '', { colorScheme });
+      const tools = await openToolsWindow(page, waves);
+      await waves.savePreferences({ theme, highContrast });
+      await tools
+        .locator(`html[data-host-theme="${theme}"][data-high-contrast="${highContrast}"]`)
+        .waitFor();
+      await assertScheme(tools, scheme);
+      for (const tab of panelNames) {
+        await tools.locator(`#devtools-tab-${tab}`).click();
+        await tools.locator(`#devtools-panel-${tab}`).waitFor();
+        await assertRoles(tools, TOOLS_WINDOW);
+        await assertReadable(tools);
+      }
+    });
+  }
+}
+
+for (const [theme, colorScheme] of THEMES.slice(0, 2)) {
+  test(`high contrast makes text and edges stronger than plain ${theme}`, async (t) => {
+    const { page, waves } = await openStory(t, '', { colorScheme });
+    const measure = async (highContrast) => {
+      await waves.savePreferences({ theme, highContrast });
+      await waves.openLibrary();
+      await settle(page);
+      const [text, edge, ground] = await page
+        .locator('.library-section')
+        .first()
+        .evaluate((section) => {
+          const { color, borderTopColor, backgroundColor } = getComputedStyle(section);
+          return [color, borderTopColor, backgroundColor].map((css) =>
+            css.match(/\d+/g).slice(0, 3).map(Number)
+          );
+        });
+      await waves.closeLibrary();
+      return { text: contrastRatio(text, ground), edge: contrastRatio(edge, ground) };
+    };
+    const plain = await measure(false);
+    const strong = await measure(true);
+    assert.ok(strong.text > plain.text, `text ${plain.text} then ${strong.text}`);
+    assert.ok(strong.edge > plain.edge, `edge ${plain.edge} then ${strong.edge}`);
+  });
+}
+
+test('the handset and its LCD look the same in Night as in Day, also under the pointer', async (t) => {
+  const { page, waves } = await openStory(t);
+  const keys = ['up', 'ok', 'down'].map((name) => waves.control(name));
+  const look = (locator) =>
+    locator.evaluate((el) => {
+      const { color, backgroundColor, backgroundImage, borderColor, boxShadow } =
+        getComputedStyle(el);
+      return { color, backgroundColor, backgroundImage, borderColor, boxShadow };
+    });
+  const measure = async (theme) => {
+    await waves.savePreferences({ theme });
+    await page.mouse.move(0, 0);
+    await settle(page);
+    const looks = [];
+    // The case holds no text of its own, so the text colour it inherits cannot show.
+    for (const part of ['.handset-housing', '.device-frame'])
+      looks.push({ ...(await look(page.locator(part))), color: 'unused' });
+    for (const part of [waves.control('deck'), ...keys]) looks.push(await look(part));
+    for (const key of keys) {
+      await key.hover();
+      await settle(page);
+      looks.push(await look(key));
+    }
+    return looks;
+  };
+  assert.deepEqual(await measure('dark'), await measure('light'));
+});

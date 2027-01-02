@@ -1,6 +1,6 @@
 /* Hallmark · genre: modern-minimal · macrostructure: Map / Diagram · shell knobs: map=command-bar→stage→status, developer-tools=docked-toolbox, guest=reference-view
- * theme: custom · vibe: "mature native craft, reduced chrome, precise simulator" · canvas: oklch(92.52% 0.0045 214.33) · accent: oklch(51.5% 0.0864 190.62)
- * display: native system UI · body: native system UI · axes: light / system-native / chromatic-teal ~191deg
+ * theme: custom · vibe: "mature native craft, reduced chrome, precise simulator" · canvas: --waves-stage · accent: --waves-signal
+ * display: native system UI · body: native system UI · axes: night and day / system-native / chromatic-teal
  * studied: no · context: explicit · design-system: design.md · designed-as-app · v1.1.0
  */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
@@ -591,11 +591,6 @@ html[data-reduced-motion='true'] *::after {
   animation-iteration-count: 1 !important;
 }
 
-html[data-high-contrast='true'] {
-  --host-border: currentColor;
-  --host-border-strong: currentColor;
-}
-
 .handset-stage {
   display: grid;
   min-width: 0;
@@ -728,6 +723,16 @@ html[data-high-contrast='true'] {
   border-color: var(--host-accent-hover);
   color: var(--color-accent-ink);
   background: var(--host-accent);
+}
+
+/* Chromium paints a Canvas plate behind text in forced colours, which would hide a HighlightText
+   label. The toolbar sets its own pair in soundings-toolbar-feedback.css. */
+@media (forced-colors: active) {
+  .btn.primary,
+  #btn-start-tour {
+    --host-accent: ButtonFace;
+    --color-accent-ink: ButtonText;
+  }
 }
 
 body:not([data-boot-phase='deck-ready']) .reference-view,
@@ -1328,8 +1333,7 @@ pre {
   }
 
   .btn.primary:hover:not(:disabled),
-  #btn-start-tour:hover:not(:disabled),
-  .softkey-row #btn-enter:hover:not(:disabled) {
+  #btn-start-tour:hover:not(:disabled) {
     color: var(--color-accent-ink);
     background: var(--host-accent-hover);
   }

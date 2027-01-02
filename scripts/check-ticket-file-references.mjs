@@ -42,6 +42,14 @@ const successors = [
     'U4',
     'browser/frontend/src/components/surface-panel.ts',
     'browser/frontend/src/components/primitives/surface-panel.ts'
+  ],
+  // Not a literal successor. Bench slice 1 Task 8 deleted vendor/win95/ because nothing imported it.
+  // The palette file is where host colours now live.
+  [
+    'docs/waves/USABILITY_RESILIENCE_BACKLOG.md',
+    'U4',
+    'browser/frontend/src/vendor/win95/win95.css',
+    'browser/frontend/src/styles/waves-palette.css'
   ]
 ];
 

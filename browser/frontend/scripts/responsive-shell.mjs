@@ -167,11 +167,6 @@ export async function checkResponsiveShell(browser, baseUrl) {
             assert.ok(ratio >= 3, name + ' icon contrast ' + ratio);
           }
         }
-        // The printed deck label keeps the Soundings sea-glass finish in both appearances.
-        await expect(page.locator('.stage-heading')).toHaveCSS(
-          'background-color',
-          'rgb(233, 239, 234)'
-        );
         const failureText = waves
           .control('failureTitle')
           .or(waves.control('toast'))

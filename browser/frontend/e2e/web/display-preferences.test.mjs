@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
+import { openToolsWindow } from './story-page.mjs';
 import { createWavesPage } from './waves-page.mjs';
 
 let server;
@@ -25,13 +26,6 @@ async function openHost(t, options = {}) {
   await page.goto(new URL('browser-story.html', server.resolvedUrls.local[0]).href);
   await expect(page.locator('body')).toHaveAttribute('data-boot-phase', 'deck-ready');
   return { page, waves: createWavesPage(page) };
-}
-
-async function openToolsWindow(page, waves) {
-  await waves.openTools();
-  const popup = page.waitForEvent('popup');
-  await waves.control('toolsWindow').click();
-  return popup;
 }
 
 test('each saved percentage selects its footer multiplier and resizes the LCD', async (t) => {

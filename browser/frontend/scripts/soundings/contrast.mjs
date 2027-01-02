@@ -29,6 +29,12 @@ function luminance(rgb) {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 
+// WCAG contrast ratio of two colours, each given as 0 to 255 [red, green, blue].
+export function contrastRatio(a, b) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
 export async function checkSoundingsContrast(browser, stylesheet) {
   const page = await browser.newPage();
   const rows = pairs.map(([ink, surface, minimum]) => ({ pair: ink + ' / ' + surface, minimum }));
@@ -77,8 +83,7 @@ export async function checkSoundingsContrast(browser, stylesheet) {
               .filter(Boolean)
               .join('/');
             ratios.forEach(([bg, fg], index) => {
-              const [low, high] = [luminance(bg), luminance(fg)].sort((a, b) => a - b);
-              const ratio = (high + 0.05) / (low + 0.05);
+              const ratio = contrastRatio(bg, fg);
               const row = rows[index];
               row[label] = ratio.toFixed(2);
               if (ratio < row.minimum)

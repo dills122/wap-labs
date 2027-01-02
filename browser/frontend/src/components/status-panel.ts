@@ -84,6 +84,14 @@ export class WvStatusPanel extends LitElement {
     .status:not(.status-error) {
       opacity: 0;
     }
+
+    /* Chromium paints a Canvas plate behind text in forced colours, which would hide the mark. */
+    @media (forced-colors: active) {
+      .status::before {
+        background: Canvas;
+        color: CanvasText;
+      }
+    }
   `;
 
   declare message: string;

@@ -40,7 +40,7 @@
   --waves-key-fill: color-mix(in srgb, var(--waves-text) 9%, var(--waves-surface));
   background: var(--waves-key-fill);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--p-paper) 38%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--p-white) 38%, transparent),
     inset 0 -2px 0 color-mix(in srgb, var(--p-black) 22%, transparent);
   cursor: pointer;
   font-weight: 650;
@@ -66,7 +66,7 @@
   transform: translateY(1px);
   box-shadow:
     inset 0 2px 3px color-mix(in srgb, var(--p-black) 35%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--p-paper) 12%, transparent);
+    inset 0 -1px 0 color-mix(in srgb, var(--p-white) 12%, transparent);
 }
 .nav-toolbar .btn.chrome-btn:disabled,
 .nav-toolbar .mode-segment:disabled {
@@ -94,9 +94,13 @@
     background: ButtonFace;
     color: ButtonText;
   }
+  .nav-toolbar .omnibox .host-control {
+    border: 1px solid ButtonText;
+  }
   .nav-toolbar .btn.chrome-btn.primary {
     --waves-signal: ButtonFace;
     --waves-on-signal: ButtonText;
+    border-color: ButtonText;
   }
   .nav-toolbar .btn.chrome-btn:disabled,
   .nav-toolbar .mode-segment:disabled {
@@ -104,10 +108,13 @@
     color: GrayText;
     opacity: 1;
   }
+  /* A HighlightText label would vanish behind the plate that Chromium paints under text, so the
+     indicator bar alone marks the selected state. */
   .nav-toolbar .mode-segment[aria-pressed='true'],
   .nav-toolbar .btn.chrome-btn[aria-expanded='true'] {
-    background: Highlight;
-    color: HighlightText;
+    border-bottom: 4px solid Highlight;
+    background: ButtonFace;
+    color: ButtonText;
   }
 }
 /* Welcome-screen actions share the same press feedback. */
@@ -142,17 +149,6 @@
 }
 .nav-toolbar .omnibox-actions .primary:focus-visible {
   outline-color: var(--waves-on-signal);
-}
-
-/* The deck label uses the light sea-glass finish in both standard appearances. */
-@media (forced-colors: none) {
-  :root:not([data-high-contrast='true']) .stage-heading {
-    --waves-stage: var(--p-sea-glass);
-    --waves-text: var(--p-deep-ink);
-    --waves-muted-text: var(--p-muted);
-    --waves-surface: var(--p-paper);
-    --waves-focus-ring: var(--p-teal);
-  }
 }
 
 .handset-stage .stage-heading {
@@ -234,16 +230,6 @@
   .browser-shell .handset-stage {
     grid-template-rows: auto minmax(min-content, 1fr);
   }
-}
-
-/* The error ink and boundary identify recovery against the quiet dark surface. */
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-host-theme]), [data-host-theme='system']) .phase-bar-slot {
-    --waves-failure-surface: var(--waves-surface);
-  }
-}
-:root:where([data-host-theme='dark']) .phase-bar-slot {
-  --waves-failure-surface: var(--waves-surface);
 }
 
 @media (max-width: 28rem) {

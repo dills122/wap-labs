@@ -49,6 +49,11 @@ const pickTheme = registerCustomAction('pickTheme', async (document, _window, va
   document.getElementById(ids.preferencesSave)!.scrollIntoView({ block: 'center' });
 });
 const themes = actions(() => ['system', 'dark', 'light'].map((value) => pickTheme(value)));
+const toggleHighContrast = registerCustomAction('toggleHighContrast', async (document) => {
+  document.getElementById(ids.highContrast)!.click();
+  document.getElementById(ids.preferencesSave)!.scrollIntoView({ block: 'center' });
+});
+const contrast = actions(() => [toggleHighContrast()]);
 
 // Choosing a theme changes nothing until it is saved. Saving applies the choice at once, resetting
 // returns to the system, and no other action may move the page's theme.
@@ -99,6 +104,7 @@ const interactions = weighted([
   [2, welcome],
   [9, entry],
   [6, themes.when(inPreferences)],
+  [3, contrast.when(inPreferences)],
   [6, buttonClicks(ids.preferencesSave, ids.preferencesReset).when(inPreferences)]
 ]);
 export const explore = whenReady(interactions);

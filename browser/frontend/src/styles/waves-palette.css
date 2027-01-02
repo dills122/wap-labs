@@ -1,34 +1,54 @@
-/* Soundings host primitives and future component roles. */
+/* The Night and Day colours, the handset case, and the roles that every host style uses. Only this
+   file, and the constants in tokens.css, may name a raw colour. Each value's measured contrast is in
+   docs/waves/SOUNDINGS_PALETTE.md. */
 :root {
-  --p-sea-glass: #e9efea;
-  --p-paper: #fafcf8;
-  --p-deep-ink: #132f30;
-  --p-muted: #415c59;
-  --p-teal: #005950;
+  --p-day-stage: #eceae3;
+  --p-day-surface: #f7f5ee;
+  --p-day-line: #90866b;
+  --p-day-text: #1b2524;
+  --p-day-muted-text: #5d6b68;
+  --p-day-signal: #0d766d;
+  --p-day-on-signal: #fbfaf6;
+  --p-day-failure: #b4402f;
+  --p-day-failure-surface: #f8e1dc;
+  --p-day-warning: #8a5a1e;
+
+  --p-night-stage: #14191b;
+  --p-night-surface: #1e2528;
+  --p-night-line: #5d7178;
+  --p-night-text: #e2e8e6;
+  --p-night-muted-text: #8c9c99;
+  --p-night-signal: #5fd4c4;
+  --p-night-on-signal: #0b1213;
+  --p-night-failure: #ff9b85;
+  --p-night-failure-surface: #3a2420;
+  --p-night-warning: #f2c265;
+
   --p-white: #ffffff;
-  --p-rust: #812c21;
-  --p-blush: #fff0e8;
-  --p-rule: #506960;
-  --p-deep-sea: #1d3839;
-  --p-pale-mint: #c4d9ce;
-  --p-mint: #97e0ce;
-  --p-dark-rust: #532b23;
-  --p-sage: #a0b9ae;
   --p-black: #000000;
+
+  /* The handset case keeps these in every theme. */
   --p-case-highlight: #416966;
   --p-case-mid: #254747;
   --p-case-shadow: #163538;
+  --p-case-mark: #a0b9ae;
+  --p-case-key: #c4d9ce;
+  --p-case-key-center: #fafcf8;
+  --p-case-key-edge: #506960;
+  --p-case-key-ink: #132f30;
+  --p-case-key-accent: #08635f;
 
-  --waves-stage: var(--p-sea-glass);
-  --waves-surface: var(--p-paper);
-  --waves-text: var(--p-deep-ink);
-  --waves-muted-text: var(--p-muted);
-  --waves-signal: var(--p-teal);
-  --waves-on-signal: var(--p-white);
-  --waves-failure: var(--p-rust);
-  --waves-failure-surface: var(--p-blush);
-  --waves-warning: #8a5a1e;
-  --waves-line: var(--p-rule);
+  color-scheme: light;
+  --waves-stage: var(--p-day-stage);
+  --waves-surface: var(--p-day-surface);
+  --waves-text: var(--p-day-text);
+  --waves-muted-text: var(--p-day-muted-text);
+  --waves-signal: var(--p-day-signal);
+  --waves-on-signal: var(--p-day-on-signal);
+  --waves-failure: var(--p-day-failure);
+  --waves-failure-surface: var(--p-day-failure-surface);
+  --waves-warning: var(--p-day-warning);
+  --waves-line: var(--p-day-line);
   --waves-contrast-bg: var(--p-white);
   --waves-contrast-fg: var(--p-black);
   --waves-focus-ring: var(--waves-signal);
@@ -42,32 +62,34 @@
 
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-host-theme]), [data-host-theme='system']) {
-    --waves-stage: var(--p-deep-ink);
-    --waves-surface: var(--p-deep-sea);
-    --waves-text: var(--p-paper);
-    --waves-muted-text: var(--p-pale-mint);
-    --waves-signal: var(--p-mint);
-    --waves-on-signal: var(--p-deep-ink);
-    --waves-failure: var(--p-blush);
-    --waves-failure-surface: var(--p-dark-rust);
-    --waves-warning: #f2c265;
-    --waves-line: var(--p-sage);
+    color-scheme: dark;
+    --waves-stage: var(--p-night-stage);
+    --waves-surface: var(--p-night-surface);
+    --waves-text: var(--p-night-text);
+    --waves-muted-text: var(--p-night-muted-text);
+    --waves-signal: var(--p-night-signal);
+    --waves-on-signal: var(--p-night-on-signal);
+    --waves-failure: var(--p-night-failure);
+    --waves-failure-surface: var(--p-night-failure-surface);
+    --waves-warning: var(--p-night-warning);
+    --waves-line: var(--p-night-line);
     --waves-contrast-bg: var(--p-black);
     --waves-contrast-fg: var(--p-white);
   }
 }
 
 :root:where([data-host-theme='dark']) {
-  --waves-stage: var(--p-deep-ink);
-  --waves-surface: var(--p-deep-sea);
-  --waves-text: var(--p-paper);
-  --waves-muted-text: var(--p-pale-mint);
-  --waves-signal: var(--p-mint);
-  --waves-on-signal: var(--p-deep-ink);
-  --waves-failure: var(--p-blush);
-  --waves-failure-surface: var(--p-dark-rust);
-  --waves-warning: #f2c265;
-  --waves-line: var(--p-sage);
+  color-scheme: dark;
+  --waves-stage: var(--p-night-stage);
+  --waves-surface: var(--p-night-surface);
+  --waves-text: var(--p-night-text);
+  --waves-muted-text: var(--p-night-muted-text);
+  --waves-signal: var(--p-night-signal);
+  --waves-on-signal: var(--p-night-on-signal);
+  --waves-failure: var(--p-night-failure);
+  --waves-failure-surface: var(--p-night-failure-surface);
+  --waves-warning: var(--p-night-warning);
+  --waves-line: var(--p-night-line);
   --waves-contrast-bg: var(--p-black);
   --waves-contrast-fg: var(--p-white);
 }

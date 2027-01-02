@@ -22,6 +22,7 @@ export const ids = {
   preferencesSave: 'btn-save-preferences',
   preferencesReset: 'btn-reset-preferences',
   theme: 'preference-theme',
+  highContrast: 'preference-high-contrast',
   tools: 'btn-inspector',
   toolsView: 'developer-tools-workspace',
   snapshot: 'btn-snapshot',
@@ -54,7 +55,24 @@ export const selectors = {
   navigationStatus: '[data-devtools-value="navigation-status"]',
   selectedTab: '[role="tab"][aria-selected="true"]',
   tabStop: '[role="tab"][tabindex="0"]',
-  tabPanel: '[role="tabpanel"]'
+  tabPanel: '[role="tabpanel"]',
+  // Every host surface that fills its own background. The handset is left out: it has its own colours.
+  surfaces: [
+    'body',
+    '.browser-chrome',
+    '.browser-main',
+    '.stage-heading',
+    '#library-surface',
+    '.library-section',
+    '#preferences-surface',
+    '.preferences-grid fieldset',
+    '#developer-tools-workspace',
+    '.developer-tools-toolbar',
+    '.developer-tools-tabs',
+    '#session-recovery',
+    '#navigation-phase-bar',
+    '.status-bar'
+  ]
 };
 
 // Only the Waves story entry exposes this bridge. Keep state small and readable in Inspect.

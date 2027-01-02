@@ -2,9 +2,10 @@
 .handset-stage .handset-housing {
   --case-edge: var(--p-case-shadow);
   --case-rim: var(--p-case-highlight);
-  --key-face: var(--p-pale-mint);
-  --key-center: var(--p-paper);
-  --key-ink: var(--p-deep-ink);
+  --key-face: var(--p-case-key);
+  --key-center: var(--p-case-key-center);
+  --key-ink: var(--p-case-key-ink);
+  --key-accent: var(--p-case-key-accent);
   border-color: var(--case-edge);
   border-radius: 22px 22px 42px 42px;
   background: var(--waves-shell-material);
@@ -40,7 +41,7 @@
   background: repeating-radial-gradient(
     ellipse at 50% -6px,
     transparent 0 4px,
-    var(--p-sage) 4px 5px,
+    var(--p-case-mark) 4px 5px,
     transparent 5px 8px
   );
 }
@@ -58,7 +59,7 @@
   background: var(--key-face);
   box-shadow:
     inset 0 1px var(--key-center),
-    inset 0 -3px var(--p-rule);
+    inset 0 -3px var(--p-case-key-edge);
 }
 
 .handset-housing .softkey-row #btn-enter {
@@ -68,11 +69,24 @@
 }
 
 .handset-housing .softkey-row .btn:where(#btn-enter) {
-  box-shadow: inset 0 -4px var(--p-sage);
+  box-shadow: inset 0 -4px var(--p-case-mark);
+}
+
+/* The hover colours of other buttons follow the theme. The keys keep their own. */
+@media (hover: hover) and (pointer: fine) {
+  .handset-housing .softkey-row .btn:hover:not(:disabled) {
+    color: var(--key-ink);
+    background: var(--key-center);
+  }
+
+  .handset-housing .softkey-row #btn-enter:hover:not(:disabled) {
+    color: var(--key-center);
+    background: var(--key-accent);
+  }
 }
 
 .handset-housing .softkey-row .btn:active:not(:disabled) {
-  box-shadow: inset 0 2px 3px var(--p-rule);
+  box-shadow: inset 0 2px 3px var(--p-case-key-edge);
 }
 
 :root[data-high-contrast='true'] .handset-housing {
@@ -81,6 +95,7 @@
   --key-face: var(--waves-surface);
   --key-center: var(--waves-surface);
   --key-ink: var(--waves-text);
+  --key-accent: var(--waves-text);
 }
 
 @media (forced-colors: active) {
