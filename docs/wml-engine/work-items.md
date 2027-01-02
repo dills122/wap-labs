@@ -457,8 +457,35 @@ Completed compliance follow-up ticket `A5-02` is archived in:
 - `A5-04` covers Enter only. Its rules and those of `B5-01` are reused unchanged, and both tickets stay as they are.
 - Spec anchor refs: WAP-191 sections `9.7`, `10.3.4`, and `11.6.3`.
 - Plan: `docs/waves/BENCH_ENGINE_SOFTKEY_CHECK_PLAN.md`.
-- Unchanged: every task still commits an open draft first, so once an invalid draft is open, an action of another type fails with `WML_TASK_FAILED`.
-- Follow-ups that need their own tickets: a failure code for an empty refusal, so that the native host keeps the field open (engine lane item 5 in `docs/waves/BENCH_DELIVERY_PLAN.md`); and a check of required inputs on the card that are not focused, which neither OK nor the softkey makes.
+- Unchanged: every task still commits an open draft first, so while a refused draft is open, an action of another type is refused too. An empty draft reports `WML_TASK_FAILED`; a draft that breaks the format mask reports `WML_INPUT_FORMAT_REJECTED`.
+- Follow-ups: `C5-09` checks required inputs that are not focused. A failure code for an empty refusal, so that the native host keeps the field open, is engine lane item 5 in `docs/waves/BENCH_DELIVERY_PLAN.md` and still needs its own ticket.
+
+### C5-09 Required inputs that are not focused on accept
+
+1. `Requirement IDs`: `WML-R-019`
+2. `Status`: `todo`
+3. `Depends On`: `A5-04`, `C5-08`
+4. `Files`:
+- `engine-wasm/engine/src/engine_runtime_internal.rs`
+- `engine-wasm/engine/src/engine_runtime_internal/navigation.rs`
+- `engine-wasm/engine/tests/public_loader_parity.rs`
+- `engine-wasm/contracts/wml-engine.ts`
+- `docs/wml-engine/INTENDED_BEHAVIORS.md`
+- `engine-wasm/examples/source/forms-username-validation.wml`
+- `engine-wasm/examples/source/forms-username-validation.flow.json`
+5. `Build`:
+- When OK or a softkey runs an `accept` action, also refuse it if another input on the card holds an empty value that its mask and `emptyok` do not allow.
+- Define which refused input takes focus and opens for correction, and apply the same rule to both controls.
+6. `Tests`:
+- Native/WASM comparison of OK and the softkey with a valid focused input and a required empty input before it, after it, and in both places.
+- An executable story in which the second required input blocks the submit until it is filled in.
+7. `Accept`:
+- On native and WASM, an accept action emits no navigation intent while any input on the card holds a value that is not allowed, and the refusal names the input that takes focus.
+- Cards whose inputs all hold allowed values, and actions of other types, behave as they do today.
+8. `Notes`:
+- Additive delta over `A5-04` and `C5-08`, which check only the focused input. Both tickets stay as they are.
+- Spec anchor refs: WAP-191 sections `10.3.4` and `11.6.3`.
+- Today `forms-username-validation.wml` submits with a valid username and an empty PIN, by OK and by softkey. The flow `untouched-required-username` submits that way, so it changes with this ticket.
 
 ## Suggested First Sprint (7 tickets)
 
