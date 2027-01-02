@@ -91,8 +91,8 @@ async function returnWhileErrorIsVisible() {
   expect(await waves.control('recovery').isVisible()).toBe(false);
   await expect(waves.control('status')).toHaveAttribute('data-level', 'routine');
   await expect(waves.control('statusMessage')).toBeVisible();
-  await expect(waves.control('statusMessage')).toHaveText('Returned to the last committed deck.');
-  await expect(waves.control('announcer')).toHaveText('Returned to the last committed deck.');
+  await expect(waves.control('statusMessage')).toHaveText('Back on the last deck that loaded.');
+  await expect(waves.control('announcer')).toHaveText('Back on the last deck that loaded.');
 }
 
 test('Return dismisses a failed fetch immediately and restores keyboard focus', async () => {
@@ -220,7 +220,7 @@ for (const width of [800, 1280]) {
   });
 }
 
-test('Developer Tools reopens the selected tab from Library or Preferences', async () => {
+test('Tools reopens the selected tab from Library or Preferences', async () => {
   await click('tools');
   await tab('runtime').click();
   for (const opener of ['library', 'preferences']) {

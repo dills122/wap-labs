@@ -43,8 +43,10 @@ describe('diagnostic projection', () => {
       'Error: Malformed XML.'
     );
     expect(projectHostStatus('Health: internal-error-secret', 'loaded')).toBe('Health: completed.');
-    expect(projectHostStatus('Rendered current card.', 'loaded')).toBe('Rendered current card.');
-    expect(projectHostStatus('Rendered current card', 'loaded')).toBe('Navigation: loaded');
+    expect(projectHostStatus('Rendered the current card.', 'loaded')).toBe(
+      'Rendered the current card.'
+    );
+    expect(projectHostStatus('Rendered the current card', 'loaded')).toBe('Navigation: loaded');
     expect(projectHostStatus('Healthcheck: internal-error-secret', 'error')).toBe(
       'Navigation: error'
     );
@@ -56,6 +58,23 @@ describe('diagnostic projection', () => {
   it('reports a rejected raw WML load even when the previous deck is still loaded', () => {
     const message = 'Error: Invalid WML 1.3 DTD: undeclared element <private-element>';
     expect(projectHostStatus(message, 'loaded')).toBe('Error: Action failed.');
+  });
+
+  it('shows the gateway warning while the strip does, without the address secrets or the raw reason', () => {
+    const { gatewayCheckFailed, networkUnavailable, snapshotRefreshed } = WAVES_COPY.status;
+    const warning = gatewayCheckFailed(
+      'http://alice:userinfo-secret@example.test/?pin=pin-0000',
+      'internal-error-secret'
+    );
+    const projected = projectHostStatus(snapshotRefreshed, 'loaded', warning);
+    expect(projected).toBe(
+      gatewayCheckFailed('http://example.test/?pin=%5Bredacted%5D', networkUnavailable)
+    );
+    expectSecretsAbsent(projected);
+    expect(projectHostStatus(warning, 'loaded', '')).toBe('Navigation: loaded');
+    expect(projectHostStatus('x', 'loaded', WAVES_COPY.status.scriptDialogAlert(warning))).toBe(
+      'Navigation: loaded'
+    );
   });
 
   it.each([

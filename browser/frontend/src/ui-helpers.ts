@@ -30,15 +30,12 @@ export const inferStatusTone = (message: string): StatusTone => {
   ) {
     return 'error';
   }
-  if (
-    message.startsWith(WAVES_COPY.statusPrefix.loading) ||
-    message.startsWith(WAVES_COPY.statusPrefix.followingExternalIntent) ||
-    message.startsWith(WAVES_COPY.statusPrefix.checkingGateway)
-  ) {
+  if (message.startsWith(WAVES_COPY.statusPrefix.checkingGateway)) {
     return 'loading';
   }
   if (
     message.startsWith(WAVES_COPY.statusPrefix.ready) ||
+    message.startsWith(WAVES_COPY.statusPrefix.gatewayAnswered) ||
     message === WAVES_COPY.status.navigateBackBrowser ||
     message === WAVES_COPY.status.keyboardBackBrowser ||
     message.startsWith(WAVES_COPY.statusPrefix.fetchedAndLoaded)

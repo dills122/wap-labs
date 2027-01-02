@@ -25,7 +25,7 @@ async function prepareForm(context, kind) {
   await context.waves.typeText(`${username}é`);
   await context.waves.waitForDeckText(`${username}é`);
   await context.waves.pressKeyboardKey('ArrowDown');
-  const rejection = 'Error: username: Characters not allowed in this field.';
+  const rejection = 'Error: username: That character is not allowed here.';
   await context.waves.waitForStatus(rejection);
   assert.ok(await context.waves.liveAnnouncementMatches(rejection), 'username rejection must be announced');
   await context.waves.pressKeyboardKey('Backspace');

@@ -26,7 +26,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
   let navigationReadsUntilIdle = 0;
   let engineActionState = 'idle';
   let engineActionReadsUntilIdle = 0;
-  let statusText = recoveryMessages ? 'Fetch failed: invalid address' : 'Ready. WAP gateway responded at wap://localhost/';
+  let statusText = recoveryMessages ? 'Fetch failed: invalid address' : 'WAP gateway answered at wap://localhost/';
   const elements = new Map([
     ['body', element({
       getAttribute: async (name) => {
@@ -56,7 +56,7 @@ function fixture({ initialNavigationAction = 'go', controlledHttpBase, recoveryM
         if (navigationAction === 'stop') {
           navigationAction = 'go';
           engineActionState = 'idle';
-          statusText = 'Navigation stopped.';
+          statusText = 'The load was stopped.';
         } else {
           navigationAction = 'stop';
           navigationReadsUntilIdle = 1;
@@ -187,7 +187,7 @@ test('controlled HTTP navigation accepts only approved paths at the configured l
 test('Stop timing measures in the document while clicking through WebDriver', async () => {
   const { page, calls } = fixture({ initialNavigationAction: 'stop' });
   assert.deepEqual(await page.stopNavigationMeasured(), {
-    status: 'Navigation stopped.', acknowledgementMs: 42
+    status: 'The load was stopped.', acknowledgementMs: 42
   });
   const scripts = calls.filter(([kind]) => kind === 'script').map(([, script]) => script);
   assert.ok(scripts.some((script) => script.includes('MutationObserver')));
@@ -235,8 +235,8 @@ function wrappedDeckFixture(value) {
 
 test('a status is read from the strip, and is displayed there or, word for word, on the failure bar', async () => {
   const { page: ready } = fixture();
-  assert.deepEqual(await ready.waitForStatus('Ready. '), {
-    text: 'Ready. WAP gateway responded at wap://localhost/', tone: 'neutral', displayed: true
+  assert.deepEqual(await ready.waitForStatus('WAP gateway answered at '), {
+    text: 'WAP gateway answered at wap://localhost/', tone: 'neutral', displayed: true
   });
   assert.equal(await ready.isErrorDisplayed(), false);
   const text = 'Fetch failed: invalid address';
@@ -258,7 +258,7 @@ test('native launch waits for the startup gateway probe before scenarios may nav
 
   assert.deepEqual(waits, [
     'Waves engine-ready or deck-ready boot phase',
-    'status text "Ready. WAP gateway responded at "'
+    'status text "WAP gateway answered at "'
   ]);
 });
 
@@ -328,9 +328,9 @@ test('semantic status waits do not accept an in-flight navigation', async () => 
   const { calls, page, waits } = fixture();
 
   await page.submitAddress('wap://localhost/login');
-  await page.waitForStatus('Ready. WAP gateway responded at ');
+  await page.waitForStatus('WAP gateway answered at ');
 
-  assert.deepEqual(waits, ['status text "Ready. WAP gateway responded at "']);
+  assert.deepEqual(waits, ['status text "WAP gateway answered at "']);
   const clickIndex = calls.findIndex(([kind, target]) => kind === 'click' && target === 'go');
   const navigationReadsAfterClick = calls.filter(
     ([kind, , attribute], index) =>
@@ -344,7 +344,7 @@ test('announcement waits read the live region, not the status, once a key has se
 
   await page.goBack();
   assert.equal(await page.waitForAnnouncement('Keyboard: down'), 'Keyboard: down');
-  await assert.rejects(page.waitForAnnouncement('Ready. WAP gateway responded at '), /did not pass/);
+  await assert.rejects(page.waitForAnnouncement('WAP gateway answered at '), /did not pass/);
 
   assert.equal(waits[0], 'announcement "Keyboard: down"');
   const engineStateReads = calls.filter(
@@ -392,7 +392,7 @@ test('a replacement address is submitted with Enter while navigation is active',
 test('Stop waits for an active navigation, cancels it, and waits for the idle state', async () => {
   const { calls, page, waits } = fixture({ initialNavigationAction: 'stop' });
 
-  assert.equal(await page.stopNavigation(), 'Navigation stopped.');
+  assert.equal(await page.stopNavigation(), 'The load was stopped.');
   assert.deepEqual(
     calls.filter(([kind]) => kind === 'click'),
     [['click', 'stop']]
@@ -400,7 +400,7 @@ test('Stop waits for an active navigation, cancels it, and waits for the idle st
   assert.deepEqual(waits, [
     'navigation action "stop"',
     'navigation action "go"',
-    'status text "Navigation stopped."'
+    'status text "The load was stopped."'
   ]);
 });
 

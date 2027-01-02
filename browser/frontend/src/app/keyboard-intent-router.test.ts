@@ -90,7 +90,7 @@ describe('KeyboardIntentRouter', () => {
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
     router.handleWindowKeydown(new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true }));
     await router.whenIdle();
-    expect(deps.announce.mock.calls).toEqual([['Handled key: down'], ['Keyboard: up']]);
+    expect(deps.announce.mock.calls).toEqual([['Handset key: down'], ['Keyboard: up']]);
     expect(deps.setStatus.mock.calls).toEqual([[WAVES_COPY.status.keyboardBackNone]]);
   });
 
@@ -365,9 +365,9 @@ describe('KeyboardIntentRouter', () => {
   });
 
   it.each([
-    ['engine', 'Keyboard: back (engine history)'],
-    ['host', 'Keyboard: back (browser history)'],
-    ['none', 'Keyboard: no back history']
+    ['engine', 'Back to the previous card.'],
+    ['host', 'Back to the previous page.'],
+    ['none', 'Nothing to go back to.']
   ] as const)('reports the %s Back outcome', async (outcome, expectedStatus) => {
     const deps = createDeps({
       navigateBackWithFallback: vi.fn(async () => outcome)

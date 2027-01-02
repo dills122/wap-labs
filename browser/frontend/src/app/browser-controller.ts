@@ -421,7 +421,7 @@ export class BrowserController {
 
     const example = findLocalDeckExample(target.exampleId);
     if (!example) {
-      throw new Error(`Unknown local example key: ${target.exampleId}`);
+      throw new Error(`Unknown bundled deck key: ${target.exampleId}`);
     }
     this.activeLocalExampleKey = example.key;
     this.refs.localExampleSelectEl.value = example.key;
@@ -964,7 +964,7 @@ export class BrowserController {
     const selected = this.refs.localExampleSelectEl.value || this.activeLocalExampleKey;
     const example = findLocalDeckExample(selected);
     if (!example) {
-      throw new Error(`Unknown local example key: ${selected}`);
+      throw new Error(`Unknown bundled deck key: ${selected}`);
     }
     this.activeLocalExampleKey = example.key;
     this.renderLocalExampleNotes(example);

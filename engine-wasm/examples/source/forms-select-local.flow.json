@@ -120,7 +120,7 @@
               "navigationStatus": "loaded",
               "externalNavigationIntent": "http://local.test/profile"
             },
-            "statusIncludes": "Local mode captured external intent",
+            "statusIncludes": "captured, not fetched. The route is Bundled.",
             "traceKinds": ["ACTION_ACCEPT", "ACTION_EXTERNAL"]
           }
         }

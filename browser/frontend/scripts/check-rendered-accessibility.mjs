@@ -206,7 +206,7 @@ const assertDeveloperToolsPanelContainment = async (
       assert.ok(
         action.left >= metrics.workspace.left - 0.5 &&
           action.right <= metrics.workspace.right + 0.5,
-        `${name}: #${action.id} stays inside the Developer Tools workspace`
+        `${name}: #${action.id} stays inside the Tools workspace`
       );
     }
     for (const element of metrics.preformatted) {
@@ -223,7 +223,7 @@ const assertDeveloperToolsPanelContainment = async (
   if (requireVerticalScroll) {
     assert.ok(
       evidence.some((panel) => panel.maximumScrollTop > 0),
-      `${name}: at least one populated Developer Tools panel exercises vertical scrolling: ${JSON.stringify(
+      `${name}: at least one populated Tools panel exercises vertical scrolling: ${JSON.stringify(
         evidence.map((panel) => ({
           id: panel.id,
           clientHeight: panel.clientHeight,
@@ -335,7 +335,7 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   ).toBeHidden();
   for (const [level, text] of [
     ['routine', 'Snapshot refreshed.'],
-    ['notice', 'Script alert("Hi") shown.'],
+    ['notice', 'Script alert: "Hi"'],
     ['error', 'Error: ' + 'long '.repeat(1000)]
   ]) {
     await waves.postStatus(text, level);
@@ -382,18 +382,18 @@ const captureDefaultVisual = async (page, name, dimensions) => {
   await openAllDisclosures(page);
   const developerToolsCommandFeedback =
     name === 'default'
-      ? await assertDeveloperToolsCommandFeedback(page, `${name}: developer tools commands`)
+      ? await assertDeveloperToolsCommandFeedback(page, `${name}: Tools commands`)
       : null;
   const developerToolsPanels = await assertDeveloperToolsPanelContainment(
     page,
-    `${name}: developer tools visual`,
+    `${name}: Tools visual`,
     { requireVerticalScroll: name === 'minimum' }
   );
   await activateDeveloperToolsTab(page, 'overview');
   await page.evaluate(() => {
     document.querySelector('.developer-tools-panel:not([hidden])')?.scrollTo(0, 0);
   });
-  await assertStatusRegionsDoNotOverlap(page, `${name}: developer tools visual`);
+  await assertStatusRegionsDoNotOverlap(page, `${name}: Tools visual`);
   const developerToolsScreenshot = `${name}-developer-tools-window-100-percent.png`;
   await page.screenshot({ path: path.join(outputDir, developerToolsScreenshot), fullPage: false });
   return {
@@ -504,7 +504,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
       targets: violation.nodes.map((node) => node.target.join(' '))
     }))
   );
-  assert.deepEqual(violations, [], `${width}px detached developer tools: rendered axe audit`);
+  assert.deepEqual(violations, [], `${width}px detached Tools window: rendered axe audit`);
 
   await openAllDisclosures(page);
   const focusEvidence = {};
@@ -518,7 +518,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
   }
   const panels = await assertDeveloperToolsPanelContainment(
     page,
-    `${width}px detached developer tools`
+    `${width}px detached Tools window`
   );
   await activateDeveloperToolsTab(page, 'overview');
 
@@ -529,7 +529,7 @@ const auditDetachedDeveloperTools = async (page, width) => {
   assert.equal(
     layout.horizontalOverflow,
     false,
-    `${width}px detached developer tools: no horizontal overflow`
+    `${width}px detached Tools window: no horizontal overflow`
   );
   const screenshot = `developer-tools-${width}px.png`;
   await page.screenshot({ path: path.join(outputDir, screenshot), fullPage: false });

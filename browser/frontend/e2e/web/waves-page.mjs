@@ -14,16 +14,16 @@ export const NAMES = Object.freeze({
 
 // The fixed part of each status message that a test waits for.
 export const STATUS_TEXT = Object.freeze({
-  gatewayReady: 'Ready. WAP gateway responded at',
+  gatewayReady: 'WAP gateway answered at',
   gatewayUnverified: 'gateway not verified',
-  loadedNetwork: 'Fetched and loaded',
-  loadedBundled: 'Loaded local example',
-  stopped: 'Navigation stopped.',
-  backEngine: 'navigateBack invoked (engine history).',
+  loadedNetwork: 'Opened ',
+  loadedBundled: 'Opened bundled deck:',
+  stopped: 'The load was stopped.',
+  backEngine: 'Back to the previous card.',
   deckFailed: 'Deck parse failed',
   health: 'Health:',
-  rendered: 'Rendered current card.',
-  rawLoaded: 'Raw WML loaded',
+  rendered: 'Rendered the current card.',
+  rawLoaded: 'Opened the pasted WML.',
   error: 'Error:'
 });
 

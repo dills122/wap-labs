@@ -14,7 +14,7 @@ describe('renderStatusStrip', () => {
   it('writes the state word, the level, and the message as text', () => {
     renderStatusStrip(host, {
       word: 'loaded',
-      text: 'Script alert("<b>Hi</b>\nyou") shown.',
+      text: 'Script alert: "<b>Hi</b>\nyou"',
       level: 'notice'
     });
     expect(host.dataset).toMatchObject({ state: 'loaded', level: 'notice' });

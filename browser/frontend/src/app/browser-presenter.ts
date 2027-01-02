@@ -181,7 +181,11 @@ export class BrowserPresenter {
   getDeveloperToolsState(): DeveloperToolsState {
     return {
       accessibility: this.accessibility,
-      hostStatus: projectHostStatus(this.statusText, this.hostSessionState.navigationStatus),
+      hostStatus: projectHostStatus(
+        this.statusText,
+        this.hostSessionState.navigationStatus,
+        this.getStrip().text
+      ),
       sessionState: projectSessionState(this.hostSessionState),
       transportResponse: projectTransportResponse(this.latestTransportResponse),
       runtimeSnapshot: projectRuntimeSnapshot(this.latestSnapshot),

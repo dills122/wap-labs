@@ -42,7 +42,7 @@ afterEach(async () => page?.close());
 
 const finalUrl = async () => (await waves.evidence()).session.finalUrl;
 
-test('crash recovery banner offers the GET and Restore GET loads it', async () => {
+test('crash recovery banner offers the last address and Reopen loads it', async () => {
   const banner = page.locator('#session-recovery');
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('network request');

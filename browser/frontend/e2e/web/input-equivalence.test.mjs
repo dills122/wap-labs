@@ -73,7 +73,7 @@ async function runRoute(page, base, input) {
   await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.gatewayReady);
   const url = new URL('/input-equivalence.wml', base).href;
   await waves.openAddress(url);
-  const loaded = STATUS_TEXT.loadedNetwork + ' deck from ' + url;
+  const loaded = STATUS_TEXT.loadedNetwork + url;
   const home = await checkpoint(page, waves, 'home', 0, 'Open Menu', loaded);
   const viewport = waves.control('deck');
   let activation = loaded;
@@ -82,7 +82,7 @@ async function runRoute(page, base, input) {
     activation = 'Keyboard: enter';
   } else if (input === 'handset') {
     await waves.control('ok').click();
-    activation = 'Handled key: enter';
+    activation = 'Handset key: enter';
   } else {
     // The origin's first paragraph precedes its link. Locate its painted row
     // in the render list so line wrapping at handset width is accounted for.
@@ -105,7 +105,7 @@ async function runRoute(page, base, input) {
     'menu',
     1,
     '2. Register',
-    keyboard ? 'Keyboard: down' : 'Handled key: down'
+    keyboard ? 'Keyboard: down' : 'Handset key: down'
   );
   assert.notEqual(second, menu, 'moving focus must repaint the focused link');
   if (keyboard) await viewport.press('ArrowUp');
@@ -117,7 +117,7 @@ async function runRoute(page, base, input) {
       'menu',
       0,
       '1. Login',
-      keyboard ? 'Keyboard: up' : 'Handled key: up'
+      keyboard ? 'Keyboard: up' : 'Handset key: up'
     ),
     menu,
     'Up must restore the menu crop'
@@ -131,7 +131,7 @@ async function runRoute(page, base, input) {
     'home',
     0,
     'Open Menu',
-    keyboard ? 'Keyboard: back (engine history)' : STATUS_TEXT.backEngine
+    STATUS_TEXT.backEngine
   );
   assert.equal(back, home, 'Back must restore the original home crop');
   return { home, menu, second, back };

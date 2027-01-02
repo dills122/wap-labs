@@ -131,7 +131,7 @@ describe('integrated Library and Preferences', () => {
     input?.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(store.snapshot()?.favorites.entries).toHaveLength(1));
     expect(notify).toHaveBeenLastCalledWith(
-      'Imported 1 favorites; quarantined 1 unsafe or invalid records.'
+      'Imported 1 favorites. Left out 1 unsafe or invalid records.'
     );
 
     controller.commandHandlers()['app.export-favorites']?.();
@@ -214,7 +214,7 @@ describe('integrated Library and Preferences', () => {
       expect(store.snapshot()?.settings).toEqual(DEFAULT_APPLICATION_STATE_V1.settings)
     );
     expect(notify).toHaveBeenLastCalledWith(
-      'All application data reset safely. The current deck remains open.'
+      'All saved data was reset. The current deck is still open.'
     );
     controller.dispose();
   });
@@ -255,6 +255,44 @@ describe('integrated Library and Preferences', () => {
     target = { title: 'Basic', target: { kind: 'local-example', exampleId: 'basic' as never } };
     add();
     await vi.waitFor(() => expect(shown).toMatchObject({ text: favoriteAdded('Basic') }));
+    controller.dispose();
+  });
+
+  it('says that a deck could not be opened, and that saved data was not changed only if it writes', async () => {
+    mount();
+    const store = new MemoryApplicationStateStore();
+    const notify = vi.fn();
+    const controller = new LibraryPreferencesController({
+      store,
+      openTarget: async () => {
+        throw new Error('bad deck');
+      },
+      currentTarget: () => ({
+        title: 'Basic',
+        target: { kind: 'local-example', exampleId: 'basic' as never }
+      }),
+      notify,
+      announce: vi.fn(),
+      runCommand: (_source, run) => run()
+    });
+    await controller.init();
+    const { libraryOpenFailed, applicationDataFailed } = WAVES_COPY.status;
+    const click = async (selector: string) => {
+      notify.mockClear();
+      document.querySelector<HTMLButtonElement>(selector)!.click();
+      await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    };
+    const failure = (text: string) => [text, 'error', 'application-data'];
+
+    await click('#btn-add-favorite');
+    await click('#library-example-list .btn');
+    expect(notify.mock.calls).toEqual([failure(libraryOpenFailed('bad deck'))]);
+    await click('#library-favorite-list .btn');
+    expect(notify.mock.calls).toEqual([failure(libraryOpenFailed('bad deck'))]);
+
+    vi.spyOn(store, 'update').mockRejectedValue(new Error('disk full'));
+    await click('#library-favorite-list .btn:last-child');
+    expect(notify.mock.calls).toEqual([failure(applicationDataFailed('disk full'))]);
     controller.dispose();
   });
 

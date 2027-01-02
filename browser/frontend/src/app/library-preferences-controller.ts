@@ -228,15 +228,16 @@ export class LibraryPreferencesController {
     this.document.querySelector('#btn-inspector')?.addEventListener('click', this.showViewport);
   }
 
-  private readonly run = (action: () => void | Promise<void>): Promise<void> =>
+  private readonly run = (
+    action: () => void | Promise<void>,
+    failed: (message: string) => string = WAVES_COPY.status.applicationDataFailed
+  ): Promise<void> =>
     this.options.runCommand(MESSAGE_SOURCE, async () => {
       try {
         await action();
       } catch (error) {
         this.options.notify(
-          WAVES_COPY.status.applicationDataFailed(
-            error instanceof Error ? error.message : String(error)
-          ),
+          failed(error instanceof Error ? error.message : String(error)),
           'error',
           MESSAGE_SOURCE
         );
@@ -353,7 +354,7 @@ export class LibraryPreferencesController {
       open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
       open.addEventListener('click', () => {
         const target = parseLocalExampleFavoriteTarget(example.key);
-        if (target.ok) void this.run(async () => this.openAndClose(target.value));
+        if (target.ok) this.openFromLibrary(target.value);
       });
       row.append(summary, open);
       list.append(row);
@@ -387,10 +388,7 @@ export class LibraryPreferencesController {
       open.type = 'button';
       open.textContent = WAVES_COPY.library.open;
       open.setAttribute('aria-label', `${WAVES_COPY.library.open} ${title.textContent}`);
-      open.addEventListener(
-        'click',
-        () => void this.run(async () => this.openAndClose(favorite.target))
-      );
+      open.addEventListener('click', () => this.openFromLibrary(favorite.target));
       const remove = this.document.createElement('button');
       remove.className = 'btn';
       remove.type = 'button';
@@ -440,9 +438,12 @@ export class LibraryPreferencesController {
     this.options.notify(WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 
-  private async openAndClose(target: FavoriteTarget): Promise<void> {
-    this.closeSurfaces();
-    await this.options.openTarget(target);
+  // Opening writes no saved data, so a failure does not speak of it.
+  private openFromLibrary(target: FavoriteTarget): void {
+    void this.run(async () => {
+      this.closeSurfaces();
+      await this.options.openTarget(target);
+    }, WAVES_COPY.status.libraryOpenFailed);
   }
 
   private async persistFavorites(entries = this.favorites): Promise<void> {

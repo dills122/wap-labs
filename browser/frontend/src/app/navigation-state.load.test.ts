@@ -441,9 +441,7 @@ describe('navigation-state load behavior', () => {
       followExternalIntent: true
     });
 
-    expect(navigationErrors).toEqual([
-      { message: 'Fetch succeeded but returned no WML payload.', kind: 'parse' }
-    ]);
+    expect(navigationErrors).toEqual([{ message: 'The reply was empty.', kind: 'parse' }]);
   });
 
   it('does not push duplicate history entry when reload uses pushHistory=false', async () => {

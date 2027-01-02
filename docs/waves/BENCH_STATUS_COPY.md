@@ -1,8 +1,9 @@
 # Bench status copy review
 
 For the design lead. This lists the status, recovery, and error messages in the copy catalog
-(`browser/frontend/src/app/waves-copy.ts`) as they read today. Please fill in **Final wording** on
-every row. Task 14 of [the slice 1 plan](BENCH_SLICE_1_PLAN.md) then applies it exactly as written.
+(`browser/frontend/src/app/waves-copy.ts`). Task 14 of [the slice 1 plan](BENCH_SLICE_1_PLAN.md)
+applied the **Final wording** exactly as written, so the catalog now reads as that column does, and
+`waves-copy.test.ts` checks it. **Today** is the wording from before the review.
 [The design](WAVES_BENCH_UI_DESIGN.md) describes the strip that shows them.
 
 ## Filled in
@@ -17,10 +18,13 @@ The design lead filled in **Final wording** on 2027-01-01. Rules used:
 - `gatewayCheckFailed` loses its `Error:` prefix, because it is a notice. Its level must come from the
   strip's rules, not from the prefix.
 - Messages with no caller are deleted.
+- `applicationDataFailed` was split on 2027-01-02. "Saved data was not changed" reassures after a command
+  that writes saved data. Opening a deck or a favorite from the Library writes nothing, so a failure there
+  now uses `libraryOpenFailed`.
 
-Two messages are still written outside the catalog and use retired names. Task 14 moves their names
-to the new ones and changes nothing else in them: "The developer tools window was blocked…" says
-"Tools window", and "Unknown local example key…" says "Unknown bundled deck key…".
+Two messages are written outside the catalog and used retired names. Only the names in them changed:
+"The developer tools window was blocked…" says "Tools window", and "Unknown local example key…" says
+"Unknown bundled deck key…".
 
 ## Before you write
 
@@ -99,7 +103,8 @@ The state word and the level describe the strip once Tasks 11 to 13 are in, not 
 | status.`scriptDialogAlert`                   | Script alert("{message}") shown.                                                                      | A deck's script called `alert`. Messages from one card are joined with a space.                                                                  | Unchanged                                                                                     | notice           | Script alert: "{message}"                                                        |
 | status.`scriptDialogConfirm`                 | Script confirm("{message}") - Waves answered: Cancel (deterministic default).                         | A deck's script called `confirm`. Waves always answers Cancel.                                                                                   | Unchanged                                                                                     | notice           | Script confirm: "{message}". Waves answered Cancel, as it always does.           |
 | status.`scriptDialogPrompt`                  | Script prompt("{message}") - Waves answered: "{value}" (deterministic default).                       | A deck's script called `prompt`. Waves always answers with the script's default, `{value}`, which can be empty.                                  | Unchanged                                                                                     | notice           | Script prompt: "{message}". Waves answered "{value}", the script's default.      |
-| status.`applicationDataFailed`               | Application data action failed: {message}                                                             | A Library or Preferences command failed. `{message}` comes from `errors`, the favorites checks, or the saved-data store.                         | Unchanged                                                                                     | error            | Saved data was not changed: {message}                                            |
+| status.`applicationDataFailed`               | Application data action failed: {message}                                                             | A Library or Preferences command that writes saved data, or the export, failed. `{message}` comes from `errors`, the store, or its checks.       | Unchanged                                                                                     | error            | Saved data was not changed: {message}                                            |
+| status.`libraryOpenFailed`                   | None. Split from `applicationDataFailed`.                                                             | A bundled deck or a favorite could not be opened from the Library. `{message}` is the reason.                                                    | Unchanged                                                                                     | error            | Could not open: {message}                                                        |
 | status.`libraryOpened`                       | Library opened.                                                                                       | The Library was opened by its button or menu command.                                                                                            | Unchanged                                                                                     | routine          | Library opened.                                                                  |
 | status.`preferencesOpened`                   | Preferences opened.                                                                                   | Preferences was opened by its button or menu command.                                                                                            | Unchanged                                                                                     | routine          | Preferences opened.                                                              |
 | status.`favoriteExists`                      | That location is already in Favorites.                                                                | Add Current Favorite was used for a location that is already saved.                                                                              | Unchanged                                                                                     | routine          | That location is already a favorite.                                             |

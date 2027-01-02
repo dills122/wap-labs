@@ -1,25 +1,86 @@
 import { describe, expect, it } from 'vitest';
+import table from '../../../../docs/waves/BENCH_STATUS_COPY.md?raw';
 import engineSource from '../../../../engine-wasm/engine/src/engine_runtime_internal.rs?raw';
 import { EMPTY_REFUSED, FIELD_REFUSED, RUNTIME_FAILED } from '../../e2e/bombadil/error-texts';
 import { handledKey, KEY_ECHO } from '../../e2e/bombadil/key-echoes';
 import { RETIRED } from '../../e2e/bombadil/retired-names';
+import { inferStatusTone } from '../ui-helpers';
 import { isFieldRejection } from './strip/strip-state';
 import { runtimeFailureCopy, WAVES_COPY } from './waves-copy';
 
-const collectCopy = (catalog: object, skip: readonly string[] = []): string[] =>
-  Object.entries(catalog)
-    .filter(([key]) => !skip.includes(key))
-    .flatMap(([, value]) => {
-      if (typeof value === 'string') return [value];
-      if (typeof value === 'function') return [(value as (...args: string[]) => string)('x', 'x')];
-      return collectCopy(value as object);
-    });
+const collectCopy = (catalog: object): string[] =>
+  Object.entries(catalog).flatMap(([key, value]) => {
+    if (typeof value === 'string') return [value];
+    if (typeof value === 'function') {
+      const text: unknown = value('x', 'x');
+      // Anything else would be tested as "[object Object]", and pass.
+      expect(text, `${key} returns text`).toBeTypeOf('string');
+      return [text as string];
+    }
+    return collectCopy(value as object);
+  });
+
+const reviewRows = (markdown: string): { key: string; final: string }[] =>
+  markdown
+    .split('\n')
+    .map((line) => line.split(/\s*\|\s*/).slice(1, -1))
+    .filter((cells) => cells.length === 6 && /^(?:\w+\.)?`/.test(cells[0]))
+    .map((cells) => ({ key: cells[0].replaceAll('`', ''), final: cells[5] }));
+const parseReviewTable = (markdown: string): { key: string; final: string }[] =>
+  reviewRows(markdown).filter(({ final }) => final !== 'delete');
+
+// What the catalog holds for a row. A function gets the placeholders of the row's final wording.
+const copyAt = (key: string): unknown => {
+  const [path, variant] = key.split(', ');
+  const final = reviewRows(table).find((row) => row.key === key)?.final ?? '';
+  const names = variant?.startsWith('no ') ? [''] : (final.match(/\{\w+\}/g) ?? []);
+  if (path === 'runtimeFailureCopy')
+    return runtimeFailureCopy('WML_INPUT_FORMAT_REJECTED', names[0]);
+  const [section, name] = path.split('.');
+  const entry = (WAVES_COPY as unknown as Record<string, Record<string, unknown>>)[section][name];
+  return typeof entry === 'function' ? entry(...names) : entry;
+};
 
 describe('Waves copy', () => {
-  it('uses no retired name outside status copy', () => {
-    const later = ['status', 'statusPrefix', 'recovery']; // Task 14 covers these
-    expect(collectCopy(WAVES_COPY, later).filter((text) => RETIRED.test(text))).toEqual([]);
+  it('uses no retired name anywhere', () => {
+    expect(collectCopy(WAVES_COPY).filter((text) => RETIRED.test(text))).toEqual([]);
   });
+  it('calls a bundled deck a deck, not an example, in every status message', () => {
+    const { status, statusPrefix, recovery, errors } = WAVES_COPY;
+    const messages = collectCopy({ status, statusPrefix, recovery, errors });
+    expect(messages.filter((text) => /\bexamples?\b/i.test(text))).toEqual([]);
+  });
+  it.each([
+    'Unknown local example key: x',
+    'Loaded Local example: x',
+    'Try Local Examples',
+    'Local mode enabled.',
+    'Developer tools opened.'
+  ])('knows that "%s" uses a retired name', (text) => {
+    expect(text).toMatch(RETIRED);
+  });
+  it.each(['"action": "load-local-example"', 'Try Bundled Examples', '/examples/basic.wml'])(
+    'knows that "%s" uses none',
+    (text) => {
+      expect(text).not.toMatch(RETIRED);
+    }
+  );
+  it('words each message as the review table does', () => {
+    const rows = parseReviewTable(table);
+    expect(rows).toHaveLength(100);
+    for (const { key, final } of rows) expect(copyAt(key), key).toBe(final);
+  });
+  it('has none of the messages that the review table deletes', () => {
+    const deleted = reviewRows(table).filter(({ final }) => final === 'delete');
+    expect(deleted).toHaveLength(5);
+    for (const { key } of deleted) expect(copyAt(key), key).toBeUndefined();
+  });
+  it.each(['error', 'fetchFailed', 'deckParseFailed'] as const)(
+    'still reads %s as an error',
+    (key) => {
+      expect(inferStatusTone(WAVES_COPY.status[key]('x'))).toBe('error');
+    }
+  );
   it('has the key echoes that the Bombadil suites look for', () => {
     const { status } = WAVES_COPY;
     for (const key of ['up', 'down', 'enter', 'b', ' ']) {
@@ -28,7 +89,7 @@ describe('Waves copy', () => {
       expect(status.keyboard(key)).toMatch(KEY_ECHO);
     }
     expect(status.privateInputEdit).toMatch(KEY_ECHO);
-    // What the keyboard's Back did is an outcome, though it starts like an echo.
+    // What the keyboard's Back did is an outcome.
     for (const outcome of [
       status.keyboardBackEngine,
       status.keyboardBackBrowser,

@@ -60,7 +60,7 @@ if (!(button instanceof HTMLButtonElement) || !status) throw new Error('Stop tim
 const probe = { startedAt: null, elapsedMs: null, observer: null, onClick: null };
 probe.onClick = () => { probe.startedAt = performance.now(); };
 probe.observer = new MutationObserver(() => {
-  if (probe.startedAt !== null && probe.elapsedMs === null && status.textContent?.includes('Navigation stopped.')) {
+  if (probe.startedAt !== null && probe.elapsedMs === null && status.textContent?.includes('The load was stopped.')) {
     probe.elapsedMs = performance.now() - probe.startedAt;
   }
 });
@@ -216,7 +216,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       if (mode !== 'network') {
         throw new Error(`Waves launched in unexpected run mode: ${mode}`);
       }
-      await waitForStatusText('Ready. WAP gateway responded at ');
+      await waitForStatusText('WAP gateway answered at ');
     },
 
     async dismissWelcome() {
@@ -321,7 +321,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       await waitForNavigationAction('stop');
       await (await find(SELECTORS.go)).click();
       await waitForNavigationAction('go');
-      return waitForStatusText('Navigation stopped.');
+      return waitForStatusText('The load was stopped.');
     },
 
     async stopNavigationMeasured() {
@@ -331,7 +331,7 @@ export function createWavesDriver({ driver, selector, waitUntil, keys = { Enter:
       try {
         await button.click();
         await waitForNavigationAction('go');
-        const status = await waitForStatusText('Navigation stopped.');
+        const status = await waitForStatusText('The load was stopped.');
         const acknowledgementMs = await waitUntil(async () => {
           const value = await driver.executeScript(READ_STOP_TIMING_SCRIPT);
           return typeof value === 'number' && Number.isFinite(value) && value >= 0

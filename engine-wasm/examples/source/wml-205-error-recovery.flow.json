@@ -151,7 +151,7 @@
               "navigationStatus": "error",
               "finalUrl": "http://fixtures.test/examples/wml205ErrorRecovery.wml"
             },
-            "statusIncludes": "Deck parse failed: Deck access denied for referring URI",
+            "statusIncludes": "Deck parse failed: This deck does not accept links from the previous page.",
             "render": {
               "textIncludes": ["Recovered extension content.", "Restricted target"]
             },

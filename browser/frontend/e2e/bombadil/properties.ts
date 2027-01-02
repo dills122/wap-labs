@@ -56,11 +56,9 @@ export const coloursMatchTheme = always(() => {
 });
 
 // The words on screen: each visible text node, and each visible element's label, tooltip and
-// placeholder. Status messages are left out until their wording is rewritten.
+// placeholder. Status messages and announcements are among them.
 const retiredNames = extract(({ document }) => {
-  const statusAreas = [ids.status, ids.announcer].map((id) => document.getElementById(id));
   const shown = (element: Element) =>
-    !statusAreas.some((area) => area?.contains(element)) &&
     // An option has no box of its own: it shows where its select shows.
     (element.closest('select') ?? element).checkVisibility({ visibilityProperty: true });
   const found: string[] = [];

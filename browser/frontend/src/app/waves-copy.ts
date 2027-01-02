@@ -164,20 +164,19 @@ const locale = {
     cancel: 'Cancel'
   },
   recovery: {
-    title: 'Recover your safe session',
-    crashLocal: 'Waves closed unexpectedly. Restoring the last bundled example locally.',
+    title: 'Restore your last session',
+    crashLocal: 'Waves closed unexpectedly. Reopening the last bundled deck.',
     crashNetwork:
-      'Waves closed unexpectedly. Restore the last sanitized GET location? This will make a network request.',
-    launchLocal: 'Restoring the saved bundled example locally.',
-    launchNetwork: 'Restore the saved sanitized GET location? This will make a network request.',
-    restore: 'Restore GET',
+      'Waves closed unexpectedly. Reopen the last address? This makes a network request.',
+    launchLocal: 'Reopening the last bundled deck.',
+    launchNetwork: 'Reopen the last address? This makes a network request.',
+    restore: 'Reopen',
     dismiss: 'Not Now',
-    restored: 'Safe session restored.',
-    dismissed: 'Safe session recovery dismissed.',
-    failed: 'Safe session recovery failed; the current deck remains available.',
-    stateReset: 'Saved application state was unavailable. Waves started with safe defaults.',
-    futureState:
-      'Saved application state is from a newer Waves version. It remains untouched until reset.'
+    restored: 'Last session restored.',
+    dismissed: 'Session restore skipped.',
+    failed: 'The last session could not be restored. The current deck is still open.',
+    stateReset: 'Saved data could not be read. Waves started with defaults.',
+    futureState: 'Saved data is from a newer Waves. It is left untouched until you reset it.'
   },
   sampleDeck: {
     intro: WAVES_CONFIG.appTagline,
@@ -236,40 +235,39 @@ const locale = {
       card: 'Preparing card'
     },
     failureTitle: (layer: string, category: string) => `${layer} · ${category}`,
-    returnedToDeck: 'Returned to the last committed deck.',
-    chooseAnotherRoute: 'Choose another address or route, then press Go.'
+    returnedToDeck: 'Back on the last deck that loaded.',
+    chooseAnotherRoute: 'Edit the address, then press Go.'
   },
   statusPrefix: {
     error: 'Error:',
     fetchFailed: 'Fetch failed:',
     deckParseFailed: 'Deck parse failed:',
     scriptExecutionFailed: 'Script error (',
-    loading: 'Loading ',
-    followingExternalIntent: 'Following external intent:',
-    checkingGateway: 'Checking WAP gateway',
+    checkingGateway: 'Checking the WAP gateway',
     ready: 'Ready',
-    fetchedAndLoaded: 'Fetched and loaded',
+    gatewayAnswered: 'WAP gateway answered',
+    fetchedAndLoaded: 'Opened ',
     health: 'Health:'
   },
   errors: {
-    urlRequired: 'URL is required',
-    unknownTransportFailure: 'unknown transport failure',
+    urlRequired: 'Enter an address first.',
+    unknownTransportFailure: 'no reason was given',
     uncertainPostOutcome: 'The form may already have been submitted. Retrying may submit it again.',
-    missingWmlPayload: 'Fetch succeeded but returned no WML payload.',
-    deckAccessDenied: 'Deck access denied for referring URI',
-    invalidDeck: 'The requested page could not be opened.',
-    runtimeTaskFailed: 'The requested page action could not be completed.',
-    runtimeContextReset: 'Browser memory was exhausted. The page context was reset.',
+    missingWmlPayload: 'The reply was empty.',
+    deckAccessDenied: 'This deck does not accept links from the previous page.',
+    invalidDeck: 'The deck could not be opened.',
+    runtimeTaskFailed: 'That action could not be completed.',
+    runtimeContextReset: 'The deck ran out of memory. Its variables and history were cleared.',
     viewportColsRange: (minCols: number, maxCols: number) =>
-      `viewport cols must be an integer from ${minCols} through ${maxCols}`,
-    timelineRequiresEvent: 'Timeline export requires at least one event.',
-    timelineRequiresChronology: 'Timeline export must contain both action and state chronology.',
-    stateReadOnly: 'Application state is read-only.',
-    stateNotLoaded: 'Application state has not loaded.',
+      `Columns must be a whole number from ${minCols} through ${maxCols}.`,
+    timelineRequiresEvent: 'The timeline needs at least one event to export.',
+    timelineRequiresChronology: 'The timeline needs both actions and state changes to export.',
+    stateReadOnly: 'Saved data is read-only.',
+    stateNotLoaded: 'Saved data has not loaded yet.',
     importInProgress: 'Finish the current favorites import first.',
-    unsafeFavorite: 'The current location is not safe to save as a favorite.',
-    favoriteMissing: 'Matching favorite no longer exists.',
-    favoriteUnresolved: 'Could not resolve the matching favorite.'
+    unsafeFavorite: 'This location cannot be saved as a favorite.',
+    favoriteMissing: 'The matching favorite no longer exists.',
+    favoriteUnresolved: 'The matching favorite could not be updated.'
   },
   strip: {
     starting: 'Starting',
@@ -280,47 +278,42 @@ const locale = {
     failed: 'Failed'
   },
   status: {
-    starting: `Starting ${WAVES_CONFIG.appTagline}...`,
     ready: 'Ready.',
-    readyNetwork: (url: string) => `Ready. WAP gateway responded at ${url}.`,
-    bootShellReady: 'Shell ready.',
-    bootEngineReady: 'Engine ready.',
+    readyNetwork: (url: string) => `WAP gateway answered at ${url}.`,
+    bootShellReady: 'Starting the engine.',
     bootDeckReady: 'Deck ready.',
-    localModeEnabled: 'Local mode enabled. Network fetches are disabled.',
+    localModeEnabled: 'Bundled decks only. Network addresses are not fetched.',
     networkModeEnabled: (url: string) =>
-      url ? `Checking WAP gateway at ${url}...` : 'Network mode ready. Enter or choose an address.',
-    loadedLocalDeck: (label: string) => `Loaded local example: ${label}`,
+      url
+        ? `Checking the WAP gateway at ${url}...`
+        : 'Network route on. Enter or choose an address.',
+    loadedLocalDeck: (label: string) => `Opened bundled deck: ${label}`,
     localExternalIntentCaptured: (url: string) =>
-      `Local mode captured external intent: ${url} (not fetched).`,
+      `Link to ${url} captured, not fetched. The route is Bundled.`,
     health: (message: string) => `Health: ${message}`,
-    rawWmlLoaded: 'Raw WML loaded and rendered (debug mode).',
-    renderedCurrentCard: 'Rendered current card.',
-    navigateBackEngine: 'navigateBack invoked (engine history).',
-    navigateBackBrowser: 'Opened the previous page.',
-    navigateBackNone: 'No back history available.',
+    rawWmlLoaded: 'Opened the pasted WML.',
+    renderedCurrentCard: 'Rendered the current card.',
+    navigateBackEngine: 'Back to the previous card.',
+    navigateBackBrowser: 'Back to the previous page.',
+    navigateBackNone: 'Nothing to go back to.',
     snapshotRefreshed: 'Snapshot refreshed.',
-    clearedExternalIntent: 'Cleared external navigation intent.',
-    noTimelineToExport: 'No timeline events to export yet.',
+    clearedExternalIntent: 'Cleared the captured link.',
+    noTimelineToExport: 'Nothing in the timeline to export yet.',
     timelineExportCancelled: 'Timeline export cancelled.',
-    exportedTimeline: 'Exported timeline JSON.',
-    clearedTimeline: 'Cleared event timeline.',
-    developerToolsOpened: 'Developer tools opened.',
-    developerToolsHidden: 'Developer tools hidden.',
-    developerToolsWindowFailed: (message: string) =>
-      `Developer tools window could not open. ${message}`,
-    developerToolsSessionEnded:
-      'This Developer Tools session ended. Open Developer Tools again from the browser tab.',
-    developerToolsInspectorStateFailed: 'Inspector state could not be sent to the detached window.',
+    exportedTimeline: 'Timeline exported.',
+    clearedTimeline: 'Timeline cleared.',
+    developerToolsOpened: 'Tools opened.',
+    developerToolsHidden: 'Tools closed.',
+    developerToolsWindowFailed: (message: string) => `The Tools window could not open. ${message}`,
+    developerToolsSessionEnded: 'This Tools session ended. Open Tools again from the Waves window.',
+    developerToolsInspectorStateFailed: 'Events data could not be sent to the Tools window.',
     keyboard: (key: string) => `Keyboard: ${key}`,
     privateInputEdit: 'Editing private input.',
-    keyboardBackEngine: 'Keyboard: back (engine history)',
-    keyboardBackBrowser: 'Keyboard: back (browser history)',
-    keyboardBackNone: 'Keyboard: no back history',
-    handledKey: (key: string) => `Handled key: ${key}`,
-    loading: (url: string) => `Loading ${url}...`,
-    followingExternalIntent: (url: string) => `Following external intent: ${url}`,
-    loadingPreviousPage: (url: string) => `Loading previous page: ${url}`,
-    navigationStopped: 'Navigation stopped.',
+    keyboardBackEngine: 'Back to the previous card.',
+    keyboardBackBrowser: 'Back to the previous page.',
+    keyboardBackNone: 'Nothing to go back to.',
+    handledKey: (key: string) => `Handset key: ${key}`,
+    navigationStopped: 'The load was stopped.',
     fetchFailed: (message: string) => `Fetch failed: ${message}`,
     // Distinct from fetchFailed: the transport request itself succeeded, but the
     // payload it returned could not be parsed/used as a WML deck. Kept as
@@ -332,35 +325,35 @@ const locale = {
     // failure and a deck-parse failure (see U2).
     scriptExecutionFailed: (categoryLabel: string, message: string) =>
       `Script error (${categoryLabel}): ${message}`,
-    fetchedAndLoadedDeck: (url: string) => `Fetched and loaded deck from ${url}`,
-    unreachableAdvice: 'Check that Kannel is running and the address is reachable.',
-    networkUnavailable:
-      'Could not reach the WAP server or gateway. Network mode remains available.',
+    fetchedAndLoadedDeck: (url: string) => `Opened ${url}`,
+    unreachableAdvice: 'Check that Kannel is running and that the address can be reached.',
+    networkUnavailable: 'Could not reach the WAP server or gateway. The Network route is still on.',
     gatewayCheckFailed: (url: string, reason: string) =>
-      `Error: WAP gateway not verified at ${url}. ${reason}`,
+      `WAP gateway not verified at ${url}. ${reason}`,
     error: (message: string) => `Error: ${message}`,
-    scriptDialogAlert: (message: string) => `Script alert("${message}") shown.`,
+    scriptDialogAlert: (message: string) => `Script alert: "${message}"`,
     scriptDialogConfirm: (message: string) =>
-      `Script confirm("${message}") - Waves answered: Cancel (deterministic default).`,
+      `Script confirm: "${message}". Waves answered Cancel, as it always does.`,
     scriptDialogPrompt: (message: string, value: string) =>
-      `Script prompt("${message}") - Waves answered: "${value}" (deterministic default).`,
-    applicationDataFailed: (message: string) => `Application data action failed: ${message}`,
+      `Script prompt: "${message}". Waves answered "${value}", the script's default.`,
+    applicationDataFailed: (message: string) => `Saved data was not changed: ${message}`,
+    libraryOpenFailed: (message: string) => `Could not open: ${message}`,
     libraryOpened: 'Library opened.',
     preferencesOpened: 'Preferences opened.',
-    favoriteExists: 'That location is already in Favorites.',
+    favoriteExists: 'That location is already a favorite.',
     favoriteAdded: (title: string) => `Added favorite: ${title}`,
     favoriteRemoved: (title: string) => `Removed favorite: ${title}`,
-    importReadOnly: 'Favorites cannot be imported while application state is read-only.',
-    importCancelled: 'Favorites import canceled.',
+    importReadOnly: 'Favorites cannot be imported while saved data is read-only.',
+    importCancelled: 'Favorites import cancelled.',
     favoritesImported: (imported: number, quarantined: number) =>
-      `Imported ${imported} favorites; quarantined ${quarantined} unsafe or invalid records.`,
+      `Imported ${imported} favorites. Left out ${quarantined} unsafe or invalid records.`,
     favoritesExported: (count: number) => `Exported ${count} favorites.`,
     preferencesSaved: 'Preferences saved.',
     preferencesReset: 'Preferences reset to defaults.',
-    allDataReset: 'All application data reset safely. The current deck remains open.',
-    captureSaved: 'Inspector capture saved.',
-    captureCancelled: 'Inspector capture export cancelled.',
-    captureFailed: 'Unable to save Inspector capture.'
+    allDataReset: 'All saved data was reset. The current deck is still open.',
+    captureSaved: 'Events capture saved.',
+    captureCancelled: 'Events capture export cancelled.',
+    captureFailed: 'The Events capture could not be saved.'
   }
 } as const;
 
@@ -372,8 +365,8 @@ export const runtimeFailureCopy = (
 ): string | undefined => {
   if (code === 'WML_INPUT_FORMAT_REJECTED') {
     return field
-      ? `${field}: Characters not allowed in this field.`
-      : 'Characters not allowed in this field.';
+      ? `${field}: That character is not allowed here.`
+      : 'That character is not allowed here.';
   }
   return code === 'WML_CONTEXT_RESET'
     ? WAVES_COPY.errors.runtimeContextReset

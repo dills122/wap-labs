@@ -66,12 +66,12 @@ describe('navigation accessibility announcements', () => {
     presenter.dispose();
   });
 
-  it('writes one loading announcement while retaining the visual status state', async () => {
+  it('writes one routine announcement while retaining the visual status state', async () => {
     document.body.innerHTML = '<div id="app"></div>';
     const refs = mountBrowserShell('http://example.test/start.wml', 'network');
     const presenter = new BrowserPresenter(refs, initialSession, 20);
     const announcements = observeAnnouncements(refs.liveAnnouncerEl);
-    const message = WAVES_COPY.status.loading('http://example.test/start.wml');
+    const message = WAVES_COPY.status.networkModeEnabled('http://example.test/start.wml');
 
     presenter.setStatus(message);
     await Promise.resolve();

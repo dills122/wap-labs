@@ -2462,7 +2462,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/profile"
               },
-              "statusIncludes": "Local mode captured external intent"
+              "statusIncludes": "captured, not fetched. The route is Bundled."
             }
           }
         ]
@@ -2657,7 +2657,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/profile"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "**"
@@ -2905,7 +2905,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3088,7 +3088,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3224,7 +3224,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded",
                 "externalNavigationIntent": "http://local.test/login"
               },
-              "statusIncludes": "Local mode captured external intent",
+              "statusIncludes": "captured, not fetched. The route is Bundled.",
               "render": {
                 "textIncludes": [
                   "AHMEDBOB",
@@ -3298,7 +3298,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditValue": "AHMEDxéz😀",
                 "externalNavigationIntent": null
               },
-              "statusIncludes": "username: Characters not allowed in this field."
+              "statusIncludes": "username: That character is not allowed here."
             }
           }
         ]
@@ -3581,8 +3581,8 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "loaded"
               },
               "postCount": 0,
-              "liveAnnouncement": "Error: username: Characters not allowed in this field.",
-              "statusIncludes": "username: Characters not allowed in this field."
+              "liveAnnouncement": "Error: username: That character is not allowed here.",
+              "statusIncludes": "username: That character is not allowed here."
             }
           },
           {
@@ -3597,7 +3597,7 @@ export const EXAMPLES: HostExample[] = [
                 "externalNavigationIntent": null
               },
               "postCount": 0,
-              "liveAnnouncement": "Error: username: Characters not allowed in this field."
+              "liveAnnouncement": "Error: username: That character is not allowed here."
             }
           },
           {
@@ -3936,7 +3936,7 @@ export const EXAMPLES: HostExample[] = [
               "traceKinds": [
                 "ACTION_BACK"
               ],
-              "statusIncludes": "engine history"
+              "statusIncludes": "Back to the previous card."
             }
           },
           {
@@ -3952,7 +3952,7 @@ export const EXAMPLES: HostExample[] = [
                 "ACTION_BACK",
                 "ACTION_BACK_EMPTY"
               ],
-              "statusIncludes": "no back history"
+              "statusIncludes": "Nothing to go back to."
             }
           }
         ]
@@ -6685,7 +6685,7 @@ export const EXAMPLES: HostExample[] = [
                 "INPUT_EDIT_START",
                 "INPUT_EDIT_REJECT"
               ],
-              "statusIncludes": "Pin: Characters not allowed in this field."
+              "statusIncludes": "Pin: That character is not allowed here."
             }
           },
           {
@@ -7121,7 +7121,7 @@ export const EXAMPLES: HostExample[] = [
                 "navigationStatus": "error",
                 "finalUrl": "http://fixtures.test/examples/wml205ErrorRecovery.wml"
               },
-              "statusIncludes": "Deck parse failed: Deck access denied for referring URI",
+              "statusIncludes": "Deck parse failed: This deck does not accept links from the previous page.",
               "render": {
                 "textIncludes": [
                   "Recovered extension content.",
@@ -7512,7 +7512,7 @@ export const EXAMPLES: HostExample[] = [
                 "activeCardId": "fresh",
                 "focusedLinkIndex": 0
               },
-              "statusIncludes": "no back history"
+              "statusIncludes": "Nothing to go back to."
             }
           }
         ]
@@ -8476,7 +8476,7 @@ export const EXAMPLES: HostExample[] = [
                 "ACTION_ACCEPT",
                 "ACTION_FRAGMENT"
               ],
-              "statusIncludes": "The requested page action could not be completed.",
+              "statusIncludes": "That action could not be completed.",
               "render": {
                 "textIncludes": [
                   "Failed actions keep this card active."
@@ -8507,7 +8507,7 @@ export const EXAMPLES: HostExample[] = [
                 "focusedInputEditValue": "ADAX",
                 "externalNavigationIntent": null
               },
-              "statusIncludes": "The requested page action could not be completed."
+              "statusIncludes": "That action could not be completed."
             }
           },
           {

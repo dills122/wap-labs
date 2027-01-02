@@ -46,8 +46,8 @@
         "action": { "type": "keyboard", "key": "ArrowDown" },
         "expect": {
           "state": { "focusedLinkIndex": 0, "focusedInputEditName": "username", "focusedInputEditValue": "café", "externalNavigationIntent": null },
-          "statusIncludes": "username: Characters not allowed in this field.",
-          "liveAnnouncement": "Error: username: Characters not allowed in this field.",
+          "statusIncludes": "username: That character is not allowed here.",
+          "liveAnnouncement": "Error: username: That character is not allowed here.",
           "session": { "navigationStatus": "loaded" }, "postCount": 0
         }
       },
@@ -55,7 +55,7 @@
         "action": { "type": "keyboard", "key": "Enter" },
         "expect": {
           "state": { "activeCardId": "register", "focusedLinkIndex": 0, "externalNavigationIntent": null },
-          "liveAnnouncement": "Error: username: Characters not allowed in this field.", "postCount": 0
+          "liveAnnouncement": "Error: username: That character is not allowed here.", "postCount": 0
         }
       },
       {

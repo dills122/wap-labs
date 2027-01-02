@@ -59,7 +59,7 @@ test('a corrected character stops being an error', async (t) => {
   await waves.control('down').click();
   await shows({
     word: 'loaded',
-    text: 'Error: username: Characters not allowed in this field.',
+    text: 'Error: username: That character is not allowed here.',
     level: 'error'
   });
   await page.keyboard.press('Backspace');
@@ -133,7 +133,7 @@ test('a runtime failure stays until its command succeeds, or the next navigation
     }
   };
   const exhausted = {
-    text: 'Error: Browser memory was exhausted. The page context was reset.',
+    text: 'Error: The deck ran out of memory. Its variables and history were cleared.',
     level: 'error'
   };
 
@@ -153,7 +153,7 @@ test('a runtime failure stays until its command succeeds, or the next navigation
   await on(waves, 'failure');
   await waves.control('ok').click();
   await staysThroughInput({
-    text: 'Error: The requested page action could not be completed.',
+    text: 'Error: That action could not be completed.',
     level: 'error'
   });
   // Its command can only fail again here. Another card is a navigation.
@@ -183,7 +183,7 @@ test('a failure left by picking from a list with Enter goes when Enter next succ
   await page.keyboard.press('Enter');
   await on(waves, 'list');
   const failed = {
-    text: 'Error: Browser memory was exhausted. The page context was reset.',
+    text: 'Error: The deck ran out of memory. Its variables and history were cleared.',
     level: 'error'
   };
   await page.keyboard.press('Enter');
@@ -225,12 +225,12 @@ test('a link out of a bundled deck is reported once, and later keys speak for th
   await waves.openExample('basic');
   await waves.control('down').click();
   await waves.control('ok').click();
-  await shows({ text: expect.stringContaining('captured external intent'), level: 'routine' });
+  await shows({ text: expect.stringContaining('captured, not fetched'), level: 'routine' });
   const report = (await strip()).text;
   await expect(waves.control('announcer')).toHaveText(report);
 
   await waves.control('up').click();
-  await expect(waves.control('announcer')).toHaveText('Handled key: up');
+  await expect(waves.control('announcer')).toHaveText('Handset key: up');
   await page.keyboard.press('ArrowDown');
   await expect(waves.control('announcer')).toHaveText('Keyboard: down');
   await shows({ text: report, level: 'routine' });
@@ -247,7 +247,7 @@ test('OK or a click on a link that is already waiting reports it again', async (
   await waves.openExample('basic');
   await waves.control('down').click();
   await waves.control('ok').click();
-  await shows({ text: expect.stringContaining('captured external intent') });
+  await shows({ text: expect.stringContaining('captured, not fetched') });
   const report = (await strip()).text;
   const { render } = await waves.evidence();
   const link = render.draw.find((command) => command.type === 'link' && command.focused);
@@ -293,11 +293,11 @@ test('a link left waiting by the Network route is not news to the next key in Bu
   assert.equal(snapshot.externalNavigationIntent, 'http://example.com/other.wml');
   const before = await strip();
   await waves.control('up').click();
-  await expect(waves.control('announcer')).toHaveText('Handled key: up');
+  await expect(waves.control('announcer')).toHaveText('Handset key: up');
   assert.equal((await strip()).text, before.text);
   await waves.control('down').click();
   await waves.control('ok').click();
-  await shows({ text: expect.stringContaining('captured external intent'), level: 'routine' });
+  await shows({ text: expect.stringContaining('captured, not fetched'), level: 'routine' });
 });
 
 test('OK on a form that is already waiting reports it again, and opening its field does not', async (t) => {
@@ -306,7 +306,7 @@ test('OK on a form that is already waiting reports it again, and opening its fie
   await waves.control('deck').focus();
   await page.keyboard.type('bob');
   await waves.control('ok').click();
-  await shows({ text: expect.stringContaining('captured external intent') });
+  await shows({ text: expect.stringContaining('captured, not fetched') });
   const report = (await strip()).text;
   await waves.postStatus('Snapshot refreshed.');
   await page.keyboard.type('x');
@@ -407,7 +407,7 @@ test('the word follows a failed load, Dismiss, and the next bundled deck', async
   await shows({ word: 'failed', level: 'error' });
   await waves.control('dismiss').click();
   // No network deck was loaded, so there is none to go back to.
-  await shows({ word: 'ready', text: 'Returned to the last committed deck.', level: 'routine' });
+  await shows({ word: 'ready', text: 'Back on the last deck that loaded.', level: 'routine' });
   await waves.openExample('basic');
   await shows({ word: 'loaded', text: expect.stringContaining(STATUS_TEXT.loadedBundled) });
 });
@@ -417,11 +417,11 @@ test('a more important message is not replaced, and the next deck clears it', as
   const post = waves.postStatus;
   await post('Snapshot refreshed.');
   await shows({ text: 'Snapshot refreshed.', level: 'routine' });
-  await post('Script alert("Hi") shown.', 'notice');
+  await post('Script alert: "Hi"', 'notice');
   await post('Snapshot refreshed.');
-  await shows({ text: 'Script alert("Hi") shown.', level: 'notice' });
+  await shows({ text: 'Script alert: "Hi"', level: 'notice' });
   await post('Error: x');
-  await post('Script alert("Hi") shown.', 'notice');
+  await post('Script alert: "Hi"', 'notice');
   await shows({ text: 'Error: x', level: 'error' });
   await waves.openExample('basic');
   await shows({ word: 'loaded', level: 'routine' });
@@ -446,10 +446,10 @@ test('a very long message, or one with markup and line breaks, stays one line of
   // Review Focus 4
   const { page, waves, message, agrees } = await openDrawn(t);
   const overflows = () => message.evaluate((el) => el.scrollWidth > el.clientWidth);
-  const markup = 'Script alert("<b>Hi</b>\n\n<img src=x>\tyou") shown.';
+  const markup = 'Script alert: "<b>Hi</b>\n\n<img src=x>\tyou"';
   for (const [text, cut] of [
     [markup, false],
-    [`Script alert("${'long '.repeat(1000)}") shown.`, true],
+    [`Script alert: "${'long '.repeat(1000)}"`, true],
     ['x'.repeat(5000), true],
     [`${'line\n'.repeat(1000)}<b>end</b>`, true]
   ]) {
@@ -493,7 +493,7 @@ test('while the failure bar holds the message, the strip says only Failed', asyn
   await expect(waves.control('statusIcon')).toBeVisible();
   await waves.control('dismiss').click();
   await expect(message).toBeVisible();
-  await expect(message).toHaveText('Returned to the last committed deck.');
+  await expect(message).toHaveText('Back on the last deck that loaded.');
 });
 
 test('the word takes its colour from the state, and the icon and message from the level', async (t) => {
@@ -518,7 +518,7 @@ test('the word takes its colour from the state, and the icon and message from th
   };
   await waves.openExample('basic');
   await colours(signal, text);
-  await waves.postStatus('Script alert("Hi") shown.', 'notice');
+  await waves.postStatus('Script alert: "Hi"', 'notice');
   await colours(signal, text, warning);
   await waves.postStatus('Error: Unable to save timeline.');
   await expect(word).toHaveText('Loaded');
@@ -539,7 +539,7 @@ test('a command that fails again leaves its error on the page', async (t) => {
   await waves.control('ok').click();
   await on(waves, 'failure');
   await waves.control('ok').click();
-  const failed = 'Error: The requested page action could not be completed.';
+  const failed = 'Error: That action could not be completed.';
   await expect(message).toHaveText(failed);
   await expect(page.locator('body')).toHaveAttribute('data-engine-action-state', 'idle');
   await waves.control('status').evaluate((status) => {

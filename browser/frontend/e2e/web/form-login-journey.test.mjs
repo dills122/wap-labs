@@ -188,5 +188,5 @@ test('composition and supplementary characters survive Backspace immediately fol
     }
   });
   await deck(waves, 'Exact UTF-8 submission received', 'Origin received exact encoded bytes');
-  await expect(waves.control('statusMessage')).toContainText(STATUS_TEXT.loadedNetwork);
+  await expect(waves.control('statusMessage')).toContainText(`${STATUS_TEXT.loadedNetwork}http`);
 });

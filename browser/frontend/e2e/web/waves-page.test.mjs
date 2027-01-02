@@ -40,7 +40,7 @@ test('openExample rejects a failed load, of the selected example and of another 
   // The app refuses to load a deck at zero columns, and keeps the last deck and its "loaded" status.
   await waves.control('columns').fill('0');
   for (const key of ['basic', 'yourFirstDeck']) {
-    await assert.rejects(waves.openExample(key), /did not load: Error: viewport cols/);
+    await assert.rejects(waves.openExample(key), /did not load: Error: Columns must be/);
     const { session, snapshot } = await waves.evidence();
     assert.deepEqual(
       [session.navigationStatus, snapshot.baseUrl],

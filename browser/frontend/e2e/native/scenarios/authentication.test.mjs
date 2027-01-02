@@ -36,7 +36,7 @@ function fixture() {
     },
     async liveAnnouncementMatches(expected) {
       calls.push(['announcement', expected]);
-      return ['Editing private input.', 'Error: username: Characters not allowed in this field.'].includes(expected);
+      return ['Editing private input.', 'Error: username: That character is not allowed here.'].includes(expected);
     },
     async waitForStatus(value) {
       calls.push(['status', value]);

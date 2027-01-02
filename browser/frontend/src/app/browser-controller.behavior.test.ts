@@ -379,7 +379,7 @@ describe('BrowserController behavior coverage', () => {
 
     refs.viewportColsInput.value = String(2 ** 32);
     await expect(controllerPrivates(controller).setViewportCols()).rejects.toThrow(
-      'viewport cols must be an integer from 1 through 4294967295'
+      'Columns must be a whole number from 1 through 4294967295.'
     );
     expect(hostClient.engineSetViewportCols).not.toHaveBeenCalled();
 
@@ -406,7 +406,7 @@ describe('BrowserController behavior coverage', () => {
     expect(presenter.getSessionState().navigationStatus).toBe('loaded');
     expect(presenter.getSessionState().lastError).toBeUndefined();
     expect(refs.statusMessages.at(-1)).toBe(
-      WAVES_COPY.status.error('viewport cols must be an integer from 1 through 4294967295')
+      WAVES_COPY.status.error('Columns must be a whole number from 1 through 4294967295.')
     );
 
     controller.dispose();
@@ -1776,7 +1776,7 @@ describe('BrowserController behavior coverage', () => {
         }
         expect(refs.liveAnnouncerEl.textContent).toContain(route);
         if (outcome === 'success') {
-          expect(refs.liveAnnouncerEl.textContent).toContain('Fetched and loaded deck');
+          expect(refs.liveAnnouncerEl.textContent).toContain(`Opened ${route}`);
           expect(banner.hidden).toBe(true);
         } else {
           for (const message of feedback) {
@@ -1916,9 +1916,7 @@ describe('BrowserController behavior coverage', () => {
     document.querySelector<HTMLButtonElement>('#btn-fetch-url')?.click();
     await flushAsyncWork();
 
-    const expectedMessage = WAVES_COPY.status.deckParseFailed(
-      'Fetch succeeded but returned no WML payload.'
-    );
+    const expectedMessage = WAVES_COPY.status.deckParseFailed('The reply was empty.');
     expect(presenter.getStrip()).toMatchObject({ text: expectedMessage, level: 'error' });
     expect(refs.statusMessages.at(-1)).toBe(expectedMessage);
   });
@@ -2512,7 +2510,7 @@ describe('status strip', () => {
   });
 
   it('an unverified gateway is a warning over a deck that is still loaded', async () => {
-    const { refs, presenter, host, controller } = await bundled();
+    const { refs, presenter, host, controller, click } = await bundled();
     host.fetchDeck.mockResolvedValue(gatewayTimeoutResponse());
     vi.useFakeTimers();
     try {
@@ -2529,6 +2527,21 @@ describe('status strip', () => {
     });
     expect(presenter.getSessionState()).toMatchObject({ navigationStatus: 'loaded' });
     expect(presenter.getSessionState().lastError).toBeUndefined();
+
+    // The Tools window says so for as long as the strip does.
+    const toolsStatus = () => presenter.getDeveloperToolsState().hostStatus;
+    const warning = gatewayCheckFailed(
+      refs.fetchUrlInput.value,
+      WAVES_COPY.status.networkUnavailable
+    );
+    expect(toolsStatus()).toBe(warning);
+    presenter.setStatus(WAVES_COPY.status.snapshotRefreshed);
+    expect(presenter.getStrip().level).toBe('notice');
+    expect(toolsStatus()).toBe(warning);
+    host.fetchDeck.mockReset();
+    await click('#btn-fetch-url');
+    expect(presenter.getStrip()).toMatchObject({ word: 'loaded', level: 'routine' });
+    expect(toolsStatus()).toBe('Navigation: loaded');
   });
 
   it('a bundled deck reads as loaded after a network load was stopped', async () => {
@@ -2947,7 +2960,7 @@ describe('status strip', () => {
     await press('ArrowDown');
     expect(presenter.getStrip()).toEqual({
       word: 'loaded',
-      text: WAVES_COPY.status.error('username: Characters not allowed in this field.'),
+      text: WAVES_COPY.status.error('username: That character is not allowed here.'),
       level: 'error'
     });
     await type('b');
