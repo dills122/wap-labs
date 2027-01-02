@@ -60,20 +60,6 @@ pub enum Step {
 /// How often each situation came up.
 pub type Seen = BTreeMap<&'static str, u32>;
 
-/// What the tests must come across to be worth running. See `situation`.
-pub const SITUATIONS: [&str; 10] = [
-    "OK accept done",
-    "OK accept refused",
-    "softkey accept done",
-    "softkey accept refused",
-    "leaving a field refused",
-    "typed",
-    "picked",
-    "timer fired",
-    "Back",
-    "Back with no history",
-];
-
 pub fn load(scenario: &Scenario) -> Result<WmlEngine, String> {
     load_wml(&scenario.deck.to_wml(), scenario.cols)
 }
@@ -83,7 +69,12 @@ pub fn load_wml(wml: &str, cols: u8) -> Result<WmlEngine, String> {
     engine
         .set_viewport_cols(u64::from(cols % 24) + 8)
         .map_err(|error| error.to_string())?;
+    #[cfg(not(target_arch = "wasm32"))]
     engine.load_deck_context(wml, URL, MEDIA, None)?;
+    #[cfg(target_arch = "wasm32")]
+    engine
+        .load_deck_context_wasm(wml, URL, MEDIA, None, None)
+        .map_err(js_error)?;
     Ok(engine)
 }
 
@@ -164,7 +155,8 @@ fn check_one(
     Ok(now)
 }
 
-/// Which of the [`SITUATIONS`] a step was, if any.
+/// What a step was an example of, if anything in particular. `engine_follows_the_model`
+/// checks that each of these comes up.
 fn situation(
     step: Step,
     before: &Model,
@@ -352,7 +344,20 @@ fn pick<T>(list: &[T], nth: u8) -> Option<&T> {
     list.get(usize::from(nth).checked_rem(list.len())?)
 }
 
-/// The one place where input enters the engine.
+/// The one place where input events enter the engine.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn dispatch(engine: &mut WmlEngine, event: EngineInputEvent) -> Result<(), String> {
     engine.handle_input(event)
+}
+
+/// The same, as JavaScript sends them.
+#[cfg(target_arch = "wasm32")]
+pub fn dispatch(engine: &mut WmlEngine, event: EngineInputEvent) -> Result<(), String> {
+    let event = serde_wasm_bindgen::to_value(&event).map_err(|error| error.to_string())?;
+    engine.handle_input_wasm(event).map_err(js_error)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn js_error(error: wasm_bindgen::JsValue) -> String {
+    error.as_string().unwrap_or_else(|| format!("{error:?}"))
 }

@@ -104,6 +104,8 @@ pub fn max_offset(viewport: &EngineViewport) -> u32 {
 /// Invariants 3 to 6, and the second half of 1: any state can be drawn.
 pub fn check_frame(engine: &WmlEngine) -> Result<EnginePresentationFrame, String> {
     let frame = engine.render_frame().map_err(|error| error.to_string())?;
+    #[cfg(target_arch = "wasm32")]
+    check_frame_for_js(engine, &frame)?;
     let view = &frame.viewport;
 
     ensure(
@@ -162,6 +164,17 @@ pub fn check_frame(engine: &WmlEngine) -> Result<EnginePresentationFrame, String
         })?;
     }
     Ok(frame)
+}
+
+/// Invariant 31: JavaScript receives the frame that Rust drew.
+#[cfg(target_arch = "wasm32")]
+fn check_frame_for_js(engine: &WmlEngine, frame: &EnginePresentationFrame) -> Result<(), String> {
+    let received = engine
+        .render_frame_wasm()
+        .map_err(|error| format!("{error:?}"))?;
+    let received: serde_json::Value =
+        serde_wasm_bindgen::from_value(received).map_err(|error| error.to_string())?;
+    same_lines("frame in JavaScript", received, serde_json::json!(frame))
 }
 
 /// Invariants 8 and 9.

@@ -13,6 +13,7 @@ pub type Record = [u8; 4];
 const MAX_PARAS: usize = 4;
 const MAX_ITEMS: usize = 5;
 const MAX_STEPS: usize = 40;
+const MAX_RECORDS: usize = 120;
 
 /// Enough words for more rows than the display has, at any width.
 const TALL_LINK: u8 = 130;
@@ -32,6 +33,16 @@ pub fn decode(records: &[Record], wild: bool) -> Scenario {
         add(&mut scenario, *record, wild);
     }
     scenario
+}
+
+/// One settings byte, then records. Bytes that do not fill a record are ignored.
+pub fn from_bytes(bytes: &[u8]) -> Scenario {
+    let (settings, records) = bytes.split_first().unwrap_or((&1, &[]));
+    let (records, _) = records.as_chunks();
+    decode(
+        &records[..records.len().min(MAX_RECORDS)],
+        settings % 4 == 0,
+    )
 }
 
 /// The weights: half of the kinds describe the deck, and half are steps.

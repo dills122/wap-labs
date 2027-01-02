@@ -5,8 +5,7 @@
 //! A failure prints the smallest scenario that still fails, and its WML. The seed
 //! is fixed, so the same failure comes back on the next run. Add the scenario to
 //! `scenarios.rs` once its cause is known.
-// Nothing runs on WASM yet.
-#![cfg(not(target_arch = "wasm32"))]
+#![cfg(any(not(target_arch = "wasm32"), feature = "wasm-bindings"))]
 
 mod deck;
 mod decode;
@@ -14,6 +13,39 @@ mod driver;
 mod model;
 mod rules;
 mod scenarios;
+
+use driver::{run, Seen};
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn named_scenarios_follow_the_model() {
+    for (name, scenario) in scenarios::all() {
+        if let Err(error) = run(&scenario, &mut Seen::new()) {
+            panic!("{name}: {error}");
+        }
+    }
+}
+
+/// The same 64 scenarios on native and WASM, from a fixed sequence of bytes.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn both_targets_follow_the_model() {
+    let mut state = 1_u32;
+    let mut next_byte = || {
+        // xorshift32
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state.to_be_bytes()[0]
+    };
+    for number in 0..64 {
+        let bytes: Vec<u8> = (0..241).map(|_| next_byte()).collect();
+        let scenario = decode::from_bytes(&bytes);
+        if let Err(error) = run(&scenario, &mut Seen::new()) {
+            panic!("scenario {number}: {error}\n{scenario:#?}");
+        }
+    }
+}
 
 /// Everything that uses `proptest`, which is not built for WASM.
 #[cfg(not(target_arch = "wasm32"))]
@@ -26,8 +58,22 @@ mod generated {
     use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
 
     use crate::decode::{decode, Record};
-    use crate::driver::{load, run, Scenario, Seen, SITUATIONS};
+    use crate::driver::{load, run, Scenario, Seen};
     use crate::rules::same;
+
+    /// What the tests must come across to be worth running.
+    const SITUATIONS: [&str; 10] = [
+        "OK accept done",
+        "OK accept refused",
+        "softkey accept done",
+        "softkey accept refused",
+        "leaving a field refused",
+        "typed",
+        "picked",
+        "timer fired",
+        "Back",
+        "Back with no history",
+    ];
 
     /// `PROPTEST_RNG_SEED` and `PROPTEST_CASES`, when set, win. There is no file of
     /// failing seeds: a seed means something else as soon as the generator changes.
