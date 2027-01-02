@@ -276,6 +276,7 @@ export interface WmlEngineCommon {
   beginFocusedSelectEdit(): boolean;
   /** Move by a signed 32-bit option count, wrapping in either direction. */
   moveFocusedSelectEdit(delta: number): boolean;
+  // Commits even when the select is not on the display, until work item C5-10.
   commitFocusedSelectEdit(): boolean;
   cancelFocusedSelectEdit(): boolean;
   /** Card-local control ID of the select being edited, or undefined outside an edit. */

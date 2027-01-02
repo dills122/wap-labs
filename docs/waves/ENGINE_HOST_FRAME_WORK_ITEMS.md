@@ -395,13 +395,15 @@ Archive:
 - No change to the frame contract version, the generated contracts, or the size of the display.
 - Evidence: `cargo test nav::scroll` and `cargo test f2_04` in `engine-wasm/engine`,
   `wasm-pack test --node engine-wasm/engine --features wasm-bindings`, and `pnpm test:story F2-04`.
-- A refused draft is shown even when it was opened and then scrolled away. Rolling back a task also
-  restores the scroll offset, so a failed softkey shows the field again afterwards.
+- A refused field is shown whichever control, click, or timer tried to commit it. Rolling back a
+  task also restores the scroll offset, so the shared task path shows the field again afterwards. A
+  task that fails for another reason leaves the display where it was.
 - A card whose layout panics keeps the old keys, as one that exceeds the layout limits does. A card
   that is laid out but whose frame exceeds the 2 MiB output limit does not: its keys scroll unseen,
   and OK on a hidden item takes two presses.
-- Follow-up: `C5-10` in `docs/wml-engine/work-items.md`. `commitFocusedSelectEdit` and
-  `commitFocusedInputEdit` still commit an edit that is not on the display, without showing it.
+- Follow-ups in `docs/wml-engine/work-items.md`: `C5-10`, because `commitFocusedSelectEdit`,
+  `commitFocusedInputEdit`, and a click on another item still commit an edit that is not on the
+  display; and `C5-11`, because a click goes on into a card that the select's `onpick` task opened.
 
 ## Phase F3: Engine Internal Boundary Split
 
