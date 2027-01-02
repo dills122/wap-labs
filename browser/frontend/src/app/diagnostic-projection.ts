@@ -65,15 +65,8 @@ const projectGatewayWarning = (message: string): string | undefined => {
   return gatewayCheckFailed(url, networkUnavailable);
 };
 
-// What the Tools panels say about the last message posted. The gateway warning is the exception: they show it
-// for as long as the strip does, whatever was posted since.
-export const projectHostStatus = (
-  message: string,
-  navigationStatus: HostSessionState['navigationStatus'],
-  stripText = ''
-): string => {
-  const warning = projectGatewayWarning(stripText);
-  if (warning) return warning;
+// What a message may tell the Tools panels. Undefined for one that they have no words for.
+export const projectStatusMessage = (message: string): string | undefined => {
   if (message.startsWith(WAVES_COPY.status.error('Malformed XML:'))) {
     return 'Error: Malformed XML.';
   }
@@ -83,11 +76,19 @@ export const projectHostStatus = (
   if (message.startsWith(WAVES_COPY.statusPrefix.health)) {
     return 'Health: completed.';
   }
-  if (SAFE_HOST_STATUS_MESSAGES.has(message)) {
-    return message;
-  }
-  return `Navigation: ${NAVIGATION_STATUSES.has(navigationStatus) ? navigationStatus : 'error'}`;
+  return SAFE_HOST_STATUS_MESSAGES.has(message) ? message : undefined;
 };
+
+// What the Tools panels say about the last message posted. The gateway warning is the exception: they show it
+// for as long as the strip does, whatever was posted since.
+export const projectHostStatus = (
+  message: string,
+  navigationStatus: HostSessionState['navigationStatus'],
+  stripText = ''
+): string =>
+  projectGatewayWarning(stripText) ??
+  projectStatusMessage(message) ??
+  `Navigation: ${NAVIGATION_STATUSES.has(navigationStatus) ? navigationStatus : 'error'}`;
 
 export interface DiagnosticHeaderMetadata {
   count: number;

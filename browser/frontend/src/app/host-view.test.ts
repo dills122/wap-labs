@@ -3,7 +3,13 @@ import { MemoryApplicationStateStore } from './application-state-store';
 import { mountBrowserShell } from './browser-shell-template';
 import { WAVES_COPY } from './waves-copy';
 import { LibraryPreferencesController } from './library-preferences-controller';
-import { currentHostView, moveLostFocus, syncContextHeader, type HostView } from './host-view';
+import {
+  currentHostView,
+  isShown,
+  moveLostFocus,
+  syncContextHeader,
+  type HostView
+} from './host-view';
 
 const q = <T extends HTMLElement>(selector: string): T => {
   const el = document.querySelector<T>(selector);
@@ -166,6 +172,20 @@ describe('host view and context header', () => {
     await flush();
     expect(currentHostView(document)).toBe('library');
     expect(title()).toBe(WAVES_COPY.library.title);
+  });
+});
+
+// An older WebKit. It has a box for each element that is on screen, and none for one that is hidden.
+describe('isShown without checkVisibility', () => {
+  it.each([
+    ['an element with a box', [{}], true],
+    ['an element without one', [], false]
+  ])('goes by the boxes of %s', (_name, boxes, expected) => {
+    const el = document.body.appendChild(document.createElement('button'));
+    Object.assign(el, { checkVisibility: undefined, getClientRects: () => boxes });
+    expect(isShown(el)).toBe(expected);
+    el.remove();
+    expect(isShown(el)).toBe(false);
   });
 });
 

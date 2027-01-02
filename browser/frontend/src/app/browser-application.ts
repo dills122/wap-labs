@@ -29,12 +29,12 @@ const SAMPLE_WML = `<?xml version="1.0"?>
 <wml>
   <card id="home">
     <p>${WAVES_COPY.sampleDeck.intro}</p>
-    <a href="#next">${WAVES_COPY.sampleDeck.next}</a>
-    <a href="https://example.org/">${WAVES_COPY.sampleDeck.external}</a>
+    <p><a href="#next">${WAVES_COPY.sampleDeck.next}</a></p>
+    <p><a href="https://example.org/">${WAVES_COPY.sampleDeck.external}</a></p>
   </card>
   <card id="next">
     <p>${WAVES_COPY.sampleDeck.nextCard}</p>
-    <a href="#home">${WAVES_COPY.sampleDeck.home}</a>
+    <p><a href="#home">${WAVES_COPY.sampleDeck.home}</a></p>
   </card>
 </wml>`;
 

@@ -418,11 +418,13 @@ describe('integrated Library and Preferences', () => {
       '#btn-add-favorite',
       '#btn-import-favorites',
       '#btn-save-preferences',
-      '#btn-reset-preferences',
-      '#btn-request-reset-all'
+      '#btn-reset-preferences'
     ]) {
       expect(document.querySelector<HTMLButtonElement>(selector)?.disabled).toBe(true);
     }
+    expect(document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.disabled).toBe(
+      false
+    );
     controller.dispose();
     await flush();
   });
@@ -464,30 +466,81 @@ describe('integrated Library and Preferences', () => {
     controller.dispose();
   });
 
-  // Waves tells the user that data from a newer version is left untouched until they reset it, and turns off
-  // the only button that resets it. Resetting works: the store allows it, because it starts from nothing.
-  it.fails('can reset the saved data that it says must be reset', async () => {
+  // Waves tells the user that data from a newer version is left untouched until they reset it. Nothing else
+  // can be saved until then, and the same goes for a file that it cannot read.
+  it.each(['defaulted-future-version', 'defaulted-read-failed', 'defaulted-corrupt'] as const)(
+    'can reset saved data that loads as %s, and save again after that',
+    async (status) => {
+      mount();
+      const store = new MemoryApplicationStateStore();
+      vi.spyOn(store, 'load').mockResolvedValue({
+        state: structuredClone(DEFAULT_APPLICATION_STATE_V1) as never,
+        status,
+        writeAllowed: false,
+        removedMonitorWindowState: false
+      });
+      const notify = vi.fn();
+      const controller = new LibraryPreferencesController({
+        store,
+        openTarget: vi.fn(),
+        currentTarget: () => undefined,
+        notify,
+        announce: vi.fn(),
+        startAction: () => ACTION,
+        runCommand: (_source, run) => run(ACTION)
+      });
+      await controller.init();
+      const button = (id: string) => document.querySelector<HTMLButtonElement>(id)!;
+      const disabled = () =>
+        [
+          '#btn-add-favorite',
+          '#btn-import-favorites',
+          '#btn-save-preferences',
+          '#btn-reset-preferences',
+          '#btn-request-reset-all'
+        ].filter((id) => button(id).disabled);
+      expect(disabled()).toHaveLength(4);
+      expect(disabled()).not.toContain('#btn-request-reset-all');
+
+      const reset = vi.spyOn(store, 'reset');
+      button('#btn-request-reset-all').click();
+      expect(document.querySelector<HTMLElement>('#reset-all-confirmation')?.hidden).toBe(false);
+      expect(reset).not.toHaveBeenCalled();
+      button('#btn-confirm-reset-all').click();
+      await vi.waitFor(() =>
+        expect(notify).toHaveBeenLastCalledWith(ACTION, WAVES_COPY.status.allDataReset)
+      );
+      expect(reset).toHaveBeenCalledOnce();
+      expect(disabled()).toEqual([]);
+      button('#btn-save-preferences').click();
+      await vi.waitFor(() =>
+        expect(document.querySelector('#preferences-save-status')?.textContent).toBe(
+          WAVES_COPY.status.preferencesSaved
+        )
+      );
+      controller.dispose();
+    }
+  );
+
+  it('keeps saved data read-only when the reset fails', async () => {
     mount();
-    const store = new MemoryApplicationStateStore();
-    vi.spyOn(store, 'load').mockResolvedValue({
-      state: structuredClone(DEFAULT_APPLICATION_STATE_V1) as never,
-      status: 'defaulted-future-version',
-      writeAllowed: false,
-      removedMonitorWindowState: false
-    });
+    const store = new MemoryApplicationStateStore({ failReads: true });
+    vi.spyOn(store, 'reset').mockRejectedValue(new Error('application-state-reset-failed'));
+    const notify = vi.fn();
     const controller = new LibraryPreferencesController({
       store,
       openTarget: vi.fn(),
       currentTarget: () => undefined,
-      notify: vi.fn(),
+      notify,
       announce: vi.fn(),
       startAction: () => ACTION,
       runCommand: (_source, run) => run(ACTION)
     });
     await controller.init();
-    expect(WAVES_COPY.recovery.futureState).toContain('until you reset it');
-    const button = document.querySelector<HTMLButtonElement>('#btn-request-reset-all');
+    document.querySelector<HTMLButtonElement>('#btn-request-reset-all')?.click();
+    document.querySelector<HTMLButtonElement>('#btn-confirm-reset-all')?.click();
+    await vi.waitFor(() => expect(notify.mock.lastCall?.[2]).toBe('error'));
+    expect(document.querySelector<HTMLButtonElement>('#btn-save-preferences')?.disabled).toBe(true);
     controller.dispose();
-    expect(button?.disabled).toBe(false);
   });
 });

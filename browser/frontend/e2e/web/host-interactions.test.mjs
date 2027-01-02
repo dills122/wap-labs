@@ -1,7 +1,7 @@
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { startWavesPreview } from '../../scripts/waves-preview.mjs';
-import { createWavesPage } from './waves-page.mjs';
+import { createWavesPage, STATUS_TEXT } from './waves-page.mjs';
 
 let preview;
 let browser;
@@ -44,6 +44,21 @@ test('handset Select hands the open choice to the keyboard for cancel and commit
   await page.keyboard.type('ok');
   await expect(lcd()).toContainText('[notes: ok]');
   await expect(lcd()).toContainText('France');
+});
+
+test('the sample on the Source tab loads as it is offered', async () => {
+  await waves.openTools('source');
+  await page.locator('#btn-load-context').click();
+  await expect(waves.control('statusMessage')).toHaveText(STATUS_TEXT.rawLoaded);
+  const card = async () => (await waves.evidence()).snapshot.activeCardId;
+  await expect.poll(card).toBe('home');
+  await click('ok');
+  await expect.poll(card).toBe('next');
+  await click('ok');
+  await expect.poll(card).toBe('home');
+  await click('down');
+  await click('ok');
+  await expect(waves.control('statusMessage')).toContainText('https://example.org/ captured');
 });
 
 test('a rejected submission can be corrected immediately at the keyboard', async () => {

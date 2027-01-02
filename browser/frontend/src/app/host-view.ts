@@ -48,9 +48,11 @@ export const inspectorVisible = (doc: Document): boolean => {
 };
 
 // False for an element that was removed, that is in a closed or hidden container, or that CSS hides.
-// An engine without checkVisibility cannot tell, so there an element in the document counts as shown.
+// An engine without checkVisibility can still say whether the element has a box. That misses only an element that
+// keeps its place and is not drawn.
 export const isShown = (el: Element): boolean =>
-  el.isConnected && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
+  el.isConnected &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length > 0);
 
 // The button that opens what is on screen in place of the handset's display. Only the Tools panel takes its
 // place while the view is still the browser viewport, in a narrow window.

@@ -37,6 +37,7 @@ import {
   projectHostStatus,
   projectRuntimeSnapshot,
   projectSessionState,
+  projectStatusMessage,
   projectTransportResponse
 } from './diagnostic-projection';
 import {
@@ -312,13 +313,22 @@ export class BrowserPresenter {
     text.textContent = this.waitingResult?.text ?? '';
   }
 
-  // The separate window has one line for everything, so a result gives way there once the strip has changed.
+  // The separate window has one line for everything, so a result gives way there once the strip has changed. One
+  // that the window has no words for does not take the line.
   private projectWindowStatus(): string {
-    const { navigationStatus } = this.hostSessionState;
     const waiting = this.waitingResult;
-    return waiting && waiting.behind === this.strip.message
-      ? projectHostStatus(waiting.text, navigationStatus)
-      : projectHostStatus(this.statusText, navigationStatus, this.getStrip().text);
+    const result =
+      waiting && waiting.behind === this.strip.message
+        ? projectStatusMessage(waiting.text)
+        : undefined;
+    return (
+      result ??
+      projectHostStatus(
+        this.statusText,
+        this.hostSessionState.navigationStatus,
+        this.getStrip().text
+      )
+    );
   }
 
   // A load takes every message with it. The strip shows that at once, or when the command has ended.

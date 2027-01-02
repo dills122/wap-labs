@@ -655,9 +655,12 @@ export class LibraryPreferencesController {
     confirmation.hidden = true;
   }
 
+  // Starts from nothing, so it works on saved data that Waves could not read or that a newer Waves wrote. It is
+  // the one way to save anything again then.
   private readonly resetAll = async (by: UserAction): Promise<void> => {
-    if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.reset();
+    this.writeAllowed = true;
+    this.syncMutationAvailability();
     this.favorites = [];
     this.renderFavorites();
     this.renderPreferences();
@@ -685,13 +688,13 @@ export class LibraryPreferencesController {
     }
   }
 
+  // Reset All is left out, because it is always there.
   private syncMutationAvailability(): void {
     for (const selector of [
       '#btn-add-favorite',
       '#btn-import-favorites',
       '#btn-save-preferences',
-      '#btn-reset-preferences',
-      '#btn-request-reset-all'
+      '#btn-reset-preferences'
     ]) {
       required<HTMLButtonElement>(this.document, selector).disabled = !this.writeAllowed;
     }
