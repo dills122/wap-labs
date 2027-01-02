@@ -7,26 +7,26 @@ vi.mock('./timeline-file-save', () => ({ saveTimelineFile: vi.fn() }));
 describe('native Inspector capture export', () => {
   it('reports success only after the selected capture is written', async () => {
     vi.mocked(saveTimelineFile).mockResolvedValueOnce(true);
-    const notify = vi.fn();
-    await saveEngineDebugCapture('{"schemaVersion":1}', notify);
+    const report = vi.fn();
+    await saveEngineDebugCapture('{"schemaVersion":1}', report);
     expect(saveTimelineFile).toHaveBeenCalledWith(
       '{"schemaVersion":1}',
       'waves-engine-debug-capture-v1.json'
     );
-    expect(notify).toHaveBeenCalledWith('Inspector capture saved.', false);
+    expect(report).toHaveBeenCalledWith('saved');
   });
 
   it('reports cancellation without claiming a save', async () => {
     vi.mocked(saveTimelineFile).mockResolvedValueOnce(false);
-    const notify = vi.fn();
-    await saveEngineDebugCapture('{}', notify);
-    expect(notify).toHaveBeenCalledWith('Inspector capture export cancelled.', false);
+    const report = vi.fn();
+    await saveEngineDebugCapture('{}', report);
+    expect(report).toHaveBeenCalledWith('cancelled');
   });
 
   it('reports a safe failure without exposing file paths', async () => {
     vi.mocked(saveTimelineFile).mockRejectedValueOnce(new Error('/private/secret'));
-    const notify = vi.fn();
-    await saveEngineDebugCapture('{}', notify);
-    expect(notify).toHaveBeenCalledWith('Unable to save Inspector capture.', true);
+    const report = vi.fn();
+    await saveEngineDebugCapture('{}', report);
+    expect(report).toHaveBeenCalledWith('failed');
   });
 });

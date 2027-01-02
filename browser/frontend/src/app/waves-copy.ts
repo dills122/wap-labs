@@ -244,7 +244,8 @@ const locale = {
     followingExternalIntent: 'Following external intent:',
     checkingGateway: 'Checking WAP gateway',
     ready: 'Ready',
-    fetchedAndLoaded: 'Fetched and loaded'
+    fetchedAndLoaded: 'Fetched and loaded',
+    health: 'Health:'
   },
   errors: {
     urlRequired: 'URL is required',
@@ -258,7 +259,21 @@ const locale = {
     viewportColsRange: (minCols: number, maxCols: number) =>
       `viewport cols must be an integer from ${minCols} through ${maxCols}`,
     timelineRequiresEvent: 'Timeline export requires at least one event.',
-    timelineRequiresChronology: 'Timeline export must contain both action and state chronology.'
+    timelineRequiresChronology: 'Timeline export must contain both action and state chronology.',
+    stateReadOnly: 'Application state is read-only.',
+    stateNotLoaded: 'Application state has not loaded.',
+    importInProgress: 'Finish the current favorites import first.',
+    unsafeFavorite: 'The current location is not safe to save as a favorite.',
+    favoriteMissing: 'Matching favorite no longer exists.',
+    favoriteUnresolved: 'Could not resolve the matching favorite.'
+  },
+  strip: {
+    starting: 'Starting',
+    ready: 'Ready',
+    loading: 'Loading',
+    loaded: 'Loaded',
+    stopped: 'Stopped',
+    failed: 'Failed'
   },
   status: {
     starting: `Starting ${WAVES_CONFIG.appTagline}...`,
@@ -316,6 +331,7 @@ const locale = {
     fetchedAndLoadedDeck: (url: string) => `Fetched and loaded deck from ${url}`,
     networkUnavailableToast:
       'Could not reach the WAP server or gateway. Check that Kannel is running and the address is reachable.',
+    unreachableAdvice: 'Check that Kannel is running and the address is reachable.',
     networkUnavailable:
       'Could not reach the WAP server or gateway. Network mode remains available.',
     gatewayCheckFailed: (url: string, reason: string) =>
@@ -325,7 +341,24 @@ const locale = {
     scriptDialogConfirm: (message: string) =>
       `Script confirm("${message}") - Waves answered: Cancel (deterministic default).`,
     scriptDialogPrompt: (message: string, value: string) =>
-      `Script prompt("${message}") - Waves answered: "${value}" (deterministic default).`
+      `Script prompt("${message}") - Waves answered: "${value}" (deterministic default).`,
+    applicationDataFailed: (message: string) => `Application data action failed: ${message}`,
+    libraryOpened: 'Library opened.',
+    preferencesOpened: 'Preferences opened.',
+    favoriteExists: 'That location is already in Favorites.',
+    favoriteAdded: (title: string) => `Added favorite: ${title}`,
+    favoriteRemoved: (title: string) => `Removed favorite: ${title}`,
+    importReadOnly: 'Favorites cannot be imported while application state is read-only.',
+    importCancelled: 'Favorites import canceled.',
+    favoritesImported: (imported: number, quarantined: number) =>
+      `Imported ${imported} favorites; quarantined ${quarantined} unsafe or invalid records.`,
+    favoritesExported: (count: number) => `Exported ${count} favorites.`,
+    preferencesSaved: 'Preferences saved.',
+    preferencesReset: 'Preferences reset to defaults.',
+    allDataReset: 'All application data reset safely. The current deck remains open.',
+    captureSaved: 'Inspector capture saved.',
+    captureCancelled: 'Inspector capture export cancelled.',
+    captureFailed: 'Unable to save Inspector capture.'
   }
 } as const;
 

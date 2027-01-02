@@ -226,7 +226,9 @@ export class LibraryPreferencesController {
       await action();
     } catch (error) {
       this.options.notify(
-        `Application data action failed: ${error instanceof Error ? error.message : String(error)}`
+        WAVES_COPY.status.applicationDataFailed(
+          error instanceof Error ? error.message : String(error)
+        )
       );
     }
   };
@@ -265,7 +267,9 @@ export class LibraryPreferencesController {
     surface.focus();
     if (announce) {
       this.options.notify(
-        surfaceSelector === '#library-surface' ? 'Library opened.' : 'Preferences opened.'
+        surfaceSelector === '#library-surface'
+          ? WAVES_COPY.status.libraryOpened
+          : WAVES_COPY.status.preferencesOpened
       );
     }
   }
@@ -394,10 +398,10 @@ export class LibraryPreferencesController {
   }
 
   private readonly addCurrentFavorite = async (): Promise<void> => {
-    if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
-    if (this.importing) throw new Error('Finish the current favorites import first.');
+    if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
+    if (this.importing) throw new Error(WAVES_COPY.errors.importInProgress);
     const candidate = this.options.currentTarget();
-    if (!candidate) throw new Error('The current location is not safe to save as a favorite.');
+    if (!candidate) throw new Error(WAVES_COPY.errors.unsafeFavorite);
     const timestamp = this.now().toISOString();
     const created = createFavorite({
       id: this.idFactory(),
@@ -409,21 +413,21 @@ export class LibraryPreferencesController {
     if (!created.ok) throw new Error(created.issues.map((issue) => issue.message).join(' '));
     if (findFavoriteDuplicates(this.favorites, created.favorite).length > 0) {
       this.openLibrary(false);
-      this.options.notify('That location is already in Favorites.');
+      this.options.notify(WAVES_COPY.status.favoriteExists);
       return;
     }
     this.favorites.push(created.favorite);
     await this.persistFavorites();
     this.renderFavorites();
     this.openLibrary(false);
-    this.options.notify(`Added favorite: ${created.favorite.title}`);
+    this.options.notify(WAVES_COPY.status.favoriteAdded(created.favorite.title));
   };
 
   private async removeFavorite(favorite: Favorite): Promise<void> {
     this.favorites = this.favorites.filter((entry) => entry.id !== favorite.id);
     await this.persistFavorites();
     this.renderFavorites();
-    this.options.notify(`Removed favorite: ${favorite.title}`);
+    this.options.notify(WAVES_COPY.status.favoriteRemoved(favorite.title));
   }
 
   private async openAndClose(target: FavoriteTarget): Promise<void> {
@@ -432,7 +436,7 @@ export class LibraryPreferencesController {
   }
 
   private async persistFavorites(entries = this.favorites): Promise<void> {
-    if (!this.state) throw new Error('Application state has not loaded.');
+    if (!this.state) throw new Error(WAVES_COPY.errors.stateNotLoaded);
     this.state = await this.store.update((current) => ({
       ...current,
       favorites: { entries: entries.map(toPersistedFavorite) }
@@ -441,7 +445,7 @@ export class LibraryPreferencesController {
 
   private requestImport(): void {
     if (!this.writeAllowed) {
-      this.options.notify('Favorites cannot be imported while application state is read-only.');
+      this.options.notify(WAVES_COPY.status.importReadOnly);
       return;
     }
     required<HTMLInputElement>(this.document, '#favorites-import-file').click();
@@ -471,16 +475,16 @@ export class LibraryPreferencesController {
         }
         // Earlier decisions in this file may already have replaced one of the matches.
         const match = entries.find((entry) => matchingIds.includes(entry.id));
-        if (!match) throw new Error('Matching favorite no longer exists.');
+        if (!match) throw new Error(WAVES_COPY.errors.favoriteMissing);
         this.openLibrary(false);
         const decision = await this.resolveImportConflict(incoming, match);
         if (decision.outcome === 'cancel') {
-          this.options.notify('Favorites import canceled.');
+          this.options.notify(WAVES_COPY.status.importCancelled);
           return;
         }
         const result = applyFavorite(entries, incoming, decision);
         if (result.status !== 'replaced' && result.status !== 'kept-both') {
-          throw new Error('Could not resolve the matching favorite.');
+          throw new Error(WAVES_COPY.errors.favoriteUnresolved);
         }
         entries = [...result.favorites];
       }
@@ -489,7 +493,7 @@ export class LibraryPreferencesController {
       this.renderFavorites();
       this.openLibrary(false);
       this.options.notify(
-        `Imported ${imported.favorites.length} favorites; quarantined ${imported.quarantined.length} unsafe or invalid records.`
+        WAVES_COPY.status.favoritesImported(imported.favorites.length, imported.quarantined.length)
       );
     }).finally(() => {
       this.importing = false;
@@ -514,7 +518,7 @@ export class LibraryPreferencesController {
 
   private exportFavorites(): void {
     this.download('waves-favorites.json', exportFavoritesJson(this.favorites));
-    this.options.notify(`Exported ${this.favorites.length} favorites.`);
+    this.options.notify(WAVES_COPY.status.favoritesExported(this.favorites.length));
   }
 
   private renderPreferences(): void {
@@ -567,21 +571,21 @@ export class LibraryPreferencesController {
   }
 
   private readonly savePreferences = async (): Promise<void> => {
-    if (!this.state || !this.writeAllowed) throw new Error('Application state is read-only.');
+    if (!this.state || !this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     const settings = this.readPreferences();
     this.state = await this.store.update((current) => ({ ...current, settings }));
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify('Preferences saved.');
-    this.setSaveStatus('Preferences saved.');
+    this.options.notify(WAVES_COPY.status.preferencesSaved);
+    this.setSaveStatus(WAVES_COPY.status.preferencesSaved);
   };
 
   private readonly resetPreferences = async (): Promise<void> => {
-    if (!this.writeAllowed) throw new Error('Application state is read-only.');
+    if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.clear('settings');
     this.renderPreferences();
     this.applyPresentationPreferences();
-    this.options.notify('Preferences reset to defaults.');
+    this.options.notify(WAVES_COPY.status.preferencesReset);
   };
 
   // Visible confirmation next to Save; the status bar hides non-error status.
@@ -604,14 +608,14 @@ export class LibraryPreferencesController {
   }
 
   private readonly resetAll = async (): Promise<void> => {
-    if (!this.writeAllowed) throw new Error('Application state is read-only.');
+    if (!this.writeAllowed) throw new Error(WAVES_COPY.errors.stateReadOnly);
     this.state = await this.store.reset();
     this.favorites = [];
     this.renderFavorites();
     this.renderPreferences();
     this.applyPresentationPreferences();
     this.hideResetConfirmation();
-    this.options.notify('All application data reset safely. The current deck remains open.');
+    this.options.notify(WAVES_COPY.status.allDataReset);
   };
 
   private applyPresentationPreferences(): void {

@@ -96,10 +96,15 @@ export const composeBrowserApplication = (
       ...(isTauri()
         ? {
             onCapture: (capture) => {
-              void saveEngineDebugCapture(capture.json, (message, error) => {
+              void saveEngineDebugCapture(capture.json, (outcome) => {
+                const message = {
+                  saved: WAVES_COPY.status.captureSaved,
+                  cancelled: WAVES_COPY.status.captureCancelled,
+                  failed: WAVES_COPY.status.captureFailed
+                }[outcome];
                 presenter.setStatus(message);
-                if (error) presenter.showToast(message, 'error');
-                else if (message === 'Inspector capture saved.') presenter.showToast(message, 'ok');
+                if (outcome === 'failed') presenter.showToast(message, 'error');
+                else if (outcome === 'saved') presenter.showToast(message, 'ok');
               });
             }
           }
