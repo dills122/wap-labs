@@ -433,7 +433,7 @@ describe('answers, late results, and events', () => {
       }
     );
     expect(sequences).toBe(countOf(OPERATIONS, LENGTH + 1));
-  });
+  }, 30_000);
 });
 
 // The design gives an error five ways to leave, and no others: a navigation, an answer to something the user

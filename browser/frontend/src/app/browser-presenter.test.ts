@@ -1054,9 +1054,9 @@ describe('BrowserPresenter status strip', () => {
     observer.disconnect();
   });
 
-  // Every sequence of four things that can happen to the strip, with two commands that can overlap.
-  // That is 14,641 pages. They take 4 seconds on a fast machine, and under coverage on a busy one more than
-  // the 5 that a test gets, so this one has a limit of its own.
+  // Every sequence of four things that can happen to the strip, with two commands that can overlap: 14,641
+  // pages, each from a fresh start. Only the parts that the strip draws on are made afresh. Under coverage this
+  // and the next test take 3 to 4 seconds here, and three to four times as long in CI, so each has a limit of its own.
   it('draws what the rules say, except for an error taken back while a command runs', async () => {
     const running = new Map<string, { end: () => void; over: Promise<void> }>();
     const toggle = async (source: string): Promise<void> => {
@@ -1099,8 +1099,15 @@ describe('BrowserPresenter status strip', () => {
       .flatMap((a) => names.flatMap((b) => names.map((c) => [a, b, c])))
       .flatMap((start) => names.map((d) => [...start, d]));
     const faults = new Set<string>();
+    const shared = createRefs();
+    const freshBar = shared.navigationPhaseBarEl!.cloneNode(true);
     for (const sequence of sequences) {
-      refs = createRefs();
+      presenter.dispose();
+      refs = {
+        ...shared,
+        statusEl: document.createElement('div'),
+        navigationPhaseBarEl: freshBar.cloneNode(true) as HTMLElement
+      };
       presenter = new BrowserPresenter(refs, initialSession, 20);
       presenter.setBootPhase('deck-ready');
       running.clear();
@@ -1125,9 +1132,9 @@ describe('BrowserPresenter status strip', () => {
       }
     }
     expect([...faults]).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 
-  // Every sequence of four, from messages, Tools results and loads. The model remembers a result from when it
+  // Every sequence of four, from messages, Tools results and loads: 20,736. The model remembers a result from when it
   // was outranked until the strip has shown it, another result has come, or a load has started.
   it('shows a Tools result in the panel exactly while the strip has not been able to', () => {
     const load = (requestId: string) =>
@@ -1191,11 +1198,8 @@ describe('BrowserPresenter status strip', () => {
       }
     }
     expect([...faults]).toEqual([]);
-  });
+  }, 60_000);
 
-  // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
-  // tell an alert shown again from an old one. This waits for "engine: script execution sequence number".
-  // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
   it('keeps the gateway warning in the Tools window when a late result says nothing that it can show', () => {
     const presenter = new BrowserPresenter(createRefs(), initialSession, 20);
     const { gatewayCheckFailed, networkUnavailable, libraryOpened } = WAVES_COPY.status;
@@ -1217,6 +1221,9 @@ describe('BrowserPresenter status strip', () => {
     }
   });
 
+  // Known gap. The engine repeats the result of the last script in every later frame, so the host cannot
+  // tell an alert shown again from an old one. This waits for "engine: script execution sequence number".
+  // Add that number to these snapshots when it lands; then this passes, and `fails` has to go.
   it.fails('shows an alert again when its script runs again on a card that was left', () => {
     const lastScriptDialogRequests = [{ type: 'alert' as const, message: 'Hi' }];
     presenter.setSnapshot('event', snapshot({ activeCardId: 'a', lastScriptDialogRequests }));
