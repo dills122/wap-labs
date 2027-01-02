@@ -531,6 +531,7 @@ export class LibraryPreferencesController {
     required<HTMLSelectElement>(this.document, '#preference-display-scale').value = String(
       settings.displayScalePercent
     );
+    required<HTMLSelectElement>(this.document, '#preference-theme').value = settings.theme;
     required<HTMLInputElement>(this.document, '#preference-high-contrast').checked =
       settings.highContrast;
     required<HTMLInputElement>(this.document, '#preference-reduced-motion').checked =
@@ -554,7 +555,8 @@ export class LibraryPreferencesController {
         required<HTMLSelectElement>(this.document, '#preference-display-scale').value,
         10
       ),
-      theme: this.state?.settings.theme ?? 'system',
+      theme: required<HTMLSelectElement>(this.document, '#preference-theme')
+        .value as ApplicationSettingsV1['theme'],
       highContrast: required<HTMLInputElement>(this.document, '#preference-high-contrast').checked,
       reducedMotion: required<HTMLInputElement>(this.document, '#preference-reduced-motion')
         .checked,
@@ -622,8 +624,8 @@ export class LibraryPreferencesController {
     if (!this.state) return;
     const settings = this.state.settings;
     this.options.onTimelineRetentionChange?.(settings.timelineRetention);
-    this.document.documentElement.dataset.hostTheme = settings.theme;
     const accessibility = {
+      theme: settings.theme,
       highContrast: settings.highContrast,
       reducedMotion: settings.reducedMotion
     };

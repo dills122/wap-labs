@@ -1,5 +1,5 @@
 import { always, next } from '@antithesishq/bombadil';
-import { actions, weighted } from '@antithesishq/bombadil/browser';
+import { actions, extract, registerCustomAction, weighted } from '@antithesishq/bombadil/browser';
 import { buttonClicks, ids, shell, whenReady } from './common.ts';
 export * from './properties.ts';
 
@@ -37,6 +37,36 @@ export const welcomeTransfersFocus = always(() => {
   return true;
 });
 
+const theme = extract(({ document }) => ({
+  page: document.documentElement.dataset.hostTheme ?? null,
+  choice: (document.getElementById(ids.theme) as HTMLSelectElement | null)?.value ?? null
+}));
+// Save can be below the fold. Scroll to it after the choice, so that the next click can reach it.
+const pickTheme = registerCustomAction('pickTheme', async (document, _window, value: string) => {
+  const select = document.getElementById(ids.theme) as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  document.getElementById(ids.preferencesSave)!.scrollIntoView({ block: 'center' });
+});
+const themes = actions(() => ['system', 'dark', 'light'].map((value) => pickTheme(value)));
+
+// Choosing a theme changes nothing until it is saved. Saving applies the choice at once, resetting
+// returns to the system, and no other action may move the page's theme.
+export const themeChangesOnlyWhenSaved = always(() => {
+  if (!shell.current.ready) return true;
+  const { page, choice } = theme.current;
+  return next(() => {
+    const { click } = shell.current;
+    if (click === ids.preferencesSave) return theme.current.page === choice;
+    if (click === ids.preferencesReset) return theme.current.page === 'system';
+    return theme.current.page === page;
+  });
+});
+// Opening Preferences fills the form from the saved settings, dropping a choice left unsaved.
+export const pageShowsSavedTheme = always(
+  () => shell.current.click !== ids.preferences || theme.current.choice === theme.current.page
+);
+
 // Bound exploration to the two offline decks and the surrounding host UI.
 const controls = buttonClicks(
   ids.up,
@@ -62,10 +92,13 @@ const keys = actions(() => {
   }
   return codes.map((code) => ({ PressKey: { code } }));
 });
+const inPreferences = () => shell.current.view === 'preferences';
 const interactions = weighted([
   [5, controls],
   [3, keys],
   [2, welcome],
-  [9, entry]
+  [9, entry],
+  [6, themes.when(inPreferences)],
+  [6, buttonClicks(ids.preferencesSave, ids.preferencesReset).when(inPreferences)]
 ]);
 export const explore = whenReady(interactions);

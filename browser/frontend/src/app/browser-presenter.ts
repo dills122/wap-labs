@@ -86,6 +86,7 @@ export class BrowserPresenter {
   private maxTimelineEvents: number;
 
   private accessibility: HostAccessibility = {
+    theme: DEFAULT_APPLICATION_STATE_V1.settings.theme,
     highContrast: DEFAULT_APPLICATION_STATE_V1.settings.highContrast,
     reducedMotion: DEFAULT_APPLICATION_STATE_V1.settings.reducedMotion
   };

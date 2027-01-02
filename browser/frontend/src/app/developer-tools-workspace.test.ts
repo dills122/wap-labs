@@ -7,7 +7,7 @@ import {
 } from './developer-tools-workspace';
 
 const state: DeveloperToolsState = {
-  accessibility: { highContrast: false, reducedMotion: false },
+  accessibility: { theme: 'system', highContrast: false, reducedMotion: false },
   hostStatus: 'Health: ok',
   sessionState: {
     runMode: 'local',
@@ -132,6 +132,14 @@ describe('Developer Tools workspace', () => {
     expect(root.querySelector('#local-example-testing-ac li')?.textContent).toContain(
       'Select advances'
     );
+  });
+
+  it('applies the host theme in the Tools window', () => {
+    renderDeveloperToolsState(root, {
+      ...state,
+      accessibility: { theme: 'light', highContrast: false, reducedMotion: false }
+    });
+    expect(document.documentElement.dataset.hostTheme).toBe('light');
   });
 
   it('shows no scheduled timer when the native snapshot contains null', () => {

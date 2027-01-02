@@ -203,6 +203,34 @@ describe('integrated Library and Preferences', () => {
     controller.dispose();
   });
 
+  it('saves the chosen theme and applies it at once', async () => {
+    mount();
+    const store = new MemoryApplicationStateStore();
+    const onAccessibilityChange = vi.fn();
+    const controller = new LibraryPreferencesController({
+      store,
+      openTarget: async () => undefined,
+      currentTarget: () => undefined,
+      notify: vi.fn(),
+      onAccessibilityChange
+    });
+    await controller.init();
+
+    document.querySelector<HTMLButtonElement>('#btn-preferences')!.click();
+    const theme = document.querySelector<HTMLSelectElement>('#preference-theme')!;
+    expect(theme.value).toBe('system');
+    theme.value = 'dark';
+    document.querySelector<HTMLButtonElement>('#btn-save-preferences')!.click();
+    await vi.waitFor(() => expect(store.snapshot()?.settings.theme).toBe('dark'));
+    expect(document.documentElement.dataset.hostTheme).toBe('dark');
+    expect(onAccessibilityChange).toHaveBeenLastCalledWith({
+      theme: 'dark',
+      highContrast: false,
+      reducedMotion: false
+    });
+    controller.dispose();
+  });
+
   it('Escape dismisses only the Reset All confirmation and keeps Preferences open', async () => {
     mount();
     const controller = new LibraryPreferencesController({

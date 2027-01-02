@@ -39,6 +39,7 @@ const CONTROLS = Object.freeze({
   library: '#btn-library',
   preferences: '#btn-preferences',
   tools: '#btn-inspector',
+  toolsWindow: '#btn-open-devtools-window',
   toolsView: '#developer-tools-workspace',
   help: '#btn-welcome-toggle',
   deck: '#viewport',
@@ -70,6 +71,7 @@ const CONTROLS = Object.freeze({
   preferencesView: '#preferences-surface',
   preferencesClose: '#btn-preferences-close',
   preferencesSave: '#btn-save-preferences',
+  preferencesReset: '#btn-reset-preferences',
   scale: '#handset-scale-select',
   columns: '#viewport-cols'
 });
@@ -79,6 +81,7 @@ const ROUTES = Object.freeze({ bundled: 'routeBundled', network: 'routeNetwork' 
 // scale is the saved percentage (75 to 200), not the multiplier that the scale control shows.
 const PREFERENCES = Object.freeze({
   scale: ['#preference-display-scale', (field, value) => field.selectOption(String(value))],
+  theme: ['#preference-theme', (field, value) => field.selectOption(value)],
   highContrast: ['#preference-high-contrast', (field, value) => field.setChecked(value)],
   reducedMotion: ['#preference-reduced-motion', (field, value) => field.setChecked(value)],
   retention: ['#preference-retention', (field, value) => field.fill(String(value))]

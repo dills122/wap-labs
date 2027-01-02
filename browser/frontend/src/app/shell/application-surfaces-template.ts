@@ -101,6 +101,13 @@ export const applicationSurfacesTemplate = () => `
 
       <fieldset>
         <legend>${WAVES_COPY.preferences.accessibility}</legend>
+        <label>${WAVES_COPY.preferences.theme}
+          <select id="preference-theme" class="host-control">
+            <option value="system">${WAVES_COPY.preferences.themeSystem}</option>
+            <option value="dark">${WAVES_COPY.preferences.themeNight}</option>
+            <option value="light">${WAVES_COPY.preferences.themeDay}</option>
+          </select>
+        </label>
         <label class="preference-check"><input id="preference-high-contrast" type="checkbox" /> ${WAVES_COPY.preferences.highContrast}</label>
         <label class="preference-check"><input id="preference-reduced-motion" type="checkbox" /> ${WAVES_COPY.preferences.reducedMotion}</label>
       </fieldset>
